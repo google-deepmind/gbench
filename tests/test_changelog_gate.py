@@ -412,3 +412,37 @@ def test_multiple_violations_are_all_reported_not_just_the_first():
 
 def test_an_empty_report_is_ok_by_construction():
     assert GateReport().ok
+
+
+def test_collect_changes_skips_utf8_read_for_binary_assets(monkeypatch):
+    """Binary PNG/WAV assets under assets/ must not fail UTF-8 decoding."""
+    import importlib.util
+    from pathlib import Path
+
+    script_path = (
+        Path(__file__).resolve().parent.parent
+        / "scripts"
+        / "check_golden_changelog.py"
+    )
+    spec = importlib.util.spec_from_file_location(
+        "check_golden_changelog", script_path
+    )
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+
+    asset = f"{DATASET_ROOT}/assets/ocr_badge_k9v4.png"
+    monkeypatch.setattr(mod, "_git", lambda *args: f"A\0{asset}\0")
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("binary asset must not be read as UTF-8 text")
+
+    monkeypatch.setattr(mod, "_show", _boom)
+    monkeypatch.setattr(mod, "_read_head", _boom)
+
+    changes = mod.collect_changes("main", None)
+    assert len(changes) == 1
+    assert changes[0].path == asset
+    assert changes[0].status is ChangeStatus.ADDED
+    assert changes[0].before is None
+    assert changes[0].after is None

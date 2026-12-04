@@ -47,6 +47,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
 from gbench.changelog_gate import (  # noqa: E402
+    ASSETS_SUBDIR,
     DATASET_ROOT,
     ChangeStatus,
     FileChange,
@@ -123,11 +124,20 @@ def collect_changes(base: str, head: Optional[str]) -> List[FileChange]:
         if status is None:
             continue
 
+        is_asset = new_path.startswith(f"{DATASET_ROOT}/{ASSETS_SUBDIR}/")
         changes.append(FileChange(
             path=new_path,
             status=status,
-            before=None if status is ChangeStatus.ADDED else _show(base, old_path),
-            after=None if status is ChangeStatus.DELETED else _read_head(head, new_path),
+            before=(
+                None
+                if is_asset or status is ChangeStatus.ADDED
+                else _show(base, old_path)
+            ),
+            after=(
+                None
+                if is_asset or status is ChangeStatus.DELETED
+                else _read_head(head, new_path)
+            ),
         ))
 
     return changes
