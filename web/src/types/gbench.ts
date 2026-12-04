@@ -1,4 +1,5 @@
 export type BenchmarkMode = 'performance' | 'evals' | 'golden' | 'quality';
+export type GoldenTrack = 'all' | 'capability' | 'api_contract';
 
 export type CampaignName =
   | 'chat-like'
@@ -85,6 +86,7 @@ export interface JobSpec {
   // Golden Set options
   golden: boolean;
   golden_only: boolean;
+  golden_track?: GoldenTrack;
   golden_tasks: string[];
 
   // Quality (GemmaClaw) options
@@ -132,11 +134,30 @@ export interface GoldenTaskMessage {
 export interface GoldenTaskItem {
   id: string;
   title?: string;
+  track?: string;
   category: string;
   description: string;
   version?: string | null;
   messages?: GoldenTaskMessage[];
   tools?: unknown[];
+}
+
+export interface GoldenGroupBreakdown {
+  total?: number;
+  applicable?: number;
+  passed?: number;
+  failed?: number;
+  error?: number;
+  not_applicable?: number;
+  status?: string;
+}
+
+export interface GoldenTwinDiagnostic {
+  base_task_id?: string;
+  twin_task_id?: string;
+  base_status?: string;
+  twin_status?: string;
+  attribution?: string;
 }
 
 export interface CatalogResponse {
@@ -464,6 +485,7 @@ export interface SummaryRecord {
 
   // Golden Set metrics
   requested_model?: string | null;
+  golden_track?: string | null;
   total_tasks?: number;
   applicable_tasks?: number;
   passed_cases?: number;
@@ -471,6 +493,9 @@ export interface SummaryRecord {
   error_cases?: number;
   not_applicable_cases?: number;
   accuracy_percent?: number | null;
+  by_track?: Record<string, GoldenGroupBreakdown> | null;
+  by_category?: Record<string, GoldenGroupBreakdown> | null;
+  twin_diagnostics?: Record<string, GoldenTwinDiagnostic> | null;
   chat_template_leak_check?: {
     tokenizer?: string;
     tokenizer_source?: string;
@@ -485,6 +510,7 @@ export interface SummaryRecord {
   task_results?: Array<{
     task_id?: string;
     title?: string;
+    track?: string;
     category?: string;
     status?: string;
     passed?: boolean;
