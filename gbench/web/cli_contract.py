@@ -407,6 +407,8 @@ def build_argv(
 
     elif spec.mode == "golden":
         argv.append("--golden-only")
+        if spec.golden_track and spec.golden_track != "all":
+            argv.append(f"--golden-track={spec.golden_track}")
         if spec.golden_tasks:
             argv.extend(["--golden-tasks", *spec.golden_tasks])
 
@@ -555,7 +557,10 @@ def validate_job_spec(spec: JobSpec) -> List[str]:
         if (
             getattr(args, "golden", False)
             or getattr(args, "golden_only", False)
-        ) and _golden_tasks_send_tools(getattr(args, "golden_tasks", None)):
+        ) and _golden_tasks_send_tools(
+            getattr(args, "golden_tasks", None),
+            track=getattr(args, "golden_track", "all"),
+        ):
             needs.append("Golden Set tool cases")
         if needs:
             errors.append(

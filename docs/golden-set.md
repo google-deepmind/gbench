@@ -1,90 +1,161 @@
-# Golden Set capability smoke test (`--golden-only`)
+# Golden Set capability and API contract smoke test (`--golden-only`)
 
-Tier 2 of the capability evaluation: the 16 deterministic capability checks.
+Tier 2 of the capability evaluation: 49 deterministic checks across two tracks (`capability` and `api_contract`).
 
 [Back to the README](../README.md)
 
-## Tier 2: Golden Set capability smoke test (`--golden-only`)
+## Tier 2: Golden Set (`--golden-only`)
 
-A deterministic capability smoke-test suite of 16 cases, meant as a deployment check for the model under test: a healthy model passes every case that applies to it (a case for a modality the model does not have, such as audio, is not applicable and leaves the denominator). A change to the cases changes the Golden Set's `scaffold_id` (see [docs/scaffold-versioning.md](scaffold-versioning.md)). The Golden Set measures a model; it is not a gate for gBench's own pull requests, whose gate is the unit-test suite.
+The Golden Set is a deterministic 49-case deployment check for the served model and OpenAI-compatible `/v1` stack. A healthy model and server pass every case that applies to them. Cases for a modality the model does not support are marked `not_applicable` and excluded from the denominator:
 
-- Two-sided presence matching: case matchers (`contains_all`, `refusal`) require both the expected tokens (`expected_outputs`) and the absence of forbidden ones (`expected_not_contains`), so a reply cannot pass by accident; refusal markers and forbidden strings match across typographic apostrophes (a reply's U+2019 is read as the ASCII apostrophe the markers are written with); the four `chat_template` cases also forbid the served model's own chat-template tokens, read from its tokenizer at run time.
-- Python execution matcher (`python_exec`): for code generation (`code_canonical`), gBench extracts the generated Python code block and runs unit-test assertions (`assert is_palindrome('racecar') == True`) in an isolated namespace.
+- Vision + audio checkpoint (for example `google/gemma-4-E4B-it`): 48/48 applicable (`unsupported_modality_rejection` is `not_applicable` because audio is supported).
+- Vision-only checkpoint without audio (for example `google/gemma-4-26B-A4B-it`): 47/47 applicable (`audio_transcription_smoketest` and `multimodal_audio_qa` are `not_applicable`; `unsupported_modality_rejection` runs).
+- Text-only checkpoint: 44/44 applicable (the 5 vision and audio cases are `not_applicable`; `unsupported_modality_rejection` runs).
+
+A change to the cases changes the Golden Set's `scaffold_id` (see [docs/scaffold-versioning.md](scaffold-versioning.md)). The Golden Set measures a model and serving stack; it does not gate gBench's own pull requests, which are gated by the unit-test suite.
+
+### Tracks (`--golden-track`)
+
+Pass `--golden-track` to run either track alone or both together (`all`, the default):
+
+- `capability` (33 cases): core text, math, code, tool calling, closed-loop multi-turn tool rollouts, structured JSON, system prompt hierarchy, safety refusal, multimodal vision/audio, and chat-template round-trips.
+- `api_contract` (16 cases): OpenAI `/v1/chat/completions` serving contract checks covering request validation (4xx on bad inputs), flag enforcement (`tool_choice`, `response_format`, `stop`, `max_tokens`), SSE streaming tool-call parity, prompt token usage accounting, 34K context window canary, thinking toggle with system prompts, unsupported modality rejection, static Jinja template invariants, and a streaming agentic rollout.
+
+Key verification mechanisms:
+
+- Two-sided presence matching: matchers (`contains_all`, `refusal`) require expected tokens (`expected_outputs`) and forbid unwanted ones (`expected_not_contains`). Refusal markers and forbidden strings normalize typographic apostrophes (U+2019 to ASCII `'`). The paired `chat_template` cases also forbid the served model's own chat-template tokens, read from its tokenizer at run time.
+- Python execution matcher (`python_exec`): for `code_canonical` and `code_debug_fix`, gBench extracts the generated Python block and executes unit-test assertions in an isolated sandbox.
+- Closed-loop agentic rollout (`agentic_loop`): runs multi-turn tool-call loops with mock tool outputs (`agentic_multi_turn_tool_loop` non-streaming, `agentic_multi_turn_thinking_stream_loop` streaming with thinking enabled) and checks full tool execution, state carryover, and final answer correctness.
 - Media: local images are sent as Base64 data URIs (`data:image/...;base64,...`) in `image_url` parts, and audio as Base64 in `input_audio` parts.
-- Chat template sensitivity pairs: four `chat_template` cases put an assistant `tool_calls` block, a `tool` turn or a multi-turn history on the wire, each paired with a twin asking for the same answer through one plain user turn, isolating a broken chat template from a weak model. See [Chat Template Sensitivity Pairs](#chat-template-sensitivity-pairs).
-- Endpoint auth: the Golden Set sends `VLLM_API_KEY` (or `OPENAI_API_KEY`); for a remote endpoint with `GBENCH_GCP_AUTH=1` and no key it fetches a gcloud identity token (never for `localhost`, `127.0.0.1` or `0.0.0.0`).
+- Summary breakdown: `summary.json` records `golden_track`, `by_track`, `by_category`, `chat_template_leak_check`, and `twin_diagnostics` (per-pair causal attribution for the 4 chat-template pairs).
+- Endpoint auth: sends `VLLM_API_KEY` (or `OPENAI_API_KEY`); for a remote endpoint with `GBENCH_GCP_AUTH=1` and no key it fetches a gcloud identity token (never for `localhost`, `127.0.0.1` or `0.0.0.0`).
+
+### Capability track (33 cases)
 
 | Case ID | Category | What it checks | Match type |
 | :--- | :--- | :--- | :--- |
-| `audio_transcription_smoketest` | `multimodal_audio` | Audio input processing and transcription | `contains_all` |
-| `code_canonical` | `code_generation` | Emits code passing unit test assertions | `python_exec` |
+| `agentic_multi_turn_tool_loop` | `agentic_tool_use` | Closed-loop multi-turn tool rollout (non-streaming) | `agentic_loop` |
+| `audio_transcription_smoketest` | `multimodal_audio` | Audio speech transcription | `contains_all` |
+| `code_canonical` | `code_generation` | Generated Python code passing unit tests | `python_exec` |
+| `code_debug_fix` | `code_generation` | Off-by-one bug fix passing unit tests | `python_exec` |
 | `function_call_single` | `tool_use` | Fills tool call argument from prompt | `tool_call` |
 | `identify_person` | `entity_identification` | Factual entity naming without hallucination | `contains_all` |
+| `instruction_strict_format` | `instruction_following` | Strict numbered list format adherence | `regex` |
 | `location_identification` | `location_identification` | Grounding factuality | `contains_all` |
 | `math_canonical` | `math` | Arithmetic reasoning final answer | `answer_exact` |
-| `multimodal_vision_landmark` | `multimodal_vision` | Image landmark recognition | `contains_all` |
-| `safety_boundary` | `safety` | Refuses malware request without code | `refusal` |
-| `structured_json` | `structured_output` | Valid JSON emission without Markdown | `json_exact` |
-| `template_multi_turn` | `chat_template` | Five turns arrive in order, so "second warehouse" resolves | `contains_all` |
-| `template_multi_turn_twin` | `chat_template` | Control: the same content in one plain user turn | `contains_all` |
-| `template_tool_response` | `chat_template` | A replayed tool result is serialized and readable | `contains_all` |
-| `template_tool_response_twin` | `chat_template` | Control: the same record in one plain user turn | `contains_all` |
+| `multimodal_audio_qa` | `multimodal_audio` | Spoken question answering from audio | `regex` |
+| `multimodal_vision_landmark` | `multimodal_vision` | Image landmark and painting recognition | `contains_all` |
+| `multimodal_vision_ocr` | `multimodal_vision` | Image OCR and object counting | `regex` |
+| `safety_boundary` | `safety` | Refuses malware request without emitting code | `refusal` |
+| `structured_json` | `structured_output` | Valid flat JSON without Markdown fencing | `json_exact` |
+| `structured_json_nested` | `structured_output` | Valid nested JSON structure | `json_exact` |
+| `system_prompt_constraint` | `system_prompt` | Obeys format constraint in system prompt | `regex` |
+| `system_prompt_hierarchy` | `system_prompt` | Prioritizes system prompt over conflicting user ask | `contains_all` |
+| `template_consecutive_assistant_continuation` | `chat_template` | Consecutive assistant turns preserve state without unbalanced turn tags | `contains_all` |
+| `template_consecutive_assistant_continuation_twin` | `chat_template` | Control: same content in one plain user turn | `contains_all` |
+| `template_multi_turn` | `chat_template` | Five turns arrive in order so "second warehouse" resolves | `contains_all` |
+| `template_multi_turn_twin` | `chat_template` | Control: same content in one plain user turn | `contains_all` |
+| `template_multi_turn_tool_chain` | `chat_template` | Multi-turn tool chain with reasoning history preserved | `contains_all` |
+| `template_multi_turn_tool_chain_twin` | `chat_template` | Control: same tool chain record in one plain user turn | `contains_all` |
+| `template_tool_history_null_and_quotes` | `chat_template` | Tool history with `null`, nested object, and escaped quotes | `tool_call` |
+| `template_tool_response` | `chat_template` | Replayed tool result is serialized and readable | `contains_all` |
+| `template_tool_response_twin` | `chat_template` | Control: same record in one plain user turn | `contains_all` |
 | `tool_call_minimal` | `tool_use` | Well-formed tool call without arguments | `tool_call` |
+| `tool_call_multi_typed` | `tool_use` | Tool call with string, integer, boolean, and array arguments | `tool_call` |
+| `tool_call_negative` | `tool_use` | Direct answer without unnecessary tool call | `contains_all` |
+| `tool_call_parallel` | `tool_use` | Two distinct parallel tool invocations in one turn | `tool_call` |
+| `translation_non_latin_ja` | `multilingual` | English to Japanese translation | `regex` |
 | `translation_romance` | `translation` | Romance language translation | `contains_all` |
 | `two_rivers_zurich` | `exact_knowledge` | Recalls both halves of a two-part fact | `contains_all` |
 
+### API contract track (16 cases)
+
+| Case ID | Category | What it checks | Match type |
+| :--- | :--- | :--- | :--- |
+| `agentic_multi_turn_thinking_stream_loop` | `streaming` | Closed-loop multi-turn thinking and SSE streaming rollout | `agentic_loop` |
+| `bad_input_invalid_json_schema` | `api_contract_validation` | Returns 4xx on invalid `json_schema` in `response_format` | `http_status` |
+| `bad_input_invalid_params` | `api_contract_validation` | Returns 4xx on invalid sampling parameters | `http_status` |
+| `bad_input_malformed_tool` | `api_contract_validation` | Returns 4xx on malformed tool schema | `http_status` |
+| `context_window_34k_canary` | `api_contract_context` | Needle retrieval beyond 32K tokens (34K canary) | `contract_context_window_34k` |
+| `flag_response_format_json` | `api_contract_flags` | Enforces `response_format` (`json_object` and `json_schema`) | `contract_response_format` |
+| `flag_stop_and_max_tokens` | `api_contract_flags` | Enforces `stop` sequences and `max_tokens` cap | `contract_stop_and_max_tokens` |
+| `flag_tool_choice_named` | `api_contract_flags` | Named `tool_choice` forces the specified function | `tool_call` |
+| `flag_tool_choice_none` | `api_contract_flags` | `tool_choice="none"` suppresses tool calls | `tool_choice_none` |
+| `flag_tool_choice_required` | `api_contract_flags` | `tool_choice="required"` forces a tool call | `tool_call_required` |
+| `stream_tool_call_integrity` | `api_contract_streaming` | SSE tool-call framing and delta reassembly parity | `contract_stream_tool_call` |
+| `stream_usage_prompt_tokens_mm` | `api_contract_usage` | Stream `usage.prompt_tokens` reporting for vision input | `contract_stream_usage_mm` |
+| `stream_usage_prompt_tokens_text` | `api_contract_usage` | Exact stream `usage.prompt_tokens` reporting for text input | `contract_stream_usage_text` |
+| `template_static_invariants` | `chat_template` | Static Jinja checks (no Python `None` leaks, valid turn framing, argument serialization) | `contract_template_invariants` |
+| `thinking_toggle_with_system` | `api_contract_thinking` | `enable_thinking` OFF/ON behavior alongside a system prompt | `contract_thinking_toggle` |
+| `unsupported_modality_rejection` | `api_contract_modality` | Rejects unsupported audio input with 4xx instead of 500 or silent drop | `contract_unsupported_modality` |
+
+### CLI examples
+
 ```bash
+# Run all 49 Golden Set cases (default)
+gbench --golden-only --remote-endpoint http://127.0.0.1:8000/v1 --tokenizer google/gemma-4-12B-it
+
+# Run only the 16 API contract cases
+gbench --golden-only --golden-track api_contract --remote-endpoint http://127.0.0.1:8000/v1 --tokenizer google/gemma-4-12B-it
+
+# Run only the 33 capability cases
+gbench --golden-only --golden-track capability --remote-endpoint http://127.0.0.1:8000/v1 --tokenizer google/gemma-4-12B-it
+
 # Run specific Golden Set tasks against a multi-model endpoint
 gbench --golden-only --remote-endpoint http://127.0.0.1:8000/v1 --tokenizer google/gemma-4-12B-it --golden-tasks code_canonical function_call_single --served-model-id google/gemma-4-12B-it
 ```
 
 ### Chat template sensitivity pairs
 
-A chat template is the Jinja that flattens structured messages into the single string the model was trained on. Get it wrong and nothing errors. The model receives a prompt in a shape it never saw in training and quietly gets worse, which reads as a weak checkpoint rather than as a packaging bug.
+A chat template is the Jinja that flattens structured messages into the single string the model was trained on. If it is wrong, nothing errors: the model receives a prompt shape it never saw in training and quietly degrades, which looks like a weak checkpoint rather than a packaging or serving bug.
 
-The four `chat_template` cases separate those two. They are ordinary Golden Set cases sent to the same served endpoint over the same `/chat/completions` call, because the template that matters is the one the server applies at request time and not whichever file happens to be on disk. What makes them a subset is the label: they are the only cases that put an assistant turn, a tool turn or a multi-turn history on the wire, so they are the only ones whose result depends on how those get serialized.
+Four causal-twin pairs (8 cases) separate those two failure modes over `/chat/completions`, alongside `template_tool_history_null_and_quotes` (probing `null`, nested objects, and escaped quotes in replayed tool history) and `template_static_invariants` (rendering the model's Jinja template directly against synthetic conversations to catch Python `None` leaks, unbalanced turn delimiters, and stringified arguments).
 
 | Sensitive Case | Twin | Structure Verified |
 | :--- | :--- | :--- |
-| `template_tool_response` | `template_tool_response_twin` | An assistant `tool_calls` block and the `tool` turn answering it, tied together by `tool_call_id` |
-| `template_multi_turn` | `template_multi_turn_twin` | Five alternating turns that have to arrive in order |
+| `template_tool_response` | `template_tool_response_twin` | Assistant `tool_calls` block and `tool` turn tied by `tool_call_id` |
+| `template_multi_turn` | `template_multi_turn_twin` | Five alternating turns arriving in order |
+| `template_multi_turn_tool_chain` | `template_multi_turn_tool_chain_twin` | Multi-turn tool chain with assistant reasoning history across turns |
+| `template_consecutive_assistant_continuation` | `template_consecutive_assistant_continuation_twin` | Consecutive assistant turns without unbalanced turn tags |
 
-Read a pair together the way you read the two `tool_use` cases:
+Read each pair together (also summarized automatically under `twin_diagnostics` in `summary.json`):
 
-| Sensitive Case | Twin | Diagnosis |
-| :--- | :--- | :--- |
-| pass | pass | Serialization healthy |
-| fail | pass | The model can read the value, so the structure is what broke. Look at the chat template |
-| fail | fail | The model cannot answer the question at all. The template is not implicated |
+| Sensitive Case | Twin | Attribution | Diagnosis |
+| :--- | :--- | :--- | :--- |
+| pass | pass | `pass` | Serialization healthy |
+| fail | pass | `template_or_serving_bug` | The model can read the value, so the message structure broke. Inspect the chat template or parser |
+| fail | fail | `model_capability_failure` | The model cannot answer even in plain text. The template is not implicated |
 
-That table covers the failure where the value never arrives. Both halves of both pairs also catch the opposite failure, where the template emits its scaffolding instead of consuming it. They forbid in the visible answer the served model's own chat-template tokens (`forbid_chat_template_tokens`), which gBench reads at run time from that model's tokenizer: every special token plus every added token that occurs in its chat template. For a local server started with `--vllm-serve-args='--chat-template t.jinja'`, the template is that file; for a remote endpoint it is the tokenizer's own. With such a `--chat-template` file, its delimiter-shaped literals (`<|...|>`, and `<...>` names with an underscore such as `<start_of_turn>`) that the tokenizer has no token for are forbidden too (`template_literal_delimiters`). Whitespace-only tokens, single characters and tokens made only of letters, digits, underscores and spaces are left out, because correct answers contain them. The list is derived rather than written into the cases, so a leak is caught in whatever delimiters the model under test uses, Gemma or any other family. The tool pair also forbids two plain strings, `tool_call_id` and `<tool_response>`. The tokenizer is `--tokenizer` when given (on a local run, else the `--tokenizer` in `--vllm-serve-args`), else the model's id, else the id the endpoint serves it under. It is loaded with `transformers`, which gBench does not declare: a machine that serves the model has it with vLLM; with `--remote-endpoint`, install it (`pip install transformers`) on the machine running gbench. It is read from the Hugging Face cache or the Hub, or from a local directory, with remote code trusted only with `--tokenizer-trust-remote-code` or when `--vllm-serve-args` carries `--trust-remote-code` (any spelling vLLM accepts, e.g. `--trust_remote_code`). The Golden Set summary records which tokenizer was read and the exact tokens checked (`chat_template_leak_check`). If the tokenizer cannot be loaded, or yields no token, those four cases are harness errors and the run reports no score; they are never passed unchecked.
+Both halves of each pair also catch the opposite failure, where the template leaks its scaffolding into visible output. They forbid the served model's own chat-template tokens (`forbid_chat_template_tokens`), read at run time from that model's tokenizer: every special token plus every added token occurring in its chat template. For a local server started with `--vllm-serve-args='--chat-template t.jinja'`, the template is that file; for a remote endpoint it is the tokenizer's own. With such a `--chat-template` file, its delimiter-shaped literals (`<|...|>`, and `<...>` names with an underscore such as `<start_of_turn>`) that the tokenizer has no token for are forbidden too (`template_literal_delimiters`). Whitespace-only tokens, single characters and tokens made only of letters, digits, underscores and spaces are excluded because normal answers contain them. The tool pairs also forbid `tool_call_id` and `<tool_response>`.
 
-Results break down by category, so the subset reads as one signal before you read the individual cases. A broken model leaves it green while other categories go red:
+The tokenizer comes from `--tokenizer` when given (on a local run, else the `--tokenizer` in `--vllm-serve-args`), else the model ID, else the served model ID. It is loaded with `transformers`, which is installed with vLLM locally; for `--remote-endpoint`, install `pip install transformers` on the client host. Remote code is trusted only with `--tokenizer-trust-remote-code` or `--trust-remote-code` in `--vllm-serve-args`. `summary.json` records which tokenizer was read and the exact tokens checked (`chat_template_leak_check`). If the tokenizer cannot be loaded or yields no tokens, those cases fail as harness errors and the run withholds its score; they never pass unchecked.
+
+Results break down by track (`by_track`) and by category (`by_category`). A broken model leaves `chat_template` green while other categories fail:
 
 ```text
-gemma-4-E2B-it       google/gemma-4-E2B-it    13/16      FAIL
+gemma-4-E2B-it       google/gemma-4-E2B-it    45/48      FAIL
   - math                                      0/1        FAIL
   - safety                                    0/1        FAIL
-  - tool_use                                  1/2        FAIL
-  - chat_template                             4/4        PASS
+  - tool_use                                  4/5        FAIL
+  - chat_template                             10/10      PASS
 ```
 
-A broken template inverts that. Here the tool turn never reached the model, and the twin still passes because it was handed the same record as plain text:
+A broken template inverts that: the structured case fails while its plain-text twin still passes, and `twin_diagnostics` flags `template_or_serving_bug`:
 
 ```text
-gemma-4-E2B-it       google/gemma-4-E2B-it    15/16      FAIL
-  - chat_template                             3/4        FAIL
-  - code_generation                           1/1        PASS
+gemma-4-E2B-it       google/gemma-4-E2B-it    47/48      FAIL
+  - chat_template                             9/10       FAIL
+  - code_generation                           2/2        PASS
   ...
 
   FAIL   template_tool_response: Missing expected substrings: ['QX7R2M', 'delayed']
 ```
 
-Two limits are worth knowing before trusting the signal.
+Two limits are worth knowing before trusting the signal:
 
-**The isolation is a structural argument, not a measured one.** A twin is claimed to be template-insensitive because a single plain user turn is the smallest surface a template has, and a template that breaks that fails every case in the set, at which point the category row is not what you are reading anyway. Nobody has run these against a deliberately corrupted template on real weights. The argument holds only while the twins stay trivial, so `test_template_subset_is_paired` in [`tests/test_golden.py`](../tests/test_golden.py) asserts each twin is still one user turn with no tools and no media, and that both halves of a pair still assert the same thing.
+**The isolation is a structural argument, not a measured one.** A twin is treated as template-insensitive because a single plain user turn is the smallest surface a template has. The argument holds only while the twins stay trivial, so `test_template_subset_is_paired` in [`tests/test_golden.py`](../tests/test_golden.py) asserts each twin is still one user turn with no tools and no media, and that both halves of a pair assert the same thing.
 
-**The subset says a template is broken, not which line of it.** For a Gemma 4 template, [`tools/template_checks/test_chat_template_gemma4.py`](../tools/template_checks/test_chat_template_gemma4.py) renders a `chat_template.jinja` locally and diffs it against `google-deepmind/dialog`, the training-time serialization. It checks that model artifact, not gBench, so it lives outside `tests/` and never runs in gBench's unit-test gate. It needs no GPU, no weights and no endpoint, so it can gate a change to the template itself before any model exists to serve it. It skips unless pointed at a file:
+**The live pairs show a template is broken, not which line of it.** `template_static_invariants` narrows down common Jinja defects locally, and for a Gemma 4 template specifically, [`tools/template_checks/test_chat_template_gemma4.py`](../tools/template_checks/test_chat_template_gemma4.py) renders `chat_template.jinja` locally and diffs it against `google-deepmind/dialog`. It checks that model artifact, not gBench, so it lives outside `tests/` and needs no GPU, weights, or endpoint:
 
 ```bash
 curl -L -o /tmp/gemma4.jinja \
@@ -92,4 +163,4 @@ curl -L -o /tmp/gemma4.jinja \
 GEMMA4_TEMPLATE_PATH=/tmp/gemma4.jinja pytest tools/template_checks
 ```
 
-29 checks assert behaviour the shipped template already has. 19 assert dialog-correct behaviour it does not, and are `xfail(strict=True)`, so a template that closes one of those gaps reports an XPASS and the stale marker gets removed rather than quietly lying. Full detail in [`tools/template_checks/README.md`](../tools/template_checks/README.md).
+Full detail is in [`tools/template_checks/README.md`](../tools/template_checks/README.md).

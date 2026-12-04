@@ -1529,6 +1529,14 @@ export function RunDetailView({
                 leakCheck && Array.isArray(leakCheck.tokens)
                   ? leakCheck.tokens.length
                   : null;
+              const trackEntries =
+                g.by_track && typeof g.by_track === 'object'
+                  ? Object.entries(g.by_track).sort(([a], [b]) => a.localeCompare(b))
+                  : [];
+              const twinEntries =
+                g.twin_diagnostics && typeof g.twin_diagnostics === 'object'
+                  ? Object.entries(g.twin_diagnostics).sort(([a], [b]) => a.localeCompare(b))
+                  : [];
               const isTasksCollapsed = Boolean(goldenTasksCollapsed[gIdx]);
 
               return (
@@ -1544,6 +1552,11 @@ export function RunDetailView({
                       {g.requested_model && (
                         <span className="text-[11px] text-[var(--ink-secondary)]">
                           served: {g.requested_model}
+                        </span>
+                      )}
+                      {g.golden_track && (
+                        <span className="px-2 py-0.5 rounded text-[10px] uppercase panel-elevated text-[var(--ink-secondary)]">
+                          track: {g.golden_track}
                         </span>
                       )}
                       {leakCheck && (
@@ -1592,6 +1605,95 @@ export function RunDetailView({
                   {g.error && (
                     <div className="rounded p-2 bg-[var(--crimson-soft)] text-[var(--crimson)] text-[11px] font-mono">
                       {g.error}
+                    </div>
+                  )}
+
+                  {trackEntries.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+                      {trackEntries.map(([trackName, stats]) => {
+                        const tPassed = stats?.passed ?? 0;
+                        const tApplicable = stats?.applicable ?? 0;
+                        const tNa = stats?.not_applicable ?? 0;
+                        const tStatus = String(stats?.status ?? 'unknown').toLowerCase();
+                        return (
+                          <div
+                            key={trackName}
+                            className="inline-flex items-center gap-2 px-2.5 py-1 rounded panel-surface border border-[var(--border-hairline)]"
+                          >
+                            <span className="font-semibold text-[var(--ink-primary)]">
+                              {trackName}
+                            </span>
+                            <span className="tabular-nums text-[var(--ink-secondary)]">
+                              {tPassed}/{tApplicable}
+                              {tNa > 0 ? ` (${tNa} N/A)` : ''}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] uppercase ${
+                                tStatus === 'passed'
+                                  ? 'bg-[var(--emerald-soft)] text-[var(--emerald)]'
+                                  : tStatus === 'not_applicable'
+                                    ? 'panel-elevated text-[var(--ink-secondary)]'
+                                    : tStatus === 'failed'
+                                      ? 'bg-[var(--rose-soft)] text-[var(--rose)]'
+                                      : 'bg-[var(--crimson-soft)] text-[var(--crimson)]'
+                              }`}
+                            >
+                              {tStatus}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {twinEntries.length > 0 && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs border-collapse font-mono">
+                        <thead>
+                          <tr className="border-b border-[var(--border-hairline)] text-[10px] uppercase text-[var(--ink-secondary)]">
+                            <th className="text-left py-1.5 px-2">Chat-Template Pair</th>
+                            <th className="text-right py-1.5 px-2">Base</th>
+                            <th className="text-right py-1.5 px-2">Twin</th>
+                            <th className="text-right py-1.5 px-2">Attribution</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {twinEntries.map(([pairKey, diag]) => {
+                            const attr = String(diag?.attribution ?? 'unknown');
+                            const attrClass =
+                              attr === 'pass'
+                                ? 'bg-[var(--emerald-soft)] text-[var(--emerald)]'
+                                : attr === 'template_or_serving_bug'
+                                  ? 'bg-[var(--rose-soft)] text-[var(--rose)]'
+                                  : attr === 'model_capability_failure'
+                                    ? 'bg-[var(--amber-soft)] text-[var(--amber)]'
+                                    : 'panel-elevated text-[var(--ink-secondary)]';
+                            return (
+                              <tr
+                                key={pairKey}
+                                className="border-b border-[var(--border-hairline)]/50"
+                              >
+                                <td className="py-1.5 px-2 text-[var(--ink-primary)]">
+                                  {diag?.base_task_id ?? pairKey}
+                                </td>
+                                <td className="py-1.5 px-2 text-right text-[var(--ink-secondary)]">
+                                  {diag?.base_status ?? '—'}
+                                </td>
+                                <td className="py-1.5 px-2 text-right text-[var(--ink-secondary)]">
+                                  {diag?.twin_status ?? '—'}
+                                </td>
+                                <td className="py-1.5 px-2 text-right">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[10px] uppercase ${attrClass}`}
+                                  >
+                                    {attr}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
                     </div>
                   )}
 
@@ -1686,6 +1788,7 @@ export function RunDetailView({
                                 <th className="w-7 py-1.5 px-2" aria-label="Expand" />
                                 <th className="text-left py-1.5 px-2">task_id</th>
                                 <th className="text-left py-1.5 px-2">title</th>
+                                <th className="text-left py-1.5 px-2">track</th>
                                 <th className="text-left py-1.5 px-2">category</th>
                                 <th className="text-left py-1.5 px-2">match_type</th>
                                 <th className="text-left py-1.5 px-2">status</th>
@@ -1754,6 +1857,9 @@ export function RunDetailView({
                                         {t.title ?? '—'}
                                       </td>
                                       <td className="py-1.5 px-2 text-[var(--ink-secondary)] whitespace-nowrap">
+                                        {t.track ?? catalogTask?.track ?? 'capability'}
+                                      </td>
+                                      <td className="py-1.5 px-2 text-[var(--ink-secondary)] whitespace-nowrap">
                                         {t.category ?? '—'}
                                       </td>
                                       <td className="py-1.5 px-2 text-[var(--ink-secondary)] whitespace-nowrap">
@@ -1781,7 +1887,7 @@ export function RunDetailView({
 
                                     {isExpanded && (
                                       <tr className="border-b border-[var(--border-hairline)] bg-[var(--bg-inset)]/60">
-                                        <td colSpan={7} className="p-3 space-y-2.5">
+                                        <td colSpan={8} className="p-3 space-y-2.5">
                                           <div className="flex flex-wrap items-center gap-2 text-[11px]">
                                             <span className="text-[10px] uppercase text-[var(--ink-secondary)]">
                                               sampling
