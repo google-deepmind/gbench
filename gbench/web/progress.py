@@ -134,6 +134,31 @@ def _campaign_lengths(
     return in_lens, out_lens
 
 
+def _resolve_golden_task_count(spec: JobSpec) -> int:
+    """Count Golden Set tasks matching golden_track and golden_tasks."""
+    dataset_dir = Path(__file__).resolve().parent.parent / "golden_dataset"
+    track = getattr(spec, "golden_track", "all") or "all"
+    wanted_ids = set(spec.golden_tasks) if spec.golden_tasks else None
+    if not dataset_dir.is_dir():
+        return len(spec.golden_tasks) if spec.golden_tasks else 49
+    count = 0
+    for fp in sorted(dataset_dir.glob("*.json")):
+        try:
+            data = json.loads(fp.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            continue
+        task_id = str(data.get("id", fp.stem))
+        task_track = str(data.get("track", "capability"))
+        if track != "all" and task_track != track:
+            continue
+        if wanted_ids is not None and task_id not in wanted_ids:
+            continue
+        count += 1
+    if count == 0 and spec.golden_tasks:
+        return len(spec.golden_tasks)
+    return count
+
+
 class ProgressTracker:
     """Computes strictly data-driven N / M progress for a gbench job."""
 
@@ -187,7 +212,7 @@ class ProgressTracker:
 
         # Golden Set state
         self._golden_per_model = (
-            len(spec.golden_tasks) if spec.golden_tasks else 16
+            _resolve_golden_task_count(spec) if self._mode == "golden" else 0
         )
         self._golden_completed = 0
 
