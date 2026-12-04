@@ -1910,6 +1910,74 @@ def test_contract_stream_usage_text_catches_token_drift(
     assert "prompt_tokens" in summary["task_results"][0]["details"]
 
 
+def test_contract_stream_usage_text_deserializes_tool_call_args_for_strict_template(
+    mock_config, dummy_model_config, monkeypatch
+):
+    """Strict Gemma-4-style templates that reject string tool_call arguments pass."""
+
+    class _StrictGemma4Tokenizer(FakeTokenizer):
+        def apply_chat_template(self, messages, **kwargs):
+            for msg in messages:
+                for tc in msg.get("tool_calls") or []:
+                    fn = tc.get("function") or {}
+                    if isinstance(fn.get("arguments"), str):
+                        raise RuntimeError(
+                            "chat_template: tool_calls[].function.arguments "
+                            "must be a JSON object (mapping), not a string."
+                        )
+            return super().apply_chat_template(messages, **kwargs)
+
+    strict_tok = _StrictGemma4Tokenizer(
+        special=GEMMA4_SPECIAL,
+        added=GEMMA4_SPECIAL,
+        chat_template=GEMMA4_LIKE_TOKENIZER.chat_template,
+    )
+    monkeypatch.setattr(
+        "gbench.runners.golden._load_tokenizer",
+        lambda *_a, **_kw: strict_tok,
+    )
+    mock_config.selected_golden_tasks = ["stream_usage_prompt_tokens_text"]
+    with FakeEndpoint(CORRECT_REPLIES) as endpoint:
+        _, summary = run_against(mock_config, dummy_model_config, endpoint)
+    assert summary["status"] == STATUS_PASSED
+    assert summary["passed_cases"] == 1
+    assert summary["error_cases"] == 0
+
+
+def test_contract_task_unexpected_exception_isolated_to_single_task(
+    mock_config, dummy_model_config, monkeypatch
+):
+    """An unexpected exception in one contract task must not abort other tasks."""
+
+    class _BoomTokenizer(FakeTokenizer):
+        def apply_chat_template(self, messages, **kwargs):
+            raise RuntimeError("simulated jinja TemplateError")
+
+    boom_tok = _BoomTokenizer(
+        special=GEMMA4_SPECIAL,
+        added=GEMMA4_SPECIAL,
+        chat_template=GEMMA4_LIKE_TOKENIZER.chat_template,
+    )
+    monkeypatch.setattr(
+        "gbench.runners.golden._load_tokenizer",
+        lambda *_a, **_kw: boom_tok,
+    )
+    mock_config.selected_golden_tasks = [
+        "stream_usage_prompt_tokens_text",
+        "two_rivers_zurich",
+    ]
+    with FakeEndpoint(CORRECT_REPLIES) as endpoint:
+        _, summary = run_against(mock_config, dummy_model_config, endpoint)
+    assert summary["passed_cases"] == 1
+    assert summary["error_cases"] == 1
+    by_id = {r["task_id"]: r for r in summary["task_results"]}
+    assert by_id["two_rivers_zurich"]["status"] == STATUS_PASSED
+    assert by_id["stream_usage_prompt_tokens_text"]["status"] == STATUS_ERROR
+    assert "simulated jinja TemplateError" in (
+        by_id["stream_usage_prompt_tokens_text"]["details"]
+    )
+
+
 def test_contract_thinking_toggle_failure_modes(
     mock_config, dummy_model_config
 ):

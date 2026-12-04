@@ -1924,6 +1924,50 @@ class GoldenBenchmarkRunner:
         return tok, None
 
     @staticmethod
+    def _normalize_messages_for_template(
+        messages: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """Deserialize OpenAI wire-format string tool_call arguments to dicts.
+
+        OpenAI chat-completion payloads encode ``tool_calls[].function.arguments``
+        as a JSON string, whereas strict Jinja chat templates (such as Gemma 4)
+        require a mapping and raise ``TemplateError`` when handed a string.
+        Returns a new list so the caller's HTTP wire messages stay unchanged.
+        """
+        normalized: List[Dict[str, Any]] = []
+        for msg in messages:
+            if not isinstance(msg, dict) or not isinstance(
+                msg.get("tool_calls"), list
+            ):
+                normalized.append(msg)
+                continue
+            new_calls = []
+            for tc in msg["tool_calls"]:
+                if not isinstance(tc, dict):
+                    new_calls.append(tc)
+                    continue
+                fn_obj = tc.get("function")
+                if isinstance(fn_obj, dict) and isinstance(
+                    fn_obj.get("arguments"), str
+                ):
+                    try:
+                        parsed = json.loads(fn_obj["arguments"])
+                    except (ValueError, TypeError):
+                        parsed = None
+                    if isinstance(parsed, dict):
+                        new_fn = dict(fn_obj)
+                        new_fn["arguments"] = parsed
+                        new_tc = dict(tc)
+                        new_tc["function"] = new_fn
+                        new_calls.append(new_tc)
+                        continue
+                new_calls.append(tc)
+            new_msg = dict(msg)
+            new_msg["tool_calls"] = new_calls
+            normalized.append(new_msg)
+        return normalized
+
+    @staticmethod
     def _count_template_tokens(
         tokenizer: Any,
         messages: List[Dict[str, Any]],
@@ -1933,6 +1977,9 @@ class GoldenBenchmarkRunner:
         fn = getattr(tokenizer, "apply_chat_template", None)
         if not callable(fn):
             return None
+        template_messages = GoldenBenchmarkRunner._normalize_messages_for_template(
+            messages
+        )
         kwargs: Dict[str, Any] = {
             "add_generation_prompt": True,
             "tokenize": True,
@@ -1940,10 +1987,10 @@ class GoldenBenchmarkRunner:
         if tools:
             kwargs["tools"] = tools
         try:
-            out = fn(messages, **kwargs)
+            out = fn(template_messages, **kwargs)
         except TypeError:
             kwargs.pop("tools", None)
-            out = fn(messages, **kwargs)
+            out = fn(template_messages, **kwargs)
         if isinstance(out, dict) and "input_ids" in out:
             out = out["input_ids"]
         elif hasattr(out, "input_ids"):
@@ -3358,6 +3405,8 @@ class GoldenBenchmarkRunner:
                     )
                 except GoldenHarnessError as err:
                     harness_error = str(err)
+                except Exception as err:  # noqa: BLE001
+                    harness_error = f"{type(err).__name__}: {err}"
                 else:
                     served_m = eval_res.pop("_served_model", "")
                     if served_m:
@@ -3386,6 +3435,8 @@ class GoldenBenchmarkRunner:
                     )
                 except GoldenHarnessError as err:
                     harness_error = str(err)
+                except Exception as err:  # noqa: BLE001
+                    harness_error = f"{type(err).__name__}: {err}"
             if harness_error is not None:
                 harness_errors.append(f"{task_id}: {harness_error}")
                 counts[STATUS_ERROR] += 1

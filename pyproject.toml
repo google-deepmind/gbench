@@ -89,6 +89,9 @@ dev = [
     # pyarrow 26.0+ requires NumPy >= 2.0 at C-extension import time without declaring numpy>=2.0
     # in its wheel metadata, while bfcl-eval==2026.3.23 pins numpy==1.26.4.
     "pyarrow<26",
+    # opentelemetry-api 1.46.0 made _logs.get_logger() keyword-only after name,
+    # breaking fastapi 0.165.x native ASGI telemetry in tests/web/test_api.py.
+    "opentelemetry-api<1.46.0",
 ]
 # Extra dependencies required by specific eval suites. Each suite checks for its dependency
 # at run time and hard-errors (infra_required, with an install hint) if it is absent, so this
@@ -240,6 +243,7 @@ omnidocbench = [
 ]
 web = [
     "fastapi",
+    "opentelemetry-api<1.46.0",
     "uvicorn",
     "starlette",
     "google-cloud-storage",
