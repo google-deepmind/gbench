@@ -832,6 +832,7 @@ class BenchmarkConfig:
     golden: bool = False
     golden_only: bool = False
     selected_golden_tasks: Optional[list[str]] = None
+    golden_track: str = "all"
     # Model name to put in the golden request payload. Leave unset to let
     # the runner resolve it from the endpoint's /models listing.
     golden_model_id: Optional[str] = None

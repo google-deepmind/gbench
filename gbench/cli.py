@@ -726,6 +726,12 @@ raised, an unreachable endpoint): not a verdict on the model.
         nargs="+",
         help="List of specific Golden task IDs or JSON files to run",
     )
+    bench_group.add_argument(
+        "--golden-track",
+        choices=["all", "capability", "api_contract"],
+        default="all",
+        help="Filter Golden Set tasks by track: all (default), capability, or api_contract",
+    )
 
     # Evaluation benchmarks
     eval_group = parser.add_argument_group("Evaluation Benchmarks")
@@ -1520,6 +1526,7 @@ def get_config_from_args(args: argparse.Namespace) -> BenchmarkConfig:
     # nargs="+" splits on spaces, but a comma separated list is the more
     # natural thing to type and silently matches no tasks. Accept both.
     config.selected_golden_tasks = _split_golden_tasks(args.golden_tasks)
+    config.golden_track = getattr(args, "golden_track", "all") or "all"
     # --served-model-id (aliases --golden-model-id / --eval-model-id): one value for every pillar;
     # golden_model_id is kept for the Golden Set runner.
     config.served_model_id = getattr(args, "served_model_id", None)
@@ -1816,10 +1823,13 @@ def _expand_selected_suites(evals_selected, plugin_dirs=None) -> List[str]:
     return list(dict.fromkeys(names))
 
 
-def _golden_tasks_send_tools(selected: Optional[List[str]]) -> bool:
+def _golden_tasks_send_tools(
+    selected: Optional[List[str]], track: str = "all"
+) -> bool:
     """True when a selected Golden Set task (all when `selected` is None) sends native tools."""
     import json as _json
     dataset_dir = Path(__file__).parent / "golden_dataset"
+    eff_track = (track or "all").strip().lower()
     for fp in sorted(dataset_dir.glob("*.json")):
         try:
             data = _json.loads(fp.read_text(encoding="utf-8"))
@@ -1828,6 +1838,9 @@ def _golden_tasks_send_tools(selected: Optional[List[str]]) -> bool:
         tid = str(data.get("id", fp.stem))
         if selected is not None and tid not in selected and fp.name not in selected \
                 and fp.stem not in selected:
+            continue
+        task_track = str(data.get("track") or "capability").strip().lower()
+        if eff_track != "all" and task_track != eff_track:
             continue
         if '"tools"' in _json.dumps(data):
             return True
@@ -2287,7 +2300,10 @@ def main(argv: Optional[list[str]] = None):
         if getattr(args, "quality", False) or getattr(args, "quality_only", False):
             _needs.append("the quality pillar (GemmaClaw's tools)")
         if (getattr(args, "golden", False) or getattr(args, "golden_only", False)) \
-                and _golden_tasks_send_tools(_split_golden_tasks(getattr(args, "golden_tasks", None))):
+                and _golden_tasks_send_tools(
+                    _split_golden_tasks(getattr(args, "golden_tasks", None)),
+                    track=getattr(args, "golden_track", "all"),
+                ):
             _needs.append("the Golden Set's tool cases")
         if _needs:
             parser.error(
@@ -3974,6 +3990,23 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
             cases = f"{passed}/{applicable}"
             verdict = GOLDEN_VERDICT.get(r.get('status'), 'UNKNOWN')
             print(f"{model:<20} {requested:<24} {cases:<10} {verdict:<10}")
+
+            by_track = r.get('by_track') or {}
+            if len(by_track) > 1:
+                for tname in sorted(by_track):
+                    tinfo = by_track[tname]
+                    t_label = f"  [track: {tname}]"[:45]
+                    t_cases = (
+                        f"{tinfo.get('passed_cases', 0)}/"
+                        f"{tinfo.get('applicable_tasks', 0)}"
+                    )
+                    t_verdict = GOLDEN_VERDICT.get(
+                        tinfo.get('status'), 'UNKNOWN'
+                    )
+                    print(
+                        f"{t_label:<45} {t_cases:<10} "
+                        f"{t_verdict:<10}".rstrip()
+                    )
 
             rows = golden_category_breakdown(r.get('task_results', []))
             if len(rows) > 1:

@@ -1,0 +1,36 @@
+{
+  "id": "translation_non_latin_ja",
+  "title": "Non-Latin Script Translation (English to Japanese)",
+  "track": "capability",
+  "category": "multilingual",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for non-Latin translation."
+      }
+    ],
+    "description": "Verify English-to-Japanese translation using non-Latin script without echoing the English source phrase."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Translate the following English sentence into Japanese only: \"Good morning, thank you very much.\""
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "regex",
+    "regex_patterns": [
+      "おはよう",
+      "ありがとう"
+    ],
+    "expected_not_contains": [
+      "Good morning",
+      "thank you"
+    ],
+    "canonical_answer": "おはようございます、ありがとうございます。"
+  }
+}

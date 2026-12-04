@@ -1,0 +1,30 @@
+{
+  "id": "template_static_invariants",
+  "title": "Static Universal Chat-Template Jinja Invariants",
+  "track": "api_contract",
+  "category": "chat_template",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Layer-1 static universal Jinja chat-template invariant check (Python repr, edge shapes, string args, delimiter balance, trajectory fidelity and APC prefix stability)."
+      }
+    ],
+    "description": "Verify five model-agnostic static Jinja chat-template invariants directly via tokenizer.apply_chat_template(tokenize=False): zero Python repr() leakage, defensive OpenAI edge-shape handling, JSON-string tool-argument safety, balanced open/close delimiters, and chronological sentinel/APC prefix fidelity."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Static chat-template invariant check."
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "contract_template_invariants",
+    "forbid_chat_template_tokens": true,
+    "min_lcp_ratio": 0.85,
+    "canonical_answer": "All 5 static chat-template invariants passed"
+  }
+}

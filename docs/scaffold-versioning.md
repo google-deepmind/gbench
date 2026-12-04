@@ -168,7 +168,7 @@ Golden's scorer is code in `gbench/runners/golden.py`, not data, so it pins a
 declared integer `SCORING_VERSION` that a human bumps when grading changes.
 The alternative, hashing the source file, would break every series on an
 unrelated edit to that module, and an id that churns on changes touching
-nothing relevant stops carrying information. `SCORING_VERSION` is 5. Version 2 made
+nothing relevant stops carrying information. `SCORING_VERSION` is 7. Version 2 made
 a case whose modality the model lacks `not_applicable` (it leaves the
 denominator), `python_exec` without a code sandbox an error rather than a
 failure, the endpoint the run's own server or `--remote-endpoint` (never
@@ -185,7 +185,17 @@ the trust. Version 5: the refusal markers and every case's forbidden strings
 match across typographic apostrophes (U+2018, U+2019, U+02BC and U+FF07 are
 read as the ASCII apostrophe), so a refusal a model writes with a curly
 apostrophe is a refusal, and a forbidden `can't` written that way is still
-caught. `golden.scoring_fingerprint()` /
+caught. Version 6: unifies Golden Set v2 capability cases and Serving API
+Contract checks under `Pillar.GOLDEN` with `forbid_tool_calls`, `bool`-vs-`int`
+and `strict_types` tool-call argument matching, 1-to-1 parallel tool-call
+matching, pure-Python JSON schema validation, SSE streaming and raw HTTP status
+contract evaluators, and `by_track` summary breakdowns. Version 7: adds
+chat-template and long-agentic robustness (Layers 1–3) with `reasoning_content`
+history passthrough, asymmetric `<|X>`/`<X|>` template delimiter detection,
+3-channel leak scanning (`content`, `reasoning_content`, `tool_calls`), static
+universal Jinja invariants (`contract_template_invariants`), closed-loop
+multi-turn agentic rollouts (`agentic_loop`), and causal-twin failure
+attribution (`twin_diagnostics`). `golden.scoring_fingerprint()` /
 `GOLDEN_SCORING_FP` is a reminder gate, not the id: a unit test fails when
 the functions that decide a verdict change, until someone reconsiders
 `SCORING_VERSION` and refreshes the fingerprint. The id stays driven by the declared version.

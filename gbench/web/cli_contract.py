@@ -104,6 +104,7 @@ def _golden_tasks_catalog() -> List[Dict[str, Any]]:
             {
                 "id": str(data.get("id", fp.stem)),
                 "title": str(data.get("title", data.get("name", fp.stem))),
+                "track": str(data.get("track", "capability")),
                 "category": str(data.get("category", "uncategorized")),
                 "description": str(
                     meta.get(

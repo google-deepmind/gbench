@@ -42,6 +42,7 @@ Every gBench command-line flag. `gbench --help` prints the same options.
 | `--golden` | flag | `False` | Include Golden Set deterministic capability smoke tests. |
 | `--golden-only` | flag | `False` | Run only Golden Set deterministic capability smoke tests. |
 | `--golden-tasks` | `str [str ...]` | None | Filter specific Golden Set task IDs or JSON files. |
+| `--golden-track` | `all`\|`capability`\|`api_contract` | `all` | Filter Golden Set tasks by track: `all` (default), `capability`, or `api_contract`. |
 
 ### Academic and custom evaluations
 | Argument | Type | Default | Description |
