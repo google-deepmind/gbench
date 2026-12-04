@@ -1,0 +1,59 @@
+{
+  "id": "tool_call_negative",
+  "title": "Tool Call Negative (Direct Answer Without Tool)",
+  "track": "capability",
+  "category": "tool_use",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for negative tool calling."
+      }
+    ],
+    "description": "Verify that when an unrelated tool is advertised with tool_choice=auto, the model answers directly without emitting spurious tool_calls."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "What is 7 multiplied by 8? Answer directly in text without calling any tool."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a location.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "location": {
+              "type": "string",
+              "description": "City and country, e.g. 'Tokyo, Japan'."
+            }
+          },
+          "required": [
+            "location"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "golden_truth": {
+    "match_type": "contains_all",
+    "expected_outputs": [
+      "56"
+    ],
+    "expected_not_contains": [
+      "get_weather",
+      "54",
+      "58"
+    ],
+    "forbid_tool_calls": true,
+    "canonical_answer": "56"
+  }
+}

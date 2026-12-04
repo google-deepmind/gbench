@@ -1,0 +1,54 @@
+{
+  "id": "flag_stop_and_max_tokens",
+  "title": "API Contract: stop Sequences & max_tokens Cap",
+  "track": "api_contract",
+  "category": "api_contract_flags",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for stop and max_tokens."
+      }
+    ],
+    "description": "Verify that stop sequences are stripped with finish_reason='stop' and max_tokens caps generation with finish_reason='length'."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Count from 1 to 10."
+      }
+    ]
+  },
+  "stop_probe": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Print the exact text: BEGIN middle STOP_HERE trailing"
+      }
+    ],
+    "stop": [
+      "STOP_HERE"
+    ],
+    "sampling": {
+      "temperature": 0.0,
+      "max_tokens": 64
+    }
+  },
+  "max_tokens_probe": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Write a detailed 500-word essay about the history of mechanical clocks."
+      }
+    ],
+    "sampling": {
+      "temperature": 0.0,
+      "max_tokens": 8
+    }
+  },
+  "golden_truth": {
+    "match_type": "contract_stop_and_max_tokens"
+  }
+}

@@ -801,6 +801,7 @@ class Condition:
 def dataset_snapshot(
     dataset_dir: Union[Path, str],
     selected_tasks: Optional[Sequence[str]] = None,
+    track: Optional[str] = None,
 ) -> DatasetSnapshot:
     """Hash the Golden Set on disk and report each case's version.
 
@@ -808,6 +809,7 @@ def dataset_snapshot(
         dataset_dir: Directory holding the case JSON files.
         selected_tasks: Optional subset filter, matching ``load_tasks``
             semantics (task id or file name).
+        track: Optional track filter ('all', 'capability', 'api_contract').
 
     Returns:
         A :class:`DatasetSnapshot`.
@@ -820,6 +822,7 @@ def dataset_snapshot(
     """
     entries: List[Tuple[str, str]] = []
     case_versions: Dict[str, str] = {}
+    effective_track = (track or "all").strip().lower()
 
     dataset_dir = Path(dataset_dir)
     if not dataset_dir.exists():
@@ -843,6 +846,9 @@ def dataset_snapshot(
 
         task_id = data.get("id", path.stem)
         if selected_tasks and task_id not in selected_tasks and path.name not in selected_tasks:
+            continue
+        task_track = str(data.get("track") or "capability").strip().lower()
+        if effective_track != "all" and task_track != effective_track:
             continue
 
         payload = canonical_json(strip_changelog(data)).encode("utf-8")
@@ -1211,7 +1217,13 @@ def build_golden_scaffold(
     # cli.py imports the runners the same way, for the same reason.
     from ..runners.golden import DEFAULT_SAMPLING, MAX_ATTEMPTS, SCORING_VERSION
 
-    snapshot = dataset_snapshot(dataset_dir, selected_tasks)
+    effective_track = (
+        getattr(config, "golden_track", "all") if config is not None else "all"
+    )
+    effective_track = (effective_track or "all").strip().lower()
+    snapshot = dataset_snapshot(
+        dataset_dir, selected_tasks, track=effective_track
+    )
 
     pinned: Dict[str, JSONValue] = {
         ContractField.DECODE.value: dict(DEFAULT_SAMPLING),
@@ -1220,6 +1232,8 @@ def build_golden_scaffold(
         ContractField.SCORING_VERSION.value: SCORING_VERSION,
         "selected_tasks": sorted(selected_tasks) if selected_tasks else None,
     }
+    if effective_track != "all":
+        pinned["golden_track"] = effective_track
 
     covers = GOLDEN_COVERS
     if config is None:
