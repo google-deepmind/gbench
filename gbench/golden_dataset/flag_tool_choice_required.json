@@ -1,0 +1,68 @@
+{
+  "id": "flag_tool_choice_required",
+  "title": "API Contract: tool_choice='required' Forces a Tool Call",
+  "track": "api_contract",
+  "category": "api_contract_flags",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for tool_choice='required'."
+      }
+    ],
+    "description": "Verify that tool_choice='required' forces at least one valid declared tool call."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Check Zurich weather or local time using one of the tools."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a location.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "location": {
+              "type": "string",
+              "description": "City and country, e.g. 'Tokyo, Japan'."
+            }
+          },
+          "required": [
+            "location"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_time",
+        "description": "Get the current local time for a city.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. 'Zurich'."
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": "required",
+  "golden_truth": {
+    "match_type": "tool_call_required"
+  }
+}

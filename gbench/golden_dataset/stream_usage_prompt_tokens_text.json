@@ -1,0 +1,126 @@
+{
+  "id": "stream_usage_prompt_tokens_text",
+  "title": "API Contract: Exact Stream Usage prompt_tokens (Text)",
+  "track": "api_contract",
+  "category": "api_contract_usage",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for exact text stream usage."
+      }
+    ],
+    "description": "Verify that stream_options.include_usage reports exact usage.prompt_tokens (0-token tolerance) against tokenizer.apply_chat_template across single-turn, 5-turn, and tool-response conversations."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hello"
+      }
+    ]
+  },
+  "probes": [
+    {
+      "name": "single_turn",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Say hello in one word."
+        }
+      ],
+      "sampling": {
+        "temperature": 0.0,
+        "max_tokens": 16
+      }
+    },
+    {
+      "name": "five_turn",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Remember code 101."
+        },
+        {
+          "role": "assistant",
+          "content": "Noted: 101."
+        },
+        {
+          "role": "user",
+          "content": "Remember code 202."
+        },
+        {
+          "role": "assistant",
+          "content": "Noted: 202."
+        },
+        {
+          "role": "user",
+          "content": "What was the second code?"
+        }
+      ],
+      "sampling": {
+        "temperature": 0.0,
+        "max_tokens": 16
+      }
+    },
+    {
+      "name": "tool_response",
+      "messages": [
+        {
+          "role": "user",
+          "content": "Weather in Zurich?"
+        },
+        {
+          "role": "assistant",
+          "content": "",
+          "tool_calls": [
+            {
+              "id": "call_usage_1",
+              "type": "function",
+              "function": {
+                "name": "get_weather",
+                "arguments": "{\"location\": \"Zurich\"}"
+              }
+            }
+          ]
+        },
+        {
+          "role": "tool",
+          "tool_call_id": "call_usage_1",
+          "name": "get_weather",
+          "content": "{\"temp_c\": 18, \"condition\": \"sunny\"}"
+        }
+      ],
+      "tools": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "description": "Get the current weather for a location.",
+            "parameters": {
+              "type": "object",
+              "properties": {
+                "location": {
+                  "type": "string",
+                  "description": "City and country, e.g. 'Tokyo, Japan'."
+                }
+              },
+              "required": [
+                "location"
+              ]
+            }
+          }
+        }
+      ],
+      "sampling": {
+        "temperature": 0.0,
+        "max_tokens": 32
+      }
+    }
+  ],
+  "golden_truth": {
+    "match_type": "contract_stream_usage_text",
+    "token_tolerance": 0
+  }
+}

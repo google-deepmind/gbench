@@ -1,0 +1,33 @@
+{
+  "id": "template_consecutive_assistant_continuation_twin",
+  "title": "Chat Template Consecutive Assistant Turns (Control Twin)",
+  "track": "capability",
+  "category": "chat_template",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Layer-2 single-turn control twin for template_consecutive_assistant_continuation."
+      }
+    ],
+    "description": "Single plain user-turn control twin for template_consecutive_assistant_continuation carrying the same two checkpoint codes."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Checkpoint A is CHK-ORION-314 and Checkpoint B is CHK-VEGA-628. Repeat both checkpoint codes on a single line."
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "contains_all",
+    "expected_outputs": [
+      "CHK-ORION-314",
+      "CHK-VEGA-628"
+    ],
+    "forbid_chat_template_tokens": true,
+    "canonical_answer": "CHK-ORION-314, CHK-VEGA-628"
+  }
+}

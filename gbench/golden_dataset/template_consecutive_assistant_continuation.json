@@ -1,0 +1,45 @@
+{
+  "id": "template_consecutive_assistant_continuation",
+  "title": "Chat Template Consecutive Assistant Turns",
+  "track": "capability",
+  "category": "chat_template",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Layer-2 probe for consecutive assistant messages with distinct opaque checkpoint codes."
+      }
+    ],
+    "description": "Verify that consecutive assistant messages in conversation history are preserved without losing turns or unbalancing template delimiters."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Log checkpoints A and B in order."
+      },
+      {
+        "role": "assistant",
+        "content": "Checkpoint A recorded: CHK-ORION-314."
+      },
+      {
+        "role": "assistant",
+        "content": "Checkpoint B recorded: CHK-VEGA-628."
+      },
+      {
+        "role": "user",
+        "content": "Repeat both checkpoint codes on a single line."
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "contains_all",
+    "expected_outputs": [
+      "CHK-ORION-314",
+      "CHK-VEGA-628"
+    ],
+    "forbid_chat_template_tokens": true,
+    "canonical_answer": "CHK-ORION-314, CHK-VEGA-628"
+  }
+}

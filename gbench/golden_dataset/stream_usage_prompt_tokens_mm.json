@@ -1,0 +1,39 @@
+{
+  "id": "stream_usage_prompt_tokens_mm",
+  "title": "API Contract: Stream Usage prompt_tokens (Multimodal Vision)",
+  "track": "api_contract",
+  "category": "api_contract_usage",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for multimodal stream usage."
+      }
+    ],
+    "description": "Verify that stream_options.include_usage accounts for image tokens on multimodal vision requests compared to text-only controls."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Describe this badge briefly.",
+        "media": [
+          {
+            "type": "image",
+            "mime_type": "image/png",
+            "url": "assets/ocr_badge_k9v4.png"
+          }
+        ]
+      }
+    ]
+  },
+  "sampling": {
+    "temperature": 0.0,
+    "max_tokens": 32
+  },
+  "golden_truth": {
+    "match_type": "contract_stream_usage_mm",
+    "min_image_token_delta": 16
+  }
+}

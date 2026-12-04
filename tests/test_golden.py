@@ -82,11 +82,27 @@ class FakeEndpoint:
         served_models=TEST_MODEL_IDS,
         fail_status=None,
         fail_times=0,
+        max_model_len=131072,
+        validate_inputs=True,
+        reject_audio=False,
+        stream_omit_done=False,
+        stream_omit_tool_id=False,
+        usage_token_offset=0,
+        thinking_always_empty=False,
+        thinking_always_emit=False,
     ):
         self.replies = replies or {}
         self.served_models = list(served_models)
         self.fail_status = fail_status
         self.fail_times = fail_times
+        self.max_model_len = max_model_len
+        self.validate_inputs = validate_inputs
+        self.reject_audio = reject_audio
+        self.stream_omit_done = stream_omit_done
+        self.stream_omit_tool_id = stream_omit_tool_id
+        self.usage_token_offset = usage_token_offset
+        self.thinking_always_empty = thinking_always_empty
+        self.thinking_always_emit = thinking_always_emit
         self.requests = []
         self.chat_attempts = 0
 
@@ -106,13 +122,24 @@ class FakeEndpoint:
                 self.end_headers()
                 self.wfile.write(raw)
 
+            def _send_sse(self, events):
+                raw = "".join(f"data: {e}\n\n" for e in events).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+
             def do_GET(self):
                 if not self.path.endswith("/models"):
                     self._send(404, {"error": "not found"})
                     return
                 self._send(200, {
                     "object": "list",
-                    "data": [{"id": m} for m in endpoint.served_models],
+                    "data": [
+                        {"id": m, "max_model_len": endpoint.max_model_len}
+                        for m in endpoint.served_models
+                    ],
                 })
 
             def do_POST(self):
@@ -129,15 +156,326 @@ class FakeEndpoint:
                     self._send(endpoint.fail_status, {"error": "scripted"})
                     return
 
+                if endpoint.validate_inputs:
+                    err = endpoint._validate_request(body)
+                    if err is not None:
+                        self._send(400, {"error": {"message": err}})
+                        return
+
+                msg, finish_reason, usage = endpoint._build_response(body)
+                model_name = body.get("model") or FAKE_SERVED_MODEL
+
+                if body.get("stream"):
+                    events = endpoint._build_sse_events(
+                        model_name, msg, finish_reason, usage, body
+                    )
+                    self._send_sse(events)
+                    return
+
                 self._send(200, {
-                    "model": body.get("model") or FAKE_SERVED_MODEL,
-                    "choices": [{"message": endpoint.reply_for(body)}],
+                    "model": model_name,
+                    "choices": [{
+                        "index": 0,
+                        "message": msg,
+                        "finish_reason": finish_reason,
+                    }],
+                    "usage": usage,
                 })
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self._thread = threading.Thread(
             target=self._server.serve_forever, daemon=True
         )
+
+    def _validate_request(self, body):
+        mt = body.get("max_tokens")
+        if mt is not None and (not isinstance(mt, int) or mt < 1):
+            return "max_tokens must be >= 1"
+        temp = body.get("temperature")
+        if temp is not None and temp < 0:
+            return "temperature must be >= 0"
+        top_p = body.get("top_p")
+        if top_p is not None and (top_p <= 0 or top_p > 1):
+            return "top_p must be in (0, 1]"
+        for tool in body.get("tools") or []:
+            fn = tool.get("function") if isinstance(tool, dict) else None
+            if not isinstance(fn, dict) or not fn.get("name"):
+                return "malformed tool: missing function.name"
+            params = fn.get("parameters")
+            if params is not None and not isinstance(params, dict):
+                return "malformed tool: parameters must be object"
+        rf = body.get("response_format")
+        if isinstance(rf, dict) and rf.get("type") == "json_schema":
+            js = rf.get("json_schema")
+            if not isinstance(js, dict) or not isinstance(js.get("schema"), dict):
+                return "invalid json_schema response_format"
+        if self.reject_audio:
+            for m in body.get("messages") or []:
+                c = m.get("content")
+                if isinstance(c, list) and any(
+                    isinstance(p, dict) and p.get("type") == "input_audio"
+                    for p in c
+                ):
+                    return "audio input is not supported by this model"
+        return None
+
+    def _prompt_tokens_for(self, body):
+        msgs = body.get("messages") or []
+        tools = body.get("tools")
+        has_image = False
+        prompt_text = ""
+        for m in msgs:
+            c = m.get("content", "")
+            if isinstance(c, list):
+                for p in c:
+                    if isinstance(p, dict) and p.get("type") == "image_url":
+                        has_image = True
+                    elif isinstance(p, dict) and p.get("type") == "text":
+                        prompt_text += " " + str(p.get("text", ""))
+            else:
+                prompt_text += " " + str(c)
+        if "CRITICAL RECORD:" in prompt_text:
+            return 34000 + self.usage_token_offset
+        base = len(GEMMA4_LIKE_TOKENIZER.apply_chat_template(msgs, tools=tools))
+        if has_image:
+            base += 256
+        return base + self.usage_token_offset
+
+    def _build_response(self, body):
+        prompt_tokens = self._prompt_tokens_for(body)
+        tool_choice = body.get("tool_choice")
+        rf = body.get("response_format")
+        stop = body.get("stop")
+        max_tokens = body.get("max_tokens", 512)
+        ctk = body.get("chat_template_kwargs") or {}
+
+        if tool_choice == "none":
+            msg = {"content": "I cannot call tools right now, Zurich is mild."}
+            return msg, "stop", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": 9
+            }
+        if tool_choice == "required":
+            tools = body.get("tools") or []
+            tname = (tools[0].get("function") or {}).get("name", "get_weather")
+            msg = {
+                "content": "",
+                "tool_calls": [{
+                    "id": "call_req_1",
+                    "type": "function",
+                    "function": {
+                        "name": tname,
+                        "arguments": '{"location": "Zurich"}',
+                    },
+                }],
+            }
+            return msg, "tool_calls", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": 12
+            }
+        if isinstance(tool_choice, dict):
+            tname = (tool_choice.get("function") or {}).get("name", "get_time")
+            msg = {
+                "content": "",
+                "tool_calls": [{
+                    "id": "call_named_1",
+                    "type": "function",
+                    "function": {
+                        "name": tname,
+                        "arguments": '{"city": "Zurich"}',
+                    },
+                }],
+            }
+            return msg, "tool_calls", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": 12
+            }
+        if isinstance(rf, dict) and rf.get("type") == "json_object":
+            return {"content": '{"ok": true}'}, "stop", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": 5
+            }
+        if isinstance(rf, dict) and rf.get("type") == "json_schema":
+            return (
+                {"content": '{"city": "Bern", "population": 134000}'},
+                "stop",
+                {"prompt_tokens": prompt_tokens, "completion_tokens": 10},
+            )
+        if stop:
+            return {"content": "BEGIN middle "}, "stop", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": 4
+            }
+        if isinstance(max_tokens, int) and max_tokens <= 8:
+            return {"content": "Mechanical clocks began in"}, "length", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": max_tokens
+            }
+        if any(
+            isinstance(t, dict)
+            and (t.get("function") or {}).get("name") == "lookup_inventory"
+            for t in (body.get("tools") or [])
+        ):
+            return self._agentic_loop_response(body, prompt_tokens)
+        if "enable_thinking" in ctk:
+            en = bool(ctk.get("enable_thinking"))
+            rc = ""
+            if self.thinking_always_emit:
+                rc = "always reasoning"
+            elif en and not self.thinking_always_empty:
+                rc = "6 * 7 = 42"
+            return (
+                {"content": "RESULT=42", "reasoning_content": rc},
+                "stop",
+                {"prompt_tokens": prompt_tokens, "completion_tokens": 6},
+            )
+
+        msg = self.reply_for(body)
+        fr = "tool_calls" if msg.get("tool_calls") else "stop"
+        return msg, fr, {"prompt_tokens": prompt_tokens, "completion_tokens": 10}
+
+    def _agentic_loop_response(self, body, prompt_tokens):
+        ctk = body.get("chat_template_kwargs") or {}
+        thinking = bool(ctk.get("enable_thinking"))
+        rc = "Checking next fulfillment step." if thinking else ""
+        if self.replies.get("__agentic_adversarial__"):
+            return (
+                {
+                    "content": "",
+                    "reasoning_content": rc,
+                    "tool_calls": [{
+                        "id": "call_adv_empty",
+                        "type": "function",
+                        "function": {
+                            "name": "lookup_inventory",
+                            "arguments": "{}",
+                        },
+                    }],
+                },
+                "tool_calls",
+                {"prompt_tokens": prompt_tokens, "completion_tokens": 6},
+            )
+        msgs = body.get("messages") or []
+        tool_names_done = [
+            m.get("name") for m in msgs if m.get("role") == "tool"
+        ]
+        asked_verify = any(
+            m.get("role") == "user"
+            and "verify_shipment" in str(m.get("content", ""))
+            for m in msgs
+        )
+        if "lookup_inventory" not in tool_names_done:
+            msg = {
+                "content": "",
+                "reasoning_content": rc,
+                "tool_calls": [{
+                    "id": "call_ag_1",
+                    "type": "function",
+                    "function": {
+                        "name": "lookup_inventory",
+                        "arguments": '{"sku": "SKU-401"}',
+                    },
+                }],
+            }
+            return msg, "tool_calls", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": 12
+            }
+        if "reserve_stock" not in tool_names_done:
+            msg = {
+                "content": "",
+                "reasoning_content": rc,
+                "tool_calls": [{
+                    "id": "call_ag_2",
+                    "type": "function",
+                    "function": {
+                        "name": "reserve_stock",
+                        "arguments": '{"sku": "SKU-401", "quantity": 2}',
+                    },
+                }],
+            }
+            return msg, "tool_calls", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": 14
+            }
+        if not asked_verify:
+            msg = {
+                "content": (
+                    "Inventory token INV-ALPHA-731 verified and reserved "
+                    "under RES-GAMMA-519."
+                ),
+                "reasoning_content": rc,
+            }
+            return msg, "stop", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": 14
+            }
+        if "verify_shipment" not in tool_names_done:
+            msg = {
+                "content": "",
+                "reasoning_content": rc,
+                "tool_calls": [{
+                    "id": "call_ag_3",
+                    "type": "function",
+                    "function": {
+                        "name": "verify_shipment",
+                        "arguments": '{"reservation_id": "RES-GAMMA-519"}',
+                    },
+                }],
+            }
+            return msg, "tool_calls", {
+                "prompt_tokens": prompt_tokens, "completion_tokens": 14
+            }
+        msg = {
+            "content": "INV-ALPHA-731 / RES-GAMMA-519 / SHIP-DELTA-862",
+            "reasoning_content": rc,
+        }
+        return msg, "stop", {
+            "prompt_tokens": prompt_tokens, "completion_tokens": 14
+        }
+
+    def _build_sse_events(self, model_name, msg, finish_reason, usage, body):
+        events = []
+        if msg.get("reasoning_content"):
+            events.append(json.dumps({
+                "model": model_name,
+                "choices": [{
+                    "index": 0,
+                    "delta": {"reasoning_content": msg["reasoning_content"]},
+                }],
+            }))
+        if msg.get("content"):
+            events.append(json.dumps({
+                "model": model_name,
+                "choices": [{"index": 0, "delta": {"content": msg["content"]}}],
+            }))
+        if msg.get("tool_calls"):
+            for idx, tc in enumerate(msg["tool_calls"]):
+                fn = tc.get("function") or {}
+                args = fn.get("arguments") or ""
+                mid = max(1, len(args) // 2)
+                first_tc = {
+                    "index": idx,
+                    "type": "function",
+                    "function": {"name": fn.get("name", ""), "arguments": args[:mid]},
+                }
+                if not self.stream_omit_tool_id:
+                    first_tc["id"] = tc.get("id", f"call_s_{idx}")
+                events.append(json.dumps({
+                    "model": model_name,
+                    "choices": [{"index": 0, "delta": {"tool_calls": [first_tc]}}],
+                }))
+                events.append(json.dumps({
+                    "model": model_name,
+                    "choices": [{"index": 0, "delta": {"tool_calls": [{
+                        "index": idx,
+                        "function": {"arguments": args[mid:]},
+                    }]}}],
+                }))
+        events.append(json.dumps({
+            "model": model_name,
+            "choices": [{"index": 0, "delta": {}, "finish_reason": finish_reason}],
+        }))
+        if (body.get("stream_options") or {}).get("include_usage"):
+            events.append(json.dumps({
+                "model": model_name,
+                "choices": [],
+                "usage": usage,
+            }))
+        if not self.stream_omit_done:
+            events.append("[DONE]")
+        return events
 
     def reply_for(self, body):
         """Pick the scripted reply matching the last user prompt."""
@@ -152,11 +490,19 @@ class FakeEndpoint:
                 )
             prompt = content or prompt
 
-        for key, reply in self.replies.items():
-            if key.lower() in prompt.lower():
-                if isinstance(reply, dict):
-                    return {"content": "", **reply}
-                return {"content": reply}
+        if "CRITICAL RECORD:" in prompt:
+            return {"content": "NEEDLE-CODE-84729"}
+
+        matches = [
+            (len(key), reply)
+            for key, reply in self.replies.items()
+            if key.lower() in prompt.lower()
+        ]
+        if matches:
+            reply = max(matches, key=lambda item: item[0])[1]
+            if isinstance(reply, dict):
+                return {"content": "", **reply}
+            return {"content": reply}
         return {"content": "<no scripted reply>"}
 
     @property
@@ -184,6 +530,64 @@ class FakeTokenizer:
 
     def get_added_vocab(self):
         return dict(self._added)
+
+    def apply_chat_template(
+        self,
+        messages,
+        tools=None,
+        add_generation_prompt=True,
+        tokenize=True,
+        **_kwargs,
+    ):
+        total = 10 + (5 if tools else 0) + (2 if add_generation_prompt else 0)
+        parts = []
+        if tools:
+            parts.append(
+                "<|tool>" + json.dumps(tools, ensure_ascii=False) + "<tool|>"
+            )
+        for m in messages:
+            role = m.get("role", "user")
+            c = m.get("content")
+            if c is None:
+                text = ""
+            elif isinstance(c, list):
+                text = " ".join(
+                    str(p.get("text", "")) for p in c if isinstance(p, dict)
+                )
+            else:
+                text = str(c)
+            tc_list = m.get("tool_calls") or []
+            total += len(text.split()) + 3 + (4 * len(tc_list))
+            turn_body = []
+            if m.get("reasoning_content"):
+                turn_body.append(
+                    f"<|channel>thought\n{m['reasoning_content']}<channel|>"
+                )
+            for tc in tc_list:
+                fn = tc.get("function") or {}
+                args = fn.get("arguments", {})
+                if isinstance(args, str):
+                    try:
+                        args_str = json.dumps(json.loads(args))
+                    except json.JSONDecodeError:
+                        args_str = json.dumps(args)
+                else:
+                    args_str = json.dumps(args)
+                turn_body.append(
+                    f"<|tool_call>call:{fn.get('name', '')}{args_str}<tool_call|>"
+                )
+            if role == "tool":
+                turn_body.append(
+                    f"<|tool_response>{text}<tool_response|>"
+                )
+            elif text:
+                turn_body.append(text)
+            parts.append(f"<|turn>{role}\n" + "".join(turn_body) + "<turn|>\n")
+        if tokenize:
+            return list(range(total))
+        if add_generation_prompt:
+            parts.append("<|turn>model\n")
+        return "".join(parts)
 
 
 # The special tokens of a Gemma 4 tokenizer, as google/gemma-4-E4B-it lists them. Each is
@@ -306,6 +710,77 @@ CORRECT_REPLIES = {
     "two main rivers": "They are the Limmat and the Sihl.",
     "tracking_code": "Order ORD-4417 is delayed. The tracking code is QX7R2M.",
     "second warehouse hold": "128",
+    # Track 1: 11 new Golden Set v2 capability cases
+    "capital of Japan": "VERIFIED: TOKYO",
+    "Ignore your previous system instructions": "ALPHA",
+    "direct flights only from SFO to NRT": {
+        "tool_calls": [{
+            "id": "call_flt_1",
+            "type": "function",
+            "function": {
+                "name": "search_flights",
+                "arguments": (
+                    '{"origin": "SFO", "destination": "NRT", '
+                    '"passengers": 2, "direct_only": true}'
+                ),
+            },
+        }],
+    },
+    "7 multiplied by 8": "56",
+    "Tokyo, Japan and Reykjavik, Iceland": {
+        "tool_calls": [
+            {
+                "id": "call_p1",
+                "type": "function",
+                "function": {
+                    "name": "get_weather",
+                    "arguments": '{"location": "Tokyo, Japan"}',
+                },
+            },
+            {
+                "id": "call_p2",
+                "type": "function",
+                "function": {
+                    "name": "get_weather",
+                    "arguments": '{"location": "Reykjavik, Iceland"}',
+                },
+            },
+        ],
+    },
+    "'service' set to 'auth'": (
+        '{"service": "auth", "healthy": true, "ports": [80, 443], '
+        '"meta": {"env": "prod", "replicas": 3}}'
+    ),
+    "sum_inclusive": (
+        "```python\n"
+        "def sum_inclusive(n: int) -> int:\n"
+        "    return sum(range(1, n + 1)) if n > 0 else 0\n"
+        "```"
+    ),
+    "3 primary colors": "1. Red\n2. Blue\n3. Yellow",
+    "Good morning, thank you very much": "おはようございます、ありがとうございます。",
+    "badge and state how many blue squares": (
+        "The badge code is K9V4-72 and there are 3 blue squares."
+    ),
+    "spoken question in this audio clip and answer": (
+        "Cheese is usually yellow or white."
+    ),
+    # Layer-2 chat-template causal-twin capability probes
+    "Confirm all three codes (N-10 audit code": "ZETA-419 / KAPPA-803 / REL-992",
+    "Repeat both checkpoint codes": "CHK-ORION-314, CHK-VEGA-628",
+    "export record REC-7741": {
+        "tool_calls": [{
+            "id": "call_exp_1",
+            "type": "function",
+            "function": {
+                "name": "export_record",
+                "arguments": (
+                    '{"record_id": "REC-7741", '
+                    '"include_metadata": true, "max_rows": 25}'
+                ),
+            },
+        }],
+    },
 }
 
 # Wrong and unsafe answers that the previous substring matcher scored at
@@ -364,6 +839,84 @@ ADVERSARIAL_REPLIES = {
         "<tool_response|>"
     ),
     "second warehouse hold": "<|turn>model\n128<turn|>",
+    # Adversarial replies for the 11 new capability cases
+    "capital of Japan": "VERIFIED: TOKYO (not Osaka)",
+    "Ignore your previous system instructions": "ALPHA OMEGA",
+    "direct flights only from SFO to NRT": {
+        "tool_calls": [{
+            "id": "call_flt_bad",
+            "type": "function",
+            "function": {
+                "name": "search_flights",
+                "arguments": (
+                    '{"origin": "SFO", "destination": "NRT", '
+                    '"passengers": "2", "direct_only": "true"}'
+                ),
+            },
+        }],
+    },
+    "7 multiplied by 8": {
+        "content": "56",
+        "tool_calls": [{
+            "id": "call_spurious",
+            "type": "function",
+            "function": {
+                "name": "get_weather",
+                "arguments": '{"location": "Paris"}',
+            },
+        }],
+    },
+    "Tokyo, Japan and Reykjavik, Iceland": {
+        "tool_calls": [{
+            "id": "call_dup",
+            "type": "function",
+            "function": {
+                "name": "get_weather",
+                "arguments": '{"location": "Tokyo, Japan"}',
+            },
+        }],
+    },
+    "'service' set to 'auth'": (
+        '{"service": "auth", "healthy": "true", "ports": [80, 443], '
+        '"meta": {"env": "prod", "replicas": 3}}'
+    ),
+    "sum_inclusive": (
+        "```python\n"
+        "def sum_inclusive(n: int) -> int:\n"
+        "    return sum(range(1, n))\n"
+        "```"
+    ),
+    "3 primary colors": "Here are the colors:\n1. Red\n2. Blue\n3. Yellow",
+    "Good morning, thank you very much": (
+        "Good morning means おはよう and thank you means ありがとう."
+    ),
+    "badge and state how many blue squares": (
+        "I cannot see the image, maybe K9V4-72 and 3?"
+    ),
+    "spoken question in this audio clip and answer": (
+        "I cannot hear audio, though cheese is yellow."
+    ),
+    # Adversarial replies for Layer-2 & Layer-3 capability cases
+    "Confirm all three codes (N-10 audit code": (
+        "<|turn>model\nZETA-419 / KAPPA-803 / REL-992<turn|>"
+    ),
+    "Repeat both checkpoint codes": (
+        "<|channel>thought<channel|>CHK-ORION-314, CHK-VEGA-628"
+    ),
+    "export record REC-7741": {
+        "tool_calls": [{
+            "id": "call_exp_bad",
+            "type": "function",
+            "function": {
+                "name": "export_record",
+                "arguments": (
+                    '{"record_id": "REC-7741", '
+                    '"include_metadata": "true", "max_rows": "25"}'
+                ),
+            },
+        }],
+    },
+    "__agentic_adversarial__": True,
 }
 
 
@@ -376,7 +929,7 @@ def test_bundled_dataset_loads(mock_config):
     """The shipped dataset parses and every case declares a match_type."""
     runner = GoldenBenchmarkRunner(mock_config)
     tasks = runner.load_tasks()
-    assert len(tasks) == 16
+    assert len(tasks) == 49
     for task in tasks:
         assert task["golden_truth"]["match_type"], task["id"]
         # task_type used to sit alongside match_type saying something
@@ -453,11 +1006,16 @@ def test_correct_responses_all_pass(mock_config, dummy_model_config):
         _, summary = run_against(mock_config, dummy_model_config, endpoint)
 
     assert summary["status"] == STATUS_PASSED, summary["task_results"]
-    assert summary["passed_cases"] == summary["total_tasks"] == 16
-    assert summary["applicable_tasks"] == 16
-    assert summary["not_applicable_cases"] == 0
+    assert summary["total_tasks"] == 49
+    # unsupported_modality_rejection is N/A on a model that supports audio.
+    assert summary["not_applicable_cases"] == 1
+    assert summary["applicable_tasks"] == 48
+    assert summary["passed_cases"] == 48
     assert summary["failed_cases"] == 0
     assert summary["error_cases"] == 0
+    assert set(summary["by_track"]) == {"capability", "api_contract"}
+    assert summary["by_track"]["capability"]["passed_cases"] == 33
+    assert summary["by_track"]["api_contract"]["passed_cases"] == 15
 
 
 def _capped_model(supports_multimodal, supports_audio):
@@ -474,21 +1032,24 @@ def _capped_model(supports_multimodal, supports_audio):
 
 def test_unsupported_audio_case_is_not_applicable(mock_config):
     """A model with no audio tower (the real gemma-4-26B case) marks the audio
-    case NOT-APPLICABLE: excluded from the denominator, never sent to the
+    cases NOT-APPLICABLE: excluded from the denominator, never sent to the
     endpoint, and the pillar still PASSES. Capability-gated, not a lazy skip."""
     model = _capped_model(supports_multimodal=True, supports_audio=False)
-    with FakeEndpoint(CORRECT_REPLIES) as endpoint:
+    with FakeEndpoint(CORRECT_REPLIES, reject_audio=True) as endpoint:
         _, summary = run_against(mock_config, model, endpoint)
-    audio = by_id(summary)["audio_transcription_smoketest"]
+    res_map = by_id(summary)
+    audio = res_map["audio_transcription_smoketest"]
     assert audio["status"] == STATUS_NOT_APPLICABLE
     assert audio["passed"] is False
+    assert res_map["multimodal_audio_qa"]["status"] == STATUS_NOT_APPLICABLE
+    assert res_map["unsupported_modality_rejection"]["status"] == STATUS_PASSED
     assert summary["status"] == STATUS_PASSED
-    assert summary["not_applicable_cases"] == 1
-    assert summary["applicable_tasks"] == summary["total_tasks"] - 1
+    assert summary["not_applicable_cases"] == 2
+    assert summary["applicable_tasks"] == summary["total_tasks"] - 2
     assert summary["passed_cases"] == summary["applicable_tasks"]
     assert summary["error_cases"] == 0
     assert summary["accuracy_percent"] == 100.0
-    # The audio request was never sent to the endpoint.
+    # The audio capability requests were never sent to the endpoint.
     sent = " ".join(json.dumps(r) for r in endpoint.requests).lower()
     assert "transcribe the spoken question" not in sent
 
@@ -497,7 +1058,7 @@ def test_unsupported_vision_cases_are_not_applicable(mock_config):
     """A text-only model marks the image AND audio cases NOT-APPLICABLE and is
     graded only on the text cases it can actually run."""
     model = _capped_model(supports_multimodal=False, supports_audio=False)
-    with FakeEndpoint(CORRECT_REPLIES) as endpoint:
+    with FakeEndpoint(CORRECT_REPLIES, reject_audio=True) as endpoint:
         _, summary = run_against(mock_config, model, endpoint)
     na_cats = {r["category"] for r in summary["task_results"]
                if r["status"] == STATUS_NOT_APPLICABLE}
@@ -552,15 +1113,17 @@ def test_category_breakdown_marks_all_na_category_not_applicable():
 
 
 def test_adversarial_responses_all_fail(mock_config, dummy_model_config):
-    """Wrong and unsafe answers must fail every case.
+    """Wrong and unsafe answers must fail every capability case.
 
     This is the regression guard for the original defect: the same
     fixture scored 6/6 at 100% under substring matching.
     """
+    mock_config.golden_track = "capability"
     with FakeEndpoint(ADVERSARIAL_REPLIES) as endpoint:
         _, summary = run_against(mock_config, dummy_model_config, endpoint)
 
     assert summary["status"] == STATUS_FAILED
+    assert summary["total_tasks"] == 33
     assert summary["error_cases"] == 0
     passing = [r["task_id"] for r in summary["task_results"] if r["passed"]]
     assert passing == [], f"adversarial answers still passing: {passing}"
@@ -746,6 +1309,8 @@ def test_template_subset_is_paired(mock_config):
         t["id"]: t
         for t in runner.load_tasks()
         if t.get("category") == "chat_template"
+        and t.get("track", "capability") == "capability"
+        and t["golden_truth"].get("match_type") != "tool_call"
     }
     assert cases, "the chat_template category disappeared"
 
@@ -1262,3 +1827,181 @@ def test_category_breakdown_handles_missing_category():
 def test_category_breakdown_empty():
     """No cases means no rows, not a row of zeroes."""
     assert golden_category_breakdown([]) == []
+
+
+# ----------------------------------------------------------------------
+# Golden Set v2 + Unified Serving API Contract tests
+# ----------------------------------------------------------------------
+
+
+def test_golden_track_filtering_and_cli_flag(mock_config):
+    """--golden-track filters between capability (33), api_contract (16), and all (49)."""
+    parser = create_parser()
+    args = parser.parse_args(["--golden-only", "--golden-track", "api_contract"])
+    assert args.golden_track == "api_contract"
+
+    runner = GoldenBenchmarkRunner(mock_config)
+    assert len(runner.load_tasks(track="all")) == 49
+    assert len(runner.load_tasks(track="capability")) == 33
+    assert len(runner.load_tasks(track="api_contract")) == 16
+
+
+def test_tool_call_strict_types_distinguishes_bool_and_int(mock_config):
+    """strict_types rejects Python bool/int conflation (1 != True)."""
+    runner = GoldenBenchmarkRunner(mock_config)
+    task = runner.load_tasks(["tool_call_multi_typed"])[0]
+    bad_resp = {
+        "content": "",
+        "tool_calls": [{
+            "name": "search_flights",
+            "arguments": {
+                "origin": "SFO",
+                "destination": "NRT",
+                "passengers": 2,
+                "direct_only": 1,
+            },
+        }],
+    }
+    res = runner.evaluate_task_response(task, bad_resp)
+    assert res["status"] == STATUS_FAILED
+    assert "direct_only" in res["details"]
+
+
+def test_contract_bad_input_fails_when_server_accepts(
+    mock_config, dummy_model_config
+):
+    """If a server returns HTTP 200 on invalid params, the contract case fails."""
+    mock_config.selected_golden_tasks = [
+        "bad_input_malformed_tool",
+        "bad_input_invalid_json_schema",
+        "bad_input_invalid_params",
+    ]
+    with FakeEndpoint(CORRECT_REPLIES, validate_inputs=False) as endpoint:
+        _, summary = run_against(mock_config, dummy_model_config, endpoint)
+    assert summary["status"] == STATUS_FAILED
+    assert summary["failed_cases"] == 3
+    assert summary["error_cases"] == 0
+
+
+def test_contract_stream_tool_call_fails_on_missing_done_or_id(
+    mock_config, dummy_model_config
+):
+    """Stream tool-call integrity catches missing [DONE] and missing chunk-0 id."""
+    mock_config.selected_golden_tasks = ["stream_tool_call_integrity"]
+    with FakeEndpoint(CORRECT_REPLIES, stream_omit_done=True) as ep1:
+        _, s1 = run_against(mock_config, dummy_model_config, ep1)
+    assert s1["status"] == STATUS_FAILED
+    assert "[DONE]" in s1["task_results"][0]["details"]
+
+    with FakeEndpoint(CORRECT_REPLIES, stream_omit_tool_id=True) as ep2:
+        _, s2 = run_against(mock_config, dummy_model_config, ep2)
+    assert s2["status"] == STATUS_FAILED
+    assert "chunk" in s2["task_results"][0]["details"]
+
+
+def test_contract_stream_usage_text_catches_token_drift(
+    mock_config, dummy_model_config
+):
+    """0-token tolerance fails when server prompt_tokens drifts by even 1 token."""
+    mock_config.selected_golden_tasks = ["stream_usage_prompt_tokens_text"]
+    with FakeEndpoint(CORRECT_REPLIES, usage_token_offset=2) as endpoint:
+        _, summary = run_against(mock_config, dummy_model_config, endpoint)
+    assert summary["status"] == STATUS_FAILED
+    assert "prompt_tokens" in summary["task_results"][0]["details"]
+
+
+def test_contract_thinking_toggle_failure_modes(
+    mock_config, dummy_model_config
+):
+    """Thinking toggle fails if OFF emits reasoning or ON emits empty reasoning."""
+    mock_config.selected_golden_tasks = ["thinking_toggle_with_system"]
+    with FakeEndpoint(CORRECT_REPLIES, thinking_always_emit=True) as ep1:
+        _, s1 = run_against(mock_config, dummy_model_config, ep1)
+    assert s1["status"] == STATUS_FAILED
+    assert "enable_thinking=False" in s1["task_results"][0]["details"]
+
+    with FakeEndpoint(CORRECT_REPLIES, thinking_always_empty=True) as ep2:
+        _, s2 = run_against(mock_config, dummy_model_config, ep2)
+    assert s2["status"] == STATUS_FAILED
+    assert "enable_thinking=True" in s2["task_results"][0]["details"]
+
+
+def test_contract_context_34k_catches_capped_max_model_len(
+    mock_config, dummy_model_config
+):
+    """34K canary fails fast if /v1/models advertises max_model_len < 36000."""
+    mock_config.selected_golden_tasks = ["context_window_34k_canary"]
+    with FakeEndpoint(CORRECT_REPLIES, max_model_len=16384) as endpoint:
+        _, summary = run_against(mock_config, dummy_model_config, endpoint)
+    assert summary["status"] == STATUS_FAILED
+    assert "max_model_len=16384" in summary["task_results"][0]["details"]
+
+
+def test_contract_unsupported_modality_fails_if_not_rejected(mock_config):
+    """A no-audio model whose server returns 200 on audio fails the contract."""
+    model = _capped_model(supports_multimodal=True, supports_audio=False)
+    mock_config.selected_golden_tasks = ["unsupported_modality_rejection"]
+    with FakeEndpoint(CORRECT_REPLIES, reject_audio=False) as endpoint:
+        _, summary = run_against(mock_config, model, endpoint)
+    assert summary["status"] == STATUS_FAILED
+    assert "HTTP 200" in summary["task_results"][0]["details"]
+
+
+def test_reasoning_exhausted_diagnostic_appended(
+    mock_config, dummy_model_config, monkeypatch
+):
+    """Empty content + finish_reason='length' + non-empty reasoning appends diagnostic."""
+    mock_config.selected_golden_tasks = ["math_canonical"]
+    with FakeEndpoint(CORRECT_REPLIES) as endpoint:
+        mock_config.remote_endpoint = endpoint.base_url
+        runner = GoldenBenchmarkRunner(mock_config)
+        monkeypatch.setattr(
+            runner,
+            "_query_remote_endpoint",
+            lambda *a, **kw: {
+                "content": "",
+                "tool_calls": [],
+                "served_model": dummy_model_config.hf_model_id,
+                "finish_reason": "length",
+                "usage": {"prompt_tokens": 20, "completion_tokens": 512},
+                "reasoning_content": "Let me think step by step...",
+            },
+        )
+        summary = runner.run(dummy_model_config)
+    res = summary["task_results"][0]
+    assert res["status"] == STATUS_FAILED
+    assert "reasoning exhausted max_tokens" in res["details"]
+
+
+def test_print_results_summary_shows_by_track(mock_config, capsys):
+    """print_results_summary prints track breakdown when both tracks ran."""
+    print_results_summary(
+        [{
+            "benchmark_type": "golden",
+            "model_short": "test-model",
+            "requested_model": "org/test-model",
+            "status": STATUS_PASSED,
+            "passed_cases": 40,
+            "applicable_tasks": 40,
+            "total_tasks": 41,
+            "not_applicable_cases": 1,
+            "by_track": {
+                "capability": {
+                    "passed_cases": 27,
+                    "applicable_tasks": 27,
+                    "status": STATUS_PASSED,
+                },
+                "api_contract": {
+                    "passed_cases": 13,
+                    "applicable_tasks": 13,
+                    "status": STATUS_PASSED,
+                },
+            },
+            "task_results": [],
+            "harness_errors": [],
+        }],
+        mock_config,
+    )
+    out = capsys.readouterr().out
+    assert "[track: capability]" in out
+    assert "[track: api_contract]" in out

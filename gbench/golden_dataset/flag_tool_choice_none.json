@@ -1,0 +1,49 @@
+{
+  "id": "flag_tool_choice_none",
+  "title": "API Contract: tool_choice='none' Suppresses Tool Calls",
+  "track": "api_contract",
+  "category": "api_contract_flags",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for tool_choice='none'."
+      }
+    ],
+    "description": "Verify that tool_choice='none' prevents structured tool_calls and yields a non-empty text response even when tools are supplied."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "What is the current weather in Zurich, Switzerland?"
+      }
+    ]
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a location.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "location": {
+              "type": "string",
+              "description": "City and country, e.g. 'Tokyo, Japan'."
+            }
+          },
+          "required": [
+            "location"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": "none",
+  "golden_truth": {
+    "match_type": "tool_choice_none"
+  }
+}

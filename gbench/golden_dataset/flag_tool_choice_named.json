@@ -1,0 +1,82 @@
+{
+  "id": "flag_tool_choice_named",
+  "title": "API Contract: Named tool_choice Forces Specific Function",
+  "track": "api_contract",
+  "category": "api_contract_flags",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for named tool_choice."
+      }
+    ],
+    "description": "Verify that tool_choice naming a specific function forces that function to be invoked even when another tool is also advertised."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Give me information for Zurich."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a location.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "location": {
+              "type": "string",
+              "description": "City and country, e.g. 'Tokyo, Japan'."
+            }
+          },
+          "required": [
+            "location"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "get_time",
+        "description": "Get the current local time for a city.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "city": {
+              "type": "string",
+              "description": "City name, e.g. 'Zurich'."
+            }
+          },
+          "required": [
+            "city"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": {
+    "type": "function",
+    "function": {
+      "name": "get_time"
+    }
+  },
+  "golden_truth": {
+    "match_type": "tool_call",
+    "expected_tool_calls": [
+      {
+        "name": "get_time",
+        "arguments": {
+          "city": "Zurich"
+        }
+      }
+    ],
+    "canonical_answer": "{\"name\": \"get_time\", \"arguments\": {\"city\": \"Zurich\"}}"
+  }
+}

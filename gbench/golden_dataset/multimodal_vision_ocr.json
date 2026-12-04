@@ -1,0 +1,44 @@
+{
+  "id": "multimodal_vision_ocr",
+  "title": "Multimodal Vision OCR & Object Counting",
+  "track": "capability",
+  "category": "multimodal_vision",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for vision OCR and counting."
+      }
+    ],
+    "description": "Verify OCR text extraction ('K9V4-72') and object counting (3 blue squares) from a synthetic Apache-2.0 badge image."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Read the exact alphanumeric code printed on this badge and state how many blue squares appear below it.",
+        "media": [
+          {
+            "type": "image",
+            "mime_type": "image/png",
+            "url": "assets/ocr_badge_k9v4.png"
+          }
+        ]
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "regex",
+    "regex_patterns": [
+      "K9V4-?72",
+      "\\b(3|three)\\b"
+    ],
+    "expected_not_contains": [
+      "cannot see",
+      "no image",
+      "unable to view"
+    ],
+    "canonical_answer": "The badge code is K9V4-72 and there are 3 blue squares."
+  }
+}
