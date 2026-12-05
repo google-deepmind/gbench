@@ -1105,13 +1105,16 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                     "mean; the pass@5 pass's failures are named in status_reason")),
     },
     "multilingual_mmlu": {
-        "synced": "2026-10-09",
+        "synced": "2026-12-05",
         "upstream": "github.com/openai/simple-evals @ 652c89d0",
         "revision": "325a01dc3e173cac1578df94120499aaca2e2504",
         "dataset": "openai/MMMLU (14 language configs, test)",
-        "method": (("simple-evals mmlu_eval verbatim: QUERY_TEMPLATE_MULTICHOICE, "
-                    "normalize_response, MULTILINGUAL_ANSWER_REGEXES cascade, "
-                    "normalize_extracted_answer, exact match; accuracy pooled over languages; "
+        "method": ((
+            "simple-evals mmlu_eval: QUERY_TEMPLATE_MULTICHOICE, "
+            "normalize_response, MULTILINGUAL_ANSWER_REGEXES cascade "
+            "(Unicode NFC normalization of both reply and anchor before "
+            "matching), normalize_extracted_answer, exact match; accuracy "
+            "pooled over languages; "
                     "gpqa.SIMPLE_EVALS_SAMPLING per mode through base's token-limit policy (both "
                     "modes: the gpt-4o entry's ChatCompletionSampler system message 'You are a "
                     "helpful assistant.', T=0.5; no-think: max_tokens=2048 sent exactly, "
@@ -5354,7 +5357,7 @@ CODE_FP: Dict[str, str] = {
     "mobilegym_pp": "a938d62cbe80c099",
     "mrcr": "8ac5086f100bdc03",
     "multi_swe_bench": "1827f69fb58253de",
-    "multilingual_mmlu": "267ff1ed52705f6f",
+    "multilingual_mmlu": "0f8ea7523db0047a",
     "multipl_e": "98a635bbef17f8ee",
     "nestful": "614cfa2b74754fad",
     "nexusraven_api_eval": "69271c5cdef02c4f",
@@ -5464,7 +5467,7 @@ FP_ANCHORS: Dict[str, str] = {
     "mobilegym_pp": "c501901f05b754cb",
     "mrcr": "c62dc9289f6b2e1a",
     "multi_swe_bench": "6af51c778ee7d1f6",
-    "multilingual_mmlu": "7852f324f3b487f5",
+    "multilingual_mmlu": "39097e3f4d92c48e",
     "multipl_e": "cfa60f72a1a2931f",
     "nestful": "b00c59b703228495",
     "nexusraven_api_eval": "3d1a4341bc7a623c",

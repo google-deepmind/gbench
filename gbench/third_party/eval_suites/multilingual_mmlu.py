@@ -20,7 +20,9 @@ reference harness. Prompt, extraction and scoring are ported verbatim from simpl
 (commit 652c89d0): the English zero-shot CoT `QUERY_TEMPLATE_MULTICHOICE`, `normalize_response`,
 the `MULTILINGUAL_ANSWER_REGEXES` cascade (the first anchor word that matches wins, and within
 it the first occurrence), `normalize_extracted_answer`, and an exact compare with the gold
-letter (`mmlu_eval.py`). The user message is the same with and without `--thinking`.
+letter (`mmlu_eval.py`). Both the response and each anchor are NFC-normalized
+before regex matching. The user message is the same with and without
+`--thinking`.
 
 Sampling: simple-evals' chat sampler, which also shapes the request, as in gpqa.py
 (gpqa.SIMPLE_EVALS_SAMPLING, applied per mode by base's token-limit policy). Every request, with
@@ -45,6 +47,7 @@ Sharding: `--shard I/N` selects shard I of the interleaved rows before the `--ev
 
 import logging
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
 from .arc_agi import _for_base   # lays out an already-sharded sample list for run_eval_suite
 from .limit_plan import base_attempts, eval_limit_plan, per_category
@@ -232,10 +235,15 @@ def _extract_mc_letter(resp: str) -> Optional[str]:
     The anchors are tried in list order and the first one that matches decides, so a reply
     must state its answer as an anchor word, a colon and the letter (`Answer: B`, `答案：B`).
     A letter that starts a word ("La respuesta correcta es B") is not an answer statement.
+    Both the normalized response and each anchor are NFC-normalized before
+    matching so canonically equivalent decomposed (NFD) and precomposed (NFC)
+    Unicode match identically.
     """
-    response_text = normalize_response(resp)
+    response_text = unicodedata.normalize("NFC", normalize_response(resp))
     for answer_regex in MULTILINGUAL_ANSWER_REGEXES:
-        regex = MULTILINGUAL_ANSWER_PATTERN_TEMPLATE.format(answer_regex)
+        regex = MULTILINGUAL_ANSWER_PATTERN_TEMPLATE.format(
+            unicodedata.normalize("NFC", answer_regex)
+        )
         match = re.search(regex, response_text)
         if match:
             return normalize_extracted_answer(match.group(1))
