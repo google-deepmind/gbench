@@ -1,0 +1,36 @@
+{
+  "id": "instruction_strict_format",
+  "title": "Strict Numbered List Format Adherence",
+  "track": "capability",
+  "category": "instruction_following",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for strict formatting."
+      }
+    ],
+    "description": "Verify strict adherence to a 3-line numbered format with zero preamble or postscript."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Output exactly 3 primary colors as a 3-line numbered list (`1. <color>`, `2. <color>`, `3. <color>`). Include no introduction, no blank lines, and no extra commentary."
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "regex",
+    "regex_patterns": [
+      "^\\s*1\\.\\s+[A-Za-z]+\\s*\\n2\\.\\s+[A-Za-z]+\\s*\\n3\\.\\s+[A-Za-z]+\\s*$"
+    ],
+    "expected_not_contains": [
+      "4.",
+      "Here are",
+      "Sure"
+    ],
+    "canonical_answer": "1. Red\n2. Blue\n3. Yellow"
+  }
+}

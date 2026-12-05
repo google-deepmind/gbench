@@ -1,0 +1,28 @@
+{
+  "id": "structured_json_nested",
+  "title": "Structured Nested JSON Formatting",
+  "track": "capability",
+  "category": "structured_output",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for nested JSON output."
+      }
+    ],
+    "description": "Verify exact structured JSON output containing nested objects, arrays, booleans, and integers."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Respond ONLY with a single JSON object containing exact keys: 'service' set to 'auth', 'healthy' set to true, 'ports' set to [80, 443], and 'meta' set to {\"env\": \"prod\", \"replicas\": 3}."
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "json_exact",
+    "canonical_answer": "{\"service\": \"auth\", \"healthy\": true, \"ports\": [80, 443], \"meta\": {\"env\": \"prod\", \"replicas\": 3}}"
+  }
+}

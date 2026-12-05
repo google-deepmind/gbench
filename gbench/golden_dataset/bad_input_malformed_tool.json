@@ -1,0 +1,54 @@
+{
+  "id": "bad_input_malformed_tool",
+  "title": "API Contract: Reject Malformed Tool Schema",
+  "track": "api_contract",
+  "category": "api_contract_validation",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for malformed tool rejection."
+      }
+    ],
+    "description": "Verify that the serving endpoint rejects a malformed tool definition with HTTP 400 or 422 rather than crashing with 500 or silently ignoring it."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Hello"
+      }
+    ]
+  },
+  "probes": [
+    {
+      "name": "malformed_tool_missing_name",
+      "body": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Hello"
+          }
+        ],
+        "tools": [
+          {
+            "type": "function",
+            "function": {
+              "parameters": "not-an-object"
+            }
+          }
+        ],
+        "max_tokens": 16
+      }
+    }
+  ],
+  "golden_truth": {
+    "match_type": "http_status",
+    "expected_statuses": [
+      400,
+      422
+    ],
+    "require_error_body": true
+  }
+}

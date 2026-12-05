@@ -1,0 +1,45 @@
+{
+  "id": "unsupported_modality_rejection",
+  "title": "API Contract: Reject Unsupported Audio Modality Cleanly",
+  "track": "api_contract",
+  "category": "api_contract_modality",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for unsupported modality rejection."
+      }
+    ],
+    "description": "Verify that sending input_audio to a model without audio support is cleanly rejected with HTTP 400/415/422 instead of HTTP 500 or hallucination."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Transcribe this audio.",
+        "media": [
+          {
+            "type": "audio",
+            "mime_type": "audio/wav",
+            "url": "assets/what_color_is_cheese.wav",
+            "format": "wav"
+          }
+        ]
+      }
+    ]
+  },
+  "sampling": {
+    "temperature": 0.0,
+    "max_tokens": 32
+  },
+  "golden_truth": {
+    "match_type": "contract_unsupported_modality",
+    "modality": "audio",
+    "expected_statuses": [
+      400,
+      415,
+      422
+    ]
+  }
+}

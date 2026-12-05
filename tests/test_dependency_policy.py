@@ -121,6 +121,8 @@ EXPLAINED = {
               "(a short connect timeout) from it"),
     "torch": "the serving stack (see vllm); complexfuncbench's embedder and t_eval check for it",
     "transformers": "the serving stack's tokenizer library (see vllm)",
+    "jinja2": ("a dependency of transformers and the dev extra; imported lazily as fallback when "
+               "apply_chat_template rejects messages=[]"),
     "sentence_transformers": "pulls torch; t_eval and api_bank check for it at run time",
     "tau2": "tau2-bench runs in the local gbench-tau2 image (its own pins)",
     "rich": "imported by tau_common only inside the gbench-tau2 image",

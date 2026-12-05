@@ -70,6 +70,7 @@ export function createDefaultJobSpec(
 
     golden: false,
     golden_only: mode === 'golden',
+    golden_track: 'all',
     golden_tasks: [],
 
     quality: false,
@@ -203,6 +204,7 @@ export function sanitizeSpecForMode(spec: JobSpec): JobSpec {
   const clearedGolden = {
     golden: false,
     golden_only: false,
+    golden_track: 'all' as const,
     golden_tasks: [],
   };
 
@@ -410,6 +412,9 @@ export function buildCliTokenGroups(rawSpec: JobSpec): string[][] {
     if (spec.smoke) groups.push(['--smoke']);
   } else if (spec.mode === 'golden') {
     groups.push(['--golden-only']);
+    if (spec.golden_track && spec.golden_track !== 'all') {
+      groups.push([`--golden-track=${spec.golden_track}`]);
+    }
     if (spec.golden_tasks.length > 0) {
       groups.push(['--golden-tasks', ...spec.golden_tasks]);
     }

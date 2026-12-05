@@ -291,7 +291,7 @@ def test_golden_and_quality_progress():
         tokenizer="google/gemma-4-E4B-it",
     )
     gt = ProgressTracker(golden_default)
-    assert gt.snapshot().total == 32
+    assert gt.snapshot().total == 98
     assert gt.snapshot().unit == "tasks"
     gt.feed_line(
         "Running Golden Set evaluation for m1 (12 tasks) against http://..."
@@ -302,6 +302,28 @@ def test_golden_and_quality_progress():
     assert gt.snapshot().completed == 12
     gt.feed_line("Golden Set PASS for m2: 12/12 applicable cases passed")
     assert gt.snapshot().completed == 24
+
+    gt_cap = ProgressTracker(
+        JobSpec(
+            mode="golden",
+            models=["m1", "m2"],
+            golden_track="capability",
+            remote_endpoint="http://127.0.0.1:18000/v1",
+            tokenizer="google/gemma-4-E4B-it",
+        )
+    )
+    assert gt_cap.snapshot().total == 66
+
+    gt_api = ProgressTracker(
+        JobSpec(
+            mode="golden",
+            models=["m1", "m2"],
+            golden_track="api_contract",
+            remote_endpoint="http://127.0.0.1:18000/v1",
+            tokenizer="google/gemma-4-E4B-it",
+        )
+    )
+    assert gt_api.snapshot().total == 32
 
     q_indet = ProgressTracker(
         JobSpec(

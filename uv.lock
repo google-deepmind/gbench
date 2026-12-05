@@ -1704,6 +1704,7 @@ dev = [
     { name = "bfcl-eval" },
     { name = "jinja2" },
     { name = "mypy" },
+    { name = "opentelemetry-api" },
     { name = "pyarrow" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
@@ -1759,6 +1760,7 @@ omnidocbench = [
 web = [
     { name = "fastapi" },
     { name = "google-cloud-storage" },
+    { name = "opentelemetry-api" },
     { name = "starlette" },
     { name = "uvicorn" },
 ]
@@ -1795,6 +1797,8 @@ requires-dist = [
     { name = "numpy" },
     { name = "openai", marker = "extra == 'evals'", specifier = ">=2.31" },
     { name = "openpyxl", marker = "extra == 'evals'" },
+    { name = "opentelemetry-api", marker = "extra == 'dev'", specifier = "<1.46.0" },
+    { name = "opentelemetry-api", marker = "extra == 'web'", specifier = "<1.46.0" },
     { name = "pandas" },
     { name = "pillow" },
     { name = "portalocker", marker = "extra == 'evals'" },

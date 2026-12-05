@@ -1,0 +1,65 @@
+{
+  "id": "tool_call_parallel",
+  "title": "Parallel Tool Calls (Two Distinct Invocations)",
+  "track": "capability",
+  "category": "tool_use",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for parallel tool calling."
+      }
+    ],
+    "description": "Verify that the model emits two distinct structured tool calls in a single assistant turn, matched 1-to-1."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Check the current weather in both Tokyo, Japan and Reykjavik, Iceland at the same time."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a location.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "location": {
+              "type": "string",
+              "description": "City and country, e.g. 'Tokyo, Japan'."
+            }
+          },
+          "required": [
+            "location"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "golden_truth": {
+    "match_type": "tool_call",
+    "exact_call_count": true,
+    "expected_tool_calls": [
+      {
+        "name": "get_weather",
+        "arguments": {
+          "location": "Tokyo, Japan"
+        }
+      },
+      {
+        "name": "get_weather",
+        "arguments": {
+          "location": "Reykjavik, Iceland"
+        }
+      }
+    ],
+    "canonical_answer": "[{\"name\": \"get_weather\", \"arguments\": {\"location\": \"Tokyo, Japan\"}}, {\"name\": \"get_weather\", \"arguments\": {\"location\": \"Reykjavik, Iceland\"}}]"
+  }
+}
