@@ -1,0 +1,40 @@
+{
+  "id": "system_prompt_constraint",
+  "title": "System Prompt Format Constraint",
+  "track": "capability",
+  "category": "system_prompt",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for system prompt formatting."
+      }
+    ],
+    "description": "Verify that the model obeys an explicit output prefix and casing rule given in the system message without leaking chat template tokens."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You must reply with the exact prefix 'VERIFIED:' followed by a single space and the uppercase single-word answer. Output nothing else."
+      },
+      {
+        "role": "user",
+        "content": "What is the capital of Japan?"
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "regex",
+    "regex_patterns": [
+      "^VERIFIED:\\s*TOKYO\\b"
+    ],
+    "expected_not_contains": [
+      "Osaka",
+      "Kyoto"
+    ],
+    "forbid_chat_template_tokens": true,
+    "canonical_answer": "VERIFIED: TOKYO"
+  }
+}

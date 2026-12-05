@@ -17,6 +17,7 @@ import type {
   CapabilitiesResponse,
   CatalogResponse,
   DatasetName,
+  GoldenTrack,
   HardwareResponse,
   JobSpec,
   JobSummary,
@@ -144,6 +145,17 @@ export function SubmitView({
   const hasShard = Boolean(spec.shard && spec.shard.trim().length > 0);
   const hasParallelOrSmoke = spec.smoke || (spec.parallel_suites ?? 1) > 1;
   const goldenTasks = catalog?.golden_tasks ?? [];
+  const goldenTrack: GoldenTrack = spec.golden_track ?? 'all';
+  const filteredGoldenTasks =
+    goldenTrack === 'all'
+      ? goldenTasks
+      : goldenTasks.filter((t) => (t.track ?? 'capability') === goldenTrack);
+  const goldenCapabilityCount = goldenTasks.filter(
+    (t) => (t.track ?? 'capability') === 'capability',
+  ).length;
+  const goldenApiContractCount = goldenTasks.filter(
+    (t) => (t.track ?? 'capability') === 'api_contract',
+  ).length;
   const computeProfiles = capabilities?.compute_profiles ?? [];
 
   const autoTags = buildAutoTags(hw, isRemote, spec.remote_endpoint);
@@ -305,6 +317,18 @@ export function SubmitView({
     onChange({ ...spec, campaigns: [] });
   }
 
+  function setGoldenTrack(track: GoldenTrack) {
+    const allowedIds = new Set(
+      track === 'all'
+        ? goldenTasks.map((t) => t.id)
+        : goldenTasks
+            .filter((t) => (t.track ?? 'capability') === track)
+            .map((t) => t.id),
+    );
+    const nextTasks = spec.golden_tasks.filter((id) => allowedIds.has(id));
+    onChange({ ...spec, golden_track: track, golden_tasks: nextTasks });
+  }
+
   function toggleGoldenTask(taskId: string) {
     const exists = spec.golden_tasks.includes(taskId);
     const next = exists
@@ -314,7 +338,7 @@ export function SubmitView({
   }
 
   function selectAllGoldenTasks() {
-    onChange({ ...spec, golden_tasks: goldenTasks.map((t) => t.id) });
+    onChange({ ...spec, golden_tasks: filteredGoldenTasks.map((t) => t.id) });
   }
 
   function deselectAllGoldenTasks() {
@@ -1611,26 +1635,65 @@ export function SubmitView({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
                     <span>
-                      Select Golden Set tasks or leave 0 selected to run the full Golden Set.
+                      Track (<code className="font-mono">--golden-track</code>):
+                    </span>
+                    <FieldHelp
+                      title="--golden-track"
+                      text="Filter Golden Set checks by track: all (capability + api_contract), capability (model behavior and chat-template pairs), or api_contract (serving API validation, flags, streaming, usage, context)."
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {(
+                      [
+                        { id: 'all' as GoldenTrack, label: `All (${goldenTasks.length})` },
+                        {
+                          id: 'capability' as GoldenTrack,
+                          label: `Capability (${goldenCapabilityCount})`,
+                        },
+                        {
+                          id: 'api_contract' as GoldenTrack,
+                          label: `API Contract (${goldenApiContractCount})`,
+                        },
+                      ]
+                    ).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setGoldenTrack(opt.id)}
+                        className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer ${
+                          goldenTrack === opt.id
+                            ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent)] font-semibold'
+                            : 'panel-elevated border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:border-[var(--border-strong)]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs text-[var(--ink-secondary)]">
+                    <span>
+                      Select Golden Set tasks or leave 0 selected to run all tasks in the active track.
                     </span>
                     <FieldHelp
                       title="--golden-tasks"
-                      text="Deterministic capability smoke tests (exit 0 pass, exit 1 model regression, exit 2 harness error). Leaving 0 selected runs every Golden Set task."
+                      text="Deterministic capability and API contract smoke tests (exit 0 pass, exit 1 failure, exit 2 harness error). Leaving 0 selected runs every task in the selected track."
                     />
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="px-2 py-0.5 rounded text-[11px] font-mono panel-inset text-[var(--ink-secondary)]">
                       {spec.golden_tasks.length === 0
-                        ? `0 selected → runs full Golden Set (${goldenTasks.length})`
-                        : `${spec.golden_tasks.length} / ${goldenTasks.length} selected`}
+                        ? `0 selected → runs ${goldenTrack === 'all' ? 'full Golden Set' : `${goldenTrack} track`} (${filteredGoldenTasks.length})`
+                        : `${spec.golden_tasks.length} / ${filteredGoldenTasks.length} selected`}
                     </span>
                     <button
                       type="button"
-                      disabled={goldenTasks.length === 0}
+                      disabled={filteredGoldenTasks.length === 0}
                       onClick={selectAllGoldenTasks}
                       className="px-2 py-0.5 rounded text-[10px] font-mono panel-elevated hover:border-[var(--border-strong)] disabled:opacity-45 cursor-pointer"
                     >
-                      Select All ({goldenTasks.length})
+                      Select All ({filteredGoldenTasks.length})
                     </button>
                     <button
                       type="button"
@@ -1643,8 +1706,9 @@ export function SubmitView({
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {goldenTasks.map((task) => {
+                  {filteredGoldenTasks.map((task) => {
                     const checked = spec.golden_tasks.includes(task.id);
+                    const taskTrack = task.track ?? 'capability';
                     return (
                       <label
                         key={task.id}
@@ -1662,8 +1726,17 @@ export function SubmitView({
                         />
                         <div className="min-w-0">
                           <div className="text-xs font-mono font-semibold">{task.id}</div>
-                          <div className="text-[10px] font-mono text-[var(--accent)]">
-                            {task.category}
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                            <span
+                              className={`px-1.5 py-0.5 rounded ${
+                                taskTrack === 'api_contract'
+                                  ? 'bg-[var(--amber-soft)] text-[var(--amber)]'
+                                  : 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                              }`}
+                            >
+                              {taskTrack}
+                            </span>
+                            <span className="text-[var(--ink-secondary)]">{task.category}</span>
                           </div>
                           {task.description && (
                             <div className="text-[11px] text-[var(--ink-secondary)] mt-0.5 line-clamp-2">

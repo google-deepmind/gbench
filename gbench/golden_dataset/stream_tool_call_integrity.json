@@ -1,0 +1,58 @@
+{
+  "id": "stream_tool_call_integrity",
+  "title": "API Contract: Streaming Tool-Call Parity & SSE Framing",
+  "track": "api_contract",
+  "category": "api_contract_streaming",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for streaming tool-call integrity."
+      }
+    ],
+    "description": "Verify that streamed tool calls match non-streamed tool calls, emit chunk-0 ids, end with finish_reason='tool_calls' and data: [DONE], and leak zero chat-template tokens."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Fetch the current weather for Zurich, Switzerland."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get the current weather for a location.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "location": {
+              "type": "string",
+              "description": "City and country, e.g. 'Tokyo, Japan'."
+            }
+          },
+          "required": [
+            "location"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "golden_truth": {
+    "match_type": "contract_stream_tool_call",
+    "forbid_chat_template_tokens": true,
+    "expected_tool_calls": [
+      {
+        "name": "get_weather",
+        "arguments": {
+          "location": "Zurich, Switzerland"
+        }
+      }
+    ]
+  }
+}

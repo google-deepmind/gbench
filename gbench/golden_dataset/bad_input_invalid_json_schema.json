@@ -1,0 +1,53 @@
+{
+  "id": "bad_input_invalid_json_schema",
+  "title": "API Contract: Reject Invalid json_schema response_format",
+  "track": "api_contract",
+  "category": "api_contract_validation",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Serving API Contract case for invalid json_schema rejection."
+      }
+    ],
+    "description": "Verify that an invalid response_format json_schema payload is rejected with HTTP 400 or 422."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Return JSON."
+      }
+    ]
+  },
+  "probes": [
+    {
+      "name": "invalid_json_schema_spec",
+      "body": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "Return JSON."
+          }
+        ],
+        "response_format": {
+          "type": "json_schema",
+          "json_schema": {
+            "name": "broken",
+            "schema": "not-a-schema"
+          }
+        },
+        "max_tokens": 16
+      }
+    }
+  ],
+  "golden_truth": {
+    "match_type": "http_status",
+    "expected_statuses": [
+      400,
+      422
+    ],
+    "require_error_body": true
+  }
+}

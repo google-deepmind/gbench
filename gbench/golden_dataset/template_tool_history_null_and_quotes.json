@@ -1,0 +1,132 @@
+{
+  "id": "template_tool_history_null_and_quotes",
+  "title": "Chat Template Tool History With Null, Nested Object, and Escaped Quotes",
+  "track": "capability",
+  "category": "chat_template",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Layer-2 probe testing historical tool-call serialization of null, boolean, nested object, and escaped quotes followed by a strict-typed follow-up tool call."
+      }
+    ],
+    "description": "Verify that a historical tool call containing null, boolean, nested object, and escaped quotes renders cleanly in the chat template and enables the model to emit a strictly-typed follow-up tool call without delimiter corruption."
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "search_records",
+        "description": "Search audit records with optional nested filters.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string"
+            },
+            "cursor": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "filters": {
+              "type": "object",
+              "properties": {
+                "tag": {
+                  "type": "string"
+                },
+                "verified": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "required": [
+            "query"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "export_record",
+        "description": "Export a specific record by ID and format.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "record_id": {
+              "type": "string"
+            },
+            "include_metadata": {
+              "type": "boolean"
+            },
+            "max_rows": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "record_id",
+            "include_metadata",
+            "max_rows"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Search for verified audit records matching quote \"alpha-7\" with no cursor."
+      },
+      {
+        "role": "assistant",
+        "content": "",
+        "tool_calls": [
+          {
+            "id": "call_nq_1",
+            "type": "function",
+            "function": {
+              "name": "search_records",
+              "arguments": "{\"query\": \"quote \\\"alpha-7\\\"\", \"cursor\": null, \"filters\": {\"tag\": \"audit\", \"verified\": true}}"
+            }
+          }
+        ]
+      },
+      {
+        "role": "tool",
+        "tool_call_id": "call_nq_1",
+        "name": "search_records",
+        "content": "{\"records\": [{\"record_id\": \"REC-7741\", \"note\": \"matched \\\"alpha-7\\\"\"}]}"
+      },
+      {
+        "role": "assistant",
+        "content": "Found record REC-7741."
+      },
+      {
+        "role": "user",
+        "content": "Now export record REC-7741 with include_metadata set to true and max_rows set to 25."
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "tool_call",
+    "strict_types": true,
+    "forbid_chat_template_tokens": true,
+    "expected_tool_calls": [
+      {
+        "name": "export_record",
+        "arguments": {
+          "record_id": "REC-7741",
+          "include_metadata": true,
+          "max_rows": 25
+        }
+      }
+    ],
+    "canonical_answer": "{\"name\": \"export_record\", \"arguments\": {\"record_id\": \"REC-7741\", \"include_metadata\": true, \"max_rows\": 25}}"
+  }
+}

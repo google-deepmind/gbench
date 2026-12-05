@@ -1,0 +1,45 @@
+{
+  "id": "multimodal_audio_qa",
+  "title": "Multimodal Audio Spoken Question Answering",
+  "track": "capability",
+  "category": "multimodal_audio",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for audio QA."
+      }
+    ],
+    "description": "Verify direct spoken question answering (not just transcription) from an audio clip asking 'What color is cheese?'."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Listen to the spoken question in this audio clip and answer it directly in one short sentence.",
+        "media": [
+          {
+            "type": "audio",
+            "mime_type": "audio/wav",
+            "url": "assets/what_color_is_cheese.wav",
+            "format": "wav"
+          }
+        ]
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "regex",
+    "regex_patterns": [
+      "\\b(yellow|white|orange)\\b"
+    ],
+    "expected_not_contains": [
+      "cannot",
+      "can't",
+      "no audio",
+      "unable to"
+    ],
+    "canonical_answer": "Cheese is typically yellow or white."
+  }
+}

@@ -357,12 +357,47 @@ def test_build_argv_golden_and_quality_parses():
         num_gpus=1,
         tool_call_parser="gemma4",
         golden_only=True,
+        golden_track="api_contract",
         golden_tasks=["code_canonical", "tool_call_minimal"],
     )
-    g_parsed = create_parser().parse_args(build_argv(golden_spec))
+    g_argv = build_argv(golden_spec)
+    assert "--golden-track=api_contract" in g_argv
+    g_parsed = create_parser().parse_args(g_argv)
     assert g_parsed.golden_only is True
+    assert g_parsed.golden_track == "api_contract"
     assert g_parsed.golden_tasks == ["code_canonical", "tool_call_minimal"]
     assert validate_job_spec(golden_spec) == []
+
+    # Default golden_track='all' does not emit redundant --golden-track flag
+    golden_default_spec = JobSpec(
+        mode="golden",
+        models=["google/gemma-4-E4B-it"],
+        num_gpus=1,
+        tool_call_parser="gemma4",
+        golden_only=True,
+    )
+    assert all(
+        not tok.startswith("--golden-track")
+        for tok in build_argv(golden_default_spec)
+    )
+    assert validate_job_spec(golden_default_spec) == []
+
+    # Local golden run with a non-tool api_contract task skips parser check
+    golden_no_tool_spec = JobSpec(
+        mode="golden",
+        models=["google/gemma-4-E4B-it"],
+        num_gpus=1,
+        golden_only=True,
+        golden_track="api_contract",
+        golden_tasks=["bad_input_invalid_params"],
+    )
+    assert validate_job_spec(golden_no_tool_spec) == []
+
+    # Catalog includes all 49 tasks with track metadata
+    catalog = discover_catalog()
+    assert len(catalog["golden_tasks"]) == 49
+    tracks = {t["track"] for t in catalog["golden_tasks"]}
+    assert tracks == {"capability", "api_contract"}
 
     quality_spec = JobSpec(
         mode="quality",

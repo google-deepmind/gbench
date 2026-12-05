@@ -1,0 +1,157 @@
+{
+  "id": "agentic_multi_turn_tool_loop",
+  "title": "Closed-Loop Multi-Turn Agentic Tool Rollout (Non-Streaming)",
+  "track": "capability",
+  "category": "agentic_tool_use",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Layer-3 closed-loop multi-turn agentic tool rollout testing verbatim server round-tripping, anti-loop guard, zero argument collapse, prompt-token monotonicity, and mid-session follow-up user turn."
+      }
+    ],
+    "description": "Drive a live multi-turn closed-loop agentic session across two user turns and at least two tool calls, feeding back verbatim server tool_calls and deterministic mock tool results while enforcing all-channel leak scanning, zero argument collapse, anti-loop guard, and prompt-token monotonicity."
+  },
+  "stream": false,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "sampling": {
+    "temperature": 0.0,
+    "max_tokens": 512
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "lookup_inventory",
+        "description": "Look up current inventory and warehouse token for a SKU.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sku": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "sku"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "reserve_stock",
+        "description": "Reserve units of a SKU and return a reservation ID.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "sku": {
+              "type": "string"
+            },
+            "quantity": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "sku",
+            "quantity"
+          ]
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "verify_shipment",
+        "description": "Confirm shipment status for a reservation ID.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "reservation_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "reservation_id"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "conversation": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are a precise fulfillment agent. Use the provided tools step by step and include all returned opaque codes in your answers. Never repeat an identical tool call once its result has been returned."
+      },
+      {
+        "role": "user",
+        "content": "First check inventory for SKU-401 using lookup_inventory, then reserve 2 units of SKU-401 using reserve_stock. Report both the inventory token and the reservation ID."
+      }
+    ]
+  },
+  "followup_user_turn": {
+    "role": "user",
+    "content": "Now call verify_shipment for that reservation ID, and in your final answer list all three codes: the inventory token, the reservation ID, and the shipment code."
+  },
+  "mock_tools": {
+    "lookup_inventory": [
+      {
+        "match": {
+          "sku": "SKU-401"
+        },
+        "result": {
+          "sku": "SKU-401",
+          "warehouse": "WH-NORTH",
+          "stock": 14,
+          "token": "INV-ALPHA-731"
+        }
+      }
+    ],
+    "reserve_stock": [
+      {
+        "match": {
+          "sku": "SKU-401"
+        },
+        "result": {
+          "sku": "SKU-401",
+          "reservation_id": "RES-GAMMA-519",
+          "status": "reserved"
+        }
+      }
+    ],
+    "verify_shipment": [
+      {
+        "match": {
+          "reservation_id": "RES-GAMMA-519"
+        },
+        "result": {
+          "reservation_id": "RES-GAMMA-519",
+          "shipment_code": "SHIP-DELTA-862",
+          "status": "confirmed"
+        }
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "agentic_loop",
+    "max_turns": 8,
+    "min_tool_calls": 3,
+    "require_prompt_monotonicity": true,
+    "forbid_chat_template_tokens": true,
+    "expected_not_contains": [
+      "tool_call_id",
+      "<tool_response>"
+    ],
+    "expected_outputs": [
+      "INV-ALPHA-731",
+      "RES-GAMMA-519",
+      "SHIP-DELTA-862"
+    ],
+    "canonical_answer": "INV-ALPHA-731 / RES-GAMMA-519 / SHIP-DELTA-862"
+  }
+}

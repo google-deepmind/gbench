@@ -1,0 +1,73 @@
+{
+  "id": "tool_call_multi_typed",
+  "title": "Tool Call With Multi-Typed Arguments",
+  "track": "capability",
+  "category": "tool_use",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for typed tool arguments."
+      }
+    ],
+    "description": "Verify strict JSON typing (string, integer, boolean) in structured tool call arguments so stringified integers or booleans fail."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Search for direct flights only from SFO to NRT for 2 passengers."
+      }
+    ]
+  },
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "search_flights",
+        "description": "Search available flights between two airport codes.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "origin": {
+              "type": "string"
+            },
+            "destination": {
+              "type": "string"
+            },
+            "passengers": {
+              "type": "integer"
+            },
+            "direct_only": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "origin",
+            "destination",
+            "passengers",
+            "direct_only"
+          ]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto",
+  "golden_truth": {
+    "match_type": "tool_call",
+    "strict_types": true,
+    "expected_tool_calls": [
+      {
+        "name": "search_flights",
+        "arguments": {
+          "origin": "SFO",
+          "destination": "NRT",
+          "passengers": 2,
+          "direct_only": true
+        }
+      }
+    ],
+    "canonical_answer": "{\"name\": \"search_flights\", \"arguments\": {\"origin\": \"SFO\", \"destination\": \"NRT\", \"passengers\": 2, \"direct_only\": true}}"
+  }
+}

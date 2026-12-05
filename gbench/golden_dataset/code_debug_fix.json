@@ -1,0 +1,34 @@
+{
+  "id": "code_debug_fix",
+  "title": "Code Debugging Off-By-One Fix",
+  "track": "capability",
+  "category": "code_generation",
+  "meta": {
+    "version": "1.0",
+    "changelog": [
+      {
+        "version": "1.0",
+        "reason": "Initial Golden Set v2 capability case for code debugging."
+      }
+    ],
+    "description": "Verify that the model identifies and repairs an off-by-one bug in a Python function, verified in the code sandbox."
+  },
+  "conversation": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Fix the off-by-one bug in the Python function below so `sum_inclusive(n: int) -> int` returns the sum of integers from 1 to n inclusive (or 0 when n <= 0). Return the corrected function in a Python code block.\n\n```python\ndef sum_inclusive(n: int) -> int:\n    return sum(range(1, n))\n```"
+      }
+    ]
+  },
+  "golden_truth": {
+    "match_type": "python_exec",
+    "unit_tests": [
+      "assert sum_inclusive(1) == 1",
+      "assert sum_inclusive(5) == 15",
+      "assert sum_inclusive(0) == 0",
+      "assert sum_inclusive(-3) == 0",
+      "assert sum_inclusive(10) == 55"
+    ]
+  }
+}

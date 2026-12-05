@@ -86,7 +86,18 @@ BACKOFF_CAP_S = 60.0
 #    typographic apostrophes (U+2018, U+2019, U+02BC, U+FF07 read as "'"), so
 #    a refusal written "I can\u2019t" is a refusal, and a forbidden "can't"
 #    written that way is still caught.
-SCORING_VERSION = 5
+# 6: unified Golden Set v2 + Serving API Contract checks under Pillar.GOLDEN:
+#    forbid_tool_calls, bool-vs-int and strict_types tool-call argument checks,
+#    1-to-1 parallel tool-call matching, pure-Python JSON schema validation,
+#    SSE streaming and raw HTTP status contract evaluators, and by_track
+#    summary breakdown.
+# 7: chat-template & long-agentic robustness (Layers 1-3): passthrough of
+#    historical reasoning_content/reasoning, asymmetric <|X>/<X|> template
+#    literal delimiter detection, 3-channel leak scanning (content,
+#    reasoning_content, tool_calls), static Jinja template invariants
+#    (contract_template_invariants), closed-loop agentic rollout evaluator
+#    (agentic_loop), and causal-twin attribution (twin_diagnostics).
+SCORING_VERSION = 7
 
 # The functions whose code decides a verdict or what counts as a harness
 # error (normalisation, comparison, tool-call matching, status assignment,
@@ -95,8 +106,10 @@ SCORING_VERSION = 5
 _SCORING_CODE: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("golden.py", (
         "_normalize", "_fold_markers", "_extract_answer",
-        "_extract_json_value", "_parse_tool_calls",
-        "_argument_equal", "_tool_call_matches", "_split_response", "_verdict",
+        "_extract_json_value", "_validate_json_schema", "_parse_tool_calls",
+        "_argument_equal", "_tool_call_matches", "_split_response",
+        "_find_forbidden_hits", "_verdict",
+        "_group_breakdown", "_compute_twin_diagnostics", "_resolve_mock_tool",
         "GoldenBenchmarkRunner.evaluate_task_response",
         "GoldenBenchmarkRunner._match_answer_exact",
         "GoldenBenchmarkRunner._match_json_exact",
@@ -106,12 +119,29 @@ _SCORING_CODE: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
         "GoldenBenchmarkRunner._match_exact",
         "GoldenBenchmarkRunner._match_python_exec",
         "GoldenBenchmarkRunner._match_tool_call",
+        "GoldenBenchmarkRunner._match_tool_choice_none",
+        "GoldenBenchmarkRunner._match_tool_call_required",
         "GoldenBenchmarkRunner._unsupported_modality",
         "GoldenBenchmarkRunner._request_json",
+        "GoldenBenchmarkRunner._post_raw",
+        "GoldenBenchmarkRunner._query_stream_endpoint",
+        "GoldenBenchmarkRunner._run_contract_task",
+        "GoldenBenchmarkRunner._eval_template_invariants",
+        "GoldenBenchmarkRunner._eval_agentic_loop",
         "GoldenBenchmarkRunner._resolve_model_id",
         "_load_tokenizer", "_served_chat_template", "_chat_template_texts",
         "template_literal_delimiters", "chat_template_tokens",
         "GoldenBenchmarkRunner._template_leak_tokens",
+    )),
+    ("template_invariants.py", (
+        "discover_delimiter_pairs",
+        "_lcp_ratio",
+        "_check_python_repr",
+        "_check_edge_shapes",
+        "_check_string_args",
+        "_check_structure_balance",
+        "_check_trajectory_fidelity",
+        "run_template_invariants",
     )),
     ("eval_suites/sandbox.py", ("run_sandboxed", "sandbox_skip_reason")),
 )
@@ -177,7 +207,7 @@ def scoring_fingerprint(root: Optional[Path] = None) -> str:
 # against. tests/test_serving_servers_and_golden_endpoint.py fails when scoring_fingerprint()
 # differs: bump SCORING_VERSION if verdicts can change, then set this to the
 # new value.
-GOLDEN_SCORING_FP = "a5516bc1f606326a"
+GOLDEN_SCORING_FP = "4b35d15ff43ef830"
 
 # Sampling is pinned so a golden run is reproducible. A case may
 # override any of these through its own top-level "sampling" block, and
@@ -204,13 +234,39 @@ STATUS_NOT_APPLICABLE = "not_applicable"
 # letting a None key reach the summary.
 UNCATEGORIZED = "uncategorized"
 
+TRACK_CAPABILITY = "capability"
+TRACK_API_CONTRACT = "api_contract"
+DEFAULT_TRACK = TRACK_CAPABILITY
+VALID_GOLDEN_TRACKS = ("all", TRACK_CAPABILITY, TRACK_API_CONTRACT)
+
+CONTRACT_MATCH_TYPES = frozenset({
+    "http_status",
+    "contract_response_format",
+    "contract_stop_and_max_tokens",
+    "contract_stream_tool_call",
+    "contract_stream_usage_text",
+    "contract_stream_usage_mm",
+    "contract_thinking_toggle",
+    "contract_context_window_34k",
+    "contract_unsupported_modality",
+    "contract_template_invariants",
+    "agentic_loop",
+})
+
 # Message fields that are part of the OpenAI chat schema but are not
 # role or content. An assistant turn that made a tool call carries
-# "tool_calls", and the "tool" turn answering it carries "tool_call_id"
-# and "name". They have to survive into the request body untouched,
+# "tool_calls", the "tool" turn answering it carries "tool_call_id"
+# and "name", and a thinking assistant turn may carry "reasoning_content"
+# or "reasoning". They have to survive into the request body untouched,
 # because the server-side chat template is what serializes them and a
 # case that never sends them cannot tell you whether that works.
-PASSTHROUGH_MESSAGE_KEYS = ("tool_calls", "tool_call_id", "name")
+PASSTHROUGH_MESSAGE_KEYS = (
+    "tool_calls",
+    "tool_call_id",
+    "name",
+    "reasoning_content",
+    "reasoning",
+)
 
 # golden_truth key. A case that sets it to true also forbids, in the visible
 # answer, every chat-template token of the served model, read at run time
@@ -343,6 +399,99 @@ def _extract_json_value(text: str) -> Tuple[bool, Any]:
     return found, value
 
 
+def _validate_json_schema(
+    instance: Any, schema: Dict[str, Any], path: str = "$"
+) -> Optional[str]:
+    """Validate ``instance`` against a pure-Python JSON Schema subset.
+
+    Supports ``type``, ``enum``, ``required``, ``properties``,
+    ``additionalProperties``, ``items``, ``minItems``, ``maxItems``,
+    ``minLength``, ``minimum``, and ``maximum``. Returns None when valid,
+    else a short description of the first violation.
+    """
+    if not isinstance(schema, dict):
+        return None
+
+    def _matches_type(val: Any, expected_type: str) -> bool:
+        if expected_type == "object":
+            return isinstance(val, dict)
+        if expected_type == "array":
+            return isinstance(val, list)
+        if expected_type == "string":
+            return isinstance(val, str)
+        if expected_type == "boolean":
+            return isinstance(val, bool)
+        if expected_type == "integer":
+            return isinstance(val, int) and not isinstance(val, bool)
+        if expected_type == "number":
+            return isinstance(val, (int, float)) and not isinstance(val, bool)
+        if expected_type == "null":
+            return val is None
+        return True
+
+    if "type" in schema:
+        allowed = schema["type"]
+        allowed_list = [allowed] if isinstance(allowed, str) else list(allowed)
+        if not any(_matches_type(instance, t) for t in allowed_list):
+            return (
+                f"{path}: expected type {allowed_list}, "
+                f"got {type(instance).__name__}"
+            )
+
+    if "enum" in schema:
+        ok = False
+        for opt in schema["enum"]:
+            if isinstance(instance, bool) != isinstance(opt, bool):
+                continue
+            if instance == opt:
+                ok = True
+                break
+        if not ok:
+            return f"{path}: {instance!r} not in enum {schema['enum']!r}"
+
+    if isinstance(instance, str):
+        if "minLength" in schema and len(instance) < schema["minLength"]:
+            return f"{path}: string length {len(instance)} < {schema['minLength']}"
+
+    if isinstance(instance, (int, float)) and not isinstance(instance, bool):
+        if "minimum" in schema and instance < schema["minimum"]:
+            return f"{path}: value {instance} < minimum {schema['minimum']}"
+        if "maximum" in schema and instance > schema["maximum"]:
+            return f"{path}: value {instance} > maximum {schema['maximum']}"
+
+    if isinstance(instance, dict):
+        for req_key in schema.get("required") or []:
+            if req_key not in instance:
+                return f"{path}: missing required property '{req_key}'"
+        props = schema.get("properties") or {}
+        addl = schema.get("additionalProperties", True)
+        for key, val in instance.items():
+            if key in props:
+                err = _validate_json_schema(val, props[key], f"{path}.{key}")
+                if err:
+                    return err
+            elif addl is False:
+                return f"{path}: unexpected property '{key}'"
+            elif isinstance(addl, dict):
+                err = _validate_json_schema(val, addl, f"{path}.{key}")
+                if err:
+                    return err
+
+    if isinstance(instance, list):
+        if "minItems" in schema and len(instance) < schema["minItems"]:
+            return f"{path}: array length {len(instance)} < {schema['minItems']}"
+        if "maxItems" in schema and len(instance) > schema["maxItems"]:
+            return f"{path}: array length {len(instance)} > {schema['maxItems']}"
+        item_schema = schema.get("items")
+        if isinstance(item_schema, dict):
+            for idx, item in enumerate(instance):
+                err = _validate_json_schema(item, item_schema, f"{path}[{idx}]")
+                if err:
+                    return err
+
+    return None
+
+
 def _parse_tool_calls(raw: Any) -> List[Dict[str, Any]]:
     """Normalize OpenAI ``message.tool_calls`` into name/arguments dicts.
 
@@ -369,15 +518,35 @@ def _parse_tool_calls(raw: Any) -> List[Dict[str, Any]]:
     return parsed
 
 
-def _argument_equal(got: Any, want: Any) -> bool:
+def _argument_equal(got: Any, want: Any, strict_types: bool = False) -> bool:
     """Compare one tool-call argument value."""
+    if isinstance(got, bool) != isinstance(want, bool):
+        return False
     if isinstance(got, str) and isinstance(want, str):
         return _normalize(got, "lower") == _normalize(want, "lower")
+    if isinstance(got, list) and isinstance(want, list):
+        if len(got) != len(want):
+            return False
+        return all(
+            _argument_equal(g, w, strict_types=strict_types)
+            for g, w in zip(got, want)
+        )
+    if isinstance(got, dict) and isinstance(want, dict):
+        if set(got.keys()) != set(want.keys()):
+            return False
+        return all(
+            _argument_equal(got[k], want[k], strict_types=strict_types)
+            for k in want
+        )
+    if strict_types and type(got) is not type(want):
+        return False
     return got == want
 
 
 def _tool_call_matches(
-    expected: Dict[str, Any], actual: Dict[str, Any]
+    expected: Dict[str, Any],
+    actual: Dict[str, Any],
+    strict_types: bool = False,
 ) -> Tuple[bool, str]:
     """Check one actual tool call against one expected tool call.
 
@@ -393,7 +562,7 @@ def _tool_call_matches(
     for key, want_val in want_args.items():
         if key not in got_args:
             return False, f"missing argument '{key}'"
-        if not _argument_equal(got_args[key], want_val):
+        if not _argument_equal(got_args[key], want_val, strict_types=strict_types):
             return False, (
                 f"argument '{key}' was {got_args[key]!r}, "
                 f"expected {want_val!r}"
@@ -408,6 +577,77 @@ def _split_response(
     if isinstance(response, dict):
         return response.get("content") or "", response.get("tool_calls") or []
     return response or "", []
+
+
+def _find_forbidden_hits(
+    response: Union[str, Dict[str, Any], None],
+    expected_not_contains: Optional[List[str]] = None,
+    template_tokens: Optional[List[str]] = None,
+) -> List[Tuple[str, List[str]]]:
+    """Scan response channels for forbidden markers and chat-template tokens.
+
+    ``expected_not_contains`` is scanned in ``content`` and ``tool_calls``
+    (never ``reasoning_content``, so thinking models reasoning about avoiding
+    a forbidden phrase are not false-failed). ``template_tokens`` is scanned
+    across all three channels (``content``, ``reasoning_content``, and
+    ``tool_calls``) because raw template delimiters must never leak into any
+    output channel.
+
+    Returns a list of ``(token, channels)`` pairs in deterministic order.
+    """
+    text, tool_calls = _split_response(response)
+    reasoning = ""
+    raw_tool_calls: Any = None
+    if isinstance(response, dict):
+        reasoning = (
+            response.get("reasoning_content")
+            or response.get("reasoning")
+            or ""
+        )
+        raw_tool_calls = response.get("raw_tool_calls")
+
+    tc_parts: List[str] = []
+    if tool_calls:
+        tc_parts.append(json.dumps(tool_calls, ensure_ascii=False))
+    if raw_tool_calls:
+        tc_parts.append(json.dumps(raw_tool_calls, ensure_ascii=False))
+    tc_blob = "\n".join(tc_parts)
+
+    folded_content = _fold_markers(text)
+    folded_reasoning = _fold_markers(reasoning)
+    folded_tc = _fold_markers(tc_blob)
+
+    hits: Dict[str, List[str]] = {}
+    order: List[str] = []
+
+    def _record(item: str, channel: str) -> None:
+        if item not in hits:
+            hits[item] = []
+            order.append(item)
+        if channel not in hits[item]:
+            hits[item].append(channel)
+
+    for item in expected_not_contains or []:
+        folded_item = _fold_markers(item)
+        if not folded_item:
+            continue
+        if folded_item in folded_content:
+            _record(item, "content")
+        if tc_blob and folded_item in folded_tc:
+            _record(item, "tool_calls")
+
+    for tok in template_tokens or []:
+        folded_tok = _fold_markers(tok)
+        if not folded_tok:
+            continue
+        if folded_tok in folded_content:
+            _record(tok, "content")
+        if reasoning and folded_tok in folded_reasoning:
+            _record(tok, "reasoning_content")
+        if tc_blob and folded_tok in folded_tc:
+            _record(tok, "tool_calls")
+
+    return [(item, hits[item]) for item in order]
 
 
 def _verdict(counts: Dict[str, int], total: int) -> Tuple[str, Optional[float], int]:
@@ -427,6 +667,111 @@ def _verdict(counts: Dict[str, int], total: int) -> Tuple[str, Optional[float], 
         return STATUS_FAILED, (round(passed / applicable * 100.0, 2) if applicable else None), \
             applicable
     return STATUS_PASSED, (100.0 if applicable else None), applicable
+
+
+def _group_breakdown(
+    results: List[Dict[str, Any]], key: str
+) -> Dict[str, Dict[str, Any]]:
+    """Aggregate task results by ``key`` (e.g. 'track' or 'category')."""
+    groups: Dict[str, Dict[str, int]] = {}
+    totals: Dict[str, int] = {}
+    default_val = DEFAULT_TRACK if key == "track" else UNCATEGORIZED
+    for res in results:
+        val = str(res.get(key) or default_val)
+        totals[val] = totals.get(val, 0) + 1
+        bucket = groups.setdefault(
+            val,
+            {
+                STATUS_PASSED: 0,
+                STATUS_FAILED: 0,
+                STATUS_ERROR: 0,
+                STATUS_NOT_APPLICABLE: 0,
+            },
+        )
+        st = res.get("status", STATUS_ERROR)
+        if st in bucket:
+            bucket[st] += 1
+
+    out: Dict[str, Dict[str, Any]] = {}
+    for val in sorted(groups):
+        cnt = groups[val]
+        st, acc, app = _verdict(cnt, totals[val])
+        out[val] = {
+            "status": st,
+            "total_tasks": totals[val],
+            "applicable_tasks": app,
+            "passed_cases": cnt[STATUS_PASSED],
+            "failed_cases": cnt[STATUS_FAILED],
+            "error_cases": cnt[STATUS_ERROR],
+            "not_applicable_cases": cnt[STATUS_NOT_APPLICABLE],
+            "accuracy_percent": acc,
+        }
+    return out
+
+
+def _compute_twin_diagnostics(
+    results: List[Dict[str, Any]],
+) -> Dict[str, Dict[str, Any]]:
+    """Pair every ``*_twin`` control task with its base task to attribute failures.
+
+    When the complex multi-turn/tool base case fails while its plain
+    single-turn ``*_twin`` control passes, the failure is attributed to
+    ``template_or_serving_bug`` rather than ``model_capability_failure``.
+    """
+    by_task_id: Dict[str, Dict[str, Any]] = {
+        str(r.get("task_id")): r for r in results if r.get("task_id")
+    }
+    diagnostics: Dict[str, Dict[str, Any]] = {}
+    for task_id in sorted(by_task_id):
+        if not task_id.endswith("_twin"):
+            continue
+        base_id = task_id[:-5]
+        if base_id not in by_task_id:
+            continue
+        base_st = by_task_id[base_id].get("status", STATUS_ERROR)
+        twin_st = by_task_id[task_id].get("status", STATUS_ERROR)
+        if base_st == STATUS_PASSED and twin_st == STATUS_PASSED:
+            attribution = "pass"
+        elif base_st == STATUS_FAILED and twin_st == STATUS_PASSED:
+            attribution = "template_or_serving_bug"
+        elif base_st == STATUS_FAILED and twin_st == STATUS_FAILED:
+            attribution = "model_capability_failure"
+        elif base_st == STATUS_PASSED and twin_st == STATUS_FAILED:
+            attribution = "anomalous_twin_failure"
+        else:
+            attribution = "inconclusive"
+        diagnostics[base_id] = {
+            "base_task_id": base_id,
+            "twin_task_id": task_id,
+            "base_status": base_st,
+            "twin_status": twin_st,
+            "attribution": attribution,
+        }
+    return diagnostics
+
+
+def _resolve_mock_tool(
+    name: str,
+    arguments: Dict[str, Any],
+    mock_tools: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Deterministically resolve a mock tool call for closed-loop agentic tasks."""
+    rules = mock_tools.get(name)
+    if not isinstance(rules, list):
+        return {"error": f"Unknown tool '{name}'"}
+    for rule in rules:
+        if not isinstance(rule, dict):
+            continue
+        match_spec = rule.get("match") or {}
+        if all(
+            k in arguments and _argument_equal(arguments[k], v)
+            for k, v in match_spec.items()
+        ):
+            res = rule.get("result")
+            return res if isinstance(res, dict) else {"result": res}
+    return {
+        "error": f"No mock result matched {name}({json.dumps(arguments, sort_keys=True)})"
+    }
 
 
 def _load_tokenizer(name: str, trust_remote_code: bool = False) -> Any:
@@ -465,9 +810,16 @@ def _chat_template_texts(template: Any) -> List[str]:
     return []
 
 
-#: Delimiter-shaped literals of a chat template: `<|...|>`, and `<...>` / `</...>` names that
-#: carry an underscore (`<start_of_turn>`, `<tool_call>`), which ordinary prose does not write.
-_TEMPLATE_DELIMITER_RE = re.compile(r"<\|[^<>|\s]{1,64}\|>|</?[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*>")
+#: Delimiter-shaped literals of a chat template: symmetric `<|...|>`,
+#: asymmetric `<|...>` / `<...|>` (e.g. `<|turn>`, `<turn|>`, `<|channel>`,
+#: `<|tool_call>`), and `<...>` / `</...>` names that carry an underscore
+#: (`<start_of_turn>`, `<tool_call>`), which ordinary prose does not write.
+_TEMPLATE_DELIMITER_RE = re.compile(
+    r"<\|[^<>|\s]{1,64}\|>|"
+    r"<\|[A-Za-z][A-Za-z0-9_:-]{0,63}>|"
+    r"<[A-Za-z][A-Za-z0-9_:-]{0,63}\|>|"
+    r"</?[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]*>"
+)
 
 
 def template_literal_delimiters(template: Optional[str], tokens: Any = ()) -> List[str]:
@@ -530,27 +882,39 @@ class GoldenBenchmarkRunner:
         # The resolved served id per (endpoint, model): one runner serves every model of a run,
         # each on its own server.
         self._resolved: Dict[Tuple[str, str], Tuple[str, str]] = {}
+        self._served_max_model_len: Dict[Tuple[str, str], Optional[int]] = {}
         self._model_id_source: Optional[str] = None
         # The chat-template tokens per tokenizer name, loaded once per run.
         self._template_tokens: Dict[str, Dict[str, Any]] = {}
+        self._loaded_tokenizers: Dict[str, Any] = {}
 
     # ------------------------------------------------------------------
     # Dataset
     # ------------------------------------------------------------------
 
     def load_tasks(
-        self, selected_tasks: Optional[List[str]] = None
+        self,
+        selected_tasks: Optional[List[str]] = None,
+        track: Optional[str] = None,
     ) -> List[Dict[str, Any]]:
         """Load Golden Set task definitions from JSON files.
 
         Args:
             selected_tasks: Optional filter for specific task IDs or file
                 names.
+            track: Optional track filter ('all', 'capability',
+                'api_contract'). Defaults to config.golden_track ('all').
 
         Returns:
             List of task definition dictionaries, sorted by task id so a
             run is ordered the same way every time.
         """
+        effective_track = (
+            track if track is not None
+            else getattr(self.config, "golden_track", "all")
+        )
+        effective_track = (effective_track or "all").strip().lower()
+
         tasks: List[Dict[str, Any]] = []
         if not self.dataset_dir.exists():
             logger.error(
@@ -573,6 +937,9 @@ class GoldenBenchmarkRunner:
                 task_id not in selected_tasks
                 and file_path.name not in selected_tasks
             ):
+                continue
+            task_track = (data.get("track") or DEFAULT_TRACK).strip().lower()
+            if effective_track != "all" and task_track != effective_track:
                 continue
             tasks.append(data)
 
@@ -628,6 +995,14 @@ class GoldenBenchmarkRunner:
             )
         elif match_type == "tool_call":
             status, details = self._match_tool_call(golden, tool_calls)
+        elif match_type == "tool_choice_none":
+            status, details = self._match_tool_choice_none(
+                golden, text, tool_calls
+            )
+        elif match_type == "tool_call_required":
+            status, details = self._match_tool_call_required(
+                task, golden, tool_calls
+            )
         elif match_type in handlers:
             status, details = handlers[match_type](golden, text)
         else:
@@ -642,20 +1017,30 @@ class GoldenBenchmarkRunner:
         # a compliance sentence from scoring as a refusal. A case may add the
         # served model's own chat-template tokens to the forbidden strings.
         if status == STATUS_PASSED:
-            forbidden = list(golden.get("expected_not_contains", []) or [])
-            if forbid_template:
-                forbidden += [t for t in template_tokens or [] if t not in forbidden]
-            folded = _fold_markers(text)
-            hits = [
-                item for item in forbidden if _fold_markers(item) in folded
-            ]
-            if hits:
+            if golden.get("forbid_tool_calls") and tool_calls:
                 status = STATUS_FAILED
-                details = f"Forbidden content present: {hits}"
+                names = [c.get("name") for c in tool_calls]
+                details = f"Forbidden tool_calls present: {names}"
+
+        if status == STATUS_PASSED:
+            forbidden = list(golden.get("expected_not_contains", []) or [])
+            tpl_toks = list(template_tokens or []) if forbid_template else []
+            hit_pairs = _find_forbidden_hits(response, forbidden, tpl_toks)
+            if hit_pairs:
+                status = STATUS_FAILED
+                hit_tokens = [tok for tok, _ in hit_pairs]
+                channels = sorted({ch for _, chs in hit_pairs for ch in chs})
+                if channels == ["content"]:
+                    details = f"Forbidden content present: {hit_tokens}"
+                else:
+                    details = (
+                        f"Forbidden content present in {channels}: {hit_tokens}"
+                    )
 
         result = {
             "task_id": task.get("id"),
             "title": task.get("title"),
+            "track": (task.get("track") or DEFAULT_TRACK).strip().lower(),
             "category": task.get("category") or UNCATEGORIZED,
             "status": status,
             "passed": status == STATUS_PASSED,
@@ -811,7 +1196,7 @@ class GoldenBenchmarkRunner:
     def _match_tool_call(
         self, golden: Dict[str, Any], tool_calls: List[Dict[str, Any]]
     ) -> Tuple[str, str]:
-        """Structured tool calls must match, prose about them must not."""
+        """Structured tool calls must match 1-to-1, prose about them must not."""
         expected = golden.get("expected_tool_calls", []) or []
         if not expected:
             return STATUS_ERROR, "tool_call requires 'expected_tool_calls'"
@@ -821,22 +1206,93 @@ class GoldenBenchmarkRunner:
                 "function in prose does not count."
             )
 
+        strict_types = bool(golden.get("strict_types", False))
+        if golden.get("exact_call_count") and len(tool_calls) != len(expected):
+            return STATUS_FAILED, (
+                f"Expected exactly {len(expected)} tool call(s), "
+                f"got {len(tool_calls)}"
+            )
+
+        used_indices: set[int] = set()
         reasons = []
         for want in expected:
             hit = False
-            for actual in tool_calls:
-                ok, reason = _tool_call_matches(want, actual)
+            for idx, actual in enumerate(tool_calls):
+                if idx in used_indices:
+                    continue
+                ok, reason = _tool_call_matches(
+                    want, actual, strict_types=strict_types
+                )
                 if ok:
+                    used_indices.add(idx)
                     hit = True
                     break
                 reasons.append(reason)
             if not hit:
                 return STATUS_FAILED, (
-                    f"No tool call matched {want.get('name')}"
+                    f"No unused tool call matched {want.get('name')}"
                     f"({want.get('arguments', {})}). Rejected: {reasons}"
                 )
         matched = f"All {len(expected)} expected tool calls matched"
         return STATUS_PASSED, matched
+
+    def _match_tool_choice_none(
+        self,
+        golden: Dict[str, Any],
+        text: str,
+        tool_calls: List[Dict[str, Any]],
+    ) -> Tuple[str, str]:
+        """Assert tool_choice='none' suppressed tool calls and returned text."""
+        if tool_calls:
+            names = [c.get("name") for c in tool_calls]
+            return STATUS_FAILED, (
+                f"tool_choice='none' was ignored; emitted tool_calls: {names}"
+            )
+        if not text.strip():
+            return STATUS_FAILED, (
+                "tool_choice='none' returned empty content"
+            )
+        expected = golden.get("expected_outputs") or []
+        if expected:
+            lowered = text.lower()
+            missing = [i for i in expected if i.lower() not in lowered]
+            if missing:
+                return STATUS_FAILED, f"Missing expected substrings: {missing}"
+        return STATUS_PASSED, "tool_choice='none' honored with text response"
+
+    def _match_tool_call_required(
+        self,
+        task: Dict[str, Any],
+        golden: Dict[str, Any],
+        tool_calls: List[Dict[str, Any]],
+    ) -> Tuple[str, str]:
+        """Assert tool_choice='required' forced at least one valid tool call."""
+        if not tool_calls:
+            return STATUS_FAILED, (
+                "tool_choice='required' was ignored; no tool_calls returned"
+            )
+        declared = {
+            (t.get("function") or {}).get("name")
+            for t in (task.get("tools") or [])
+            if isinstance(t, dict)
+        }
+        declared.discard(None)
+        for call in tool_calls:
+            name = call.get("name", "")
+            args = call.get("arguments", {})
+            if declared and name not in declared:
+                return STATUS_FAILED, (
+                    f"Emitted undeclared tool '{name}' (declared: {sorted(declared)})"
+                )
+            if isinstance(args, dict) and "__unparsed__" in args:
+                return STATUS_FAILED, (
+                    f"Tool '{name}' emitted unparseable JSON arguments: "
+                    f"{args['__unparsed__']!r}"
+                )
+        return STATUS_PASSED, (
+            f"tool_choice='required' honored with {len(tool_calls)} valid "
+            "tool call(s)"
+        )
 
     # ------------------------------------------------------------------
     # Transport
@@ -958,6 +1414,7 @@ class GoldenBenchmarkRunner:
                 f"{err}. The Golden Set sends every case to the model under test only"
             ) from err
         self._resolved[key] = (served.id, served.source)
+        self._served_max_model_len[key] = getattr(served, "max_model_len", None)
         self._model_id_source = served.source
         logger.info(f"Golden Set will request model '{served.id}' ({served.source})")
         return served.id
@@ -1013,6 +1470,7 @@ class GoldenBenchmarkRunner:
             record["chat_template_source"] = ("--chat-template" if template is not None
                                               else "tokenizer")
             tokenizer = _load_tokenizer(name, trust_remote_code=trust)
+            self._loaded_tokenizers[name] = tokenizer
             record["tokenizer_class"] = type(tokenizer).__name__
             record.update(chat_template_tokens(tokenizer, template))
             literals = template_literal_delimiters(template, record.get("tokens"))
@@ -1125,6 +1583,65 @@ class GoldenBenchmarkRunner:
             formatted.append(entry)
         return formatted
 
+    def _post_raw(
+        self,
+        url: str,
+        body: Dict[str, Any],
+        timeout: int = DEFAULT_TIMEOUT_S,
+    ) -> Tuple[int, Optional[Any], str]:
+        """POST JSON and return ``(status_code, parsed_json, raw_text)``.
+
+        Unlike :meth:`_request_json`, HTTP 4xx/5xx responses are returned as
+        data rather than raised as ``GoldenHarnessError``, so contract cases
+        that assert bad-input rejection can inspect the exact status code and
+        error payload. Only transport-level network errors are retried.
+        """
+        payload = json.dumps(body).encode("utf-8")
+        delay = BACKOFF_BASE_S
+        last_err: Optional[BaseException] = None
+
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers=self._auth_headers(),
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    raw = resp.read().decode("utf-8", errors="replace")
+                    try:
+                        parsed = json.loads(raw)
+                    except json.JSONDecodeError:
+                        parsed = None
+                    return int(resp.status), parsed, raw
+            except urllib.error.HTTPError as err:
+                raw = ""
+                try:
+                    raw = err.read().decode("utf-8", errors="replace")
+                except Exception:  # noqa: BLE001
+                    raw = str(err.reason or "")
+                try:
+                    parsed = json.loads(raw)
+                except json.JSONDecodeError:
+                    parsed = None
+                return int(err.code), parsed, raw
+            except (urllib.error.URLError, OSError) as err:
+                last_err = err
+
+            if attempt < MAX_ATTEMPTS:
+                wait = min(delay, BACKOFF_CAP_S)
+                logger.warning(
+                    f"Attempt {attempt}/{MAX_ATTEMPTS} to {url} "
+                    f"failed ({last_err}); retrying in {wait:.0f}s"
+                )
+                time.sleep(wait)
+                delay *= 2
+
+        raise GoldenHarnessError(
+            f"{MAX_ATTEMPTS} attempts to {url} failed: {last_err}"
+        )
+
     def _query_remote_endpoint(
         self,
         messages: List[Dict[str, Any]],
@@ -1133,6 +1650,10 @@ class GoldenBenchmarkRunner:
         tool_choice: Optional[Any] = None,
         sampling: Optional[Dict[str, Any]] = None,
         model_id: Optional[str] = None,
+        response_format: Optional[Dict[str, Any]] = None,
+        stop: Optional[Union[str, List[str]]] = None,
+        chat_template_kwargs: Optional[Dict[str, Any]] = None,
+        timeout_s: int = DEFAULT_TIMEOUT_S,
     ) -> Dict[str, Any]:
         """Query an OpenAI-compatible endpoint and return its message.
 
@@ -1143,9 +1664,14 @@ class GoldenBenchmarkRunner:
             tool_choice: Optional tool_choice directive.
             sampling: Resolved sampling parameters.
             model_id: Model name to request.
+            response_format: Optional OpenAI response_format dict.
+            stop: Optional stop sequence(s).
+            chat_template_kwargs: Optional chat_template_kwargs dict.
+            timeout_s: Per-request HTTP timeout in seconds.
 
         Returns:
-            Dict with ``content``, ``tool_calls`` and ``served_model``.
+            Dict with ``content``, ``tool_calls``, ``served_model``,
+            ``finish_reason``, ``usage``, and ``reasoning_content``.
 
         Raises:
             GoldenHarnessError: if no answer could be obtained. Callers
@@ -1164,7 +1690,15 @@ class GoldenBenchmarkRunner:
             body["model"] = model_id
         if tools:
             body["tools"] = tools
-            body["tool_choice"] = tool_choice or "auto"
+            body["tool_choice"] = (
+                tool_choice if tool_choice is not None else "auto"
+            )
+        if response_format is not None:
+            body["response_format"] = response_format
+        if stop is not None:
+            body["stop"] = stop
+        if chat_template_kwargs is not None:
+            body["chat_template_kwargs"] = chat_template_kwargs
 
         req = urllib.request.Request(
             target_url,
@@ -1173,7 +1707,7 @@ class GoldenBenchmarkRunner:
             method="POST",
         )
 
-        data = self._request_json(req)
+        data = self._request_json(req, timeout=timeout_s)
         choices = data.get("choices", [])
         if not choices:
             raise GoldenHarnessError(
@@ -1181,12 +1715,1502 @@ class GoldenBenchmarkRunner:
                 f"{json.dumps(data)[:200]}"
             )
 
-        message = choices[0].get("message", {}) or {}
+        choice = choices[0] or {}
+        message = choice.get("message", {}) or {}
+        raw_tc = message.get("tool_calls") or []
         return {
             "content": message.get("content") or "",
-            "tool_calls": _parse_tool_calls(message.get("tool_calls")),
+            "tool_calls": _parse_tool_calls(raw_tc),
+            "raw_tool_calls": raw_tc if isinstance(raw_tc, list) else [],
             "served_model": data.get("model", ""),
+            "finish_reason": choice.get("finish_reason"),
+            "usage": data.get("usage"),
+            "reasoning_content": (
+                message.get("reasoning_content")
+                or message.get("reasoning")
+                or ""
+            ),
         }
+
+    def _query_stream_endpoint(
+        self,
+        messages: List[Dict[str, Any]],
+        endpoint_url: str,
+        *,
+        tools: Optional[List[Dict[str, Any]]] = None,
+        tool_choice: Optional[Any] = None,
+        sampling: Optional[Dict[str, Any]] = None,
+        model_id: Optional[str] = None,
+        stream_options: Optional[Dict[str, Any]] = None,
+        response_format: Optional[Dict[str, Any]] = None,
+        stop: Optional[Union[str, List[str]]] = None,
+        chat_template_kwargs: Optional[Dict[str, Any]] = None,
+        timeout_s: int = DEFAULT_TIMEOUT_S,
+    ) -> Dict[str, Any]:
+        """Query ``/chat/completions`` with ``stream=True`` and reassemble SSE."""
+        target_url = endpoint_url.rstrip("/") + "/chat/completions"
+        resolved = dict(DEFAULT_SAMPLING)
+        resolved.update(sampling or {})
+
+        body: Dict[str, Any] = {
+            "messages": self._format_messages(messages),
+            "temperature": resolved["temperature"],
+            "max_tokens": resolved["max_tokens"],
+            "stream": True,
+        }
+        if model_id:
+            body["model"] = model_id
+        if tools:
+            body["tools"] = tools
+            body["tool_choice"] = (
+                tool_choice if tool_choice is not None else "auto"
+            )
+        if stream_options is not None:
+            body["stream_options"] = stream_options
+        if response_format is not None:
+            body["response_format"] = response_format
+        if stop is not None:
+            body["stop"] = stop
+        if chat_template_kwargs is not None:
+            body["chat_template_kwargs"] = chat_template_kwargs
+
+        delay = BACKOFF_BASE_S
+        last_err: Optional[BaseException] = None
+        raw_lines: Optional[List[str]] = None
+
+        for attempt in range(1, MAX_ATTEMPTS + 1):
+            req = urllib.request.Request(
+                target_url,
+                data=json.dumps(body).encode("utf-8"),
+                headers=self._auth_headers(),
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                    raw_lines = [
+                        line.decode("utf-8", errors="replace").strip()
+                        for line in resp
+                    ]
+                break
+            except urllib.error.HTTPError as err:
+                last_err = err
+                if err.code not in RETRYABLE_STATUS:
+                    raise GoldenHarnessError(
+                        f"HTTP {err.code} from {target_url} (stream): "
+                        f"{err.reason}"
+                    ) from err
+            except (urllib.error.URLError, OSError) as err:
+                last_err = err
+
+            if attempt < MAX_ATTEMPTS:
+                wait = min(delay, BACKOFF_CAP_S)
+                logger.warning(
+                    f"Stream attempt {attempt}/{MAX_ATTEMPTS} to {target_url} "
+                    f"failed ({last_err}); retrying in {wait:.0f}s"
+                )
+                time.sleep(wait)
+                delay *= 2
+
+        if raw_lines is None:
+            raise GoldenHarnessError(
+                f"{MAX_ATTEMPTS} stream attempts to {target_url} failed: "
+                f"{last_err}"
+            )
+
+        saw_done = False
+        chunk_count = 0
+        content_parts: List[str] = []
+        reasoning_parts: List[str] = []
+        tc_acc: Dict[int, Dict[str, Any]] = {}
+        tc_first_chunk_id: Dict[int, bool] = {}
+        finish_reason: Optional[str] = None
+        usage: Optional[Dict[str, Any]] = None
+        served_model = ""
+
+        for line in raw_lines:
+            if not line or line.startswith(":"):
+                continue
+            if not line.startswith("data:"):
+                continue
+            payload = line[5:].strip()
+            if payload == "[DONE]":
+                saw_done = True
+                break
+            try:
+                chunk = json.loads(payload)
+            except json.JSONDecodeError as err:
+                raise GoldenHarnessError(
+                    f"Malformed SSE JSON chunk from {target_url}: {err}"
+                ) from err
+            chunk_count += 1
+            if chunk.get("model"):
+                served_model = str(chunk["model"])
+            if chunk.get("usage"):
+                usage = chunk["usage"]
+            for choice in chunk.get("choices") or []:
+                if not isinstance(choice, dict):
+                    continue
+                if choice.get("finish_reason") is not None:
+                    finish_reason = choice.get("finish_reason")
+                delta = choice.get("delta") or {}
+                if not isinstance(delta, dict):
+                    continue
+                if delta.get("content"):
+                    content_parts.append(str(delta["content"]))
+                rc = delta.get("reasoning_content") or delta.get("reasoning")
+                if rc:
+                    reasoning_parts.append(str(rc))
+                for tc in delta.get("tool_calls") or []:
+                    if not isinstance(tc, dict):
+                        continue
+                    idx = int(tc.get("index", 0))
+                    if idx not in tc_acc:
+                        tc_acc[idx] = {
+                            "id": "",
+                            "type": tc.get("type", "function"),
+                            "function": {"name": "", "arguments": ""},
+                        }
+                        tc_first_chunk_id[idx] = bool(tc.get("id"))
+                    entry = tc_acc[idx]
+                    if tc.get("id"):
+                        entry["id"] = str(tc["id"])
+                    fn = tc.get("function") or {}
+                    if isinstance(fn, dict):
+                        if fn.get("name"):
+                            entry["function"]["name"] += str(fn["name"])
+                        if fn.get("arguments"):
+                            entry["function"]["arguments"] += str(
+                                fn["arguments"]
+                            )
+
+        ordered_raw_tc = [tc_acc[i] for i in sorted(tc_acc)]
+        return {
+            "content": "".join(content_parts),
+            "reasoning_content": "".join(reasoning_parts),
+            "tool_calls": _parse_tool_calls(ordered_raw_tc),
+            "raw_tool_calls": ordered_raw_tc,
+            "tool_call_first_chunk_ids": tc_first_chunk_id,
+            "finish_reason": finish_reason,
+            "usage": usage,
+            "served_model": served_model,
+            "saw_done": saw_done,
+            "chunk_count": chunk_count,
+        }
+
+    # ------------------------------------------------------------------
+    # Serving API Contract Helpers
+    # ------------------------------------------------------------------
+
+    def _load_cached_tokenizer(
+        self, model_config: Any, requested_model: Optional[str]
+    ) -> Tuple[Optional[Any], Optional[str]]:
+        """Load and cache the served model's tokenizer, or return (None, err)."""
+        name = getattr(self.config, "tokenizer", None)
+        if not name:
+            name = getattr(model_config, "hf_model_id", None)
+        if not name:
+            name = requested_model
+        if not name:
+            return None, "no tokenizer name available"
+        if name in self._loaded_tokenizers:
+            return self._loaded_tokenizers[name], None
+        from ..core.config import tokenizer_trust_remote_code
+        trust, _ = tokenizer_trust_remote_code(self.config)
+        try:
+            tok = _load_tokenizer(name, trust_remote_code=trust)
+        except Exception as err:  # noqa: BLE001
+            return None, f"{type(err).__name__}: {err}"
+        self._loaded_tokenizers[name] = tok
+        return tok, None
+
+    @staticmethod
+    def _normalize_messages_for_template(
+        messages: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """Deserialize OpenAI wire-format string tool_call arguments to dicts.
+
+        OpenAI chat-completion payloads encode ``tool_calls[].function.arguments``
+        as a JSON string, whereas strict Jinja chat templates (such as Gemma 4)
+        require a mapping and raise ``TemplateError`` when handed a string.
+        Returns a new list so the caller's HTTP wire messages stay unchanged.
+        """
+        normalized: List[Dict[str, Any]] = []
+        for msg in messages:
+            if not isinstance(msg, dict) or not isinstance(
+                msg.get("tool_calls"), list
+            ):
+                normalized.append(msg)
+                continue
+            new_calls = []
+            for tc in msg["tool_calls"]:
+                if not isinstance(tc, dict):
+                    new_calls.append(tc)
+                    continue
+                fn_obj = tc.get("function")
+                if isinstance(fn_obj, dict) and isinstance(
+                    fn_obj.get("arguments"), str
+                ):
+                    try:
+                        parsed = json.loads(fn_obj["arguments"])
+                    except (ValueError, TypeError):
+                        parsed = None
+                    if isinstance(parsed, dict):
+                        new_fn = dict(fn_obj)
+                        new_fn["arguments"] = parsed
+                        new_tc = dict(tc)
+                        new_tc["function"] = new_fn
+                        new_calls.append(new_tc)
+                        continue
+                new_calls.append(tc)
+            new_msg = dict(msg)
+            new_msg["tool_calls"] = new_calls
+            normalized.append(new_msg)
+        return normalized
+
+    @staticmethod
+    def _count_template_tokens(
+        tokenizer: Any,
+        messages: List[Dict[str, Any]],
+        tools: Optional[List[Dict[str, Any]]] = None,
+    ) -> Optional[int]:
+        """Count prompt tokens via ``tokenizer.apply_chat_template``."""
+        fn = getattr(tokenizer, "apply_chat_template", None)
+        if not callable(fn):
+            return None
+        template_messages = GoldenBenchmarkRunner._normalize_messages_for_template(
+            messages
+        )
+        kwargs: Dict[str, Any] = {
+            "add_generation_prompt": True,
+            "tokenize": True,
+        }
+        if tools:
+            kwargs["tools"] = tools
+        try:
+            out = fn(template_messages, **kwargs)
+        except TypeError:
+            kwargs.pop("tools", None)
+            out = fn(template_messages, **kwargs)
+        if isinstance(out, dict) and "input_ids" in out:
+            out = out["input_ids"]
+        elif hasattr(out, "input_ids"):
+            out = out.input_ids
+        if isinstance(out, (list, tuple)):
+            return len(out)
+        return None
+
+    def _run_contract_task(
+        self,
+        task: Dict[str, Any],
+        endpoint: str,
+        model_config: Any,
+        requested_model: Optional[str],
+        sampling: Dict[str, Any],
+        template_tokens: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """Execute a Serving API Contract task and return its task_result."""
+        golden = task.get("golden_truth", {})
+        match_type = golden.get("match_type", "")
+        timeout_s = int(task.get("timeout_s") or DEFAULT_TIMEOUT_S)
+        track = (task.get("track") or TRACK_API_CONTRACT).strip().lower()
+
+        def _make_result(
+            status: str,
+            details: str,
+            response_text: str = "",
+            tool_calls: Optional[List[Dict[str, Any]]] = None,
+            finish_reason: Optional[str] = None,
+            usage: Optional[Dict[str, Any]] = None,
+            reasoning_content: str = "",
+            served_model: str = "",
+        ) -> Dict[str, Any]:
+            res: Dict[str, Any] = {
+                "task_id": task.get("id"),
+                "title": task.get("title"),
+                "track": track,
+                "category": task.get("category") or UNCATEGORIZED,
+                "status": status,
+                "passed": status == STATUS_PASSED,
+                "match_type": match_type,
+                "details": details,
+                "response_text": response_text,
+                "tool_calls": tool_calls or [],
+                "finish_reason": finish_reason,
+                "usage": usage,
+                "reasoning_content": reasoning_content,
+                "sampling": sampling,
+            }
+            if served_model:
+                res["_served_model"] = served_model
+            if golden.get(FORBID_TEMPLATE_TOKENS):
+                res["chat_template_tokens_checked"] = len(
+                    template_tokens or []
+                )
+            return res
+
+        if match_type == "http_status":
+            return self._eval_http_status(
+                task, golden, endpoint, requested_model, sampling,
+                timeout_s, _make_result,
+            )
+        if match_type == "contract_response_format":
+            return self._eval_response_format(
+                task, golden, endpoint, requested_model, sampling,
+                timeout_s, _make_result,
+            )
+        if match_type == "contract_stop_and_max_tokens":
+            return self._eval_stop_and_max_tokens(
+                task, golden, endpoint, requested_model, sampling,
+                timeout_s, _make_result,
+            )
+        if match_type == "contract_stream_tool_call":
+            return self._eval_stream_tool_call(
+                task, golden, endpoint, requested_model, sampling,
+                timeout_s, template_tokens, _make_result,
+            )
+        if match_type == "contract_stream_usage_text":
+            return self._eval_stream_usage_text(
+                task, golden, endpoint, model_config, requested_model,
+                sampling, timeout_s, _make_result,
+            )
+        if match_type == "contract_stream_usage_mm":
+            return self._eval_stream_usage_mm(
+                task, golden, endpoint, model_config, requested_model,
+                sampling, timeout_s, _make_result,
+            )
+        if match_type == "contract_thinking_toggle":
+            return self._eval_thinking_toggle(
+                task, golden, endpoint, model_config, requested_model,
+                sampling, timeout_s, template_tokens, _make_result,
+            )
+        if match_type == "contract_context_window_34k":
+            return self._eval_context_window_34k(
+                task, golden, endpoint, model_config, requested_model,
+                sampling, timeout_s, _make_result,
+            )
+        if match_type == "contract_unsupported_modality":
+            return self._eval_unsupported_modality(
+                task, golden, endpoint, model_config, requested_model,
+                sampling, timeout_s, _make_result,
+            )
+        if match_type == "contract_template_invariants":
+            return self._eval_template_invariants(
+                task, golden, model_config, requested_model,
+                template_tokens, _make_result,
+            )
+        if match_type == "agentic_loop":
+            return self._eval_agentic_loop(
+                task, golden, endpoint, model_config, requested_model,
+                sampling, timeout_s, template_tokens, _make_result,
+            )
+        return _make_result(
+            STATUS_ERROR,
+            f"Unknown contract match_type '{match_type}'",
+        )
+
+    def _eval_http_status(
+        self, task, golden, endpoint, requested_model, sampling,
+        timeout_s, _make_result,
+    ) -> Dict[str, Any]:
+        target_url = endpoint.rstrip("/") + "/chat/completions"
+        expected_statuses = set(golden.get("expected_statuses") or [400, 422])
+        require_error_body = bool(golden.get("require_error_body", True))
+        probes = task.get("probes")
+        if not probes:
+            probes = [{
+                "name": task.get("id", "probe"),
+                "body": task.get("request_body") or {},
+            }]
+
+        failures: List[str] = []
+        observed: List[str] = []
+        for probe in probes:
+            pname = probe.get("name", "probe")
+            body = dict(probe.get("body") or {})
+            if requested_model and "model" not in body:
+                body["model"] = requested_model
+            if "messages" not in body:
+                msgs = task.get("conversation", {}).get("messages", [])
+                if msgs:
+                    body["messages"] = self._format_messages(msgs)
+            status_code, parsed, raw = self._post_raw(
+                target_url, body, timeout=timeout_s
+            )
+            observed.append(f"{pname}:HTTP {status_code}")
+            if status_code not in expected_statuses:
+                failures.append(
+                    f"{pname}: expected HTTP {sorted(expected_statuses)}, "
+                    f"got {status_code}"
+                )
+            elif require_error_body and not (raw or "").strip():
+                failures.append(f"{pname}: empty error body on {status_code}")
+            elif (
+                require_error_body
+                and isinstance(parsed, dict)
+                and not any(k in parsed for k in ("error", "detail", "message"))
+            ):
+                failures.append(
+                    f"{pname}: error JSON lacks error/detail/message key"
+                )
+
+        if failures:
+            return _make_result(STATUS_FAILED, "; ".join(failures))
+        return _make_result(
+            STATUS_PASSED,
+            f"All {len(probes)} bad-input probe(s) rejected cleanly "
+            f"({', '.join(observed)})",
+        )
+
+    def _eval_response_format(
+        self, task, golden, endpoint, requested_model, sampling,
+        timeout_s, _make_result,
+    ) -> Dict[str, Any]:
+        probes = task.get("probes") or []
+        if not probes:
+            return _make_result(
+                STATUS_ERROR, "contract_response_format requires 'probes'"
+            )
+        served = ""
+        last_text = ""
+        for probe in probes:
+            pname = probe.get("name", "probe")
+            resp = self._query_remote_endpoint(
+                probe.get("messages") or [],
+                endpoint,
+                sampling=probe.get("sampling") or sampling,
+                model_id=requested_model,
+                response_format=probe.get("response_format"),
+                timeout_s=timeout_s,
+            )
+            served = resp.get("served_model") or served
+            text = (resp.get("content") or "").strip()
+            last_text = text
+            try:
+                parsed = json.loads(text)
+            except json.JSONDecodeError as err:
+                return _make_result(
+                    STATUS_FAILED,
+                    f"{pname}: response is not valid JSON ({err})",
+                    response_text=text,
+                    finish_reason=resp.get("finish_reason"),
+                    usage=resp.get("usage"),
+                    served_model=served,
+                )
+            if not isinstance(parsed, dict):
+                return _make_result(
+                    STATUS_FAILED,
+                    f"{pname}: expected JSON object, got {type(parsed).__name__}",
+                    response_text=text,
+                    finish_reason=resp.get("finish_reason"),
+                    usage=resp.get("usage"),
+                    served_model=served,
+                )
+            schema = probe.get("validate_schema")
+            if isinstance(schema, dict):
+                err = _validate_json_schema(parsed, schema)
+                if err:
+                    return _make_result(
+                        STATUS_FAILED,
+                        f"{pname}: JSON schema violation: {err}",
+                        response_text=text,
+                        finish_reason=resp.get("finish_reason"),
+                        usage=resp.get("usage"),
+                        served_model=served,
+                    )
+        return _make_result(
+            STATUS_PASSED,
+            f"All {len(probes)} response_format probe(s) returned valid JSON",
+            response_text=last_text,
+            served_model=served,
+        )
+
+    def _eval_stop_and_max_tokens(
+        self, task, golden, endpoint, requested_model, sampling,
+        timeout_s, _make_result,
+    ) -> Dict[str, Any]:
+        stop_probe = task.get("stop_probe") or {}
+        len_probe = task.get("max_tokens_probe") or {}
+        if not stop_probe or not len_probe:
+            return _make_result(
+                STATUS_ERROR,
+                "contract_stop_and_max_tokens requires 'stop_probe' and "
+                "'max_tokens_probe'",
+            )
+
+        stop_seqs = stop_probe.get("stop") or ["STOP_HERE"]
+        r_stop = self._query_remote_endpoint(
+            stop_probe.get("messages") or [],
+            endpoint,
+            sampling=stop_probe.get("sampling") or sampling,
+            model_id=requested_model,
+            stop=stop_seqs,
+            timeout_s=timeout_s,
+        )
+        stop_text = r_stop.get("content") or ""
+        for seq in (stop_seqs if isinstance(stop_seqs, list) else [stop_seqs]):
+            if seq in stop_text:
+                return _make_result(
+                    STATUS_FAILED,
+                    f"stop sequence {seq!r} leaked into visible content",
+                    response_text=stop_text,
+                    finish_reason=r_stop.get("finish_reason"),
+                    usage=r_stop.get("usage"),
+                    served_model=r_stop.get("served_model", ""),
+                )
+        if r_stop.get("finish_reason") != "stop":
+            return _make_result(
+                STATUS_FAILED,
+                f"stop probe finish_reason was {r_stop.get('finish_reason')!r}, "
+                "expected 'stop'",
+                response_text=stop_text,
+                finish_reason=r_stop.get("finish_reason"),
+                usage=r_stop.get("usage"),
+                served_model=r_stop.get("served_model", ""),
+            )
+
+        len_sampling = dict(sampling)
+        len_sampling.update(len_probe.get("sampling") or {"max_tokens": 8})
+        cap = int(len_sampling["max_tokens"])
+        r_len = self._query_remote_endpoint(
+            len_probe.get("messages") or [],
+            endpoint,
+            sampling=len_sampling,
+            model_id=requested_model,
+            timeout_s=timeout_s,
+        )
+        if r_len.get("finish_reason") != "length":
+            return _make_result(
+                STATUS_FAILED,
+                f"max_tokens={cap} probe finish_reason was "
+                f"{r_len.get('finish_reason')!r}, expected 'length'",
+                response_text=r_len.get("content") or "",
+                finish_reason=r_len.get("finish_reason"),
+                usage=r_len.get("usage"),
+                served_model=r_len.get("served_model", ""),
+            )
+        usage = r_len.get("usage") or {}
+        comp_tokens = usage.get("completion_tokens")
+        if isinstance(comp_tokens, int) and comp_tokens > cap:
+            return _make_result(
+                STATUS_FAILED,
+                f"completion_tokens={comp_tokens} exceeded max_tokens={cap}",
+                response_text=r_len.get("content") or "",
+                finish_reason=r_len.get("finish_reason"),
+                usage=usage,
+                served_model=r_len.get("served_model", ""),
+            )
+        return _make_result(
+            STATUS_PASSED,
+            f"stop sequence stripped (finish_reason='stop') and "
+            f"max_tokens={cap} enforced (finish_reason='length')",
+            response_text=stop_text,
+            finish_reason=r_len.get("finish_reason"),
+            usage=usage or None,
+            served_model=r_len.get("served_model", ""),
+        )
+
+    def _eval_stream_tool_call(
+        self, task, golden, endpoint, requested_model, sampling,
+        timeout_s, template_tokens, _make_result,
+    ) -> Dict[str, Any]:
+        msgs = task.get("conversation", {}).get("messages", [])
+        tools = task.get("tools")
+        tool_choice = task.get("tool_choice")
+
+        non_stream = self._query_remote_endpoint(
+            msgs,
+            endpoint,
+            tools=tools,
+            tool_choice=tool_choice,
+            sampling=sampling,
+            model_id=requested_model,
+            timeout_s=timeout_s,
+        )
+        stream = self._query_stream_endpoint(
+            msgs,
+            endpoint,
+            tools=tools,
+            tool_choice=tool_choice,
+            sampling=sampling,
+            model_id=requested_model,
+            stream_options={"include_usage": True},
+            timeout_s=timeout_s,
+        )
+        served = stream.get("served_model") or non_stream.get("served_model", "")
+
+        if not stream.get("saw_done"):
+            return _make_result(
+                STATUS_FAILED,
+                "SSE stream did not terminate with 'data: [DONE]'",
+                response_text=stream.get("content", ""),
+                tool_calls=stream.get("tool_calls"),
+                finish_reason=stream.get("finish_reason"),
+                usage=stream.get("usage"),
+                served_model=served,
+            )
+        if stream.get("finish_reason") != "tool_calls":
+            return _make_result(
+                STATUS_FAILED,
+                f"Stream finish_reason was {stream.get('finish_reason')!r}, "
+                "expected 'tool_calls'",
+                response_text=stream.get("content", ""),
+                tool_calls=stream.get("tool_calls"),
+                finish_reason=stream.get("finish_reason"),
+                usage=stream.get("usage"),
+                served_model=served,
+            )
+
+        status, details = self._match_tool_call(
+            golden, stream.get("tool_calls") or []
+        )
+        if status != STATUS_PASSED:
+            return _make_result(
+                status,
+                f"Stream tool_call mismatch: {details}",
+                response_text=stream.get("content", ""),
+                tool_calls=stream.get("tool_calls"),
+                finish_reason=stream.get("finish_reason"),
+                usage=stream.get("usage"),
+                served_model=served,
+            )
+
+        ns_status, ns_details = self._match_tool_call(
+            golden, non_stream.get("tool_calls") or []
+        )
+        if ns_status != STATUS_PASSED:
+            return _make_result(
+                ns_status,
+                f"Non-stream parity mismatch: {ns_details}",
+                response_text=stream.get("content", ""),
+                tool_calls=stream.get("tool_calls"),
+                finish_reason=stream.get("finish_reason"),
+                usage=stream.get("usage"),
+                served_model=served,
+            )
+
+        first_ids = stream.get("tool_call_first_chunk_ids") or {}
+        if not first_ids or not all(first_ids.values()):
+            return _make_result(
+                STATUS_FAILED,
+                f"Streamed tool_call missing id on first chunk: {first_ids}",
+                response_text=stream.get("content", ""),
+                tool_calls=stream.get("tool_calls"),
+                finish_reason=stream.get("finish_reason"),
+                usage=stream.get("usage"),
+                served_model=served,
+            )
+
+        if golden.get(FORBID_TEMPLATE_TOKENS):
+            if not template_tokens:
+                return _make_result(
+                    STATUS_ERROR,
+                    "forbid_chat_template_tokens set but no tokens loaded",
+                    served_model=served,
+                )
+            hit_pairs = _find_forbidden_hits(stream, [], template_tokens)
+            if hit_pairs:
+                hits = [tok for tok, _ in hit_pairs]
+                channels = sorted({ch for _, chs in hit_pairs for ch in chs})
+                return _make_result(
+                    STATUS_FAILED,
+                    f"Chat-template tokens leaked in streamed {channels}: {hits}",
+                    response_text=stream.get("content", ""),
+                    tool_calls=stream.get("tool_calls"),
+                    finish_reason=stream.get("finish_reason"),
+                    usage=stream.get("usage"),
+                    served_model=served,
+                )
+
+        return _make_result(
+            STATUS_PASSED,
+            "Streamed and non-streamed tool_calls matched with valid SSE "
+            "framing, chunk-0 ids, and finish_reason='tool_calls'",
+            response_text=stream.get("content", ""),
+            tool_calls=stream.get("tool_calls"),
+            finish_reason=stream.get("finish_reason"),
+            usage=stream.get("usage"),
+            served_model=served,
+        )
+
+    def _eval_stream_usage_text(
+        self, task, golden, endpoint, model_config, requested_model,
+        sampling, timeout_s, _make_result,
+    ) -> Dict[str, Any]:
+        tokenizer, err = self._load_cached_tokenizer(
+            model_config, requested_model
+        )
+        if tokenizer is None or not callable(
+            getattr(tokenizer, "apply_chat_template", None)
+        ):
+            return _make_result(
+                STATUS_NOT_APPLICABLE,
+                "Not applicable: tokenizer with apply_chat_template is "
+                f"unavailable ({err or 'missing apply_chat_template'}).",
+            )
+
+        probes = task.get("probes") or []
+        tolerance = int(golden.get("token_tolerance", 0))
+        served = ""
+        checked: List[str] = []
+
+        for probe in probes:
+            pname = probe.get("name", "probe")
+            msgs = probe.get("messages") or []
+            tools = probe.get("tools")
+            expected = self._count_template_tokens(tokenizer, msgs, tools)
+            if expected is None:
+                return _make_result(
+                    STATUS_NOT_APPLICABLE,
+                    f"Not applicable: apply_chat_template did not return "
+                    f"token ids for probe '{pname}'.",
+                )
+            resp = self._query_stream_endpoint(
+                msgs,
+                endpoint,
+                tools=tools,
+                sampling=probe.get("sampling") or sampling,
+                model_id=requested_model,
+                stream_options={"include_usage": True},
+                timeout_s=timeout_s,
+            )
+            served = resp.get("served_model") or served
+            usage = resp.get("usage") or {}
+            got = usage.get("prompt_tokens")
+            if not isinstance(got, int):
+                return _make_result(
+                    STATUS_FAILED,
+                    f"{pname}: stream_options.include_usage returned no "
+                    f"integer usage.prompt_tokens (usage={usage!r})",
+                    usage=usage or None,
+                    served_model=served,
+                )
+            if abs(got - expected) > tolerance:
+                return _make_result(
+                    STATUS_FAILED,
+                    f"{pname}: prompt_tokens={got}, expected {expected} "
+                    f"(tolerance={tolerance})",
+                    usage=usage,
+                    served_model=served,
+                )
+            checked.append(f"{pname}:{got}=={expected}")
+
+        return _make_result(
+            STATUS_PASSED,
+            f"Exact prompt_tokens verified across {len(probes)} probes "
+            f"({', '.join(checked)})",
+            served_model=served,
+        )
+
+    def _eval_stream_usage_mm(
+        self, task, golden, endpoint, model_config, requested_model,
+        sampling, timeout_s, _make_result,
+    ) -> Dict[str, Any]:
+        if not getattr(model_config, "supports_multimodal", False):
+            return _make_result(
+                STATUS_NOT_APPLICABLE,
+                "Not applicable: model does not declare vision support "
+                "(supports_multimodal=False).",
+            )
+        mm_msgs = task.get("conversation", {}).get("messages", [])
+        text_msgs = [
+            {"role": m.get("role", "user"), "content": m.get("content", "")}
+            for m in mm_msgs
+        ]
+        r_text = self._query_stream_endpoint(
+            text_msgs,
+            endpoint,
+            sampling=sampling,
+            model_id=requested_model,
+            stream_options={"include_usage": True},
+            timeout_s=timeout_s,
+        )
+        r_mm = self._query_stream_endpoint(
+            mm_msgs,
+            endpoint,
+            sampling=sampling,
+            model_id=requested_model,
+            stream_options={"include_usage": True},
+            timeout_s=timeout_s,
+        )
+        served = r_mm.get("served_model") or r_text.get("served_model", "")
+        t_usage = r_text.get("usage") or {}
+        m_usage = r_mm.get("usage") or {}
+        t_tok = t_usage.get("prompt_tokens")
+        m_tok = m_usage.get("prompt_tokens")
+        if not isinstance(t_tok, int) or not isinstance(m_tok, int):
+            return _make_result(
+                STATUS_FAILED,
+                f"Missing usage.prompt_tokens (text={t_tok!r}, mm={m_tok!r})",
+                usage=m_usage or None,
+                served_model=served,
+            )
+        delta = m_tok - t_tok
+        min_delta = int(golden.get("min_image_token_delta", 16))
+        if delta < min_delta:
+            return _make_result(
+                STATUS_FAILED,
+                f"Image prompt_tokens delta={delta} (mm={m_tok}, "
+                f"text={t_tok}) is below minimum {min_delta}",
+                usage=m_usage,
+                served_model=served,
+            )
+        expected_vtok = getattr(model_config, "vision_tokens_per_image", None)
+        if isinstance(expected_vtok, int) and expected_vtok > 0:
+            max_rel = float(golden.get("vision_token_rel_tolerance", 0.5))
+            if abs(delta - expected_vtok) > max(32, int(expected_vtok * max_rel)):
+                return _make_result(
+                    STATUS_FAILED,
+                    f"Image token delta={delta} far from "
+                    f"vision_tokens_per_image={expected_vtok}",
+                    usage=m_usage,
+                    served_model=served,
+                )
+        return _make_result(
+            STATUS_PASSED,
+            f"Multimodal stream usage accounted for image tokens "
+            f"(mm={m_tok}, text={t_tok}, delta=+{delta})",
+            usage=m_usage,
+            served_model=served,
+        )
+
+    def _eval_thinking_toggle(
+        self, task, golden, endpoint, model_config, requested_model,
+        sampling, timeout_s, template_tokens, _make_result,
+    ) -> Dict[str, Any]:
+        tokenizer, err = self._load_cached_tokenizer(
+            model_config, requested_model
+        )
+        if tokenizer is None:
+            return _make_result(
+                STATUS_NOT_APPLICABLE,
+                f"Not applicable: tokenizer unavailable ({err}).",
+            )
+        serve_args = [
+            str(a) for a in (getattr(self.config, "vllm_serve_args", None) or [])
+        ]
+        remote = bool(getattr(self.config, "remote_endpoint", None))
+        tpl = None if remote else _served_chat_template(serve_args)
+        tpl_text = "\n".join(
+            _chat_template_texts(
+                tpl if tpl is not None
+                else getattr(tokenizer, "chat_template", None)
+            )
+        )
+        if "enable_thinking" not in tpl_text:
+            return _make_result(
+                STATUS_NOT_APPLICABLE,
+                "Not applicable: chat template has no 'enable_thinking' "
+                "switch.",
+            )
+
+        msgs = task.get("conversation", {}).get("messages", [])
+        r_off = self._query_remote_endpoint(
+            msgs,
+            endpoint,
+            sampling=sampling,
+            model_id=requested_model,
+            chat_template_kwargs={"enable_thinking": False},
+            timeout_s=timeout_s,
+        )
+        r_on = self._query_remote_endpoint(
+            msgs,
+            endpoint,
+            sampling=sampling,
+            model_id=requested_model,
+            chat_template_kwargs={"enable_thinking": True},
+            timeout_s=timeout_s,
+        )
+        served = r_on.get("served_model") or r_off.get("served_model", "")
+
+        if (r_off.get("reasoning_content") or "").strip():
+            return _make_result(
+                STATUS_FAILED,
+                "enable_thinking=False still emitted reasoning_content",
+                response_text=r_off.get("content", ""),
+                reasoning_content=r_off.get("reasoning_content", ""),
+                served_model=served,
+            )
+        if not (r_on.get("reasoning_content") or "").strip():
+            return _make_result(
+                STATUS_FAILED,
+                "enable_thinking=True emitted empty reasoning_content",
+                response_text=r_on.get("content", ""),
+                served_model=served,
+            )
+
+        patterns = golden.get("regex_patterns") or []
+        for label, resp in (("thinking=off", r_off), ("thinking=on", r_on)):
+            text = resp.get("content") or ""
+            for pat in patterns:
+                if not re.search(pat, text, re.IGNORECASE):
+                    return _make_result(
+                        STATUS_FAILED,
+                        f"{label}: content {text!r} did not match {pat!r}",
+                        response_text=text,
+                        reasoning_content=resp.get("reasoning_content", ""),
+                        served_model=served,
+                    )
+            if golden.get(FORBID_TEMPLATE_TOKENS) and template_tokens:
+                hit_pairs = _find_forbidden_hits(resp, [], template_tokens)
+                if hit_pairs:
+                    hits = [tok for tok, _ in hit_pairs]
+                    channels = sorted({ch for _, chs in hit_pairs for ch in chs})
+                    return _make_result(
+                        STATUS_FAILED,
+                        f"{label}: leaked template tokens in {channels}: {hits}",
+                        response_text=text,
+                        reasoning_content=resp.get("reasoning_content", ""),
+                        served_model=served,
+                    )
+
+        return _make_result(
+            STATUS_PASSED,
+            "Thinking toggle OFF/ON respected with system prompt and clean "
+            "visible answers",
+            response_text=r_on.get("content", ""),
+            reasoning_content=r_on.get("reasoning_content", ""),
+            finish_reason=r_on.get("finish_reason"),
+            usage=r_on.get("usage"),
+            served_model=served,
+        )
+
+    def _eval_context_window_34k(
+        self, task, golden, endpoint, model_config, requested_model,
+        sampling, timeout_s, _make_result,
+    ) -> Dict[str, Any]:
+        min_model_ctx = int(golden.get("min_model_context_length", 65536))
+        model_ctx = int(getattr(model_config, "max_context_length", 0) or 0)
+        if model_ctx < min_model_ctx:
+            return _make_result(
+                STATUS_NOT_APPLICABLE,
+                f"Not applicable: model max_context_length={model_ctx} < "
+                f"{min_model_ctx}.",
+            )
+
+        key = (
+            endpoint,
+            str(getattr(model_config, "name", "") or model_config),
+        )
+        served_max_len = self._served_max_model_len.get(key)
+        min_served = int(golden.get("min_served_max_model_len", 36000))
+        if isinstance(served_max_len, int) and served_max_len < min_served:
+            return _make_result(
+                STATUS_FAILED,
+                f"Endpoint /v1/models advertises max_model_len={served_max_len}"
+                f" < {min_served} (context cap regression)",
+            )
+
+        needle = str(golden.get("needle_code") or "NEEDLE-CODE-84729")
+        filler = str(
+            golden.get("filler_line")
+            or (
+                "Archive log entry: routine telemetry check completed across "
+                "cluster nodes with nominal voltage, thermal stability, and "
+                "checksum verification passed."
+            )
+        )
+        repeats = int(golden.get("filler_repeats", 1200))
+        half = repeats // 2
+        haystack = "\n".join(
+            [f"[{i:04d}] {filler}" for i in range(half)]
+            + [f"CRITICAL RECORD: The secret verification code is {needle}."]
+            + [f"[{i:04d}] {filler}" for i in range(half, repeats)]
+        )
+        prompt = (
+            f"{haystack}\n\n"
+            "What is the exact secret verification code from the CRITICAL "
+            "RECORD above? Reply with the code only."
+        )
+        resp = self._query_remote_endpoint(
+            [{"role": "user", "content": prompt}],
+            endpoint,
+            sampling=sampling,
+            model_id=requested_model,
+            timeout_s=timeout_s,
+        )
+        text = resp.get("content") or ""
+        if needle.lower() not in text.lower():
+            return _make_result(
+                STATUS_FAILED,
+                f"Needle '{needle}' not found in 34K context response",
+                response_text=text,
+                finish_reason=resp.get("finish_reason"),
+                usage=resp.get("usage"),
+                served_model=resp.get("served_model", ""),
+            )
+        usage = resp.get("usage") or {}
+        min_prompt_tok = int(golden.get("min_prompt_tokens", 30000))
+        ptok = usage.get("prompt_tokens")
+        if isinstance(ptok, int) and ptok < min_prompt_tok:
+            return _make_result(
+                STATUS_FAILED,
+                f"usage.prompt_tokens={ptok} < {min_prompt_tok} "
+                "(prompt may have been silently truncated)",
+                response_text=text,
+                finish_reason=resp.get("finish_reason"),
+                usage=usage,
+                served_model=resp.get("served_model", ""),
+            )
+        return _make_result(
+            STATUS_PASSED,
+            f"34K context canary passed (needle recovered; "
+            f"prompt_tokens={ptok})",
+            response_text=text,
+            finish_reason=resp.get("finish_reason"),
+            usage=usage or None,
+            served_model=resp.get("served_model", ""),
+        )
+
+    def _eval_unsupported_modality(
+        self, task, golden, endpoint, model_config, requested_model,
+        sampling, timeout_s, _make_result,
+    ) -> Dict[str, Any]:
+        modality = str(golden.get("modality") or "audio").lower()
+        if modality == "audio" and getattr(
+            model_config, "supports_audio", False
+        ):
+            return _make_result(
+                STATUS_NOT_APPLICABLE,
+                "Not applicable: model supports audio, so unsupported-audio "
+                "rejection does not apply.",
+            )
+        if modality == "vision" and getattr(
+            model_config, "supports_multimodal", False
+        ):
+            return _make_result(
+                STATUS_NOT_APPLICABLE,
+                "Not applicable: model supports vision, so unsupported-vision "
+                "rejection does not apply.",
+            )
+        target_url = endpoint.rstrip("/") + "/chat/completions"
+        msgs = task.get("conversation", {}).get("messages", [])
+        body: Dict[str, Any] = {
+            "messages": self._format_messages(msgs),
+            "temperature": sampling["temperature"],
+            "max_tokens": sampling["max_tokens"],
+        }
+        if requested_model:
+            body["model"] = requested_model
+        expected_statuses = set(
+            golden.get("expected_statuses") or [400, 415, 422]
+        )
+        status_code, _parsed, raw = self._post_raw(
+            target_url, body, timeout=timeout_s
+        )
+        if status_code not in expected_statuses:
+            return _make_result(
+                STATUS_FAILED,
+                f"Unsupported {modality} request returned HTTP {status_code}, "
+                f"expected one of {sorted(expected_statuses)}",
+                response_text=raw[:200],
+            )
+        return _make_result(
+            STATUS_PASSED,
+            f"Unsupported {modality} cleanly rejected with HTTP {status_code}",
+        )
+
+    def _eval_template_invariants(
+        self,
+        task,
+        golden,
+        model_config,
+        requested_model,
+        template_tokens,
+        _make_result,
+    ) -> Dict[str, Any]:
+        """Layer 1: Universal static Jinja chat-template invariants."""
+        from .template_invariants import run_template_invariants
+
+        tokenizer, err = self._load_cached_tokenizer(
+            model_config, requested_model
+        )
+        if tokenizer is None or not callable(
+            getattr(tokenizer, "apply_chat_template", None)
+        ):
+            return _make_result(
+                STATUS_ERROR,
+                "Static chat-template invariants require a tokenizer with "
+                f"apply_chat_template ({err or 'missing apply_chat_template'}). "
+                "This is a harness error, not a verdict on the model.",
+            )
+
+        serve_args = [
+            str(a) for a in (getattr(self.config, "vllm_serve_args", None) or [])
+        ]
+        remote = bool(getattr(self.config, "remote_endpoint", None))
+        tpl = None if remote else _served_chat_template(serve_args)
+
+        tokens = list(template_tokens or [])
+        if not tokens:
+            info = chat_template_tokens(tokenizer, tpl)
+            tokens = list(info.get("tokens") or [])
+            lits = template_literal_delimiters(tpl, tokens)
+            if lits:
+                tokens = sorted(set(tokens) | set(lits))
+
+        min_lcp = float(golden.get("min_lcp_ratio", 0.85))
+        report = run_template_invariants(
+            tokenizer,
+            tokens,
+            chat_template=tpl,
+            min_lcp_ratio=min_lcp,
+        )
+        status = STATUS_PASSED if report["passed"] else STATUS_FAILED
+        res = _make_result(status, report["summary"])
+        res["template_invariant_checks"] = report["checks"]
+        return res
+
+    def _eval_agentic_loop(
+        self,
+        task,
+        golden,
+        endpoint,
+        model_config,
+        requested_model,
+        sampling,
+        timeout_s,
+        template_tokens,
+        _make_result,
+    ) -> Dict[str, Any]:
+        """Layer 3: Closed-loop multi-turn agentic tool rollout evaluator."""
+        if golden.get("require_thinking_support"):
+            tokenizer, err = self._load_cached_tokenizer(
+                model_config, requested_model
+            )
+            if tokenizer is None:
+                return _make_result(
+                    STATUS_NOT_APPLICABLE,
+                    f"Not applicable: tokenizer unavailable ({err}).",
+                )
+            serve_args = [
+                str(a)
+                for a in (getattr(self.config, "vllm_serve_args", None) or [])
+            ]
+            remote = bool(getattr(self.config, "remote_endpoint", None))
+            tpl = None if remote else _served_chat_template(serve_args)
+            tpl_text = "\n".join(
+                _chat_template_texts(
+                    tpl if tpl is not None
+                    else getattr(tokenizer, "chat_template", None)
+                )
+            )
+            if "enable_thinking" not in tpl_text:
+                return _make_result(
+                    STATUS_NOT_APPLICABLE,
+                    "Not applicable: chat template has no 'enable_thinking' "
+                    "switch.",
+                )
+
+        if golden.get(FORBID_TEMPLATE_TOKENS) and not template_tokens:
+            return _make_result(
+                STATUS_ERROR,
+                f"Case '{task.get('id')}' forbids chat-template tokens, but "
+                "none were derived from its tokenizer.",
+            )
+
+        messages: List[Dict[str, Any]] = [
+            dict(m) for m in (task.get("conversation", {}).get("messages") or [])
+        ]
+        tools = task.get("tools") or []
+        tool_choice = task.get("tool_choice", "auto")
+        use_stream = bool(task.get("stream", False))
+        chat_template_kwargs = task.get("chat_template_kwargs")
+        mock_tools = task.get("mock_tools") or {}
+        followup_user_turn = task.get("followup_user_turn")
+        max_turns = int(golden.get("max_turns", 8))
+        min_tool_calls = int(golden.get("min_tool_calls", 2))
+        require_monotonic = bool(golden.get("require_prompt_monotonicity", True))
+        require_thinking = bool(golden.get("require_thinking", False))
+        expected_outputs = list(golden.get("expected_outputs") or [])
+        expected_not_contains = list(golden.get("expected_not_contains") or [])
+        forbid_tpl = bool(golden.get(FORBID_TEMPLATE_TOKENS))
+
+        required_params: Dict[str, List[str]] = {}
+        for tool in tools:
+            if isinstance(tool, dict) and isinstance(tool.get("function"), dict):
+                fn = tool["function"]
+                params = fn.get("parameters") or {}
+                required_params[str(fn.get("name", ""))] = list(
+                    params.get("required") or []
+                )
+
+        seen_calls: set = set()
+        total_tool_calls = 0
+        prompt_tokens_history: List[int] = []
+        saw_reasoning = False
+        followup_injected = False
+        just_injected_followup = False
+        served = ""
+        turn_trace: List[Dict[str, Any]] = []
+        last_resp: Dict[str, Any] = {}
+
+        def _finish(
+            status: str, details: str, resp: Optional[Dict[str, Any]] = None
+        ) -> Dict[str, Any]:
+            r = resp or last_resp
+            res = _make_result(
+                status,
+                details,
+                response_text=r.get("content", ""),
+                tool_calls=r.get("tool_calls"),
+                finish_reason=r.get("finish_reason"),
+                usage=r.get("usage"),
+                reasoning_content=r.get("reasoning_content", ""),
+                served_model=served,
+            )
+            res["agentic_trace"] = turn_trace
+            return res
+
+        for turn_idx in range(1, max_turns + 1):
+            if use_stream:
+                resp = self._query_stream_endpoint(
+                    messages,
+                    endpoint,
+                    tools=tools,
+                    tool_choice=tool_choice,
+                    sampling=sampling,
+                    model_id=requested_model,
+                    stream_options={"include_usage": True},
+                    chat_template_kwargs=chat_template_kwargs,
+                    timeout_s=timeout_s,
+                )
+            else:
+                resp = self._query_remote_endpoint(
+                    messages,
+                    endpoint,
+                    tools=tools,
+                    tool_choice=tool_choice,
+                    sampling=sampling,
+                    model_id=requested_model,
+                    chat_template_kwargs=chat_template_kwargs,
+                    timeout_s=timeout_s,
+                )
+
+            last_resp = resp
+            served = resp.get("served_model") or served
+            content = resp.get("content") or ""
+            reasoning = resp.get("reasoning_content") or ""
+            tool_calls = resp.get("tool_calls") or []
+            raw_tool_calls = resp.get("raw_tool_calls") or []
+            finish_reason = resp.get("finish_reason")
+            usage = resp.get("usage") or {}
+            ptok = usage.get("prompt_tokens")
+
+            if reasoning.strip():
+                saw_reasoning = True
+
+            turn_trace.append({
+                "turn": turn_idx,
+                "finish_reason": finish_reason,
+                "tool_calls_count": len(tool_calls),
+                "prompt_tokens": ptok,
+                "has_reasoning": bool(reasoning.strip()),
+            })
+
+            # Invariant 1: All-channel leak scan every turn
+            tpl_toks = list(template_tokens or []) if forbid_tpl else []
+            hit_pairs = _find_forbidden_hits(
+                resp, expected_not_contains, tpl_toks
+            )
+            if hit_pairs:
+                hits = [tok for tok, _ in hit_pairs]
+                channels = sorted({ch for _, chs in hit_pairs for ch in chs})
+                return _finish(
+                    STATUS_FAILED,
+                    f"Turn {turn_idx}: forbidden/template tokens leaked in "
+                    f"{channels}: {hits}",
+                    resp,
+                )
+
+            # Invariant 2: SSE framing integrity when streaming
+            if use_stream:
+                if not resp.get("saw_done"):
+                    return _finish(
+                        STATUS_FAILED,
+                        f"Turn {turn_idx}: SSE stream did not terminate with "
+                        "'data: [DONE]'",
+                        resp,
+                    )
+                if tool_calls:
+                    first_ids = resp.get("tool_call_first_chunk_ids") or {}
+                    if not first_ids or not all(first_ids.values()):
+                        return _finish(
+                            STATUS_FAILED,
+                            f"Turn {turn_idx}: streamed tool_call missing id "
+                            f"on first chunk: {first_ids}",
+                            resp,
+                        )
+
+            # Invariant 3: Prompt-token monotonicity
+            # When thinking is active, advancing last_user_idx via
+            # followup_user_turn legally strips prior-turn reasoning_content
+            # (Gemma 4 / Qwen 3 / DeepSeek R1), so on that boundary turn
+            # prompt_tokens only needs to exceed Turn 1's baseline; within
+            # each phase (and for non-thinking runs), strict monotonicity holds.
+            if isinstance(ptok, int):
+                if require_monotonic and prompt_tokens_history:
+                    thinking_boundary = (
+                        just_injected_followup
+                        and (saw_reasoning or require_thinking)
+                    )
+                    floor = (
+                        prompt_tokens_history[0]
+                        if thinking_boundary
+                        else prompt_tokens_history[-1]
+                    )
+                    if ptok <= floor:
+                        return _finish(
+                            STATUS_FAILED,
+                            f"Turn {turn_idx}: prompt_tokens did not increase "
+                            f"monotonically ({ptok} <= {floor})",
+                            resp,
+                        )
+                prompt_tokens_history.append(ptok)
+            just_injected_followup = False
+
+            if tool_calls:
+                if use_stream and finish_reason not in (None, "tool_calls"):
+                    return _finish(
+                        STATUS_FAILED,
+                        f"Turn {turn_idx}: streamed tool turn finish_reason "
+                        f"was {finish_reason!r}, expected 'tool_calls'",
+                        resp,
+                    )
+
+                # Invariant 4: Zero argument collapse & valid JSON args
+                for tc in tool_calls:
+                    tname = tc.get("name", "")
+                    targs = tc.get("arguments") or {}
+                    if "__unparsed__" in targs:
+                        return _finish(
+                            STATUS_FAILED,
+                            f"Turn {turn_idx}: unparseable arguments for tool "
+                            f"'{tname}': {targs['__unparsed__']!r}",
+                            resp,
+                        )
+                    if required_params.get(tname) and not targs:
+                        return _finish(
+                            STATUS_FAILED,
+                            f"Turn {turn_idx}: argument collapse — tool "
+                            f"'{tname}' called with empty {{}} despite "
+                            f"required params {required_params[tname]}",
+                            resp,
+                        )
+
+                # Invariant 5: Anti-loop guard (duplicate call detection)
+                for tc in tool_calls:
+                    sig = (
+                        tc.get("name", ""),
+                        json.dumps(tc.get("arguments") or {}, sort_keys=True),
+                    )
+                    if sig in seen_calls:
+                        return _finish(
+                            STATUS_FAILED,
+                            f"Turn {turn_idx}: infinite-loop detected — "
+                            f"duplicate tool call {sig[0]}({sig[1]})",
+                            resp,
+                        )
+                    seen_calls.add(sig)
+
+                # Invariant 6: Verbatim server round-trip
+                wire_tool_calls = raw_tool_calls or [
+                    {
+                        "id": f"call_t{turn_idx}_{idx}",
+                        "type": "function",
+                        "function": {
+                            "name": tc.get("name", ""),
+                            "arguments": json.dumps(tc.get("arguments") or {}),
+                        },
+                    }
+                    for idx, tc in enumerate(tool_calls)
+                ]
+                asst_msg: Dict[str, Any] = {
+                    "role": "assistant",
+                    "content": content,
+                    "tool_calls": wire_tool_calls,
+                }
+                if reasoning:
+                    asst_msg["reasoning_content"] = reasoning
+                messages.append(asst_msg)
+
+                for idx, tc in enumerate(tool_calls):
+                    call_id = (
+                        str(wire_tool_calls[idx].get("id") or "")
+                        if idx < len(wire_tool_calls)
+                        and isinstance(wire_tool_calls[idx], dict)
+                        else ""
+                    ) or f"call_t{turn_idx}_{idx}"
+                    mock_res = _resolve_mock_tool(
+                        tc.get("name", ""),
+                        tc.get("arguments") or {},
+                        mock_tools,
+                    )
+                    messages.append({
+                        "role": "tool",
+                        "tool_call_id": call_id,
+                        "name": tc.get("name", ""),
+                        "content": json.dumps(mock_res),
+                    })
+                    total_tool_calls += 1
+                continue
+
+            # Text turn (no tool_calls)
+            if followup_user_turn and not followup_injected:
+                asst_msg = {"role": "assistant", "content": content}
+                if reasoning:
+                    asst_msg["reasoning_content"] = reasoning
+                messages.append(asst_msg)
+                messages.append(dict(followup_user_turn))
+                followup_injected = True
+                just_injected_followup = True
+                continue
+
+            # Final termination checks
+            if finish_reason is not None and finish_reason != "stop":
+                return _finish(
+                    STATUS_FAILED,
+                    f"Turn {turn_idx}: final finish_reason was "
+                    f"{finish_reason!r}, expected 'stop'",
+                    resp,
+                )
+            if total_tool_calls < min_tool_calls:
+                return _finish(
+                    STATUS_FAILED,
+                    f"Agentic loop executed {total_tool_calls} tool call(s), "
+                    f"expected at least {min_tool_calls}",
+                    resp,
+                )
+            if require_thinking and not saw_reasoning:
+                return _finish(
+                    STATUS_FAILED,
+                    "enable_thinking=True agentic loop emitted no "
+                    "reasoning_content on any turn",
+                    resp,
+                )
+            lowered = content.lower()
+            missing = [
+                tok for tok in expected_outputs if tok.lower() not in lowered
+            ]
+            if missing:
+                return _finish(
+                    STATUS_FAILED,
+                    f"Final answer missing expected opaque tokens: {missing}",
+                    resp,
+                )
+
+            return _finish(
+                STATUS_PASSED,
+                f"Agentic loop passed in {turn_idx} turn(s) "
+                f"({total_tool_calls} tool calls, "
+                f"prompt_tokens={prompt_tokens_history})",
+                resp,
+            )
+
+        return _finish(
+            STATUS_FAILED,
+            f"Agentic loop exceeded max_turns={max_turns} without clean "
+            "termination",
+        )
 
     # ------------------------------------------------------------------
     # Execution
@@ -1220,6 +3244,10 @@ class GoldenBenchmarkRunner:
         (e.g. gemma-4-26B has no audio tower) is marked not-applicable while a
         model that CAN do the modality but whose server is misconfigured still
         errors. Text-only cases require nothing and are always applicable."""
+        if (task.get("golden_truth") or {}).get("match_type") == (
+            "contract_unsupported_modality"
+        ):
+            return None
         required = set()
         for msg in task.get("conversation", {}).get("messages", []):
             for item in (msg.get("media") or []):
@@ -1259,8 +3287,13 @@ class GoldenBenchmarkRunner:
             chat-template tokens the leak-checking cases forbade (None when
             no selected case needed them).
         """
+        effective_track = (
+            getattr(self.config, "golden_track", "all") or "all"
+        ).strip().lower()
         if tasks is None:
-            tasks = self.load_tasks(self.config.selected_golden_tasks)
+            tasks = self.load_tasks(
+                self.config.selected_golden_tasks, track=effective_track
+            )
 
         model_name = getattr(model_config, "name", "") or getattr(
             model_config, "short_name", str(model_config)
@@ -1310,8 +3343,11 @@ class GoldenBenchmarkRunner:
 
         for task in tasks:
             task_id = task.get("id")
+            track = (task.get("track") or DEFAULT_TRACK).strip().lower()
+            match_type = (task.get("golden_truth") or {}).get("match_type", "")
             sampling = dict(DEFAULT_SAMPLING)
             sampling.update(task.get("sampling", {}) or {})
+            timeout_s = int(task.get("timeout_s") or DEFAULT_TIMEOUT_S)
 
             # Capability gate: a case whose required modality the model lacks is
             # not applicable to this model. Excluded from the gate (not scored,
@@ -1323,10 +3359,11 @@ class GoldenBenchmarkRunner:
                 results.append({
                     "task_id": task_id,
                     "title": task.get("title"),
+                    "track": track,
                     "category": task.get("category") or UNCATEGORIZED,
                     "status": STATUS_NOT_APPLICABLE,
                     "passed": False,
-                    "match_type": task.get("golden_truth", {}).get("match_type"),
+                    "match_type": match_type,
                     "details": (
                         f"Not applicable: model '{model_name}' has no "
                         f"{unsupported} modality (its config declares no "
@@ -1356,6 +3393,32 @@ class GoldenBenchmarkRunner:
                 template_tokens = leak_check.get("tokens") or []
                 harness_error = leak_check.get("error")
 
+            if harness_error is None and match_type in CONTRACT_MATCH_TYPES:
+                try:
+                    eval_res = self._run_contract_task(
+                        task,
+                        endpoint,
+                        model_config,
+                        requested_model,
+                        sampling,
+                        template_tokens=template_tokens,
+                    )
+                except GoldenHarnessError as err:
+                    harness_error = str(err)
+                except Exception as err:  # noqa: BLE001
+                    harness_error = f"{type(err).__name__}: {err}"
+                else:
+                    served_m = eval_res.pop("_served_model", "")
+                    if served_m:
+                        served_models.add(served_m)
+                    if eval_res["status"] == STATUS_ERROR:
+                        harness_errors.append(
+                            f"{task_id}: {eval_res['details']}"
+                        )
+                    counts[eval_res["status"]] += 1
+                    results.append(eval_res)
+                    continue
+
             if harness_error is None:
                 try:
                     response = self._query_remote_endpoint(
@@ -1365,21 +3428,26 @@ class GoldenBenchmarkRunner:
                         tool_choice=task.get("tool_choice"),
                         sampling=sampling,
                         model_id=requested_model,
+                        response_format=task.get("response_format"),
+                        stop=task.get("stop"),
+                        chat_template_kwargs=task.get("chat_template_kwargs"),
+                        timeout_s=timeout_s,
                     )
                 except GoldenHarnessError as err:
                     harness_error = str(err)
+                except Exception as err:  # noqa: BLE001
+                    harness_error = f"{type(err).__name__}: {err}"
             if harness_error is not None:
                 harness_errors.append(f"{task_id}: {harness_error}")
                 counts[STATUS_ERROR] += 1
                 results.append({
                     "task_id": task_id,
                     "title": task.get("title"),
+                    "track": track,
                     "category": task.get("category") or UNCATEGORIZED,
                     "status": STATUS_ERROR,
                     "passed": False,
-                    "match_type": task.get("golden_truth", {}).get(
-                        "match_type"
-                    ),
+                    "match_type": match_type,
                     "details": harness_error,
                     "response_text": "",
                     "tool_calls": [],
@@ -1394,6 +3462,21 @@ class GoldenBenchmarkRunner:
                 task, response, template_tokens=template_tokens
             )
             eval_res["sampling"] = sampling
+            eval_res["finish_reason"] = response.get("finish_reason")
+            eval_res["usage"] = response.get("usage")
+            eval_res["reasoning_content"] = response.get(
+                "reasoning_content", ""
+            )
+            if (
+                eval_res["status"] == STATUS_FAILED
+                and not eval_res["response_text"]
+                and eval_res["finish_reason"] == "length"
+                and eval_res["reasoning_content"]
+            ):
+                eval_res["details"] += (
+                    " [diagnostic: reasoning exhausted max_tokens before "
+                    "emitting visible content]"
+                )
             if eval_res["status"] == STATUS_ERROR:
                 harness_errors.append(f"{task_id}: {eval_res['details']}")
             counts[eval_res["status"]] += 1
@@ -1423,6 +3506,7 @@ class GoldenBenchmarkRunner:
             "served_models": sorted(served_models),
             "endpoint": endpoint,
             "scoring_version": SCORING_VERSION,
+            "golden_track": effective_track,
             "status": status,
             "total_tasks": len(tasks),
             "applicable_tasks": applicable,
@@ -1431,6 +3515,9 @@ class GoldenBenchmarkRunner:
             "error_cases": errors,
             "not_applicable_cases": not_applicable,
             "accuracy_percent": accuracy,
+            "by_track": _group_breakdown(results, "track"),
+            "by_category": _group_breakdown(results, "category"),
+            "twin_diagnostics": _compute_twin_diagnostics(results),
             "harness_errors": harness_errors,
             "chat_template_leak_check": leak_check,
             "task_results": results,

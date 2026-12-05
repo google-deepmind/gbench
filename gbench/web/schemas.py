@@ -32,6 +32,7 @@ from gbench.core.config import parallel_layout, parse_vllm_serve_args
 from gbench.web.security import validate_remote_endpoint
 
 BenchmarkMode = Literal["performance", "evals", "golden", "quality"]
+GoldenTrack = Literal["all", "capability", "api_contract"]
 CampaignName = Literal[
     "chat-like",
     "agentic",
@@ -151,6 +152,7 @@ class JobSpec(BaseModel):
     # Golden Set options
     golden: bool = False
     golden_only: bool = False
+    golden_track: GoldenTrack = "all"
     golden_tasks: List[str] = Field(default_factory=list)
 
     # Quality (GemmaClaw) options
