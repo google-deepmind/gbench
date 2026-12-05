@@ -33,9 +33,11 @@ ported verbatim from simple-evals (commit `652c89d0`, `common.py` and `mmlu_eval
   ```
 - The user message is the same with and without `--eval-thinking`, and so is simple-evals'
   chat-sampler system message before it (see Request and sampling below).
-- Extraction: `normalize_response` strips markdown bold and LaTeX wrappers; then the
-  `MULTILINGUAL_ANSWER_REGEXES` anchors ("Answer:", "Respuesta:", "答案：", "الإجابة:", and so on
-  for every language) are tried in order, each followed by optional spaces and the letter. The
+- Extraction: `normalize_response` strips markdown bold and LaTeX wrappers; then both the
+  normalized response and each `MULTILINGUAL_ANSWER_REGEXES` anchor ("Answer:", "Respuesta:",
+  "答案：", "الإجابة:", and so on for every language) are Unicode NFC-normalized before matching so
+  decomposed (NFD) and precomposed (NFC) replies extract identically. The anchors are tried in
+  order, each followed by optional spaces and the letter. The
   first anchor that matches decides, at its first occurrence. `normalize_extracted_answer` maps
   the Arabic, Bengali and full-width forms of A-D to Latin letters. The result is compared with
   the gold letter exactly, so a lower-case letter never scores.
