@@ -261,6 +261,70 @@ def test_layer1_detects_apc_prefix_instability():
     assert "APC prefix instability" in report["checks"]["trajectory_fidelity"]["details"]
 
 
+class _EmptyRejectingTokenizer(JinjaTokenizer):
+    """Mock matching transformers PreTrainedTokenizerBase on empty messages."""
+
+    def __init__(self, special, chat_template, *, bos_token="<bos>", eos_token="<eos>"):
+        super().__init__(special, chat_template)
+        self.bos_token = bos_token
+        self.eos_token = eos_token
+
+    def apply_chat_template(
+        self,
+        messages,
+        tools=None,
+        add_generation_prompt=False,
+        tokenize=False,
+        chat_template=None,
+        **kwargs,
+    ):
+        if isinstance(messages, (list, tuple)) and len(messages) == 0:
+            raise ValueError(
+                "Cannot apply chat template to an empty conversation. "
+                "Provide at least one message."
+            )
+        return super().apply_chat_template(
+            messages,
+            tools=tools,
+            add_generation_prompt=add_generation_prompt,
+            tokenize=tokenize,
+            chat_template=chat_template,
+            **kwargs,
+        )
+
+
+def test_layer1_empty_messages_fallback_passes_for_guarded_template():
+    guarded = "{{ bos_token }}{% if messages %}" + GEMMA4_CLEAN_TEMPLATE + "{% endif %}{{ eos_token }}"
+    tok = _EmptyRejectingTokenizer(GEMMA4_SPECIAL, guarded)
+    report = run_template_invariants(tok, GEMMA4_SPECIAL)
+    assert report["checks"]["edge_shapes"]["passed"] is True, report["checks"]["edge_shapes"]
+    assert report["passed"] is True, report["checks"]
+
+
+def test_layer1_empty_messages_fallback_still_fails_for_unguarded_template():
+    unguarded = (
+        "{% if messages[0].role == 'system' %}SYS{% endif %}"
+        + GEMMA4_CLEAN_TEMPLATE
+    )
+    tok = _EmptyRejectingTokenizer(GEMMA4_SPECIAL, unguarded)
+    report = run_template_invariants(tok, GEMMA4_SPECIAL)
+    assert report["checks"]["edge_shapes"]["passed"] is False
+    details = report["checks"]["edge_shapes"]["details"]
+    assert "empty_messages" in details
+    assert "UndefinedError" in details or "IndexError" in details
+    assert "Cannot apply chat template to an empty conversation" not in details
+
+
+def test_layer1_empty_messages_fallback_fails_when_raw_template_missing():
+    tok = _EmptyRejectingTokenizer(GEMMA4_SPECIAL, None)
+    # Missing chat_template should still record empty_messages failure.
+    from gbench.runners.template_invariants import _check_edge_shapes
+
+    ok, detail = _check_edge_shapes(tok, chat_template=None)
+    assert ok is False
+    assert "empty_messages" in detail
+
+
 def test_discover_delimiter_pairs_across_families():
     tokens = [
         "<|turn>", "<turn|>", "<|channel>", "<channel|>",

@@ -15,15 +15,20 @@
 
 """Model-agnostic static Jinja chat-template invariants (Layer 1).
 
-This module uses Python's standard library only and delegates all Jinja
-rendering to ``tokenizer.apply_chat_template(..., tokenize=False)`` so
-that every model family is tested through the exact sandbox and globals
-``transformers`` / ``vLLM`` use at serving time.
+This module delegates Jinja rendering to
+``tokenizer.apply_chat_template(..., tokenize=False)`` so that every model
+family is tested through the exact sandbox and globals ``transformers`` /
+``vLLM`` use at serving time. When ``apply_chat_template`` rejects
+``messages=[]`` with ``ValueError`` before invoking Jinja2 (as
+``transformers`` ``PreTrainedTokenizerBase`` does), the ``empty_messages``
+check falls back to rendering the extracted ``chat_template`` directly in
+``jinja2.sandbox.ImmutableSandboxedEnvironment``.
 """
 
 import inspect
 import json
 import re
+from datetime import datetime
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 _PYTHON_LIST_TYPE_RE = re.compile(
@@ -206,6 +211,111 @@ def _check_python_repr(
     return True, "ok"
 
 
+def _resolve_raw_template(
+    tokenizer: Any, chat_template: Optional[str]
+) -> Optional[str]:
+    """Return raw Jinja template from ``chat_template`` or ``tokenizer``."""
+    raw: Any = chat_template
+    if raw is None:
+        raw = getattr(tokenizer, "chat_template", None)
+    if isinstance(raw, str):
+        return raw if raw else None
+    if isinstance(raw, dict):
+        tpl = raw.get("default")
+        if isinstance(tpl, str) and tpl:
+            return tpl
+        for value in raw.values():
+            if isinstance(value, str) and value:
+                return value
+        return None
+    if isinstance(raw, (list, tuple)):
+        for item in raw:
+            if isinstance(item, dict) and item.get("name") == "default":
+                tpl = item.get("template")
+                if isinstance(tpl, str) and tpl:
+                    return tpl
+        for item in raw:
+            if isinstance(item, dict):
+                tpl = item.get("template")
+                if isinstance(tpl, str) and tpl:
+                    return tpl
+        return None
+    return None
+
+
+def _render_empty_messages_jinja(
+    tokenizer: Any, raw_template: str
+) -> str:
+    """Render ``raw_template`` with ``messages=[]`` in a Jinja2 sandbox."""
+    import jinja2
+    import jinja2.ext
+    from jinja2.sandbox import ImmutableSandboxedEnvironment
+
+    class _GenerationTagExtension(jinja2.ext.Extension):
+        tags = {"generation"}
+
+        def parse(self, parser: Any) -> Any:
+            lineno = next(parser.stream).lineno
+            body = parser.parse_statements(
+                ["name:endgeneration"], drop_needle=True
+            )
+            return jinja2.nodes.CallBlock(
+                self.call_method("_render_block"), [], [], body
+            ).set_lineno(lineno)
+
+        def _render_block(self, caller: Any) -> str:
+            return str(caller())
+
+    def _raise_exception(message: str) -> None:
+        raise jinja2.TemplateError(message)
+
+    def _tojson(
+        x: Any,
+        ensure_ascii: bool = False,
+        indent: Optional[int] = None,
+        separators: Optional[Tuple[str, str]] = None,
+        sort_keys: bool = False,
+    ) -> str:
+        return json.dumps(
+            x,
+            ensure_ascii=ensure_ascii,
+            indent=indent,
+            separators=separators,
+            sort_keys=sort_keys,
+        )
+
+    env = ImmutableSandboxedEnvironment(
+        trim_blocks=True,
+        lstrip_blocks=True,
+        extensions=[jinja2.ext.loopcontrols, _GenerationTagExtension],
+    )
+    env.filters["tojson"] = _tojson
+    env.globals["raise_exception"] = _raise_exception
+    env.globals["strftime_now"] = lambda fmt: datetime.now().strftime(fmt)
+
+    ctx: Dict[str, Any] = {}
+    special_map = getattr(tokenizer, "special_tokens_map", None)
+    if isinstance(special_map, dict):
+        ctx.update(special_map)
+    for attr in ("bos_token", "eos_token"):
+        if attr not in ctx:
+            val = getattr(tokenizer, attr, None)
+            ctx[attr] = val if isinstance(val, str) else ""
+    ctx.update({
+        "messages": [],
+        "tools": None,
+        "add_generation_prompt": False,
+    })
+
+    rendered = env.from_string(raw_template).render(**ctx)
+    if not isinstance(rendered, str):
+        raise TypeError(
+            f"Jinja template render returned {type(rendered).__name__}, "
+            "expected str"
+        )
+    return rendered
+
+
 def _check_edge_shapes(
     tokenizer: Any, chat_template: Optional[str]
 ) -> Tuple[bool, str]:
@@ -305,6 +415,28 @@ def _check_edge_shapes(
                 enable_thinking=extra.get("enable_thinking"),
                 chat_template=chat_template,
             )
+        except ValueError as err:
+            if name == "empty_messages":
+                raw_template = _resolve_raw_template(tokenizer, chat_template)
+                if raw_template is not None:
+                    try:
+                        rendered = _render_empty_messages_jinja(
+                            tokenizer, raw_template
+                        )
+                    except ImportError:
+                        failures.append(f"{name}: {type(err).__name__}: {err}")
+                        continue
+                    except Exception as jinja_err:  # noqa: BLE001
+                        failures.append(
+                            f"{name}: {type(jinja_err).__name__}: {jinja_err}"
+                        )
+                        continue
+                else:
+                    failures.append(f"{name}: {type(err).__name__}: {err}")
+                    continue
+            else:
+                failures.append(f"{name}: {type(err).__name__}: {err}")
+                continue
         except Exception as err:  # noqa: BLE001
             failures.append(f"{name}: {type(err).__name__}: {err}")
             continue

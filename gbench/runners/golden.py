@@ -136,6 +136,8 @@ _SCORING_CODE: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("template_invariants.py", (
         "discover_delimiter_pairs",
         "_lcp_ratio",
+        "_resolve_raw_template",
+        "_render_empty_messages_jinja",
         "_check_python_repr",
         "_check_edge_shapes",
         "_check_string_args",
@@ -207,7 +209,7 @@ def scoring_fingerprint(root: Optional[Path] = None) -> str:
 # against. tests/test_serving_servers_and_golden_endpoint.py fails when scoring_fingerprint()
 # differs: bump SCORING_VERSION if verdicts can change, then set this to the
 # new value.
-GOLDEN_SCORING_FP = "4b35d15ff43ef830"
+GOLDEN_SCORING_FP = "628ef2cef0959596"
 
 # Sampling is pinned so a golden run is reproducible. A case may
 # override any of these through its own top-level "sampling" block, and
