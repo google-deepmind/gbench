@@ -22,6 +22,7 @@ is patched with fixed rows.
 """
 
 import os
+import unicodedata
 from unittest import mock
 
 import pytest
@@ -312,6 +313,71 @@ def test_multilingual_anchor_does_not_read_correcta_as_c():
     assert ex("**Answer: A**") == "A"             # markdown bold stripped
     assert ex("Answer: (B)") is None              # simple-evals does not read the parenthesis
     assert multilingual_mmlu._eval_multilingual_mmlu("Antwort: b", "B") is False
+
+
+@pytest.mark.parametrize("reply,expected", [
+    ("Réponse: A", "A"),
+    ("Réponse : B", "B"),
+    ("Ìdáhùn: B", "B"),
+    ("Idáhùn: C", "C"),
+    ("Àdáhùn: D", "D"),
+    ("Àṣàyàn: A", "A"),
+    ("Àmọ̀nà: B", "B"),           # mixed-form anchor in source list
+    ("Ànúgọ: C", "C"),            # NFD anchor in source list
+    ("الإجابة: B", "B"),
+    ("إجابة: D", "D"),
+    ("الجواب النهائي: A", "A"),
+    ("답변: C", "C"),
+    ("정답: D", "D"),
+    ("답: A", "A"),
+])
+def test_multilingual_extracts_nfc_and_nfd_equally(reply, expected):
+    nfc = unicodedata.normalize("NFC", reply)
+    nfd = unicodedata.normalize("NFD", reply)
+    assert nfc != nfd
+    assert multilingual_mmlu._extract_mc_letter(nfc) == expected
+    assert multilingual_mmlu._extract_mc_letter(nfd) == expected
+    assert multilingual_mmlu._eval_multilingual_mmlu(nfc, expected) is True
+    assert multilingual_mmlu._eval_multilingual_mmlu(nfd, expected) is True
+
+
+def test_multilingual_extracts_stacked_diacritics_markdown_and_arabic_alef():
+    ex = multilingual_mmlu._extract_mc_letter
+    # Four equivalent spellings of Yoruba Amona (dot-below + grave order).
+    for o_tone in ("o\u0323\u0300", "o\u0300\u0323", "\u1ecd\u0300",
+                   "\u00f2\u0323"):
+        assert ex(f"A\u0300m{o_tone}na\u0300: B") == "B"
+        assert ex(f"\u00c0m{o_tone}n\u00e0: B") == "B"
+    # Markdown bold and LaTeX wrappers around NFD French/Yoruba anchors.
+    assert ex("**Re\u0301ponse: A**") == "A"
+    assert ex("$\\text{I\u0300da\u0301hu\u0300n: D}$") == "D"
+    # Arabic letter A (U+0623) decomposed to alef + combining hamza above.
+    nfd_arabic_a = unicodedata.normalize("NFD", "الإجابة: \u0623")
+    assert ex(nfd_arabic_a) == "A"
+
+
+def test_multilingual_all_anchors_match_in_raw_nfc_and_nfd():
+    ex = multilingual_mmlu._extract_mc_letter
+    for pattern in multilingual_mmlu.MULTILINGUAL_ANSWER_REGEXES:
+        anchor = pattern.replace("\\s*", "")
+        raw = f"{anchor} B"
+        nfc = f"{unicodedata.normalize('NFC', anchor)} B"
+        nfd = f"{unicodedata.normalize('NFD', anchor)} B"
+        assert ex(raw) == "B", pattern
+        assert ex(nfc) == "B", pattern
+        assert ex(nfd) == "B", pattern
+
+
+def test_multilingual_nfd_preserves_negative_and_priority_rules():
+    ex = multilingual_mmlu._extract_mc_letter
+    ev = multilingual_mmlu._eval_multilingual_mmlu
+    nfd_non_anchor = unicodedata.normalize("NFD", "La réponse correcte est B.")
+    assert ex(nfd_non_anchor) is None
+    assert ex(unicodedata.normalize("NFD", "Réponse: (B)")) is None
+    assert ev(unicodedata.normalize("NFD", "Réponse: b"), "B") is False
+    # Anchor order stays intact when earlier anchor is NFD.
+    assert ex("Re\u0301ponse: A\n\u00ccd\u00e1h\u00f9n: B") == "A"
+    assert ex("Re\u0301ponse: C\nAnswer: A") == "A"
 
 
 def test_multilingual_prompt_is_simple_evals_template_and_pinned():
