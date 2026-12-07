@@ -158,7 +158,13 @@ def check_shards(key: Tuple[str, str, str], entries) -> int:
         if result.get("shard_applied") is False:
             raise MergeError(f"{path}: {suite} ran its full set on this node "
                              f"(shard_applied=false); its shards cannot be merged")
-        specs.append((int(m.group(1)), int(m.group(2)), result, metadata, path))
+        index, count = int(m.group(1)), int(m.group(2))
+        if not 1 <= index <= count:
+            raise MergeError(
+                f"{path}: invalid shard label {label!r} "
+                "(expected 1 <= index <= count)"
+            )
+        specs.append((index, count, result, metadata, path))
     counts = {n for _i, n, *_ in specs}
     if len(counts) != 1:
         raise MergeError(f"{suite} ({model}, {fmt}): shards of different counts {sorted(counts)}")
