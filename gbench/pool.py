@@ -139,8 +139,8 @@ DURATIONS_FILE = Path(__file__).with_name("pool_durations.json")
 GBENCH_CMD: List[str] = [sys.executable, "-P", "-m", "gbench"]
 
 #: gbench options the pool sets itself for every child (stripped from the run's arguments).
-POOL_OWNED_DESTS = ("parallel_suites", "smoke", "preflight", "evals", "results_dir", "evals_only",
-                    "dry_run")
+POOL_OWNED_DESTS = ("parallel_suites", "pool_concurrency", "smoke", "preflight", "evals",
+                    "results_dir", "evals_only", "dry_run")
 
 
 # --------------------------------------------------------------------------- durations
@@ -587,6 +587,10 @@ class Child:
     stop_reason: Optional[str] = None
     term_sent: Optional[float] = None
     kill_sent: bool = False
+    #: dynamic cluster-wide concurrency control file and active/peak share
+    concurrency_file: Optional[Path] = None
+    concurrency_share: Optional[int] = None
+    peak_concurrency: Optional[int] = None
 
 
 def latest_mtime(root: Path, cap: int = 20000) -> float:
@@ -678,6 +682,9 @@ class PoolOptions:
     poll_s: float = 2.0
     scan_s: float = SCAN_INTERVAL_S
     reap_containers: bool = True
+    #: total cluster-wide concurrent model requests dynamically shared across running suites
+    #: (None disables dynamic rebalancing)
+    pool_concurrency: Optional[int] = None
     #: seconds after which every running child is stopped and no further suite starts (None:
     #: no deadline; set by --smoke only, where nothing is measured)
     deadline_s: Optional[float] = None
@@ -695,9 +702,98 @@ def pool_options(parallel: int, env: Optional[Mapping[str, str]] = None) -> Pool
         except ValueError:
             logger.warning("%s=%r is not a number; using %s", name, raw, default)
             return default
+
+    pool_conc: Optional[int] = None
+    raw_pc = (env.get("GBENCH_POOL_CONCURRENCY") or "").strip()
+    if raw_pc:
+        try:
+            val = int(raw_pc)
+            if val >= 1:
+                pool_conc = val
+            elif val < 0:
+                logger.warning("GBENCH_POOL_CONCURRENCY=%r must be >= 0; ignoring", raw_pc)
+        except ValueError:
+            logger.warning("GBENCH_POOL_CONCURRENCY=%r is not an integer; ignoring", raw_pc)
+
     return PoolOptions(parallel=parallel,
                        max_inflight=int(_num("GBENCH_POOL_MAX_INFLIGHT", DEFAULT_MAX_INFLIGHT)),
-                       stall_s=_num("GBENCH_POOL_STALL_S", DEFAULT_STALL_S))
+                       stall_s=_num("GBENCH_POOL_STALL_S", DEFAULT_STALL_S),
+                       pool_concurrency=pool_conc)
+
+
+def resolve_pool_concurrency(
+    parallel: int,
+    eval_concurrency: Optional[int],
+    pool_concurrency: Optional[int] = None,
+    env: Optional[Mapping[str, str]] = None,
+) -> Optional[int]:
+    """Total cluster-wide concurrency budget shared across running suites in a pool, or None.
+
+    Precedence: explicit `pool_concurrency` (--pool-concurrency), else `GBENCH_POOL_CONCURRENCY`
+    (0 explicitly disables dynamic rebalancing), else `parallel * eval_concurrency` when
+    `parallel > 1` and `eval_concurrency > 1`.
+    """
+    if parallel <= 1:
+        return None
+    if pool_concurrency is not None:
+        return max(1, int(pool_concurrency))
+    env = os.environ if env is None else env
+    raw = (env.get("GBENCH_POOL_CONCURRENCY") or "").strip()
+    if raw:
+        try:
+            val = int(raw)
+            if val == 0:
+                return None
+            if val >= 1:
+                return val
+        except ValueError:
+            pass
+    if eval_concurrency is not None and int(eval_concurrency) > 1:
+        return parallel * int(eval_concurrency)
+    return None
+
+
+def distribute_concurrency(budget: int, count: int) -> List[int]:
+    """Split `budget` across `count` active suites (first `budget % count` suites, which are the
+    longest-estimated ones, get +1). Every active suite receives at least 1."""
+    if count <= 0:
+        return []
+    total = max(1, int(budget))
+    base, rem = divmod(total, count)
+    if base < 1:
+        return [1] * count
+    return [base + (1 if i < rem else 0) for i in range(count)]
+
+
+def _write_concurrency_file(path: Path, value: int) -> None:
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(f"{int(value)}\n", encoding="utf-8")
+        tmp.replace(path)
+    except OSError as e:
+        logger.warning("[pool] could not write concurrency file %s: %s", path, e)
+
+
+def _rebalance_concurrency(running: Sequence[Child], budget: Optional[int]) -> None:
+    """Recompute and atomically publish each running suite's concurrency share."""
+    if not budget or not running:
+        return
+    shares = distribute_concurrency(budget, len(running))
+    changed: List[str] = []
+    for child, share in zip(running, shares):
+        if child.concurrency_file is None:
+            continue
+        if child.concurrency_share != share:
+            prev = child.concurrency_share
+            child.concurrency_share = share
+            child.peak_concurrency = max(child.peak_concurrency or 0, share)
+            _write_concurrency_file(child.concurrency_file, share)
+            if prev is not None:
+                changed.append(f"{child.suite}:{prev}->{share}")
+    if changed:
+        logger.info("[pool] rebalanced concurrency (budget %d across %d running): %s",
+                    budget, len(running), ", ".join(changed))
 
 
 def run_pool(plan: Plan, base_argv: Any, root: Path, opts: PoolOptions, *,
@@ -735,11 +831,13 @@ def run_pool(plan: Plan, base_argv: Any, root: Path, opts: PoolOptions, *,
     ctx = sig if install_signals else _NullCtx()
     with ctx:
         while pending or running:
+            membership_changed = False
             for c in list(running):
                 code = c.proc.poll()
                 if code is None:
                     continue
                 running.remove(c)
+                membership_changed = True
                 c.exit_code = code
                 c.duration_s = round(clock() - c.started, 1)
                 if c.log_handle is not None:
@@ -798,13 +896,16 @@ def run_pool(plan: Plan, base_argv: Any, root: Path, opts: PoolOptions, *,
                 pending.remove(s)
                 before = container_names() if opts.reap_containers else set()
                 running.append(_start(s, plan, base_argv, root, running, child_env, child_extra,
-                                      spawn, clock))
+                                      spawn, clock, opts=opts, pending_count=len(pending)))
+                membership_changed = True
                 c = running[-1]
                 c.containers_before = before
                 for other in running:
                     other.max_alongside = max(other.max_alongside, len(running) - 1)
                 if on_start is not None:
                     on_start(c)
+            if membership_changed and running and opts.pool_concurrency:
+                _rebalance_concurrency(running, opts.pool_concurrency)
             if stopping and pending:
                 cause = ("the deadline" if deadline_hit and not (install_signals and sig.stop)
                          else f"signal {sig.stop}")
@@ -832,6 +933,7 @@ def run_pool(plan: Plan, base_argv: Any, root: Path, opts: PoolOptions, *,
         "created": started_wall.isoformat(timespec="seconds"),
         "finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "parallel_suites": opts.parallel,
+        "pool_concurrency": opts.pool_concurrency,
         "max_inflight": opts.max_inflight,
         "stall_alarm_s": opts.stall_s,
         "families": {n: {"members": sorted(m), "max_concurrent": c}
@@ -860,7 +962,8 @@ class _NullCtx:
 
 
 def _start(suite: str, plan: Plan, base_argv: Sequence[str], root: Path, running: List[Child],
-           child_env, child_extra, spawn, clock) -> Child:
+           child_env, child_extra, spawn, clock, *, opts: Optional[PoolOptions] = None,
+           pending_count: int = 0) -> Child:
     d = root / suite
     d.mkdir(parents=True, exist_ok=True)
     extra = list(child_extra(suite, d)) if child_extra else []
@@ -868,11 +971,24 @@ def _start(suite: str, plan: Plan, base_argv: Sequence[str], root: Path, running
     argv = [*GBENCH_CMD, *child_argv(own, suite, d, extra)]
     others = [c.suite for c in running]
     env = dict(os.environ)
-    record = {"parallel_suites": plan.parallel, "running_at_start": others,
-              "pool_dir": str(root)}
+    record: Dict[str, Any] = {"parallel_suites": plan.parallel, "running_at_start": others,
+                              "pool_dir": str(root)}
     if suite in plan.search_rps:
         env["GBENCH_SEARCH_MAX_RPS"] = str(plan.search_rps[suite])
         record["search_max_rps"] = plan.search_rps[suite]
+    conc_file: Optional[Path] = None
+    initial_share: Optional[int] = None
+    if opts is not None and opts.pool_concurrency:
+        budget = opts.pool_concurrency
+        # Keep the control file outside <suite>/ so rebalancing never resets the stall alarm's
+        # mtime under the child's directory.
+        conc_file = root / ".pool_concurrency" / suite
+        est_active = max(1, min(opts.parallel, len(running) + 1 + pending_count))
+        initial_share = max(1, budget // est_active)
+        _write_concurrency_file(conc_file, initial_share)
+        env["GBENCH_POOL_CONCURRENCY_FILE"] = str(conc_file)
+        env["GBENCH_POOL_CONCURRENCY_MAX"] = str(budget)
+        record["pool_concurrency"] = budget
     env["GBENCH_POOL_RECORD"] = json.dumps(record, sort_keys=True)
     # A relay or harness that sees traffic touches this file (the stall alarm reads its time).
     env["GBENCH_POOL_ACTIVITY_FILE"] = str(d / ".activity")
@@ -887,7 +1003,9 @@ def _start(suite: str, plan: Plan, base_argv: Sequence[str], root: Path, running
     return Child(suite, proc, d, log_path, now,
                  datetime.now(timezone.utc).isoformat(timespec="seconds"), argv, log,
                  running_at_start=others, max_alongside=len(others), last_activity=time.time(),
-                 extra={"search_max_rps": plan.search_rps.get(suite)})
+                 extra={"search_max_rps": plan.search_rps.get(suite)},
+                 concurrency_file=conc_file, concurrency_share=initial_share,
+                 peak_concurrency=initial_share)
 
 
 def _signal_group(c: Child, sig: int) -> None:
@@ -985,7 +1103,9 @@ def _child_record(c: Child, root: Path, plan: Plan) -> Dict[str, Any]:
         "concurrency": {"parallel_suites": plan.parallel,
                         "running_at_start": c.running_at_start,
                         "max_suites_alongside": c.max_alongside,
-                        "search_max_rps": plan.search_rps.get(c.suite)},
+                        "search_max_rps": plan.search_rps.get(c.suite),
+                        **({"peak_concurrency": c.peak_concurrency}
+                           if c.peak_concurrency is not None else {})},
         "stall_alerts": c.stall_alerts,
         "stop_reason": c.stop_reason,
         "command": c.argv,
@@ -1039,9 +1159,11 @@ def pool_exit_code(manifest: Mapping[str, Any]) -> int:
     return max(codes or [0])
 
 
-def print_plan(plan: Plan, base_argv: Sequence[str], root: Path) -> None:
+def print_plan(plan: Plan, base_argv: Sequence[str], root: Path, *,
+               pool_concurrency: Optional[int] = None) -> None:
     total = sum(plan.estimates.values())
-    print(f"{len(plan.order)} suites, {plan.parallel} at a time, longest first "
+    pc = f", cluster concurrency {pool_concurrency}" if pool_concurrency else ""
+    print(f"{len(plan.order)} suites, {plan.parallel} at a time{pc}, longest first "
           f"(serial estimate ~{total / 60:.0f} min):")
     for s in plan.order:
         fam = next((n for n, m, _c in plan.families if s in m and n != "search"), "-")
@@ -1097,14 +1219,24 @@ def run_pool_cli(args: Any, argv: Sequence[str], parser: Any, suites: Sequence[s
     from .merge import MergeError, union_runs
     from .utils.log_manager import create_unique_dir
     parallel = int(args.parallel_suites)
+    explicit_pc = getattr(args, "pool_concurrency", None)
+    eval_conc = getattr(args, "eval_concurrency", None)
+    budget = resolve_pool_concurrency(parallel, eval_conc, explicit_pc)
     plan = build_plan(suites, parallel, load_durations(getattr(args, "eval_limit", None)))
     base_argv = suite_argv(parser, argv)
     if getattr(args, "dry_run", False):
         print_plan(plan, base_argv(plan.order[0]) if plan.order else [],
-                   Path(args.results_dir) / "pool-<timestamp>")
+                   Path(args.results_dir) / "pool-<timestamp>",
+                   pool_concurrency=budget)
         return 0
     root = create_unique_dir(Path(args.results_dir), f"pool-{datetime.now():%m-%d-%H%M%S}")
     opts = pool_options(parallel)
+    explicit_env_pc = opts.pool_concurrency is not None
+    opts.pool_concurrency = budget
+    env_inflight_raw = (os.environ.get("GBENCH_POOL_MAX_INFLIGHT") or "").strip()
+    if (explicit_pc is not None or explicit_env_pc) and budget is not None:
+        if not env_inflight_raw:
+            opts.max_inflight = max(opts.max_inflight, budget)
     gate = AdmissionGate(metrics_url(normalize_endpoint(args.remote_endpoint)),
                          opts.max_inflight)
     child_env = None
@@ -1113,15 +1245,22 @@ def run_pool_cli(args: Any, argv: Sequence[str], parser: Any, suites: Sequence[s
         # searches the run's own --results-dir, as a serial run does (earlier pools included)
         reuse_root = str(Path(args.results_dir).absolute())
         child_env = lambda _s, _o: {"GBENCH_REUSE_ROOT": reuse_root}       # noqa: E731
-    logger.info("[pool] %d suites, %d at a time, into %s", len(plan.order), parallel, root)
-    manifest = run_pool(plan, base_argv, root, opts, gate=gate, child_env=child_env)
+    child_extra = None
+    if budget is not None and eval_conc is None:
+        init_share = max(1, budget // parallel)
+        child_extra = lambda _s, _d: ["--eval-concurrency", str(init_share)]  # noqa: E731
+    logger.info("[pool] %d suites, %d at a time%s, into %s", len(plan.order), parallel,
+                f", cluster concurrency {budget}" if budget else "", root)
+    manifest = run_pool(plan, base_argv, root, opts, gate=gate, child_env=child_env,
+                        child_extra=child_extra)
     recs = manifest.get("suites") or {}
     with_result = [s for s in suites if (recs.get(s) or {}).get("result_files")]
     missing = [_missing_result_record(s, recs.get(s) or {}) for s in suites if s not in with_result]
     try:
         union_runs([root / s for s in with_result], root, link=True, extra_failures=missing,
                    extra_metadata={"pool": {k: manifest.get(k) for k in
-                                            ("parallel_suites", "max_inflight", "created",
+                                            ("parallel_suites", "pool_concurrency",
+                                             "max_inflight", "created",
                                              "finished", "stopped_by_signal")}})
     except MergeError as e:
         logger.error("[pool] the merged summary was not written: %s", e)

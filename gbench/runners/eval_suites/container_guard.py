@@ -545,6 +545,45 @@ def require_metadata_blocked(eval_name: str, image: str, network: Optional[str],
     return UNREACHABLE
 
 
+#: Default file-descriptor soft/hard limit (`--ulimit nofile=N:N`) for scoring/harness containers.
+#: Docker's default soft limit on Linux hosts is often 1024, which multiprocessing/pipe-heavy
+#: evaluators (such as OmniDocBench's LaTeX/TEDS/CDM worker pools) exhaust with Errno 24.
+DEFAULT_CONTAINER_NOFILE = 65536
+#: Default `/dev/shm` size (`--shm-size`) for scoring/harness containers (Docker defaults to 64 MB,
+#: which multiprocessing queues, POSIX semaphores and forked workers can exhaust under parallel
+#: load).
+DEFAULT_CONTAINER_SHM_SIZE = "2g"
+
+
+def container_resource_args(
+    *,
+    nofile: Optional[int] = DEFAULT_CONTAINER_NOFILE,
+    shm_size: Optional[str] = DEFAULT_CONTAINER_SHM_SIZE,
+    init: bool = True,
+) -> List[str]:
+    """Docker `run` flags for container process hygiene and IPC headroom.
+
+    Returns `--init` (PID 1 zombie reaping for short-lived worker subprocesses),
+    `--ulimit nofile=N:N` (overrides Docker's low 1024 soft FD limit), and
+    `--shm-size <size>` (overrides Docker's 64 MB `/dev/shm` default for POSIX semaphores and
+    multiprocessing queues). Any option set to None/False (or an empty string for `shm_size`) is
+    omitted.
+    """
+    args: List[str] = []
+    if init:
+        args.append("--init")
+    if nofile is not None:
+        if isinstance(nofile, bool) or int(nofile) < 1:
+            raise ValueError(f"nofile must be at least 1, got {nofile!r}")
+        n = int(nofile)
+        args.extend(["--ulimit", f"nofile={n}:{n}"])
+    if shm_size is not None:
+        s = str(shm_size).strip()
+        if s:
+            args.extend(["--shm-size", s])
+    return args
+
+
 def cached_verdicts() -> Dict[str, str]:
     """A copy of the metadata verdicts cached so far ({network mode: verdict})."""
     with _LOCK:

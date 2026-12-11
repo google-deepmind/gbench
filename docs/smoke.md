@@ -313,6 +313,16 @@ Scheduling:
 
 - The Gemini search rate is split: each search suite gets `GBENCH_SEARCH_MAX_RPS` = (your value,
   default 8) / k, so the k that may run at once never exceed the run's rate together.
+- Dynamic cluster concurrency (`--pool-concurrency N` / `GBENCH_POOL_CONCURRENCY`): when a pool
+  runs with `--parallel-suites > 1` and `--eval-concurrency > 1` (or an explicit
+  `--pool-concurrency`), the pool shares a total request budget (default
+  `parallel_suites * eval_concurrency`) across the suites currently running and rebalances it live
+  whenever a suite starts or finishes (via `GBENCH_POOL_CONCURRENCY_FILE` /
+  `GBENCH_POOL_CONCURRENCY_MAX`). When shorter suites finish and one heavy suite (such as
+  `mmmu_pro`) remains, its in-process request semaphore expands up to the full cluster budget
+  without restarting or changing `scaffold_id`. Set `GBENCH_POOL_CONCURRENCY=0` to disable dynamic
+  rebalancing. When `--pool-concurrency` or `GBENCH_POOL_CONCURRENCY` is set explicitly and
+  `GBENCH_POOL_MAX_INFLIGHT` is unset, the admission gate scales to at least that budget.
 - Admission gate: a suite starts only while the server's `vllm:num_requests_running` +
   `vllm:num_requests_waiting` (from `<endpoint root>/metrics`) is below `GBENCH_POOL_MAX_INFLIGHT`
   (default 48). When none of the pool's suites is running, the next one starts regardless, so
@@ -383,6 +393,7 @@ summary the same way.
 |---|---|---|
 | `GBENCH_PREFLIGHT_MIN_DISK_GB` | 100 | Free disk under `--results-dir` the preflight requires |
 | `GBENCH_PREFLIGHT_TIMEOUT_S` | 300 | A preflight check still running after this is a FAIL |
+| `GBENCH_POOL_CONCURRENCY` | `parallel_suites * eval_concurrency` (when both > 1) | Total cluster-wide concurrent model requests dynamically rebalanced across running pool suites (0 disables rebalancing; `--pool-concurrency` takes precedence) |
 | `GBENCH_POOL_MAX_INFLIGHT` | 48 | The admission gate: start a suite only below this many requests in flight at the server (0 turns the gate off) |
 | `GBENCH_POOL_STALL_S` | 600 | The stall alarm's silence interval (0 turns it off) |
 | `GBENCH_POOL_DURATIONS_FILE` | `<gbench cache>/pool_durations.json` | Where each pool run records its suites' durations, per `--eval-limit` (smoke runs under their own key) |
@@ -392,7 +403,8 @@ summary the same way.
 
 Set by gbench for each suite process (do not set them yourself): `GBENCH_SMOKE=1` (`--smoke`),
 `GBENCH_POOL_RECORD` (the `pool` record), `GBENCH_POOL_ACTIVITY_FILE` (the file the stall alarm
-reads; the smoke tap touches it), `GBENCH_REUSE_ROOT` (`--skip-existing` in a pool: your
+reads; the smoke tap touches it), `GBENCH_POOL_CONCURRENCY_FILE` and `GBENCH_POOL_CONCURRENCY_MAX`
+(dynamic pool concurrency target and ceiling), `GBENCH_REUSE_ROOT` (`--skip-existing` in a pool: your
 `--results-dir`), `GBENCH_SEARCH_MAX_RPS` for the search suites, `GBENCH_SMOKE_RELAY_REPLIES=1`
 (`--smoke`, agent suites) and `GBENCH_RELAY_EXPECTED_SHAPE` (`--smoke`, every suite: the run's
 temperature, `enable_thinking` except for mmlu and wmdp, and `max_tokens_at_most` =

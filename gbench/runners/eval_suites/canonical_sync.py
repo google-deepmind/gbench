@@ -1194,7 +1194,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "leaderboard_comparable=False (prompt)"),
     },
     "charxiv": {
-        "synced": "2026-10-09.2",
+        "synced": "2026-12-11",
         "upstream": ("github.com/princeton-nlp/CharXiv (src/constants.py, descriptive_utils.py, "
                      "reasoning_utils.py, generate_lib/gpt.py)"),
         "revision": "7ebe88f78dee387691551f071abcb2b9e1a8025b",
@@ -1227,7 +1227,10 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "(judge)"
                    "; JUDGE_FAILED left out of the score, upstream's -1-as-0 reading kept as "
                    "accuracy_upstream_invalid_as_zero; prompts byte-identical to the builder's, "
-                   "the reasoning text included; empty descriptive replies graded in the batch"),
+                   "the reasoning text included; empty descriptive replies graded in the batch"
+                   "; 2026-12-11: reasoning judge calls pass Gemini response_schema "
+                   "(extracted_answer, score) and _parse_reasoning_reply also accepts the "
+                   "extract_answer key named in upstream's vendored REASONING_GRADING_PREFIX"),
     },
     "bundled_detection": {
         "synced": "2026-10-09.2",
@@ -4688,8 +4691,8 @@ _INFRA_MODULES = frozenset({"__init__", "canonical_sync", "loader"})
 VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'acebench': {"code_fp": '8877be3eaf780809',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
-    'base': {"code_fp": '42abca45d2307316',
-        "reason": 'infra and throughput only: decode_generated_token_ids prefers the local tokenizer before /detokenize; no prompt, sampling, judge config, or scoring verdict changes'},
+    'base': {"code_fp": 'fd6f12a21067598b',
+        "reason": 'infra and throughput only: decode_generated_token_ids prefers the local tokenizer before /detokenize, judge_generate_cascade_detailed rotates multi-key GEMINI_API_KEYS on HTTP 429/401/403 with per-(key, model) cooldowns to prevent JUDGE_OUTAGE bursts, and _run_suite_async supports live pool concurrency rebalancing via _DynamicSemaphore and GBENCH_POOL_CONCURRENCY_FILE; no prompt, sampling, judge config, or scoring verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
         "reason": 'packaging path move only: _json_repair_vendor moved verbatim to gbench/third_party/_json_repair_vendor; no request or score changes'},
     'bfcl_v4_agentic': {"code_fp": '971ad5c13f75e7cc',
@@ -4698,6 +4701,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'reporting only: headline_metrics and the category rows; no request or score changes'},
     'complexfuncbench': {"code_fp": '535bdbe7036a4b63',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
+    'container_guard': {"code_fp": '95e77a33a9ed95e6',
+        "reason": 'additive helper container_resource_args (DEFAULT_CONTAINER_NOFILE, DEFAULT_CONTAINER_SHM_SIZE) for --init / --ulimit nofile / --shm-size flags; no metadata-probe, request or score changes'},
     'gdpval': {"code_fp": '1e9cd9242f31c795',
         "reason": 'reporting and shard merge only: compute_coverage tracks tasks and win rates by sector and occupation across starting, reference-eligibility, and scored stages (#12), and merge_shards recomputes coverage over the union of traces; no model prompt, judge prompt, or pairwise verdict changes'},
     'ifeval': {"code_fp": '36baabf70a59be06',
@@ -4706,6 +4711,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'the grading driver removes its temporary directory when it ends, and matharena_src moved verbatim to gbench/third_party/matharena_src; no request, grading or score changes'},
     'metrics': {"code_fp": '4a278892c8f9978f',
         "reason": 'finalize_mean_metric gains the opt-in category_scores (default off) and the replace_category_headline helper; the suites that opt in change their category rows and counts only, and no headline changes'},
+    'omnidocbench': {"code_fp": '8e2fb942b528ef82',
+        "reason": 'container hygiene and crash prevention only: adds --init, --ulimit nofile=65536:65536, --shm-size 2g (container_resource_args), gbench-omnidocbench-* container naming, 13-worker cap matching upstream DEFAULT_MATCH_WORKERS, both stderr/stdout failure tails, and a /tmp/gbench_site/sitecustomize.py safe-join guard when process._popen is None; no prompt, evaluator code, or score changes'},
     'scicode': {"code_fp": '273f15c37bf7b32d',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
     'spider2': {"code_fp": 'ecb94de7e567ce47',
@@ -5299,7 +5306,7 @@ CODE_FP: Dict[str, str] = {
     "amc_aime": "6763dc4e600cbf8d",
     "api_bank": "dd846408ab4638b5",
     "arc_agi": "fdf47ea3af8a135a",
-    "base": "42abca45d2307316",
+    "base": "fd6f12a21067598b",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
     "bfcl_live": "a386bfd6bb032473",
@@ -5309,12 +5316,12 @@ CODE_FP: Dict[str, str] = {
     "bundled_detection": "64a51f6cf111ba04",
     "causalbench": "26cc19b6133a2997",
     "chartqa": "6f48631dae9d5a6f",
-    "charxiv": "d2522233de0d3fa7",
+    "charxiv": "6d7d11d5277458a7",
     "cimemories": "8e24f80b70690ee5",
     "coco_caption": "e7a945e14804fedd",
     "codeforces": "417c7ade6bde46c1",
     "complexfuncbench": "535bdbe7036a4b63",
-    "container_guard": "dd2b6aef03c90d81",
+    "container_guard": "95e77a33a9ed95e6",
     "copilot_bench_swe": "676f44629bc9dcba",
     "cruxeval": "e7dad82e54ad85f9",
     "custom_jsonl": "ed78e392822273b2",
@@ -5365,7 +5372,7 @@ CODE_FP: Dict[str, str] = {
     "nestful": "614cfa2b74754fad",
     "nexusraven_api_eval": "69271c5cdef02c4f",
     "ojbench": "e272b1ebc4ff34cd",
-    "omnidocbench": "2ed54782544e39a3",
+    "omnidocbench": "8e2fb942b528ef82",
     "putnam": "fda2daa44212e435",
     "putnam_formal": "d3fddf828c75c269",
     "ruler": "41bd62fee5f9fcc4",
@@ -5419,7 +5426,7 @@ FP_ANCHORS: Dict[str, str] = {
     "bundled_detection": "a0c61691d28a99c6",
     "causalbench": "6bdf547466771c74",
     "chartqa": "456b731e6fa12368",
-    "charxiv": "02335c09a9a1b0e5",
+    "charxiv": "6069d3093e4ae2c0",
     "cimemories": "bc5477fc0da1ea2d",
     "coco_caption": "7a1c471f11aae4ac",
     "codeforces": "ab4d5da464d73804",

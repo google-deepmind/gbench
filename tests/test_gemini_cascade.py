@@ -499,3 +499,110 @@ def test_the_gdpval_validation_script_uses_the_cascade_and_the_current_prompt(mo
     assert mean == 0.5 and verdicts == ("tie", "tie") and models == ("gemini-3.8-flash",) * 2
     assert all(p.startswith(G._PAIRWISE_PROMPT.split("{", 1)[0]) for p in prompts)
     assert "# DELIVERABLE A\nREF" in prompts[0]
+
+
+# --------------------------------------------------------------------------- #
+# multi-key 429/401/403 rotation and per-key cooldown
+# --------------------------------------------------------------------------- #
+def _install_multi_judge(monkeypatch, behaviors):
+    import itertools
+    base.reset_judge_client_cooldowns()
+    clients = [_FakeClient(b) for b in behaviors]
+    cycle = itertools.cycle(clients)
+    monkeypatch.setenv("GEMINI_API_KEYS", ",".join(f"AIzaFAKEKEYmulti{i:020d}" for i in range(len(clients))))
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GBENCH_JUDGE_CASCADE_ROUNDS", raising=False)
+    monkeypatch.setattr(base, "_judge_clients", lambda: clients)
+    monkeypatch.setattr(base, "_next_judge_client", lambda: next(cycle))
+    monkeypatch.setattr(base, "_JUDGE_BACKOFF", 0.0)
+    return clients
+
+
+def test_multi_key_429_rotates_same_model_before_downgrading_and_cools_down(monkeypatch):
+    # Keys 0 and 1 hit 429 on gemini-3.8-flash; key 2 succeeds on gemini-3.8-flash.
+    clients = _install_multi_judge(monkeypatch, [
+        {"gemini-3.8-flash": 429},
+        {"gemini-3.8-flash": 429},
+        {},
+        {},
+    ])
+    try:
+        text, model = asyncio.run(base.judge_generate_cascade("grade 1"))
+        assert (text, model) == ("answer from gemini-3.8-flash", "gemini-3.8-flash")
+        # Stayed on head model by rotating keys instead of downgrading to gemini-3.7-flash.
+        assert clients[0].calls == ["gemini-3.8-flash"]
+        assert clients[1].calls == ["gemini-3.8-flash"]
+        assert clients[2].calls == ["gemini-3.8-flash"]
+
+        # Subsequent call skips cooled-down keys 0 and 1 immediately.
+        text2, model2 = asyncio.run(base.judge_generate_cascade("grade 2"))
+        assert (text2, model2) == ("answer from gemini-3.8-flash", "gemini-3.8-flash")
+        assert clients[0].calls == ["gemini-3.8-flash"]
+        assert clients[1].calls == ["gemini-3.8-flash"]
+        assert clients[3].calls == ["gemini-3.8-flash"]
+    finally:
+        base.reset_judge_client_cooldowns()
+
+
+def test_multi_key_429_burst_rotates_beyond_three_keys_before_outage(monkeypatch):
+    # Keys 0..4 are rate-limited across every model; key 5 is healthy on all models.
+    all_429 = {m: 429 for m in CASCADE}
+    clients = _install_multi_judge(monkeypatch, [all_429] * 5 + [{}])
+    try:
+        text, model = asyncio.run(base.judge_generate_cascade("burst"))
+        assert text == f"answer from {model}" and model in CASCADE
+        assert len(clients[5].calls) == 1
+
+        # Multi-round expansion: 6 keys where keys 0..4 fail every model with 429 and key 5
+        # only serves gemini-3.8-flash (429 on fallbacks). Round 0 tries keys 0..2 on 3.8, then
+        # round 1 reaches key 5 on gemini-3.8-flash instead of stopping after 3 keys.
+        head_only = {m: 429 for m in CASCADE[1:]}
+        clients2 = _install_multi_judge(monkeypatch, [all_429] * 5 + [head_only])
+        text2, model2 = asyncio.run(base.judge_generate_cascade("burst head only"))
+        assert (text2, model2) == ("answer from gemini-3.8-flash", "gemini-3.8-flash")
+        assert "gemini-3.8-flash" in clients2[5].calls
+    finally:
+        base.reset_judge_client_cooldowns()
+
+
+def test_multi_key_401_cools_key_globally_and_switches_immediately(monkeypatch):
+    # Key 0 is revoked (401 on every model); key 1 returns 503 on 3.8 and ok on 3.7.
+    clients = _install_multi_judge(monkeypatch, [
+        {m: 401 for m in CASCADE},
+        {"gemini-3.8-flash": 503},
+        {"gemini-3.8-flash": 503},
+    ])
+    try:
+        text, model = asyncio.run(base.judge_generate_cascade("auth"))
+        assert (text, model) == ("answer from gemini-3.7-flash", "gemini-3.7-flash")
+        # Key 0 was tried only once (never retried on 3.7/3.6/3.5/3.1).
+        assert clients[0].calls == ["gemini-3.8-flash"]
+        # Next call skips revoked key 0 altogether.
+        clients[1].calls.clear()
+        clients[2].calls.clear()
+        text2, model2 = asyncio.run(base.judge_generate_cascade("auth 2"))
+        assert (text2, model2) == ("answer from gemini-3.7-flash", "gemini-3.7-flash")
+        assert clients[0].calls == ["gemini-3.8-flash"]
+    finally:
+        base.reset_judge_client_cooldowns()
+
+
+def test_multi_key_does_not_expand_non_rotatable_503_and_respects_explicit_rounds(monkeypatch):
+    all_503 = {m: 503 for m in CASCADE}
+    clients = _install_multi_judge(monkeypatch, [all_503] * 6)
+    try:
+        text, model = asyncio.run(base.judge_generate_cascade("server outage"))
+        assert (text, model) == (None, "JUDGE_OUTAGE")
+        # Pure 503 never expands past the default 3 rounds (no 401/403/429 seen).
+        assert sum(len(c.calls) for c in clients) == 3 * len(CASCADE)
+
+        # Explicit GBENCH_JUDGE_CASCADE_ROUNDS=2 caps even 429 bursts to 2 rounds.
+        all_429 = {m: 429 for m in CASCADE}
+        clients2 = _install_multi_judge(monkeypatch, [all_429] * 6)
+        monkeypatch.setenv("GBENCH_JUDGE_CASCADE_ROUNDS", "2")
+        text2, model2 = asyncio.run(base.judge_generate_cascade("capped"))
+        assert (text2, model2) == (None, "JUDGE_OUTAGE")
+        # Round 0 tries up to 3 keys on each model, round 1 tries remaining healthy keys; still <= 2 rounds.
+        assert all(len(c.calls) <= 2 * len(CASCADE) for c in clients2)
+    finally:
+        base.reset_judge_client_cooldowns()

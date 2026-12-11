@@ -954,6 +954,20 @@ raised, an unreachable endpoint): not a verdict on the model.
              "--remote-endpoint. Writes <--results-dir>/pool-<timestamp>/ (docs/smoke.md).",
     )
     eval_group.add_argument(
+        "--pool-concurrency",
+        type=int,
+        default=None,
+        metavar="N",
+        help="Total cluster-wide concurrent model requests shared across the running suites of "
+             "a --parallel-suites pool (env GBENCH_POOL_CONCURRENCY; 0 disables dynamic "
+             "rebalancing). Split across the suites currently running and rebalanced live as "
+             "suites start and finish so a lone heavy suite expands to use the full budget "
+             "instead of idling at its initial per-suite share. Default with --parallel-suites "
+             "> 1 and --eval-concurrency > 1: parallel_suites * eval_concurrency. When set "
+             "explicitly without GBENCH_POOL_MAX_INFLIGHT, raises the admission gate to at least "
+             "this value.",
+    )
+    eval_group.add_argument(
         "--list-plugins",
         nargs="?",
         const=".",
@@ -1789,6 +1803,7 @@ def _flag_range_errors(args) -> List[str]:
     errors = []
     for flag, value in (("--sandboxes", getattr(args, "sandboxes", None)),
                         ("--eval-concurrency", getattr(args, "eval_concurrency", None)),
+                        ("--pool-concurrency", getattr(args, "pool_concurrency", None)),
                         ("--attempt-count", getattr(args, "attempt_count", None)),
                         ("--eval-limit", getattr(args, "eval_limit", None)),
                         ("--max-output-tokens", getattr(args, "max_output_tokens", None)),
@@ -2339,6 +2354,8 @@ def main(argv: Optional[list[str]] = None):
     _preflight = bool(getattr(args, "preflight", False))
     if _parallel is not None and _parallel < 1:
         parser.error("--parallel-suites must be at least 1")
+    if getattr(args, "pool_concurrency", None) is not None and (_parallel or 1) <= 1:
+        parser.error("--pool-concurrency requires --parallel-suites N (with N > 1)")
     if _smoke or _preflight or (_parallel or 1) > 1:
         if _smoke and _preflight:
             parser.error("--smoke runs --preflight itself; pass one of them")

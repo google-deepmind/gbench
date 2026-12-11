@@ -80,6 +80,16 @@ pinned image scores two pages with display formulas and a table, run as gbench r
 `--network none`, and returns the same run summary as on docker's bridge network.) The page
 images and annotations are downloaded on the host before any container starts.
 
+The evaluator spawns short-lived `multiprocessing.Process` / `Queue` workers for LaTeX
+normalization, TEDS tree edit distance and CDM `pdflatex` rendering. gbench passes `--init`
+(zombie reaping), `--ulimit nofile=65536:65536` (overriding Docker's low 1024 soft FD limit),
+`--shm-size 2g` (overriding Docker's 64 MB `/dev/shm` default), a `gbench-omnidocbench-*`
+container name (so `--parallel-suites` can reap orphaned runs on signal), caps the default worker
+count at 13 (matching OmniDocBench's own `DEFAULT_MATCH_WORKERS = 13` 40-thread budget), and
+injects a read-only `/tmp/gbench_site/sitecustomize.py` guard via `PYTHONPATH` (without modifying
+`/workspace`) so upstream's unguarded `finally: process.join()` does not raise `AssertionError` if
+`process.start()` fails or is interrupted by `func_timeout`.
+
 ## Setup
 
 gbench builds the evaluator image **locally** (it never pulls registry images). The gbench

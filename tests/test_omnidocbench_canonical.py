@@ -116,3 +116,76 @@ def _write_gt(tmp_path):
     p = tmp_path / "OmniDocBench.json"
     p.write_text(json.dumps([{"page_info": {"image_path": "images/p1.jpg"}, "layout_dets": []}]))
     return p
+
+
+def test_build_command_sets_container_limits_name_and_safe_join_guard(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    cmd = O._build_command("img", "/w/gt.json", "/w/predictions", "/w/result", 4,
+                           container_name="gbench-omnidocbench-test1")
+    image_at = cmd.index("img")
+    head = cmd[:image_at]
+    assert head[:3] == ["docker", "run", "--rm"]
+    assert head[head.index("--name") + 1] == "gbench-omnidocbench-test1"
+    assert "--init" in head
+    assert head[head.index("--ulimit") + 1] == "nofile=65536:65536"
+    assert head[head.index("--shm-size") + 1] == "2g"
+    assert head[head.index("--network") + 1] == "none"
+
+    # Default generated container name follows pool.py's gbench-omnidocbench-* attribution prefix.
+    cmd_default = O._build_command("img", "/w/gt.json", "/w/predictions", "/w/result", 4)
+    assert cmd_default[cmd_default.index("--name") + 1].startswith("gbench-omnidocbench-")
+
+    # Verify the injected sitecustomize guard makes unstarted join() a no-op while preserving
+    # normal join() on started processes.
+    inner = cmd[-1]
+    assert "/tmp/gbench_site/sitecustomize.py" in inner and "PYTHONPATH" in inner
+    site_dir = tmp_path / "site"
+    site_dir.mkdir()
+    (site_dir / "sitecustomize.py").write_text(O._SAFE_JOIN_SITECUSTOMIZE, encoding="utf-8")
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(site_dir) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    code = (
+        "import multiprocessing\n"
+        "p = multiprocessing.Process(target=int)\n"
+        "p.join(timeout=1)\n"
+        "assert not p.is_alive()\n"
+        "p2 = multiprocessing.Process(target=int)\n"
+        "p2.start()\n"
+        "p2.join(timeout=5)\n"
+        "assert p2.exitcode == 0\n"
+    )
+    proc = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True,
+                          timeout=30)
+    assert proc.returncode == 0, proc.stderr
+
+
+def test_default_workers_respects_upstream_13_worker_ceiling():
+    assert O._default_workers(96) == 13
+    assert O._default_workers(48) == 13
+    assert O._default_workers(39) == 13
+    assert O._default_workers(24) == 8
+    assert O._default_workers(8) == 2
+    assert O._default_workers(2) == 1
+
+
+def test_score_pages_failure_includes_both_stderr_and_stdout_tails(monkeypatch, tmp_path):
+    def fake_docker(cmd, **kw):
+        return types.SimpleNamespace(
+            returncode=1,
+            stderr="Matching pages: 38%|####| 625/1651",
+            stdout="Traceback: AssertionError: root cause on stdout",
+        )
+    monkeypatch.setattr(O.subprocess, "run", fake_docker)
+    result = {"sample_traces": [
+        {"response_text": "# hello", "gold_answer": json.dumps({"page_name": "p1.jpg"})}]}
+    anno = {"p1.jpg": {"page_info": {"image_path": "images/p1.jpg"}, "layout_dets": []}}
+    with pytest.raises(RuntimeError) as ei:
+        O._score_pages_in(result, str(tmp_path), image="img", anno_by_name=anno, limit=1,
+                          enable_thinking=False)
+    msg = str(ei.value)
+    assert "exit 1" in msg
+    assert "625/1651" in msg
+    assert "root cause on stdout" in msg
