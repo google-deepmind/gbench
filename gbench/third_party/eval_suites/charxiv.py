@@ -140,17 +140,50 @@ DESCRIPTIVE_BATCH_SIZE = 5
 JUDGE_MAX_ATTEMPTS = 10
 
 
-def charxiv_judge_config() -> Any:
+def _reasoning_judge_schema() -> Any:
+    """Gemini response schema for CharXiv reasoning grading.
+
+    Upstream REASONING_GRADING_PREFIX asks for keys `[extract_answer, score]` while the few-shot
+    examples in REASONING_GRADING_INST use `"extracted_answer"`. Pinning the expected schema
+    (`extracted_answer`, `score`) eliminates deterministic key-name drift without modifying the
+    vendored upstream prompt constants.
+    """
+    try:
+        from google.genai import types
+    except ImportError:
+        return None
+    return types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "extracted_answer": types.Schema(type=types.Type.STRING),
+            "score": types.Schema(type=types.Type.INTEGER),
+        },
+        required=["extracted_answer", "score"],
+        property_ordering=["extracted_answer", "score"],
+    )
+
+
+def charxiv_judge_config(*, response_schema: Any = None) -> Any:
     """The judge config of CharXiv's grading calls (see JUDGE_REFERENCE): JSON, temperature 0,
     top_p 1, seed 42. The max_tokens is not sent (see the module docstring)."""
-    return judge_config(response_mime_type="application/json", top_p=JUDGE_TOP_P,
-                        seed=JUDGE_SEED)
+    kw: Dict[str, Any] = {"response_mime_type": "application/json", "top_p": JUDGE_TOP_P,
+                          "seed": JUDGE_SEED}
+    if response_schema is not None:
+        kw["response_schema"] = response_schema
+    return judge_config(**kw)
+
+
+def charxiv_reasoning_judge_config() -> Any:
+    """The judge config of CharXiv's reasoning grading calls: charxiv_judge_config plus the
+    `extracted_answer` / `score` response schema."""
+    return charxiv_judge_config(response_schema=_reasoning_judge_schema())
 
 
 def judge_sampling_record() -> Dict[str, Any]:
     """The `judge_sampling` block of a CharXiv result."""
     return {"reference": JUDGE_REFERENCE, "temperature": 0.0, "top_p": JUDGE_TOP_P,
             "seed": JUDGE_SEED, "response_mime_type": "application/json",
+            "reasoning_response_schema": "extracted_answer (str), score (int)",
             "max_output_tokens": ("not sent (upstream max_tokens=256, up to 1024, written for "
                                   "gpt-4o, which does not think; the Gemini judge counts its "
                                   "thinking against max_output_tokens)"),
@@ -454,11 +487,20 @@ def _parse_descriptive_reply(text: str, length: int) -> Optional[Dict[str, Any]]
 
 def _parse_reasoning_reply(text: str) -> Optional[Tuple[Any, Any]]:
     """get_reasoning_result_gpt's acceptance test: json.loads of the whole reply and its
-    `extracted_answer` and `score` keys (the score's value is checked later, as get_stats does).
-    None when upstream would ask again."""
+    `extracted_answer` (or `extract_answer`, which upstream's REASONING_GRADING_PREFIX names)
+    and `score` keys (the score's value is checked later, as get_stats does). None when upstream
+    would ask again."""
     try:
         content = json.loads(text)
-        return content["extracted_answer"], content["score"]
+        if not isinstance(content, dict) or "score" not in content:
+            return None
+        if "extracted_answer" in content:
+            extracted = content["extracted_answer"]
+        elif "extract_answer" in content:
+            extracted = content["extract_answer"]
+        else:
+            return None
+        return extracted, content["score"]
     except Exception:                                           # noqa: BLE001
         return None
 
@@ -546,7 +588,8 @@ async def _async_judge_charxiv(
     # accepted can never leave this on the relaxed-match path.
     have_key = bool(gemini_api_keys())
     semaphore = asyncio.Semaphore(judge_concurrency)
-    cfg = charxiv_judge_config()
+    descriptive_cfg = charxiv_judge_config()
+    reasoning_cfg = charxiv_reasoning_judge_config()
     usage = judge_usage if judge_usage is not None else Counter()
 
     descriptive: Dict[Any, List[Tuple[int, Tuple[Any, str, str]]]] = {}
@@ -591,8 +634,8 @@ async def _async_judge_charxiv(
     async def _descriptive(qid: int, batch: List[Tuple[Any, str, str]], pbar: tqdm) -> None:
         prompt = _build_descriptive_grading_prompt(qid, batch)
         outcome, content, raw, model, calls = await _grade_prompt(
-            prompt, lambda text: _parse_descriptive_reply(text, len(batch)), cfg, semaphore,
-            usage)
+            prompt, lambda text: _parse_descriptive_reply(text, len(batch)), descriptive_cfg,
+            semaphore, usage)
         for i, (trace, _, _) in enumerate(batch, start=1):
             score = content.get(f"score_T{i}") if content else None
             extracted = content.get(f"extract_answer_T{i}") if content else None
@@ -606,7 +649,7 @@ async def _async_judge_charxiv(
             int(blob["inst_category"]), str(blob.get("raw_question") or ""), answer,
             trace.get("response_text"))
         outcome, fields, raw, model, calls = await _grade_prompt(
-            prompt, _parse_reasoning_reply, cfg, semaphore, usage)
+            prompt, _parse_reasoning_reply, reasoning_cfg, semaphore, usage)
         extracted, score = fields if fields else (None, None)
         _set_verdict(trace, outcome, score, extracted, raw, model,
                      {"position": 1, "size": 1, "calls": calls})

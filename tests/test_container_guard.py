@@ -635,3 +635,18 @@ def test_bash_probe_without_getent_or_nslookup_gives_no_name_verdict(tmp_path, c
                          timeout=30, env={"PATH": str(d)}).stdout
     assert cg._verdict(out) == cg.UNREACHABLE
     assert cg._dns_results(out) == {"example.org": ("error", "no-resolver-command")}
+
+
+def test_container_resource_args_defaults_overrides_and_validation():
+    assert cg.container_resource_args() == [
+        "--init", "--ulimit", f"nofile={cg.DEFAULT_CONTAINER_NOFILE}:{cg.DEFAULT_CONTAINER_NOFILE}",
+        "--shm-size", cg.DEFAULT_CONTAINER_SHM_SIZE,
+    ]
+    assert cg.container_resource_args(nofile=16384, shm_size="512m", init=False) == [
+        "--ulimit", "nofile=16384:16384", "--shm-size", "512m",
+    ]
+    assert cg.container_resource_args(nofile=None, shm_size=None, init=False) == []
+    assert cg.container_resource_args(nofile=None, shm_size="", init=True) == ["--init"]
+    for bad in (0, -1, True, False):
+        with pytest.raises(ValueError, match="nofile"):
+            cg.container_resource_args(nofile=bad)

@@ -51,10 +51,12 @@ import re
 import shutil
 import subprocess
 import tempfile
+import uuid
 from typing import Any, Dict, List, Optional, Tuple
 from huggingface_hub import hf_hub_download
 from .limit_plan import base_attempts, eval_limit_plan
 from .base import OfficialSampling, apply_shard, finalize_shard_fields, run_eval_suite
+from .container_guard import container_resource_args
 from .sampling import stratified_indices, presharded_for_base
 from .metrics import record_budget_cutoffs
 from .charxiv import image_mime   # the MIME type the bytes carry (PNG, GIF, WebP, else JPEG)
@@ -451,7 +453,56 @@ def _verify_evaluator_revision(image: str, build: str) -> None:
             "checkout. " + build, DOCS_URL)
 
 
-def _build_command(image: str, gt_json: str, pred_dir: str, out_dir: str, workers: int) -> List[str]:
+#: Maximum default evaluator workers, matching OmniDocBench's own conservative 40-thread budget
+#: (src/runtime/concurrency.py: DEFAULT_MATCH_WORKERS = 13: main + N page + N func_timeout +
+#: N timeout-join threads <= 40).
+_DEFAULT_MAX_WORKERS = 13
+
+#: Runtime guard injected via PYTHONPATH=/tmp/gbench_site (never touching /workspace, so the
+#: pinned checkout stays clean). Upstream text_postprocess.py:379 and cal_metric.py:170 call
+#: `process.join(timeout=1)` unconditionally in a `finally:` block even when `process.start()`
+#: failed or was interrupted by `func_timeout` before `self._popen` was assigned, turning a
+#: recoverable per-formula error or timeout into a fatal `AssertionError: can only join a started
+#: process`. Skipping `join()` only when `_popen is None` preserves every started process and
+#: every score while preventing that crash.
+_SAFE_JOIN_SITECUSTOMIZE = (
+    "import multiprocessing.process as _mp\n"
+    "_orig_join = _mp.BaseProcess.join\n"
+    "def _safe_join(self, timeout=None):\n"
+    "    if getattr(self, '_popen', None) is None:\n"
+    "        return\n"
+    "    return _orig_join(self, timeout=timeout)\n"
+    "_mp.BaseProcess.join = _safe_join\n"
+)
+
+
+def _default_workers(cpu_count: Optional[int] = None) -> int:
+    """Evaluator worker count capped at OmniDocBench's documented 13-worker ceiling."""
+    cpus = os.cpu_count() if cpu_count is None else cpu_count
+    return max(1, min(_DEFAULT_MAX_WORKERS, (cpus or 8) // 3))
+
+
+def _format_failure_output(proc: Any) -> str:
+    """Include both stderr and stdout tails so tqdm progress on stderr never hides tracebacks."""
+    stderr = (getattr(proc, "stderr", None) or "").strip()
+    stdout = (getattr(proc, "stdout", None) or "").strip()
+    parts: List[str] = []
+    if stderr:
+        parts.append("stderr (tail):\n" + stderr[-2500:])
+    if stdout:
+        parts.append("stdout (tail):\n" + stdout[-1500:])
+    return "\n".join(parts) if parts else "(no output)"
+
+
+def _build_command(
+    image: str,
+    gt_json: str,
+    pred_dir: str,
+    out_dir: str,
+    workers: int,
+    *,
+    container_name: Optional[str] = None,
+) -> List[str]:
     """The `docker run` that scores predictions with OmniDocBench's own pipeline in its image.
 
     Mounts the GT json, the predictions dir and an output dir; writes the end2end config inside
@@ -459,15 +510,30 @@ def _build_command(image: str, gt_json: str, pred_dir: str, out_dir: str, worker
     The container runs with `--network none`: the evaluator compiles the model's LaTeX (CDM's
     pdflatex) and needs nothing beyond the mounted files and the image (the end2end config's
     metrics, Edit_dist, CDM and TEDS, load nothing at run time; BLEU and METEOR, which would load
-    through `evaluate.load`, are not in it).
+    through `evaluate.load`, are not in it). Runs with `--init`, raised `--ulimit nofile`,
+    expanded `--shm-size` (container_resource_args), a `gbench-omnidocbench-*` container name so
+    the pool can reap orphaned runs, and a `/tmp/gbench_site/sitecustomize.py` safe-join guard so
+    upstream's unguarded `finally: process.join()` cannot crash if `process.start()` is
+    interrupted.
     """
-    inner = ("set -e; mkdir -p configs\n"
-             "cat > configs/gbench_end2end.yaml <<'GBENCH_EOF'\n"
-             + _END2END_CONFIG.format(workers=workers) +
-             "GBENCH_EOF\n"
-             "python pdf_validation.py --config configs/gbench_end2end.yaml")
+    name = container_name or f"gbench-omnidocbench-{uuid.uuid4().hex[:12]}"
+    inner = (
+        "set -e; mkdir -p configs /tmp/gbench_site\n"
+        "cat > /tmp/gbench_site/sitecustomize.py <<'GBENCH_EOF'\n"
+        + _SAFE_JOIN_SITECUSTOMIZE
+        + "GBENCH_EOF\n"
+        "cat > configs/gbench_end2end.yaml <<'GBENCH_EOF'\n"
+        + _END2END_CONFIG.format(workers=workers)
+        + "GBENCH_EOF\n"
+        "export PYTHONPATH=\"/tmp/gbench_site${PYTHONPATH:+:$PYTHONPATH}\"\n"
+        "python pdf_validation.py --config configs/gbench_end2end.yaml"
+    )
     return [
-        "docker", "run", "--rm", "--network", "none", "--entrypoint", "bash",
+        "docker", "run", "--rm",
+        "--name", name,
+        *container_resource_args(),
+        "--network", "none",
+        "--entrypoint", "bash",
         "-v", f"{gt_json}:/workspace/gt/gt.json:ro",
         "-v", f"{pred_dir}:/workspace/data_md/predictions:ro",
         "-v", f"{out_dir}:/workspace/result",
@@ -635,17 +701,17 @@ def _score_pages_in(result: Dict[str, Any], workdir: str, *, image: str,
     with open(gt_json, "w", encoding="utf-8") as f:
         json.dump(kept, f, ensure_ascii=False)
 
-    workers = max(1, min(16, (os.cpu_count() or 8) // 3))
+    workers = _default_workers()
     cmd = _build_command(image, gt_json, pred_dir, out_dir, workers)
-    logger.info("omnidocbench: scoring %d pages via %s", len(kept), image)
+    logger.info("omnidocbench: scoring %d pages via %s (workers=%d)", len(kept), image, workers)
     proc = subprocess.run(cmd, capture_output=True, text=True)
 
     summary = _parse_summary(out_dir)
     if not summary:
         raise RuntimeError(
-            "omnidocbench: the evaluator produced no run summary (scoring failed) - a "
-            "harness/infra failure, not a 0. Last output:\n"
-            + (proc.stderr or proc.stdout or "")[-1500:])
+            f"omnidocbench: the evaluator produced no run summary (scoring failed, exit "
+            f"{getattr(proc, 'returncode', '?')}) - a harness/infra failure, not a 0. Last output:\n"
+            + _format_failure_output(proc))
 
     metrics = summary.get("metrics", {})
     overall = summary.get("overall_notebook")

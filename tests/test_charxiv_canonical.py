@@ -124,3 +124,57 @@ def test_charxiv_judge_scores_both_tracks_and_handles_outage_and_invalid(monkeyp
     # an unparseable reply is asked again up to upstream's 10 attempts, then JUDGE_FAILED (0)
     assert traces[3]["judge_grade"] == "JUDGE_FAILED" and traces[3]["is_correct"] is False
     assert traces[3]["judge_batch"]["calls"] == C.JUDGE_MAX_ATTEMPTS == 10
+
+
+def test_charxiv_reasoning_schema_and_extract_answer_alias(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+
+    # Parser unit checks: accepts both `extracted_answer` and upstream prefix's `extract_answer`.
+    assert C._parse_reasoning_reply('{"extracted_answer": "42", "score": 1}') == ("42", 1)
+    assert C._parse_reasoning_reply('{"extract_answer": "42", "score": 0}') == ("42", 0)
+    assert C._parse_reasoning_reply('{"extract_answer": "", "score": 0}') == ("", 0)
+    # Out-of-range score still returns parsed tuple so _set_verdict records JUDGE_FAILED without retry.
+    assert C._parse_reasoning_reply('{"extract_answer": "x", "score": 2}') == ("x", 2)
+    assert C._parse_reasoning_reply('{"score": 1}') is None
+    assert C._parse_reasoning_reply('{"extracted_answer": "x"}') is None
+    assert C._parse_reasoning_reply('[1, 2]') is None
+    assert C._parse_reasoning_reply('not json') is None
+
+    # Config checks: reasoning passes response_schema; descriptive stays plain JSON mode.
+    desc_cfg = C.charxiv_judge_config()
+    reas_cfg = C.charxiv_reasoning_judge_config()
+    if reas_cfg is not None:
+        assert desc_cfg.response_schema is None
+        assert reas_cfg.response_schema is not None
+        assert set(reas_cfg.response_schema.properties.keys()) == {"extracted_answer", "score"}
+        assert list(reas_cfg.response_schema.required) == ["extracted_answer", "score"]
+        assert (reas_cfg.temperature, reas_cfg.top_p, reas_cfg.seed,
+                reas_cfg.response_mime_type, reas_cfg.max_output_tokens) == (
+            0.0, 1.0, 42, "application/json", None)
+
+    # End-to-end judge pass: reasoning gets reasoning_cfg and accepts `extract_answer` in 1 call.
+    seen_cfgs = {}
+
+    async def cascade(prompt, *, config=None):
+        if "Response 1:" in prompt:
+            seen_cfgs["descriptive"] = config
+            return ('{"extract_answer_T1":"A","score_T1":1}', "gemini-3.8-flash")
+        seen_cfgs["reasoning"] = config
+        return ('{"extract_answer":"42","score":1}', "gemini-3.8-flash")
+
+    traces = [
+        {"category": "descriptive", "response_text": "A",
+         "gold_answer": json.dumps({"track": "descriptive", "qid": 1, "answer": "A"})},
+        {"category": "reasoning", "response_text": "42",
+         "gold_answer": json.dumps({"track": "reasoning", "inst_category": 2,
+                                    "raw_question": "Q", "answer": "42"})},
+    ]
+    _run_judge(traces, cascade)
+    assert traces[1]["is_correct"] is True
+    assert traces[1]["judge_grade"] == "CORRECT"
+    assert traces[1]["extracted_answer"] == "42"
+    assert traces[1]["judge_batch"]["calls"] == 1
+    if reas_cfg is not None:
+        assert seen_cfgs["descriptive"].response_schema is None
+        assert seen_cfgs["reasoning"].response_schema is not None
+    assert "extracted_answer" in C.judge_sampling_record()["reasoning_response_schema"]

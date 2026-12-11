@@ -51,7 +51,10 @@ The grading calls are the ones upstream's `src/evaluate.py` makes:
   (upstream's `build_reasoning_queries` and grading queries do not strip them).
 - A reply is accepted as upstream accepts it: `json.loads` of the whole reply and, for
   descriptive prompts, `verify_grading_output` (every key present, every score in `[0, 1]`);
-  reasoning needs the `extracted_answer` and `score` keys. A reply that fails is asked again,
+  reasoning needs the `extracted_answer` (or `extract_answer`, which upstream's vendored
+  `REASONING_GRADING_PREFIX` names) and `score` keys, and reasoning calls pass a Gemini
+  `response_schema` (`extracted_answer`, `score`) so deterministic temperature-0 retries do not
+  drift on key naming. A reply that fails is asked again,
   up to upstream's **10 attempts** per prompt (`max_retries=10`). After that the prompt's
   answers are `JUDGE_FAILED`. The grader here is gbench's Gemini substitute, so its failure is a
   judge failure, never the model's outcome: those answers are left out of their track's

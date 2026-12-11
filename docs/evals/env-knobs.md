@@ -467,12 +467,15 @@ at its start and records it in its result as `eval_limit_plan`.
   terminal_bench, swe_bench_pro or swe_lancer is selected ([docker-sandboxes.md](docker-sandboxes.md)).
 - `gbench --preflight` / `--smoke` / `--parallel-suites` ([smoke.md](../smoke.md)):
   `GBENCH_PREFLIGHT_MIN_DISK_GB` (100), `GBENCH_PREFLIGHT_TIMEOUT_S` (300),
+  `GBENCH_POOL_CONCURRENCY` (default `parallel_suites * eval_concurrency` when both > 1; 0
+  disables dynamic rebalancing; `--pool-concurrency` wins),
   `GBENCH_POOL_MAX_INFLIGHT` (48; 0 turns the admission gate off), `GBENCH_POOL_STALL_S` (600; 0
   turns the stall alarm off), `GBENCH_POOL_DURATIONS_FILE` (default
   `<gbench cache dir>/pool_durations.json`),
   `GBENCH_SMOKE_HANG_S` (300), `GBENCH_SMOKE_DEADLINE_S` (3900). Set by gbench for each suite
   process, never by you: `GBENCH_SMOKE`, `GBENCH_SMOKE_RELAY_REPLIES`, `GBENCH_POOL_RECORD`,
-  `GBENCH_POOL_ACTIVITY_FILE`, `GBENCH_REUSE_ROOT`.
+  `GBENCH_POOL_ACTIVITY_FILE`, `GBENCH_POOL_CONCURRENCY_FILE`, `GBENCH_POOL_CONCURRENCY_MAX`,
+  `GBENCH_REUSE_ROOT`.
 - `GBENCH_SERVER_PORT`: the port of the vLLM server gbench launches (`config.resolve_server_port`).
   Set: that port, and a port another process listens on is an error naming it (never another
   port); unset: the first free port from 8000 (a port counts as free when nothing on 127.0.0.1
@@ -840,7 +843,10 @@ These change headline numbers and their comparability, so record them when you s
   `JUDGE_OUTAGE` samples (harness errors; a run whose every sample is one is failed with its
   score withheld).
 - `GBENCH_JUDGE_CASCADE_ROUNDS` (default 3, at least 1): retry rounds across the cascade before a
-  judge outage.
+  judge outage. When multiple keys are configured (`GEMINI_API_KEYS`) and this variable is not set,
+  the cascade expands up to `min(len(keys), 8)` rounds on HTTP 401/403/429, cools down rate-limited
+  `(key, model)` pairs (15 s for HTTP 429, 60 s globally for HTTP 401/403), and retries up to 2
+  additional healthy keys on the same model before stepping down the cascade.
 - `GBENCH_JUDGE_BACKOFF` (default 1.0 s): backoff seconds between judge retries.
 - `GBENCH_JUDGE_REQUEST_TIMEOUT_S` (default `600`): how long one request of gbench's own judge
   client (`base.judge_generate_cascade`, google-genai) may take. Until 2026-10-11 the client had no

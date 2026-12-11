@@ -38,7 +38,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import weakref
-from typing import Any, Callable, Dict, List, NamedTuple, Optional, Tuple
+from collections import deque
+from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from .sampling import stratified_sample, parse_shard, shard_select
 
@@ -226,6 +227,102 @@ def reclassify_non_convergent(sample_traces: List[Dict[str, Any]],
 
 #: Error prefix of a sample stopped by its ToolLoopProtocol.max_sample_wall_s limit.
 WALL_CLOCK_LIMIT_ERROR = "wall_clock_limit"
+
+
+class _DynamicSemaphore:
+    """Async semaphore whose concurrency limit can be adjusted while requests are in flight.
+
+    Raising `limit` wakes waiting coroutines up to the new cap immediately; lowering `limit`
+    lets already-acquired requests finish without interrupting them and holds new acquisitions
+    until `in_use < limit`. Exposes the same `acquire()` / `release()` / async context-manager
+    interface as `asyncio.Semaphore` so `_ClockedSemaphore` wraps it transparently.
+    """
+
+    def __init__(self, limit: int):
+        self._limit = max(1, int(limit))
+        self._in_use = 0
+        self._waiters: deque = deque()
+
+    @property
+    def limit(self) -> int:
+        return self._limit
+
+    def _wake_waiters(self) -> None:
+        while self._waiters and self._in_use < self._limit:
+            fut = self._waiters.popleft()
+            if not fut.done():
+                self._in_use += 1
+                fut.set_result(True)
+
+    def set_limit(self, new_limit: int) -> int:
+        """Set the concurrency cap (at least 1), waking waiting coroutines if it rose."""
+        self._limit = max(1, int(new_limit))
+        self._wake_waiters()
+        return self._limit
+
+    async def acquire(self) -> bool:
+        if not self._waiters and self._in_use < self._limit:
+            self._in_use += 1
+            return True
+        loop = asyncio.get_running_loop()
+        fut = loop.create_future()
+        self._waiters.append(fut)
+        try:
+            await fut
+            return True
+        except BaseException:
+            if fut.done() and not fut.cancelled():
+                self.release()
+            else:
+                try:
+                    self._waiters.remove(fut)
+                except ValueError:
+                    pass
+            raise
+
+    def release(self) -> None:
+        if self._in_use <= 0:
+            raise ValueError("_DynamicSemaphore released too many times")
+        self._in_use -= 1
+        self._wake_waiters()
+
+    async def __aenter__(self) -> "_DynamicSemaphore":
+        await self.acquire()
+        return self
+
+    async def __aexit__(self, *exc) -> bool:
+        self.release()
+        return False
+
+
+def _read_pool_concurrency(path: str) -> Optional[int]:
+    """Read a positive integer concurrency target written by `gbench.pool`, else None."""
+    try:
+        with open(path, encoding="utf-8") as fh:
+            value = int(fh.read().strip())
+        return value if value >= 1 else None
+    except (OSError, ValueError):
+        return None
+
+
+async def _watch_pool_concurrency(
+    path: str,
+    semaphore: _DynamicSemaphore,
+    eval_name: str,
+    max_limit: int,
+    interval_s: float = 2.0,
+) -> None:
+    """Poll `path` written by `gbench.pool` and update `semaphore` as sibling suites exit/start."""
+    while True:
+        await asyncio.sleep(interval_s)
+        target = _read_pool_concurrency(path)
+        if target is None:
+            continue
+        clamped = max(1, min(max_limit, target))
+        if clamped != semaphore.limit:
+            prev = semaphore.limit
+            semaphore.set_limit(clamped)
+            logger.info("[%s] pool concurrency rebalanced: %d -> %d", eval_name, prev, clamped)
 
 
 class _ClockedSemaphore:
@@ -1062,6 +1159,78 @@ def gemini_api_keys() -> List[str]:
 _JUDGE_CLIENTS = None
 _JUDGE_CLIENT_CYCLE = None
 
+#: HTTP statuses indicating a per-key quota or auth problem: cool down the key and try another
+#: configured key (GEMINI_API_KEYS) rather than staying stuck on the same key.
+_JUDGE_ROTATE_STATUSES = frozenset({401, 403, 429})
+#: Seconds to deprioritize a (client, model) pair after HTTP 429 when other keys exist.
+_JUDGE_KEY_COOLDOWN_S = 15.0
+#: Seconds to deprioritize a client across all models after HTTP 401/403 when other keys exist.
+_JUDGE_AUTH_COOLDOWN_S = 60.0
+#: Upper bound on automatic round expansion across distinct keys when GBENCH_JUDGE_CASCADE_ROUNDS
+#: is not explicitly set.
+_JUDGE_MULTI_KEY_MAX_ROUNDS = 8
+#: Extra distinct keys tried on the SAME model after HTTP 429/401/403 before stepping down the
+#: cascade (so one rate-limited key does not immediately downgrade from the head model when
+#: healthy sibling keys exist).
+_JUDGE_SAME_MODEL_KEY_RETRIES = 2
+#: (id(client), model_or_None) -> monotonic timestamp until which that client is cooled down.
+_JUDGE_CLIENT_COOLDOWN: Dict[Tuple[int, Optional[str]], float] = {}
+
+
+def reset_judge_client_cooldowns() -> None:
+    """Clear per-key judge cooldowns (tests)."""
+    _JUDGE_CLIENT_COOLDOWN.clear()
+
+
+def _cooldown_until(client: Any, model: Optional[str], now: float) -> float:
+    """Active cooldown expiry for `client` on `model` (or globally via None), else 0.0."""
+    cid = id(client)
+    global_exp = _JUDGE_CLIENT_COOLDOWN.get((cid, None), 0.0)
+    model_exp = _JUDGE_CLIENT_COOLDOWN.get((cid, model), 0.0) if model is not None else 0.0
+    exp = max(global_exp, model_exp)
+    return exp if exp > now else 0.0
+
+
+def _mark_judge_client_cooldown(client: Any, model: Optional[str], seconds: float) -> None:
+    """Deprioritize `client` for `model` (or all models when `model` is None) for `seconds`."""
+    if seconds <= 0:
+        return
+    key = (id(client), model)
+    until = time.monotonic() + seconds
+    if until > _JUDGE_CLIENT_COOLDOWN.get(key, 0.0):
+        _JUDGE_CLIENT_COOLDOWN[key] = until
+
+
+def _pick_judge_client(model: Optional[str] = None, *, exclude: Iterable[int] = ()) -> Any:
+    """Next judge client in round-robin order, skipping excluded and cooled-down keys when
+    multiple keys are configured. Single-key runs call `_next_judge_client()` directly."""
+    clients = _judge_clients()
+    if not clients:
+        return None
+    if len(clients) <= 1:
+        return _next_judge_client()
+    excluded = set(exclude)
+    now = time.monotonic()
+    fallback_unexcluded = None
+    fallback_unexcluded_exp = float("inf")
+    fallback_any = None
+    fallback_any_exp = float("inf")
+    for _ in range(len(clients)):
+        cand = _next_judge_client()
+        if cand is None:
+            return None
+        cid = id(cand)
+        exp = _cooldown_until(cand, model, now)
+        if cid not in excluded and exp == 0.0:
+            return cand
+        if cid not in excluded and exp < fallback_unexcluded_exp:
+            fallback_unexcluded = cand
+            fallback_unexcluded_exp = exp
+        if exp < fallback_any_exp:
+            fallback_any = cand
+            fallback_any_exp = exp
+    return fallback_unexcluded if fallback_unexcluded is not None else fallback_any
+
 #: Seconds one Gemini judge request may take (google-genai HttpOptions.timeout). The client had
 #: none, so a judge request the API never answered held its sample, and the cascade behind it,
 #: forever (2026-10-10 investigation). A request past it is asked once more of the SAME model
@@ -1214,48 +1383,97 @@ async def judge_generate_cascade_detailed(contents: Any, *, config: Any = None
     if not gemini_api_keys():
         return None, "JUDGE_OUTAGE", info
     try:
-        if not _judge_clients():
+        clients = _judge_clients()
+        if not clients:
             return None, "JUDGE_OUTAGE", info
     except ImportError:
         return None, "JUDGE_OUTAGE", info
     cfg = config if config is not None else judge_config()
     cascade = judge_cascade()
-    rounds = _judge_cascade_rounds()
+    multi_key = len(clients) > 1
+    base_rounds = _judge_cascade_rounds()
+    explicit_rounds = bool((os.environ.get("GBENCH_JUDGE_CASCADE_ROUNDS") or "").strip())
+    max_rounds = (max(base_rounds, min(len(clients), _JUDGE_MULTI_KEY_MAX_ROUNDS))
+                  if (multi_key and not explicit_rounds) else base_rounds)
     not_served: set = set()
     blocks: set = set()
-    for rnd in range(rounds):
-        client = _next_judge_client()   # rotate key per round + across calls -> spreads rate limits
+    round_clients: set = set()
+    saw_rotatable = False
+    for rnd in range(max_rounds):
+        first_served = next((m for m in cascade if m not in not_served), None)
+        if first_served is None:
+            break
+        client = _pick_judge_client(first_served, exclude=round_clients)
+        if client is None:
+            break
+        round_clients.add(id(client))
         asked = blocked = 0
+        auth_failed = False
         for model in cascade:
             if model in not_served:
                 continue
             asked += 1
-            try:
-                resp = await _judge_request(client, model, contents,
-                                            cfg=cfg(model) if callable(cfg) else cfg)
-                text = getattr(resp, "text", None)
-                reason = _finish_reason_name(resp)
-                if text is not None:
-                    info["finish_reason"] = reason
-                    info["block_reasons"] = sorted(blocks)
-                    record_gemini_answer(model)
-                    return text, model, info
-                if reason == "MAX_TOKENS":
-                    info["max_tokens_without_text"] += 1
-                block = _block_reason(resp)
-                if block:
-                    blocks.add(block)
-                    blocked += 1
-            except Exception as e:  # noqa: BLE001 - 429/network/timeout: move to next model
-                # why the cascade left this model (a timeout was already retried once on it)
-                code = getattr(e, "code", None)
-                record_judge_fallback(model, type(e).__name__
-                                      + (f" (HTTP {code})" if isinstance(code, int) else ""))
-                if getattr(e, "code", None) == 404:
-                    # A model the API does not serve never answers: not asked again in this call.
-                    not_served.add(model)
-                    _warn_not_served(model)
-                logger.debug("judge model %s failed: %s", model, e)
+            active_client = client
+            model_tried: set = {id(active_client)}
+            same_model_left = (min(_JUDGE_SAME_MODEL_KEY_RETRIES, len(clients) - 1)
+                               if multi_key else 0)
+            while True:
+                try:
+                    resp = await _judge_request(active_client, model, contents,
+                                                cfg=cfg(model) if callable(cfg) else cfg)
+                    text = getattr(resp, "text", None)
+                    reason = _finish_reason_name(resp)
+                    if text is not None:
+                        info["finish_reason"] = reason
+                        info["block_reasons"] = sorted(blocks)
+                        record_gemini_answer(model)
+                        return text, model, info
+                    if reason == "MAX_TOKENS":
+                        info["max_tokens_without_text"] += 1
+                    block = _block_reason(resp)
+                    if block:
+                        blocks.add(block)
+                        blocked += 1
+                    break
+                except Exception as e:  # noqa: BLE001 - 429/network/timeout: move to next model
+                    # why the cascade left this model (a timeout was already retried once on it)
+                    code = getattr(e, "code", None)
+                    record_judge_fallback(model, type(e).__name__
+                                          + (f" (HTTP {code})" if isinstance(code, int) else ""))
+                    if code == 404:
+                        # A model the API does not serve never answers: not asked again in this call.
+                        not_served.add(model)
+                        _warn_not_served(model)
+                        logger.debug("judge model %s failed: %s", model, e)
+                        break
+                    if code in _JUDGE_ROTATE_STATUSES:
+                        saw_rotatable = True
+                        if multi_key:
+                            if code in (401, 403):
+                                _mark_judge_client_cooldown(active_client, None,
+                                                            _JUDGE_AUTH_COOLDOWN_S)
+                            else:
+                                _mark_judge_client_cooldown(active_client, model,
+                                                            _JUDGE_KEY_COOLDOWN_S)
+                            if same_model_left > 0:
+                                alt = _pick_judge_client(model, exclude=model_tried)
+                                if (alt is not None and id(alt) not in model_tried
+                                        and _cooldown_until(alt, model, time.monotonic()) == 0.0):
+                                    same_model_left -= 1
+                                    if code in (401, 403) and active_client is client:
+                                        client = alt
+                                        round_clients.add(id(alt))
+                                    active_client = alt
+                                    model_tried.add(id(alt))
+                                    logger.debug("judge model %s hit HTTP %s; rotating key",
+                                                 model, code)
+                                    continue
+                            if code in (401, 403) and active_client is client:
+                                auth_failed = True
+                    logger.debug("judge model %s failed: %s", model, e)
+                    break
+            if auth_failed:
+                break
         info["block_reasons"] = sorted(blocks)
         if asked and blocked == asked:
             # Every model refused the prompt: retrying the same prompt is refused again.
@@ -1263,8 +1481,19 @@ async def judge_generate_cascade_detailed(contents: Any, *, config: Any = None
             break
         if len(not_served) >= len(cascade):
             break
-        if rnd < rounds - 1:  # every model failed this pass -> burst; back off and retry all
-            await asyncio.sleep(_JUDGE_BACKOFF * (2 ** rnd) + random.uniform(0, _JUDGE_BACKOFF))
+        if rnd + 1 >= base_rounds and not saw_rotatable:
+            break
+        if rnd < max_rounds - 1:  # every model failed this pass -> rotate fresh key or back off
+            next_model = next((m for m in cascade if m not in not_served), None)
+            now = time.monotonic()
+            has_fresh = (multi_key and next_model is not None and any(
+                id(c) not in round_clients and _cooldown_until(c, next_model, now) == 0.0
+                for c in clients))
+            if has_fresh:
+                short = min(_JUDGE_BACKOFF, 0.25)
+                await asyncio.sleep(short + random.uniform(0, short))
+            else:
+                await asyncio.sleep(_JUDGE_BACKOFF * (2 ** rnd) + random.uniform(0, _JUDGE_BACKOFF))
     return None, "JUDGE_OUTAGE", info
 
 
@@ -1847,11 +2076,13 @@ NON_RUN_SHAPING_ENV: Dict[str, str] = {
         "GBENCH_RELAY_PROBE", "GBENCH_TAU2_ENV_RUN", "GBENCH_TRANSLATE_WORKER", "GBENCH_UID",
         "GBENCH_VERDICT", "GBENCH_WORKDIR", "GBENCH_SMOKE", "GBENCH_SMOKE_RELAY_REPLIES",
         "GBENCH_SMOKE_STOP", "GBENCH_POOL_RECORD", "GBENCH_POOL_ACTIVITY_FILE",
+        "GBENCH_POOL_CONCURRENCY_FILE", "GBENCH_POOL_CONCURRENCY_MAX",
         "GBENCH_REUSE_ROOT")},
     # infrastructure limits of the relay, the smoke run, the suite pool and the request clients
     **{name: "infra" for name in (
         "GBENCH_RELAY_IDLE_TIMEOUT_S", "GBENCH_SMOKE_DEADLINE_S", "GBENCH_SMOKE_HANG_S",
-        "GBENCH_POOL_DURATIONS_FILE", "GBENCH_POOL_MAX_INFLIGHT", "GBENCH_POOL_STALL_S",
+        "GBENCH_POOL_CONCURRENCY", "GBENCH_POOL_DURATIONS_FILE", "GBENCH_POOL_MAX_INFLIGHT",
+        "GBENCH_POOL_STALL_S",
         "GBENCH_PREFLIGHT_MIN_DISK_GB", "GBENCH_PREFLIGHT_TIMEOUT_S",
         "GBENCH_JUDGE_REQUEST_TIMEOUT_S", "GBENCH_MODEL_REQUEST_TIMEOUT_S")},
     **{name: "diagnostic" for name in ("GBENCH_RELAY_EXPECTED_SHAPE",)},
@@ -3911,13 +4142,28 @@ async def _run_suite_async(
     #: --thinking samples whose declared max_tokens was replaced by the run's budget: the cap
     lifted_caps: Dict[int, int] = {}
     concurrency = max(1, int(concurrency or 1))
-    semaphore = asyncio.Semaphore(concurrency)
+    pool_conc_file = (os.environ.get("GBENCH_POOL_CONCURRENCY_FILE") or "").strip()
+    pool_conc_max = concurrency
+    if pool_conc_file:
+        try:
+            raw_max = int((os.environ.get("GBENCH_POOL_CONCURRENCY_MAX") or "").strip() or 0)
+        except ValueError:
+            raw_max = 0
+        pool_conc_max = raw_max if raw_max >= 1 else concurrency
+        initial = _read_pool_concurrency(pool_conc_file)
+        start_conc = max(1, min(pool_conc_max, initial if initial is not None else concurrency))
+        semaphore: Any = _DynamicSemaphore(start_conc)
+        if start_conc != concurrency:
+            logger.info("[%s] pool initial concurrency %d (max %d)",
+                        eval_name, start_conc, pool_conc_max)
+    else:
+        semaphore = asyncio.Semaphore(concurrency)
     if aiohttp is None:
         raise RuntimeError(
             "The 'aiohttp' package is required for native asynchronous evaluation runners.\n"
             "Install dependencies via: pip install aiohttp (or pip install -e .)"
         )
-    connector = aiohttp.TCPConnector(limit=concurrency + 20)
+    connector = aiohttp.TCPConnector(limit=pool_conc_max + 20)
     timeout_s = request_timeout_s(timeout_budget)
     if timeout_s > REQUEST_TIMEOUT_FLOOR_S:
         logger.info("[%s] per-request timeout %ds (max_tokens=%s at >=%.0f tok/s)",
@@ -4268,182 +4514,195 @@ async def _run_suite_async(
 
         sample_traces = []
         completed = 0
+        watcher_task = (
+            asyncio.create_task(_watch_pool_concurrency(
+                pool_conc_file, semaphore, eval_name, pool_conc_max))
+            if pool_conc_file else None
+        )
         # The endpoint key (VLLM_API_KEY, else OPENAI_API_KEY) on every request base sends.
-        async with aiohttp.ClientSession(connector=connector, timeout=timeout,
-                                         headers=endpoint_auth_headers()) as session:
-            coroutines = [
-                _fetch_sample(idx, sample[0], sample[1], sample[2] if len(sample) > 2 else {})
-                for idx, sample in enumerate(samples)
-            ]
-            for future in asyncio.as_completed(coroutines):
-                (idx, reply, gold_answer, category, messages,
-                 sample_extra_payload, skip_reason) = await future
-                resp_text, tool_calls = reply.text, reply.tool_calls
-                health = classify_reply(reply)
-                health_counts[health] = health_counts.get(health, 0) + 1
-                completed += 1
-                pbar.update(1)
+        try:
+            async with aiohttp.ClientSession(connector=connector, timeout=timeout,
+                                             headers=endpoint_auth_headers()) as session:
+                coroutines = [
+                    _fetch_sample(idx, sample[0], sample[1], sample[2] if len(sample) > 2 else {})
+                    for idx, sample in enumerate(samples)
+                ]
+                for future in asyncio.as_completed(coroutines):
+                    (idx, reply, gold_answer, category, messages,
+                     sample_extra_payload, skip_reason) = await future
+                    resp_text, tool_calls = reply.text, reply.tool_calls
+                    health = classify_reply(reply)
+                    health_counts[health] = health_counts.get(health, 0) + 1
+                    completed += 1
+                    pbar.update(1)
 
-                if resp_text is None and health == "wall_clock_limit":
-                    # The protocol's per-sample wall clock stopped it: a 0, as the reference
-                    # harness scores it, counted apart from failed requests.
-                    is_correct = False
-                    status = "WALL_CLOCK_LIMIT"
-                    skip_reason = reply.error
-                elif resp_text is None:
-                    failed_requests += 1
-                    is_correct = False
-                    # Record WHY. A bare `request_failed` with `error: None` is what mrcr's
-                    # six over-context rows looked like on the 2026-08-15 sweep.
-                    if skip_reason:
-                        status = "OVER_CONTEXT"
-                    elif str(reply.error or "").startswith(OVER_CONTEXT_ERROR):
-                        status = "OVER_CONTEXT"
-                        skip_reason = reply.error
-                    elif health == "request_timeout":
-                        status = "TIMEOUT"
-                        skip_reason = reply.error
-                    else:
-                        status = "FAILED"
-                        skip_reason = reply.error
-                    # No reply from the served endpoint after the retries: a harness error, left
-                    # out of the score (never the model's outcome), counted and named.
-                    harness_errors[idx] = (status, endpoint_harness_error(status, skip_reason))
-                elif idx in mid_loop_errors:
-                    # A tool loop without a forced answer whose last request failed after earlier
-                    # turns: the content kept is an earlier turn's, not the model's answer. A
-                    # harness error like a failed first request; the error stays on the trace.
-                    failed_requests += 1
-                    is_correct = False
-                    status = "PENDING_JUDGE" if async_eval_fn is not None else "OK"
-                    skip_reason = mid_loop_errors[idx] or "a request of the tool loop failed"
-                    harness_errors[idx] = (MID_LOOP_FAILURE_KIND, {
-                        "kind": MID_LOOP_FAILURE_KIND,
-                        "detail": redact_text(str(skip_reason))[:300]})
-                elif reply.parser_event == SERVER_PARSER_TEXT_LOST:
-                    # The server's tool-call parser deleted the reply and the text could not be
-                    # recovered from token ids (the server-parser policy): a harness error, left
-                    # out of the score, never the model's outcome, counted and named.
-                    is_correct = False
-                    status = "SERVER_PARSER_TEXT_LOST"
-                    skip_reason = SERVER_PARSER_TEXT_LOST_DETAIL.format(
-                        n=int(reply.completion_tokens or 0))
-                    harness_errors[idx] = (status, {"kind": SERVER_PARSER_TEXT_LOST,
-                                                    "detail": skip_reason[:300]})
-                elif health in ("truncated", "looping"):
-                    # The generation hit the output-token budget mid-answer. Scored on
-                    # what arrived (it may still be right), but counted so the run says so
-                    # instead of reporting a quietly depressed accuracy.
-                    truncated_responses += 1
-                    cleaned_pred = strip_thinking_tags(resp_text)
-                    if async_eval_fn is not None:
-                        is_correct, status = False, "PENDING_JUDGE"
-                    else:
-                        is_correct = _apply_eval_fn(eval_fn, cleaned_pred, gold_answer, tool_calls)
-                        if is_correct:
-                            correct_count += 1
-                        status = "TRUNCATED"
-                elif health == "empty_reasoned":
-                    # The model wrote its answer inside its thinking channel and stopped there
-                    # (ANSWER_IN_THINKING_POLICY): the model's outcome, scored as an upstream
-                    # harness reading `content` scores an empty answer (a batch scorer may still
-                    # find an empty answer right: empty_is_answer), not a failed request.
-                    is_correct = False
-                    status = "EMPTY_RESPONSE"
-                elif not str(resp_text).strip() and not tool_calls:
-                    # The server answered 200 with empty `content`. That is not a wrong
-                    # answer, it is a request that produced nothing - most often the
-                    # generation hitting the output-token budget mid-reasoning. Scored as
-                    # incorrect either way, but counted so the run reports
-                    # `completed_with_errors` instead of a quietly depressed accuracy.
-                    empty_responses += 1
-                    failed_requests += 1
-                    empty_idxs.add(idx)
-                    is_correct = False
-                    status = "EMPTY_RESPONSE"
-                else:
-                    cleaned_pred = strip_thinking_tags(resp_text)
-                    if async_eval_fn is not None:
+                    if resp_text is None and health == "wall_clock_limit":
+                        # The protocol's per-sample wall clock stopped it: a 0, as the reference
+                        # harness scores it, counted apart from failed requests.
                         is_correct = False
-                        status = "PENDING_JUDGE"
+                        status = "WALL_CLOCK_LIMIT"
+                        skip_reason = reply.error
+                    elif resp_text is None:
+                        failed_requests += 1
+                        is_correct = False
+                        # Record WHY. A bare `request_failed` with `error: None` is what mrcr's
+                        # six over-context rows looked like on the 2026-08-15 sweep.
+                        if skip_reason:
+                            status = "OVER_CONTEXT"
+                        elif str(reply.error or "").startswith(OVER_CONTEXT_ERROR):
+                            status = "OVER_CONTEXT"
+                            skip_reason = reply.error
+                        elif health == "request_timeout":
+                            status = "TIMEOUT"
+                            skip_reason = reply.error
+                        else:
+                            status = "FAILED"
+                            skip_reason = reply.error
+                        # No reply from the served endpoint after the retries: a harness error, left
+                        # out of the score (never the model's outcome), counted and named.
+                        harness_errors[idx] = (status, endpoint_harness_error(status, skip_reason))
+                    elif idx in mid_loop_errors:
+                        # A tool loop without a forced answer whose last request failed after earlier
+                        # turns: the content kept is an earlier turn's, not the model's answer. A
+                        # harness error like a failed first request; the error stays on the trace.
+                        failed_requests += 1
+                        is_correct = False
+                        status = "PENDING_JUDGE" if async_eval_fn is not None else "OK"
+                        skip_reason = mid_loop_errors[idx] or "a request of the tool loop failed"
+                        harness_errors[idx] = (MID_LOOP_FAILURE_KIND, {
+                            "kind": MID_LOOP_FAILURE_KIND,
+                            "detail": redact_text(str(skip_reason))[:300]})
+                    elif reply.parser_event == SERVER_PARSER_TEXT_LOST:
+                        # The server's tool-call parser deleted the reply and the text could not be
+                        # recovered from token ids (the server-parser policy): a harness error, left
+                        # out of the score, never the model's outcome, counted and named.
+                        is_correct = False
+                        status = "SERVER_PARSER_TEXT_LOST"
+                        skip_reason = SERVER_PARSER_TEXT_LOST_DETAIL.format(
+                            n=int(reply.completion_tokens or 0))
+                        harness_errors[idx] = (status, {"kind": SERVER_PARSER_TEXT_LOST,
+                                                        "detail": skip_reason[:300]})
+                    elif health in ("truncated", "looping"):
+                        # The generation hit the output-token budget mid-answer. Scored on
+                        # what arrived (it may still be right), but counted so the run says so
+                        # instead of reporting a quietly depressed accuracy.
+                        truncated_responses += 1
+                        cleaned_pred = strip_thinking_tags(resp_text)
+                        if async_eval_fn is not None:
+                            is_correct, status = False, "PENDING_JUDGE"
+                        else:
+                            is_correct = _apply_eval_fn(eval_fn, cleaned_pred, gold_answer, tool_calls)
+                            if is_correct:
+                                correct_count += 1
+                            status = "TRUNCATED"
+                    elif health == "empty_reasoned":
+                        # The model wrote its answer inside its thinking channel and stopped there
+                        # (ANSWER_IN_THINKING_POLICY): the model's outcome, scored as an upstream
+                        # harness reading `content` scores an empty answer (a batch scorer may still
+                        # find an empty answer right: empty_is_answer), not a failed request.
+                        is_correct = False
+                        status = "EMPTY_RESPONSE"
+                    elif not str(resp_text).strip() and not tool_calls:
+                        # The server answered 200 with empty `content`. That is not a wrong
+                        # answer, it is a request that produced nothing - most often the
+                        # generation hitting the output-token budget mid-reasoning. Scored as
+                        # incorrect either way, but counted so the run reports
+                        # `completed_with_errors` instead of a quietly depressed accuracy.
+                        empty_responses += 1
+                        failed_requests += 1
+                        empty_idxs.add(idx)
+                        is_correct = False
+                        status = "EMPTY_RESPONSE"
                     else:
-                        is_correct = _apply_eval_fn(eval_fn, cleaned_pred, gold_answer, tool_calls)
+                        cleaned_pred = strip_thinking_tags(resp_text)
+                        if async_eval_fn is not None:
+                            is_correct = False
+                            status = "PENDING_JUDGE"
+                        else:
+                            is_correct = _apply_eval_fn(eval_fn, cleaned_pred, gold_answer, tool_calls)
+                            if is_correct:
+                                correct_count += 1
+                            status = "OK"
+
+                    if category and async_eval_fn is None and idx not in harness_errors:
+                        if category not in category_stats:
+                            category_stats[category] = {"correct": 0, "total": 0}
+                        category_stats[category]["total"] += 1
                         if is_correct:
-                            correct_count += 1
-                        status = "OK"
+                            category_stats[category]["correct"] += 1
 
-                if category and async_eval_fn is None and idx not in harness_errors:
-                    if category not in category_stats:
-                        category_stats[category] = {"correct": 0, "total": 0}
-                    category_stats[category]["total"] += 1
-                    if is_correct:
-                        category_stats[category]["correct"] += 1
+                    _src = attempt_of.get(idx, (idx, 0))[0]
+                    _loop_text, _loop_channel = looping_channel(resp_text, reply.reasoning)
+                    sample_traces.append({
+                        "sample_idx": idx,
+                        "source_sample_idx": _src,
+                        "attempt_idx": attempt_of.get(idx, (idx, 0))[1],
+                        # the sample's position in the suite's full ordered list (before --shard and
+                        # --eval-limit) and its shard-independent id (sample_key)
+                        **(sample_meta[_src] if 0 <= _src < len(sample_meta) else {}),
+                        "category": category,
+                        "messages": _sanitize_for_trace(messages),
+                        "extra_payload": _sanitize_for_trace(sample_extra_payload) if sample_extra_payload else None,
+                        "gold_answer": gold_answer,
+                        "response_text": resp_text,
+                        "tool_calls": tool_calls,
+                        # Diffable form of the same thing; see `normalize_function_calls`.
+                        "emitted_function_calls": normalize_function_calls(tool_calls),
+                        "finish_reason": reply.finish_reason,
+                        "health": health,
+                        # the answer written inside the thinking channel (ANSWER_IN_THINKING_POLICY)
+                        **({"answer_in_thinking": True} if health == "empty_reasoned" else {}),
+                        "reasoning_chars": len(reply.reasoning or ""),
+                        "reasoning": reply.reasoning,   # thinking content (None on no-think)
+                        # from the content, or from the reasoning when only it repeats
+                        # (looping_channel); `repetition_channel` says which
+                        "repetition_run": repetition_run(_loop_text),
+                        "repetition_onset": (repetition_onset(_loop_text)
+                                             or (degenerate_char_run(_loop_text)
+                                                 if health == "looping" else None)),
+                        "repetition_channel": _loop_channel,
+                        "max_tokens_sent": sent_budgets.get(idx),
+                        **({"official_cap_not_applied": lifted_caps[idx]}
+                           if idx in lifted_caps else {}),
+                        "completion_tokens": reply.completion_tokens,
+                        "decode_tok_s": reply.decode_tok_s,
+                        "stop_reason": reply.stop_reason,
+                        "error": skip_reason,
+                        "is_correct": is_correct,
+                        "status": status,
+                        **({"tool_loop_end": loop_ends.get(idx),
+                            "tool_calls_executed": tool_calls_used.get(idx, 0)}
+                           if tool_executor is not None else {}),
+                        **({"tool_argument_errors": argument_errors.get(idx, 0)}
+                           if invalid_args_as_error else {}),
+                        # the server-parser policy's event for the scored reply (recovered text is
+                        # the response_text; `reasoning` keeps the server's field as it came)
+                        **({"server_parser": {"event": reply.parser_event,
+                                              "recovered_from": reply.parser_recovered_from}}
+                           if reply.parser_event else {}),
+                    })
+                    if idx in harness_errors:
+                        sample_traces[-1]["harness_error"] = dict(harness_errors[idx][1])
+                        sample_traces[-1]["scoring_excluded"] = True
+                    if idx in loop_convos:
+                        # The tool loop's turns after the prompt: the assistant tool calls (names and
+                        # arguments), the tool replies and any forced-answer prompt; secrets are
+                        # redacted from the whole result by run_eval_suite.
+                        convo_ref, n_prompt = loop_convos[idx]
+                        sample_traces[-1]["tool_loop_transcript"] = _sanitize_for_trace(
+                            list(convo_ref[n_prompt:]))
 
-                _src = attempt_of.get(idx, (idx, 0))[0]
-                _loop_text, _loop_channel = looping_channel(resp_text, reply.reasoning)
-                sample_traces.append({
-                    "sample_idx": idx,
-                    "source_sample_idx": _src,
-                    "attempt_idx": attempt_of.get(idx, (idx, 0))[1],
-                    # the sample's position in the suite's full ordered list (before --shard and
-                    # --eval-limit) and its shard-independent id (sample_key)
-                    **(sample_meta[_src] if 0 <= _src < len(sample_meta) else {}),
-                    "category": category,
-                    "messages": _sanitize_for_trace(messages),
-                    "extra_payload": _sanitize_for_trace(sample_extra_payload) if sample_extra_payload else None,
-                    "gold_answer": gold_answer,
-                    "response_text": resp_text,
-                    "tool_calls": tool_calls,
-                    # Diffable form of the same thing; see `normalize_function_calls`.
-                    "emitted_function_calls": normalize_function_calls(tool_calls),
-                    "finish_reason": reply.finish_reason,
-                    "health": health,
-                    # the answer written inside the thinking channel (ANSWER_IN_THINKING_POLICY)
-                    **({"answer_in_thinking": True} if health == "empty_reasoned" else {}),
-                    "reasoning_chars": len(reply.reasoning or ""),
-                    "reasoning": reply.reasoning,   # thinking content (None on no-think)
-                    # from the content, or from the reasoning when only it repeats
-                    # (looping_channel); `repetition_channel` says which
-                    "repetition_run": repetition_run(_loop_text),
-                    "repetition_onset": (repetition_onset(_loop_text)
-                                         or (degenerate_char_run(_loop_text)
-                                             if health == "looping" else None)),
-                    "repetition_channel": _loop_channel,
-                    "max_tokens_sent": sent_budgets.get(idx),
-                    **({"official_cap_not_applied": lifted_caps[idx]}
-                       if idx in lifted_caps else {}),
-                    "completion_tokens": reply.completion_tokens,
-                    "decode_tok_s": reply.decode_tok_s,
-                    "stop_reason": reply.stop_reason,
-                    "error": skip_reason,
-                    "is_correct": is_correct,
-                    "status": status,
-                    **({"tool_loop_end": loop_ends.get(idx),
-                        "tool_calls_executed": tool_calls_used.get(idx, 0)}
-                       if tool_executor is not None else {}),
-                    **({"tool_argument_errors": argument_errors.get(idx, 0)}
-                       if invalid_args_as_error else {}),
-                    # the server-parser policy's event for the scored reply (recovered text is
-                    # the response_text; `reasoning` keeps the server's field as it came)
-                    **({"server_parser": {"event": reply.parser_event,
-                                          "recovered_from": reply.parser_recovered_from}}
-                       if reply.parser_event else {}),
-                })
-                if idx in harness_errors:
-                    sample_traces[-1]["harness_error"] = dict(harness_errors[idx][1])
-                    sample_traces[-1]["scoring_excluded"] = True
-                if idx in loop_convos:
-                    # The tool loop's turns after the prompt: the assistant tool calls (names and
-                    # arguments), the tool replies and any forced-answer prompt; secrets are
-                    # redacted from the whole result by run_eval_suite.
-                    convo_ref, n_prompt = loop_convos[idx]
-                    sample_traces[-1]["tool_loop_transcript"] = _sanitize_for_trace(
-                        list(convo_ref[n_prompt:]))
-
-                if async_eval_fn is None:
-                    pbar.set_postfix(
-                        correct=f"{correct_count}/{completed} ({correct_count / completed * 100.0:.1f}%)"
-                    )
+                    if async_eval_fn is None:
+                        pbar.set_postfix(
+                            correct=f"{correct_count}/{completed} ({correct_count / completed * 100.0:.1f}%)"
+                        )
+        finally:
+            if watcher_task is not None:
+                watcher_task.cancel()
+                try:
+                    await watcher_task
+                except asyncio.CancelledError:
+                    pass
 
     # Phase 2: Post-generation batch/async judging if provided
     if async_eval_fn is not None:

@@ -639,3 +639,253 @@ def test_a_real_run_never_reuses_a_smoke_result(monkeypatch):
     why = EvalsBenchmarkRunner._reuse_mismatch(SimpleNamespace(), "gsm8k",
                                                {"smoke": True, "status": "success"}, {}, {})
     assert "smoke result" in why
+
+
+# --------------------------------------------------------------------------- dynamic pool concurrency
+def test_resolve_and_distribute_pool_concurrency():
+    # Default when parallel > 1 and eval_concurrency > 1: parallel * eval_concurrency.
+    assert pool.resolve_pool_concurrency(4, 48, None, env={}) == 192
+    assert pool.resolve_pool_concurrency(4, 1, None, env={}) is None
+    assert pool.resolve_pool_concurrency(4, None, None, env={}) is None
+    assert pool.resolve_pool_concurrency(1, 48, 192, env={}) is None
+    # Explicit flag beats env and default; env=0 explicitly disables dynamic rebalancing.
+    assert pool.resolve_pool_concurrency(4, 48, 256, env={"GBENCH_POOL_CONCURRENCY": "128"}) == 256
+    assert pool.resolve_pool_concurrency(4, 48, None, env={"GBENCH_POOL_CONCURRENCY": "128"}) == 128
+    assert pool.resolve_pool_concurrency(4, 48, None, env={"GBENCH_POOL_CONCURRENCY": "0"}) is None
+
+    # Fair distribution: remainder slots go to the earliest (longest-estimated) suites.
+    assert pool.distribute_concurrency(192, 4) == [48, 48, 48, 48]
+    assert pool.distribute_concurrency(192, 3) == [64, 64, 64]
+    assert pool.distribute_concurrency(192, 2) == [96, 96]
+    assert pool.distribute_concurrency(192, 1) == [192]
+    assert pool.distribute_concurrency(100, 3) == [34, 33, 33]
+    assert pool.distribute_concurrency(2, 4) == [1, 1, 1, 1]
+    assert pool.distribute_concurrency(10, 0) == []
+
+
+def test_run_pool_rebalances_concurrency_files_as_suites_finish(tmp_path):
+    suites = ["mmmu_pro", "omnidocbench", "charxiv", "gsm8k"]
+    durations = {"mmmu_pro": 1000.0, "omnidocbench": 500.0, "charxiv": 200.0, "gsm8k": 50.0}
+    plan = pool.build_plan(suites, 4, durations, env={})
+    reg = _registry()
+    lives = {"mmmu_pro": 6, "omnidocbench": 3, "charxiv": 2, "gsm8k": 1}
+    mmmu_history = []
+
+    def observe(_s):
+        p = tmp_path / ".pool_concurrency" / "mmmu_pro"
+        if p.exists():
+            val = int(p.read_text(encoding="utf-8").strip())
+            if not mmmu_history or mmmu_history[-1] != val:
+                mmmu_history.append(val)
+
+    opts = pool.PoolOptions(parallel=4, stall_s=0, poll_s=0, scan_s=1e9, reap_containers=False,
+                            pool_concurrency=192)
+    manifest = pool.run_pool(plan, ["--eval-concurrency", "48"], tmp_path, opts,
+                             spawn=_spawner(lives, reg), clock=lambda: 0.0,
+                             sleep=observe, install_signals=False)
+
+    # As 4 -> 3 -> 2 -> 1 suites remain, mmmu_pro's share expands 48 -> 64 -> 96 -> 192.
+    assert mmmu_history == [48, 64, 96, 192]
+    # Control files live under root/.pool_concurrency (outside <suite>/ so stall alarm mtime stays clean).
+    env = reg["env"]["mmmu_pro"]
+    assert env["GBENCH_POOL_CONCURRENCY_FILE"] == str(tmp_path / ".pool_concurrency" / "mmmu_pro")
+    assert env["GBENCH_POOL_CONCURRENCY_MAX"] == "192"
+    assert not (tmp_path / "mmmu_pro" / ".concurrency").exists()
+    assert json.loads(env["GBENCH_POOL_RECORD"])["pool_concurrency"] == 192
+    assert manifest["pool_concurrency"] == 192
+    assert manifest["suites"]["mmmu_pro"]["concurrency"]["peak_concurrency"] == 192
+    assert manifest["suites"]["gsm8k"]["concurrency"]["peak_concurrency"] == 48
+
+
+def test_pool_concurrency_flag_is_stripped_and_validated(capsys):
+    from gbench.cli import main
+    parser = create_parser()
+    out = pool.strip_dests(parser, ["--evals", "gsm8k", "--parallel-suites", "4",
+                                    "--pool-concurrency", "192", "--eval-concurrency", "48"],
+                           pool.POOL_OWNED_DESTS)
+    assert out == ["--eval-concurrency", "48"]
+    with pytest.raises(SystemExit) as ei:
+        main(["--evals", "gsm8k", "--evals-only", "--max-output-tokens", "100",
+              "--remote-endpoint", "http://127.0.0.1:9/v1", "--tokenizer", "x",
+              "--pool-concurrency", "192"])
+    assert ei.value.code == 2 and "--pool-concurrency requires --parallel-suites" in capsys.readouterr().err
+
+
+def test_run_pool_cli_explicit_pool_concurrency_scales_admission_gate_and_eval_concurrency(
+    tmp_path, monkeypatch
+):
+    parser = create_parser()
+    argv = ["--evals", "gsm8k,ifeval", "--evals-only", "--max-output-tokens", "100",
+            "--remote-endpoint", "http://127.0.0.1:9/v1", "--tokenizer", "x",
+            "--parallel-suites", "4", "--pool-concurrency", "192",
+            "--results-dir", str(tmp_path)]
+    args = parser.parse_args(argv)
+    monkeypatch.delenv("GBENCH_POOL_MAX_INFLIGHT", raising=False)
+    monkeypatch.delenv("GBENCH_POOL_CONCURRENCY", raising=False)
+
+    captured = {}
+
+    def fake_run_pool(plan, base_argv, root, opts, *, gate=None, child_env=None, child_extra=None,
+                      **_kw):
+        captured["opts"] = opts
+        captured["gate"] = gate
+        captured["extra"] = child_extra("gsm8k", root / "gsm8k") if child_extra else []
+        return {"parallel_suites": opts.parallel, "pool_concurrency": opts.pool_concurrency,
+                "max_inflight": opts.max_inflight, "suites": {}}
+
+    monkeypatch.setattr(pool, "run_pool", fake_run_pool)
+    monkeypatch.setattr(pool, "record_durations", lambda *a, **k: None)
+    pool.run_pool_cli(args, argv, parser, ["gsm8k", "ifeval"])
+    assert captured["opts"].pool_concurrency == 192
+    assert captured["opts"].max_inflight == 192
+    assert captured["gate"].max_inflight == 192
+    assert captured["extra"] == ["--eval-concurrency", "48"]
+
+
+def test_dynamic_semaphore_scales_up_down_cancels_cleanly_and_watches_file(tmp_path):
+    import asyncio
+    from gbench.runners.eval_suites import base
+
+    async def exercise():
+        sem = base._DynamicSemaphore(1)
+        assert sem.limit == 1
+        active = 0
+        peak = 0
+        gate = asyncio.Event()
+
+        async def worker():
+            nonlocal active, peak
+            async with sem:
+                active += 1
+                peak = max(peak, active)
+                await gate.wait()
+                active -= 1
+
+        tasks = [asyncio.create_task(worker()) for _ in range(4)]
+        await asyncio.sleep(0.02)
+        assert active == 1 and peak == 1
+
+        # Scale up live from 1 -> 3: two waiting tasks immediately enter.
+        sem.set_limit(3)
+        await asyncio.sleep(0.02)
+        assert active == 3 and peak == 3
+
+        # Cancel the 4th queued task while waiting: must not leak a slot.
+        tasks[3].cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await tasks[3]
+
+        # Scale down live from 3 -> 1 while 3 are active: none are interrupted, and a new waiter
+        # cannot acquire until active drops to 0.
+        sem.set_limit(1)
+        late_entered = asyncio.Event()
+
+        async def late():
+            async with sem:
+                late_entered.set()
+
+        late_task = asyncio.create_task(late())
+        await asyncio.sleep(0.02)
+        assert not late_entered.is_set()
+
+        gate.set()
+        await asyncio.gather(*tasks[:3], late_task)
+        assert active == 0 and late_entered.is_set()
+
+        # Works inside _ClockedSemaphore and updates via _watch_pool_concurrency.
+        clock = base._ClockedSemaphore(sem)
+        async with clock:
+            assert clock.started.is_set()
+        ctrl = tmp_path / "conc"
+        ctrl.write_text("5\n", encoding="utf-8")
+        watcher = asyncio.create_task(
+            base._watch_pool_concurrency(str(ctrl), sem, "unit", max_limit=4, interval_s=0.01))
+        try:
+            await asyncio.sleep(0.05)
+            assert sem.limit == 4  # clamped to max_limit=4
+            ctrl.write_text("2\n", encoding="utf-8")
+            await asyncio.sleep(0.05)
+            assert sem.limit == 2
+        finally:
+            watcher.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await watcher
+
+    asyncio.run(exercise())
+
+
+def test_run_pool_cli_invalid_env_pool_concurrency_does_not_raise_admission_gate(
+    tmp_path, monkeypatch
+):
+    parser = create_parser()
+    argv = ["--evals", "gsm8k,ifeval", "--evals-only", "--max-output-tokens", "100",
+            "--remote-endpoint", "http://127.0.0.1:9/v1", "--tokenizer", "x",
+            "--parallel-suites", "4", "--eval-concurrency", "48",
+            "--results-dir", str(tmp_path)]
+    args = parser.parse_args(argv)
+    monkeypatch.delenv("GBENCH_POOL_MAX_INFLIGHT", raising=False)
+
+    captured = {}
+
+    def fake_run_pool(plan, base_argv, root, opts, *, gate=None, **_kw):
+        captured["opts"] = opts
+        captured["gate"] = gate
+        return {"parallel_suites": opts.parallel, "pool_concurrency": opts.pool_concurrency,
+                "max_inflight": opts.max_inflight, "suites": {}}
+
+    monkeypatch.setattr(pool, "run_pool", fake_run_pool)
+    monkeypatch.setattr(pool, "record_durations", lambda *a, **k: None)
+
+    for bad in ("abc", "-5"):
+        monkeypatch.setenv("GBENCH_POOL_CONCURRENCY", bad)
+        pool.run_pool_cli(args, argv, parser, ["gsm8k", "ifeval"])
+        assert captured["opts"].pool_concurrency == 192
+        assert captured["opts"].max_inflight == pool.DEFAULT_MAX_INFLIGHT
+
+    monkeypatch.setenv("GBENCH_POOL_CONCURRENCY", "192")
+    pool.run_pool_cli(args, argv, parser, ["gsm8k", "ifeval"])
+    assert captured["opts"].max_inflight == 192
+
+    monkeypatch.setenv("GBENCH_POOL_MAX_INFLIGHT", "64")
+    pool.run_pool_cli(args, argv, parser, ["gsm8k", "ifeval"])
+    assert captured["opts"].max_inflight == 64
+
+
+def test_run_suite_async_caps_initial_concurrency_at_pool_max_when_lower_than_cli(
+    tmp_path, monkeypatch
+):
+    import asyncio
+    from gbench.runners.eval_suites import base
+
+    # Control file does not exist yet and GBENCH_POOL_CONCURRENCY_MAX (2) < concurrency (16):
+    # initial semaphore limit and TCPConnector limit must respect the pool max ceiling.
+    monkeypatch.setenv("GBENCH_POOL_CONCURRENCY_FILE", str(tmp_path / "missing_conc"))
+    monkeypatch.setenv("GBENCH_POOL_CONCURRENCY_MAX", "2")
+
+    seen = {"connector_limit": None, "active": 0, "peak": 0}
+    orig_connector = base.aiohttp.TCPConnector
+
+    def spy_connector(*a, **kw):
+        seen["connector_limit"] = kw.get("limit")
+        return orig_connector(*a, **kw)
+
+    async def fake_send(*a, **kw):
+        async with kw["semaphore"]:
+            seen["active"] += 1
+            seen["peak"] = max(seen["peak"], seen["active"])
+            await asyncio.sleep(0.02)
+            seen["active"] -= 1
+        return base.Reply("1", None, "stop", None, None, 1, None, 10.0)
+
+    monkeypatch.setattr(base.aiohttp, "TCPConnector", spy_connector)
+    monkeypatch.setattr(base, "_send_single_request", fake_send)
+
+    samples = [([{"role": "user", "content": f"q{i}"}], "1", {}) for i in range(6)]
+    res = asyncio.run(base._run_suite_async(
+        eval_name="unit", model_name="m", base_url="http://127.0.0.1:9/v1",
+        concurrency=16, samples=samples, eval_fn=lambda r, g: r == g,
+        max_output_tokens=16,
+    ))
+    assert res["total_questions"] == 6 and res["correct_answers"] == 6
+    assert seen["connector_limit"] == 22
+    assert seen["peak"] == 2
