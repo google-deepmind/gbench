@@ -585,21 +585,22 @@ def _detokenize_with_server(ids: List[int]) -> Optional[str]:
 
 
 def decode_generated_token_ids(ids: List[int]) -> Optional[str]:
-    """Generated token ids as text with special tokens kept: the server's /detokenize (the
-    served tokenizer), else the run's tokenizer (--tokenizer, else the model's HF id); None when
-    neither can decode them."""
-    text = _detokenize_with_server(ids)
-    if text is not None:
-        return text
+    """Generated token ids as text with special tokens kept: the run's local tokenizer
+    (--tokenizer, else the model's HF id) when available, else the server's /detokenize; None when
+    neither can decode them.
+
+    Preferring the already-loaded local tokenizer avoids an extra synchronous HTTP POST /detokenize
+    round-trip per reply (especially during the per-reply server_parser_residue check)."""
     tok = _run_tokenizer()
-    if tok is None:
-        return None
-    try:
-        with _TOKENIZER_LOCK:
-            out = tok.decode(list(ids), skip_special_tokens=False)
-    except Exception:                                                       # noqa: BLE001
-        return None
-    return out if isinstance(out, str) else None
+    if tok is not None:
+        try:
+            with _TOKENIZER_LOCK:
+                out = tok.decode(list(ids), skip_special_tokens=False)
+            if isinstance(out, str):
+                return out
+        except Exception:                                                   # noqa: BLE001
+            pass
+    return _detokenize_with_server(ids)
 
 
 def server_parser_note(counts: Dict[str, int], sources: Optional[Dict[str, int]] = None) -> str:

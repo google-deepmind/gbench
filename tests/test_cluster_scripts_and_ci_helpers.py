@@ -1131,6 +1131,132 @@ def test_proxy_raises_its_open_file_soft_limit(monkeypatch):
     assert async_proxy.raise_open_file_limit() == 1024
 
 
+def test_proxy_avoids_parity_lockstep_with_interleaved_detokenize():
+    """Interleaved chat/completions + /detokenize pairs on an even backend count must still
+    spread inference across every backend rather than locking even backends to /detokenize."""
+    import aiohttp
+    from aiohttp import web
+
+    async def main():
+        counts = {"a": 0, "b": 0}
+
+        async def make_stub(name):
+            async def chat(req):
+                counts[name] += 1
+                return web.json_response({"backend": name})
+
+            async def detok(req):
+                return web.json_response({"prompt": "ok"})
+
+            app = web.Application()
+            app.router.add_post("/v1/chat/completions", chat)
+            app.router.add_post("/detokenize", detok)
+            runner = web.AppRunner(app)
+            await runner.setup()
+            site = web.TCPSite(runner, "127.0.0.1", 0)
+            await site.start()
+            return runner, site._server.sockets[0].getsockname()[1]
+
+        r1, p1 = await make_stub("a")
+        r2, p2 = await make_stub("b")
+        p_runner = web.AppRunner(async_proxy.make_app(async_proxy.parse_backends(f"{p1},{p2}")))
+        await p_runner.setup()
+        p_site = web.TCPSite(p_runner, "127.0.0.1", 0)
+        await p_site.start()
+        port = p_site._server.sockets[0].getsockname()[1]
+        try:
+            async with aiohttp.ClientSession() as s:
+                for i in range(10):
+                    async with s.post(f"http://127.0.0.1:{port}/v1/chat/completions",
+                                      json={"n": i}) as r:
+                        assert r.status == 200
+                    async with s.post(f"http://127.0.0.1:{port}/detokenize",
+                                      json={"tokens": [1, 2]}) as r:
+                        assert r.status == 200
+        finally:
+            await p_runner.cleanup()
+            await r1.cleanup()
+            await r2.cleanup()
+        return counts
+
+    counts = asyncio.run(main())
+    assert counts == {"a": 5, "b": 5}
+
+
+def test_proxy_routes_same_inline_image_stickily_and_spills_when_overloaded():
+    router = async_proxy.SmartRouter(["http://127.0.0.1:1", "http://127.0.0.1:2"],
+                                     down_seconds=30.0, sticky_slack=2)
+    body_a = json.dumps({"messages": [{"role": "user", "content": [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAABBBBCCCCDDDD1111"}},
+        {"type": "text", "text": "q1"},
+    ]}]}).encode()
+    body_b = json.dumps({"messages": [{"role": "user", "content": [
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAABBBBCCCCDDDD1111"}},
+        {"type": "text", "text": "q2"},
+    ]}]}).encode()
+    key_a = async_proxy.extract_affinity_key(body_a)
+    key_b = async_proxy.extract_affinity_key(body_b)
+    assert key_a is not None and key_a == key_b
+    assert async_proxy.extract_affinity_key(b'{"messages":[{"content":"text only"}]}') is None
+
+    home = router.order_infer(key_a)[0]
+    other = [b for b in router.backends if b != home][0]
+    # Within sticky_slack (2): still sticks to home even if home has 2 more in-flight
+    router.inflight[home] = 2
+    router.inflight[other] = 0
+    assert router.order_infer(key_b)[0] == home
+    # Above sticky_slack (3 > 0 + 2): spills to least-inflight peer
+    router.inflight[home] = 3
+    assert router.order_infer(key_b)[0] == other
+    # CLI --sticky-slack validation
+    assert async_proxy.build_parser().parse_args(
+        ["--port", "0", "--backends", "1"]).sticky_slack == 4
+    assert async_proxy.main(["--port", "0", "--backends", "1", "--sticky-slack", "-1"]) == 2
+
+
+def test_proxy_aggregates_metrics_across_all_backends():
+    import aiohttp
+    from aiohttp import web
+
+    async def main():
+        async def make_metrics_stub(running, waiting):
+            async def metrics(req):
+                text = (
+                    f'vllm:num_requests_running{{engine="0"}} {running}\n'
+                    f'vllm:num_requests_waiting{{engine="0"}} {waiting}\n'
+                )
+                return web.Response(text=text)
+
+            app = web.Application()
+            app.router.add_get("/metrics", metrics)
+            runner = web.AppRunner(app)
+            await runner.setup()
+            site = web.TCPSite(runner, "127.0.0.1", 0)
+            await site.start()
+            return runner, site._server.sockets[0].getsockname()[1]
+
+        r1, p1 = await make_metrics_stub(7, 2)
+        r2, p2 = await make_metrics_stub(11, 3)
+        p_runner = web.AppRunner(async_proxy.make_app(async_proxy.parse_backends(f"{p1},{p2}")))
+        await p_runner.setup()
+        p_site = web.TCPSite(p_runner, "127.0.0.1", 0)
+        await p_site.start()
+        port = p_site._server.sockets[0].getsockname()[1]
+        try:
+            async with aiohttp.ClientSession() as s:
+                async with s.get(f"http://127.0.0.1:{port}/metrics") as resp:
+                    return resp.status, await resp.text()
+        finally:
+            await p_runner.cleanup()
+            await r1.cleanup()
+            await r2.cleanup()
+
+    status, text = asyncio.run(main())
+    assert status == 200
+    assert 'vllm:num_requests_running{cluster="async_proxy"} 18.0' in text
+    assert 'vllm:num_requests_waiting{cluster="async_proxy"} 5.0' in text
+
+
 # -- The Unit Tests workflow's collection step -------------------
 
 def test_the_collect_step_prints_why_collection_failed():

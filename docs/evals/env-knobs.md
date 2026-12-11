@@ -282,9 +282,9 @@ at its start and records it in its result as `eval_limit_plan`.
   in `reasoning` (gemma-4: a thought channel the model opened on its own, or output the parser
   reads as one) is the model's output: it is recovered in generation order and scored, from the
   reply's generated token ids (every request asks for them with `return_token_ids`; decoded with
-  special tokens kept by the server's `/detokenize`, else the run's tokenizer, the stop token left
-  out and a matched stop string cut as the server cuts it), else as the reasoning field followed
-  by the content (`server_parser_moved_text`). A reply the tool-call parser deleted (no content,
+  special tokens kept by the run's local tokenizer when loaded, else the server's `/detokenize`,
+  the stop token left out and a matched stop string cut as the server cuts it), else as the
+  reasoning field followed by the content (`server_parser_moved_text`). A reply the tool-call parser deleted (no content,
   no reasoning and no tool call although the server generated tokens: a native tool call on a
   request that declared no tools) is recovered from its token ids and scored
   (`server_parser_dropped_text`); when the server returned no token ids or they cannot be decoded

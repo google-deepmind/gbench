@@ -264,7 +264,23 @@ def test_a_bound_tool_call_is_left_as_it_is():
     assert reply.parser_event is None and reply.tool_calls == calls
 
 
-def test_the_server_detokenize_endpoint_is_asked_first(monkeypatch):
+def test_local_run_tokenizer_is_used_before_server_detokenize(monkeypatch):
+    class _Tok:
+        def decode(self, ids, skip_special_tokens=True):
+            assert skip_special_tokens is False
+            return "|".join(str(i) for i in ids)
+
+    def boom_urlopen(req, timeout=None):
+        raise AssertionError("HTTP /detokenize must not be called when local tokenizer decodes")
+
+    monkeypatch.setattr(base, "_run_tokenizer", lambda: _Tok())
+    monkeypatch.setattr(base.urllib.request, "urlopen", boom_urlopen)
+    monkeypatch.setitem(base._RUN_KNOBS, "tokenize_url", "http://stub:8000")
+    monkeypatch.setitem(base._RUN_KNOBS, "served_model", "m")
+    assert base.decode_generated_token_ids([3, 4]) == "3|4"
+
+
+def test_the_server_detokenize_endpoint_is_used_when_no_local_tokenizer(monkeypatch):
     seen = {}
 
     class _R:
@@ -285,6 +301,7 @@ def test_the_server_detokenize_endpoint_is_asked_first(monkeypatch):
         seen["body"] = json.loads(req.data)
         return _R(json.dumps({"prompt": "<|tool_call>x<tool_call|>"}).encode())
 
+    monkeypatch.setattr(base, "_run_tokenizer", lambda: None)
     monkeypatch.setattr(base.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setitem(base._RUN_KNOBS, "tokenize_url", "http://stub:8000")
     monkeypatch.setitem(base._RUN_KNOBS, "served_model", "m")
@@ -294,25 +311,43 @@ def test_the_server_detokenize_endpoint_is_asked_first(monkeypatch):
     assert seen["body"] == {"model": "m", "tokens": [1, 2]}
 
 
-def test_a_missing_detokenize_endpoint_falls_back_to_the_run_tokenizer(monkeypatch):
+def test_a_missing_detokenize_endpoint_is_remembered_when_no_local_tokenizer(monkeypatch):
     import urllib.error
 
     def fake_urlopen(req, timeout=None):
         raise urllib.error.HTTPError(req.full_url, 404, "Not Found", {}, None)
 
-    class _Tok:
-        def decode(self, ids, skip_special_tokens=True):
-            assert skip_special_tokens is False
-            return "|".join(str(i) for i in ids)
-
+    monkeypatch.setattr(base, "_run_tokenizer", lambda: None)
     monkeypatch.setattr(base.urllib.request, "urlopen", fake_urlopen)
     monkeypatch.setitem(base._RUN_KNOBS, "tokenize_url", "http://stub2:8000")
     monkeypatch.setitem(base._RUN_KNOBS, "served_model", "m")
-    monkeypatch.setattr(base, "_run_tokenizer", lambda: _Tok())
     base._NO_DETOKENIZE_ENDPOINT.discard("http://stub2:8000")
-    assert base.decode_generated_token_ids([3, 4]) == "3|4"
+    assert base.decode_generated_token_ids([3, 4]) is None
     assert "http://stub2:8000" in base._NO_DETOKENIZE_ENDPOINT
     base._NO_DETOKENIZE_ENDPOINT.discard("http://stub2:8000")
+
+
+def test_a_failing_local_tokenizer_falls_back_to_server_detokenize(monkeypatch):
+    class _BrokenTok:
+        def decode(self, ids, skip_special_tokens=True):
+            raise RuntimeError("broken")
+
+    class _R:
+        def read(self):
+            return json.dumps({"prompt": "recovered"}).encode()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(base, "_run_tokenizer", lambda: _BrokenTok())
+    monkeypatch.setattr(base.urllib.request, "urlopen", lambda req, timeout=None: _R())
+    monkeypatch.setitem(base._RUN_KNOBS, "tokenize_url", "http://stub3:8000")
+    monkeypatch.setitem(base._RUN_KNOBS, "served_model", "m")
+    base._NO_DETOKENIZE_ENDPOINT.discard("http://stub3:8000")
+    assert base.decode_generated_token_ids([9]) == "recovered"
 
 
 # --------------------------------------------------------------------------- #
