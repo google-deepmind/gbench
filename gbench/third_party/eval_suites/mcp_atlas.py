@@ -19,10 +19,12 @@
 """gbench native built-in runner for mcp_atlas (Tool Use & Function Calling).
 
 MCP-Atlas (`ScaleAI/MCP-Atlas`, the 500 public tasks, pinned revision), run against the
-released harness scaleapi/mcp-atlas@f24ba3f:
+released harness scaleapi/mcp-atlas@a0b3c97:
 
 * **Tool environment.** The release's agent environment (`services/agent-environment`, image
-  version 1.2.7): its MCP servers behind one HTTP API on port 1984. gbench builds it LOCALLY
+  version 1.2.8): its MCP servers behind one HTTP API on port 1984 (every endpoint except `/`
+  and `/health` requires `Authorization: Bearer <SANDBOX_AUTH_TOKEN>`, with a distinct per-run
+  token generated for each gbench-started container). gbench builds it LOCALLY
   from the release Dockerfile (`docker/mcp_atlas.Dockerfile`) and starts it per run as two
   containers of that image, each told by the environment's own ENABLED_SERVERS which servers
   to start: the environment container (KEYLESS_SERVERS: the 20 servers that need no
@@ -152,6 +154,7 @@ import logging
 import os
 import random
 import re
+import secrets
 import shutil
 import socket
 import subprocess
@@ -179,22 +182,25 @@ DATASET_REPO = "ScaleAI/MCP-Atlas"
 #: Pinned dataset commit (MCP-Atlas.parquet, 500 rows).
 DATASET_REVISION = "8c563b55d7c967755f474299848049834d624617"
 #: The harness commit the environment, protocol, prompt and scoring come from.
-UPSTREAM_REVISION = "f24ba3fb0bfa484c86acb28431fad6d7282455f9"
+UPSTREAM_REVISION = "a0b3c97962e5b5e5b5dd7c519cdd699e9804ac16"
 #: Makefile VERSION at UPSTREAM_REVISION (the ghcr.io/scaleapi/mcp-atlas tag it builds).
-UPSTREAM_IMAGE_VERSION = "1.2.7"
+UPSTREAM_IMAGE_VERSION = "1.2.8"
 #: score_claims.py `EvaluatorConfig.model_name`.
 UPSTREAM_JUDGE_MODEL = "gemini/gemini-3.1-pro-preview"
 #: The leaderboard column a run over the public release corresponds to.
 LEADERBOARD_COLUMN = "Pass Rate % (Public 500)"
 
 #: The locally built agent-environment image (docker/mcp_atlas.Dockerfile).
-IMAGE_DEFAULT = "gbench-mcp-atlas:f24ba3fb"
+IMAGE_DEFAULT = "gbench-mcp-atlas:a0b3c979"
 #: Label the Dockerfile stamps with the release commit it was built from.
 IMAGE_REVISION_LABEL = "gbench.mcp_atlas.revision"
 #: The release's MongoDB sample data in a local mongod (docker/mcp_atlas.Dockerfile, target
 #: `mongo`), run next to the environment when MONGODB_CONNECTION_STRING is not set.
-MONGO_IMAGE_DEFAULT = "gbench-mcp-atlas-mongo:f24ba3fb"
+MONGO_IMAGE_DEFAULT = "gbench-mcp-atlas-mongo:a0b3c979"
 MONGO_REVISION_LABEL = "gbench.mcp_atlas_mongo.revision"
+#: auth.py at UPSTREAM_REVISION (VULN-3072): shared-secret bearer token required by the agent
+#: environment on startup and on every endpoint except `/` and `/health`.
+SANDBOX_AUTH_TOKEN_ENV = "SANDBOX_AUTH_TOKEN"
 #: sha256 of data_exports/mongo_dump_video_game_store-UNZIP-FIRST.zip at UPSTREAM_REVISION.
 MONGO_DUMP_SHA256 = "83f2919e33d5237f31a5f12362038f4a23e648701d4cfc190f0dd53cfc2f7453"
 #: The network alias the environment reaches the local mongod by.
@@ -740,7 +746,7 @@ def _oxy_schema(tool: str, own: Dict[str, Dict[str, Any]], order: List[str],
 
 _AMAZON_QUERY = {"description": "Keyword to search for.", "title": "Query", "type": "string"}
 
-#: The ten tools the four search-engine servers list in the pinned image (/list-tools of the 1.2.7
+#: The ten tools the four search-engine servers list in the pinned image (/list-tools of the 1.2.8
 #: environment built by docker/mcp_atlas.Dockerfile, with the resolve cutoff), in catalog order:
 #: name, description and inputSchema, verbatim. These are the entries the model's tool
 #: declarations come from (merged_catalog; the servers the environment runs must list the same:
@@ -1387,7 +1393,8 @@ class _Sandbox:
     def __init__(self, url: str, container: Optional[str] = None, image: Optional[str] = None,
                  mongo_container: Optional[str] = None, network: Optional[str] = None,
                  cred_container: Optional[str] = None, cred_network: Optional[str] = None,
-                 cred_servers: Tuple[str, ...] = ()):
+                 cred_servers: Tuple[str, ...] = (), auth_token: Optional[str] = None,
+                 cred_auth_token: Optional[str] = None):
         self.url = url.rstrip("/")
         self.container = container
         self.image = image
@@ -1401,6 +1408,13 @@ class _Sandbox:
         self.cred_container = cred_container
         self.cred_network = cred_network
         self.cred_servers = tuple(cred_servers)
+        #: Per-container bearer tokens for the agent-environment API (auth.py, VULN-3072):
+        #: gbench generates independent random tokens for the environment and credentialed
+        #: containers, or reads SANDBOX_AUTH_TOKEN for GBENCH_MCP_ATLAS_SANDBOX_URL.
+        self.auth_token = auth_token
+        self.cred_auth_token = cred_auth_token
+        #: Per-sample non-empty ENABLED_TOOLS allowlist (sandbox-client.ts callTool, VULN-3074).
+        self.sample_enabled_tools: Dict[int, frozenset] = {}
         #: How the cloud metadata server was found unreachable for each place model-driven
         #: tools run (recorded in the result).
         self.metadata_guard: Dict[str, str] = {}
@@ -1493,6 +1507,25 @@ def _local_mongo_wanted() -> bool:
 
 def _sandbox_url_override() -> str:
     return os.environ.get("GBENCH_MCP_ATLAS_SANDBOX_URL", "").strip()
+
+
+def _sandbox_auth_token_override() -> str:
+    return os.environ.get(SANDBOX_AUTH_TOKEN_ENV, "").strip()
+
+
+def _auth_headers(auth_token: Optional[str]) -> Dict[str, str]:
+    headers = {"Content-Type": "application/json"}
+    if auth_token:
+        headers["Authorization"] = f"Bearer {auth_token}"
+    return headers
+
+
+def _env_with_auth_token(auth_token: Optional[str]) -> Optional[Dict[str, str]]:
+    if not auth_token:
+        return None
+    env = dict(os.environ)
+    env[SANDBOX_AUTH_TOKEN_ENV] = auth_token
+    return env
 
 
 def _build_instructions(image: str) -> str:
@@ -1682,17 +1715,22 @@ def _start_mongo(base: str, network: str) -> str:
     return mongo
 
 
-def _run_credentialed(image: str, base: str, network: str, mongo: Optional[str]) -> str:
+def _run_credentialed(image: str, base: str, network: str, mongo: Optional[str],
+                      auth_token: Optional[str] = None) -> str:
     """The credentialed-servers container on `network`: ENABLED_SERVERS=CREDENTIALED_SERVERS,
-    their variables by name (the local MongoDB's connection string by value), no published port
-    and the API on the container's loopback (CREDENTIALED_COMMAND)."""
+    their variables by name (the local MongoDB's connection string by value), a per-run
+    SANDBOX_AUTH_TOKEN by name (off argv), no published port and the API on the container's
+    loopback (CREDENTIALED_COMMAND)."""
     name = f"{base}-cred"
     extra = (["-e", f"MONGODB_CONNECTION_STRING=mongodb://{MONGO_ALIAS}:27017/"]
              if mongo else [])
+    if auth_token:
+        extra += ["-e", SANDBOX_AUTH_TOKEN_ENV]
     cmd = (["docker", "run", "-d", "--name", name, "--pull", "never", "--network", network,
             "-e", f"{ENABLED_SERVERS_ENV}={','.join(CREDENTIALED_SERVERS)}"]
            + extra + _container_env_args() + [image] + list(CREDENTIALED_COMMAND))
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+    proc = subprocess.run(cmd, capture_output=True, text=True,
+                          env=_env_with_auth_token(auth_token))
     if proc.returncode != 0:
         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
         raise infra_required("mcp_atlas", f"`docker run {image}` (the credentialed servers) "
@@ -1702,19 +1740,23 @@ def _run_credentialed(image: str, base: str, network: str, mongo: Optional[str])
 
 
 def _start_credentialed_side(image: str, base: str) -> Dict[str, Any]:
-    """{cred_container, cred_network, mongo_container, cred_servers}: the credentialed servers'
-    docker network (checked for the metadata server), the local MongoDB unless
-    MONGODB_CONNECTION_STRING is set, and the credentialed-servers container. Everything it
+    """{cred_container, cred_network, mongo_container, cred_servers, cred_auth_token}: the
+    credentialed servers' docker network (checked for the metadata server), the local MongoDB
+    unless MONGODB_CONNECTION_STRING is set, and the credentialed-servers container. Everything it
     created is removed when a step fails."""
     network = _create_network(f"{base}-cred-net")
+    cred_auth_token = secrets.token_hex(32)
+    register_secret(cred_auth_token)
     created: Dict[str, Any] = {"cred_network": network, "cred_container": None,
-                               "mongo_container": None, "cred_servers": CREDENTIALED_SERVERS}
+                               "mongo_container": None, "cred_servers": CREDENTIALED_SERVERS,
+                               "cred_auth_token": cred_auth_token}
     try:
         _require_metadata_blocked(image, network, CREDENTIALED_HOSTS)
         if _local_mongo_wanted():
             created["mongo_container"] = _start_mongo(base, network)
         created["cred_container"] = _run_credentialed(image, base, network,
-                                                      created["mongo_container"])
+                                                      created["mongo_container"],
+                                                      auth_token=cred_auth_token)
     except Exception:
         _stop_container(_Sandbox("", mongo_container=created["mongo_container"],
                                  cred_network=network))
@@ -1738,10 +1780,14 @@ def _start_container(image: str) -> _Sandbox:
     except Exception:
         subprocess.run(["docker", "network", "rm", network], capture_output=True)
         raise
+    auth_token = secrets.token_hex(32)
+    register_secret(auth_token)
     cmd = ["docker", "run", "-d", "--name", name, "--pull", "never",
            "-p", f"127.0.0.1:{port}:{SANDBOX_PORT}", "--network", network,
-           "-e", f"{ENABLED_SERVERS_ENV}={','.join(KEYLESS_SERVERS)}", image]
-    proc = subprocess.run(cmd, capture_output=True, text=True)
+           "-e", f"{ENABLED_SERVERS_ENV}={','.join(KEYLESS_SERVERS)}",
+           "-e", SANDBOX_AUTH_TOKEN_ENV, image]
+    proc = subprocess.run(cmd, capture_output=True, text=True,
+                          env=_env_with_auth_token(auth_token))
     if proc.returncode != 0:
         # a failed `docker run -d` can leave a created container behind
         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
@@ -1751,7 +1797,7 @@ def _start_container(image: str) -> _Sandbox:
     logger.info("mcp_atlas: started agent environment %s (%s) on 127.0.0.1:%d",
                 name, image, port)
     sandbox = _Sandbox(f"http://127.0.0.1:{port}", container=name, image=image, network=network,
-                       **cred)
+                       auth_token=auth_token, **cred)
     sandbox.metadata_guard = {
         "environment": f"unreachable from the docker network {network} "
                        "(container_guard.require_metadata_blocked)",
@@ -1779,11 +1825,12 @@ def _stop_container(sandbox: _Sandbox) -> None:
 _DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
-def _http(method: str, url: str, timeout: float, body: Any = None) -> Tuple[int, str]:
+def _http(method: str, url: str, timeout: float, body: Any = None,
+          auth_token: Optional[str] = None) -> Tuple[int, str]:
     """(status, text) of one request; raises OSError when the endpoint cannot be reached."""
     data = json.dumps(body).encode("utf-8") if body is not None else None
     req = urllib.request.Request(url, data=data, method=method,
-                                 headers={"Content-Type": "application/json"})
+                                 headers=_auth_headers(auth_token))
     try:
         with _DIRECT.open(req, timeout=timeout) as r:
             return r.status, r.read().decode("utf-8", errors="replace")
@@ -1796,14 +1843,21 @@ _EXEC_GRACE_S = 15.0
 
 
 def _exec_argv(container: str, method: str, path: str, timeout: float,
-               with_body: bool) -> List[str]:
+               with_body: bool, with_auth: bool = False) -> List[str]:
     """`docker exec` of curl in the credentialed-servers container, to its API on the container's
-    loopback; the body (JSON) comes on stdin, the status follows the reply on its last line."""
-    argv = ["docker", "exec", "-i", container, "curl", "-sS", "-m", str(max(1, int(timeout))),
-            "-X", method, "-H", "Content-Type: application/json", "-w", "\n%{http_code}"]
+    loopback; the body (JSON) comes on stdin, the status follows the reply on its last line.
+    When `with_auth` is True, SANDBOX_AUTH_TOKEN is forwarded via `-e` (off argv) and expanded
+    inside the container as the `Authorization: Bearer` header."""
+    curl_args = ["-sS", "-m", str(max(1, int(timeout))), "-X", method,
+                 "-H", "Content-Type: application/json", "-w", "\n%{http_code}"]
     if with_body:
-        argv += ["--data-binary", "@-"]
-    return argv + [f"http://127.0.0.1:{SANDBOX_PORT}{path}"]
+        curl_args += ["--data-binary", "@-"]
+    curl_args.append(f"http://127.0.0.1:{SANDBOX_PORT}{path}")
+    if with_auth:
+        return (["docker", "exec", "-i", "-e", SANDBOX_AUTH_TOKEN_ENV, container, "sh", "-c",
+                 f'exec curl "$@" -H "Authorization: Bearer ${SANDBOX_AUTH_TOKEN_ENV}"', "--"]
+                + curl_args)
+    return ["docker", "exec", "-i", container, "curl"] + curl_args
 
 
 def _exec_reply(rc: int, out: str, err: str, container: str) -> Tuple[int, str]:
@@ -1820,28 +1874,32 @@ def _exec_reply(rc: int, out: str, err: str, container: str) -> Tuple[int, str]:
 
 
 def _exec_http(container: str, method: str, path: str, timeout: float,
-               body: Any = None) -> Tuple[int, str]:
+               body: Any = None, auth_token: Optional[str] = None) -> Tuple[int, str]:
     """(status, text) of one request to the credentialed-servers container's API, through
     `docker exec`; raises OSError when it cannot be reached."""
     data = json.dumps(body) if body is not None else None
     try:
-        proc = subprocess.run(_exec_argv(container, method, path, timeout, data is not None),
-                              input=data, capture_output=True, text=True,
-                              timeout=timeout + _EXEC_GRACE_S)
+        proc = subprocess.run(
+            _exec_argv(container, method, path, timeout, data is not None,
+                       with_auth=bool(auth_token)),
+            input=data, capture_output=True, text=True, timeout=timeout + _EXEC_GRACE_S,
+            env=_env_with_auth_token(auth_token))
     except subprocess.TimeoutExpired as exc:
         raise TimeoutError(f"docker exec in {container} did not return in time") from exc
     return _exec_reply(proc.returncode, proc.stdout, proc.stderr, container)
 
 
 async def _exec_http_async(container: str, method: str, path: str, timeout: float,
-                           body: Any = None) -> Tuple[int, str]:
+                           body: Any = None, auth_token: Optional[str] = None) -> Tuple[int, str]:
     """_exec_http for the event loop. asyncio.TimeoutError when no reply came within `timeout`
     (curl's own limit, or docker exec not returning within the grace after it)."""
     data = json.dumps(body).encode("utf-8") if body is not None else None
     proc = await asyncio.create_subprocess_exec(
-        *_exec_argv(container, method, path, timeout, data is not None),
+        *_exec_argv(container, method, path, timeout, data is not None,
+                    with_auth=bool(auth_token)),
         stdin=asyncio.subprocess.PIPE if data is not None else asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        env=_env_with_auth_token(auth_token))
     try:
         out, err = await asyncio.wait_for(proc.communicate(data), timeout + _EXEC_GRACE_S)
     except asyncio.TimeoutError:
@@ -1938,17 +1996,26 @@ def _wait_ready(sandbox: _Sandbox, timeout_s: float) -> None:
         time.sleep(2)
 
 
+def _unauthorized_hint(status: int) -> str:
+    if status != 401:
+        return ""
+    return (f" (scaleapi/mcp-atlas {UPSTREAM_IMAGE_VERSION}+ requires Authorization: Bearer "
+            f"<{SANDBOX_AUTH_TOKEN_ENV}>; set {SANDBOX_AUTH_TOKEN_ENV} in gbench's environment "
+            "to match the external sandbox's token)")
+
+
 def _external_enabled_servers(sandbox: _Sandbox) -> List[str]:
     """The servers an external environment is configured with (`GET /enabled-servers`)."""
     try:
-        status, text = _http("GET", sandbox.url + "/enabled-servers", timeout=HEALTH_TIMEOUT_S)
+        status, text = _http("GET", sandbox.url + "/enabled-servers", timeout=HEALTH_TIMEOUT_S,
+                             auth_token=sandbox.auth_token)
         data = json.loads(text) if status == 200 else None
     except (OSError, ValueError) as e:
         raise infra_required("mcp_atlas", f"the agent environment at {sandbox.url} is not "
                              f"reachable ({type(e).__name__}: {e})", DOCS_URL) from e
     if not isinstance(data, dict) or not isinstance(data.get("servers"), list):
         raise infra_required("mcp_atlas", f"GET {sandbox.url}/enabled-servers answered HTTP "
-                             f"{status}: {text[:300]}", DOCS_URL)
+                             f"{status}: {text[:300]}{_unauthorized_hint(status)}", DOCS_URL)
     return [str(entry[0]) for entry in data["servers"] if isinstance(entry, (list, tuple))
             and entry]
 
@@ -1967,7 +2034,8 @@ def probe_external_metadata(sandbox: _Sandbox) -> str:
                 else {"languageId": "python", "code": script})
         try:
             status, text = _http("POST", sandbox.url + "/call-tool", timeout=HEALTH_TIMEOUT_S,
-                                 body={"tool_name": tool, "tool_args": args, "use_cache": False})
+                                 body={"tool_name": tool, "tool_args": args, "use_cache": False},
+                                 auth_token=sandbox.auth_token)
         except OSError as e:
             tried.append(f"{tool}: {type(e).__name__}")
             continue
@@ -2056,7 +2124,8 @@ def probe_external_credentials(sandbox: _Sandbox) -> str:
                 else {"languageId": "python", "code": script})
         try:
             status, text = _http("POST", sandbox.url + "/call-tool", timeout=HEALTH_TIMEOUT_S,
-                                 body={"tool_name": tool, "tool_args": args, "use_cache": False})
+                                 body={"tool_name": tool, "tool_args": args, "use_cache": False},
+                                 auth_token=sandbox.auth_token)
         except OSError as e:
             tried.append(f"{tool}: {type(e).__name__}")
             continue
@@ -2124,6 +2193,7 @@ def _external_environment_setup(sandbox: _Sandbox) -> None:
     sandbox.cred_network = cred["cred_network"]
     sandbox.mongo_container = cred["mongo_container"]
     sandbox.cred_servers = tuple(cred["cred_servers"])
+    sandbox.cred_auth_token = cred.get("cred_auth_token")
     sandbox.metadata_guard["credentialed_servers"] = (
         f"unreachable from the docker network {cred['cred_network']} "
         "(container_guard.require_metadata_blocked)")
@@ -2241,7 +2311,9 @@ async def _in_worker_thread(fn: Callable[[], Any], timeout: float) -> Any:
 
 
 async def _run_health_calls(url: str, cred_container: Optional[str] = None,
-                            cred_servers: Tuple[str, ...] = ()) -> Dict[str, Tuple[bool, str]]:
+                            cred_servers: Tuple[str, ...] = (),
+                            auth_token: Optional[str] = None,
+                            cred_auth_token: Optional[str] = None) -> Dict[str, Tuple[bool, str]]:
     """test_servers.py: one call per release server, 8 at a time, 30 s each. The calls of
     GEMINI_PREFLIGHT_SERVERS (brave-search, ddg-search: search tools gbench serves) go to gbench's
     Gemini grounding, the credentialed servers' (`cred_servers`, exa and oxylabs among them: their
@@ -2261,9 +2333,10 @@ async def _run_health_calls(url: str, cred_container: Optional[str] = None,
         tool_name, tool_args = calls[server]
         async with sem:
             try:
+                exec_kw = {"auth_token": cred_auth_token} if cred_auth_token else {}
                 status, body = await _exec_http_async(
                     cred_container, "POST", "/call-tool", HEALTH_TIMEOUT_S,
-                    {"tool_name": tool_name, "tool_args": tool_args})
+                    {"tool_name": tool_name, "tool_args": tool_args}, **exec_kw)
             except asyncio.TimeoutError:
                 return server, False, f"Timed out after {HEALTH_TIMEOUT_S:g}s"
             except Exception as e:
@@ -2289,9 +2362,13 @@ async def _run_health_calls(url: str, cred_container: Optional[str] = None,
         tool_name, tool_args = calls[server]
         async with sem:
             try:
-                async with session.post(
-                        f"{url}/call-tool", json={"tool_name": tool_name, "tool_args": tool_args},
-                        timeout=aiohttp.ClientTimeout(total=HEALTH_TIMEOUT_S)) as resp:
+                post_kw: Dict[str, Any] = {
+                    "json": {"tool_name": tool_name, "tool_args": tool_args},
+                    "timeout": aiohttp.ClientTimeout(total=HEALTH_TIMEOUT_S),
+                }
+                if auth_token:
+                    post_kw["headers"] = _auth_headers(auth_token)
+                async with session.post(f"{url}/call-tool", **post_kw) as resp:
                     body = await resp.text()
                     ok = health_call_ok(server, resp.status, body)
                     return server, ok, " ".join(body.split())[:160]
@@ -2326,18 +2403,20 @@ def _preflight(sandbox: _Sandbox) -> Dict[str, Any]:
     """run_eval.py check_sandbox_health, which aborts the upstream run on any failure, over the
     environment and the credentialed-servers container together."""
     try:
-        status, text = _http("GET", sandbox.url + "/enabled-servers", timeout=HEALTH_TIMEOUT_S)
+        status, text = _http("GET", sandbox.url + "/enabled-servers", timeout=HEALTH_TIMEOUT_S,
+                             auth_token=sandbox.auth_token)
         data = json.loads(text) if status == 200 else None
     except (OSError, ValueError) as e:
         raise infra_required("mcp_atlas", f"the agent environment at {sandbox.url} is not "
                              f"reachable ({type(e).__name__}: {e})", DOCS_URL) from e
     if not isinstance(data, dict):
         raise infra_required("mcp_atlas", f"GET {sandbox.url}/enabled-servers answered HTTP "
-                             f"{status}: {text[:300]}", DOCS_URL)
+                             f"{status}: {text[:300]}{_unauthorized_hint(status)}", DOCS_URL)
     if sandbox.cred_container:
         try:
+            exec_kw = {"auth_token": sandbox.cred_auth_token} if sandbox.cred_auth_token else {}
             status, text = _exec_http(sandbox.cred_container, "GET", "/enabled-servers",
-                                      HEALTH_TIMEOUT_S)
+                                      HEALTH_TIMEOUT_S, **exec_kw)
             cred = json.loads(text) if status == 200 else None
         except (OSError, ValueError) as e:
             raise infra_required("mcp_atlas", f"the credentialed-servers container is not "
@@ -2377,8 +2456,13 @@ def _preflight(sandbox: _Sandbox) -> Dict[str, Any]:
             "needs no credential; gbench serves only its search tool). Start it with "
             f"{ENABLED_SERVERS_ENV} listing it, from an image built from "
             f"docker/mcp_atlas.Dockerfile (see {DOCS_URL}).", DOCS_URL)
+    health_kw: Dict[str, Any] = {}
+    if sandbox.auth_token:
+        health_kw["auth_token"] = sandbox.auth_token
+    if sandbox.cred_auth_token:
+        health_kw["cred_auth_token"] = sandbox.cred_auth_token
     results = asyncio.run(_run_health_calls(sandbox.url, sandbox.cred_container,
-                                            sandbox.cred_servers))
+                                            sandbox.cred_servers, **health_kw))
     reason = preflight_failure_reason(results, local_env=sandbox.container is not None,
                                       enabled=[name for name, _ in data.get("servers") or []],
                                       provided=provided)
@@ -2399,7 +2483,8 @@ def _list_tools(sandbox: _Sandbox) -> List[Dict[str, Any]]:
     in where one environment would list them (template order: each container lists its servers
     in that order, their tools in each server's own order)."""
     try:
-        status, text = _http("POST", sandbox.url + "/list-tools", timeout=LIST_TOOLS_TIMEOUT_S)
+        status, text = _http("POST", sandbox.url + "/list-tools", timeout=LIST_TOOLS_TIMEOUT_S,
+                             auth_token=sandbox.auth_token)
         catalog = json.loads(text) if status == 200 else None
     except (OSError, ValueError) as e:
         raise infra_required("mcp_atlas", f"POST {sandbox.url}/list-tools failed "
@@ -2407,12 +2492,14 @@ def _list_tools(sandbox: _Sandbox) -> List[Dict[str, Any]]:
     if not isinstance(catalog, list) or not all(isinstance(t, dict) and t.get("name")
                                                 for t in catalog):
         raise infra_required("mcp_atlas", f"POST {sandbox.url}/list-tools answered HTTP "
-                             f"{status} without a tool list: {text[:300]}", DOCS_URL)
+                             f"{status} without a tool list: {text[:300]}"
+                             f"{_unauthorized_hint(status)}", DOCS_URL)
     if not sandbox.cred_container:
         return catalog
     try:
+        exec_kw = {"auth_token": sandbox.cred_auth_token} if sandbox.cred_auth_token else {}
         status, text = _exec_http(sandbox.cred_container, "POST", "/list-tools",
-                                  LIST_TOOLS_TIMEOUT_S)
+                                  LIST_TOOLS_TIMEOUT_S, **exec_kw)
         cred = json.loads(text) if status == 200 else None
     except (OSError, ValueError) as e:
         raise infra_required("mcp_atlas", "POST /list-tools in the credentialed-servers container "
@@ -2583,8 +2670,9 @@ async def _call_credentialed(sandbox: _Sandbox, name: str, body: Dict[str, Any],
     error reply of another credentialed server that reads as its provider refusing the run's
     account is counted (credentialed_account_suspect)."""
     try:
+        exec_kw = {"auth_token": sandbox.cred_auth_token} if sandbox.cred_auth_token else {}
         status, text = await _exec_http_async(sandbox.cred_container, "POST", "/call-tool",
-                                              TOOL_CALL_TIMEOUT_S, body)
+                                              TOOL_CALL_TIMEOUT_S, body, **exec_kw)
     except asyncio.TimeoutError:
         sandbox.timeouts += 1
         return f"Tool call timed out after {TOOL_CALL_TIMEOUT_S:g}s"
@@ -2657,6 +2745,12 @@ async def execute_mcp_tool(name: str, args: Dict[str, Any],
         sandbox.transport_errors += 1
         sandbox.record_harness_error(sample_idx)
         return f"Error: Failed to call tool {name}: {sandbox.lost}"
+    allowed = sandbox.sample_enabled_tools.get(sample_idx) if sample_idx is not None else None
+    if allowed and name not in allowed:
+        # sandbox-client.ts callTool (VULN-3074): reject tools outside the task's non-empty
+        # ENABLED_TOOLS allowlist (agent-eval.ts feeds `Error: <message>` back to the model).
+        sandbox.error_replies += 1
+        return f"Error: Tool {name} is not enabled for this task"
     if is_gemini_search_tool(name):
         return await _call_gemini_search(sandbox, name, body["tool_args"], sample_idx)
     if name in UPSTREAM_SEARCH_TOOLS:
@@ -2673,8 +2767,10 @@ async def execute_mcp_tool(name: str, args: Dict[str, Any],
     timeout = aiohttp.ClientTimeout(total=TOOL_CALL_TIMEOUT_S)
     try:
         async with aiohttp.ClientSession() as session:
-            async with session.post(f"{sandbox.url}/call-tool", json=body,
-                                    timeout=timeout) as resp:
+            post_kw: Dict[str, Any] = {"json": body, "timeout": timeout}
+            if sandbox.auth_token:
+                post_kw["headers"] = _auth_headers(sandbox.auth_token)
+            async with session.post(f"{sandbox.url}/call-tool", **post_kw) as resp:
                 text = await resp.text()
                 status = resp.status
     except asyncio.TimeoutError:
@@ -2903,7 +2999,10 @@ def _open_sandbox() -> _Sandbox:
     url = _sandbox_url_override()
     if not url:
         return _start_container(_image())
-    sandbox = _Sandbox(url)
+    auth_token = _sandbox_auth_token_override() or None
+    if auth_token:
+        register_secret(auth_token)
+    sandbox = _Sandbox(url, auth_token=auth_token)
     try:
         _external_environment_setup(sandbox)
     except Exception:
@@ -2954,6 +3053,11 @@ def run_mcp_atlas(
                 "image built from docker/mcp_atlas.Dockerfile.", DOCS_URL)
         catalog = merged_catalog(live)
         samples = _load_mcp_atlas_samples(limit=limit, catalog=catalog)
+        sandbox.sample_enabled_tools = {
+            idx: frozenset(meta.get("enabled_tools") or ())
+            for idx, (_msgs, _gold, meta) in enumerate(samples)
+            if meta.get("enabled_tools")
+        }
         result = run_eval_suite(
             eval_name="mcp_atlas",
             model_name=model_name,
@@ -3163,7 +3267,7 @@ def run_mcp_atlas(
                     f"gbench's process ({search_tool.search_backend_name() or 'no Gemini key'}); "
                     "same tool names and argument schemas, replies in each server's text layout"),
         "argument_validation": ("jsonschema.validate against each search tool's inputSchema, as "
-                                "the environment's MCP server (mcp 1.12.1) does; an empty query "
+                                "the environment's MCP server (mcp 1.30.0) does; an empty query "
                                 "is an error reply (gbench check)"),
         "not_read": ["BRAVE_API_KEY"],
         "calls": sandbox.search_calls,

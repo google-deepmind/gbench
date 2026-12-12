@@ -3694,15 +3694,19 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "replies"),
     },
     "mcp_atlas": {
-        "synced": "2026-10-12",
-        "upstream": "github.com/scaleapi/mcp-atlas (agent environment image 1.2.7)",
-        "revision": "f24ba3fb0bfa484c86acb28431fad6d7282455f9",
+        "synced": "2026-12-12",
+        "upstream": "github.com/scaleapi/mcp-atlas (agent environment image 1.2.8)",
+        "revision": "a0b3c97962e5b5e5b5dd7c519cdd699e9804ac16",
         "dataset": ("ScaleAI/MCP-Atlas@8c563b55d7c967755f474299848049834d624617 (train, 500 public"
                     " tasks)"),
         "method": ("release agent environment built locally from "
                    "services/agent-environment/Dockerfile (docker/mcp_atlas.Dockerfile: base = "
-                   "the 1.2.7 image's uv 0.9.30 bookworm base by digest; unpinned server "
+                   "the 1.2.7/1.2.8 image's uv 0.9.30 bookworm base by digest; unpinned server "
                    "dependencies resolved as of the 1.2.7 build, 2026-07-17T19:29:31Z; "
+                   "fail-fast git_submodule_info.csv SHA verification, VULN-3077; per-container "
+                   "SANDBOX_AUTH_TOKEN bearer-token auth on all non-liveness endpoints, "
+                   "VULN-3072; per-sample ENABLED_TOOLS allowlist enforced in execute_mcp_tool, "
+                   "VULN-3074; "
                    "brave-search, the one search-engine server whose tools are all search "
                    "tools, removed from mcp_server_template.json, label "
                    "gbench.mcp_atlas.search_servers=removed:brave-search; ddg-search "
@@ -3717,7 +3721,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "entries giving way to the pinned listing, and a running server whose entry "
                    "differs from it, or that lists a tool it lacks, is infra_required: "
                    "catalog_drift; arguments checked with jsonschema.validate as the "
-                   "environment's mcp 1.12.1 server does, 'Input validation error: ...'), "
+                   "environment's mcp 1.30.0 server does, 'Input validation error: ...'), "
                    "replies in each server's text layout with the environment's error body, "
                    "cache and 60 s timeout (search tools), recorded in search_substitution "
                    "(BRAVE_API_KEY not read); their page tools run as upstream on the release's "
@@ -5342,7 +5346,7 @@ CODE_FP: Dict[str, str] = {
     "loft_scifact": "d4b94cbc654fe120",
     "longbench_v2_code": "e36a445ffb7f3091",
     "matharena_common": "7f2cc975019e7777",
-    "mcp_atlas": "b117d1edc40119c3",
+    "mcp_atlas": "5c93fd8d8d98c0c7",
     "mcp_bench": "5be3cf7fa714d93b",
     "medxpertqa": "f68d200324fbb27e",
     "metrics": "4a278892c8f9978f",
@@ -5452,7 +5456,7 @@ FP_ANCHORS: Dict[str, str] = {
     "loft_scifact": "9a34be18b4813f91",
     "longbench_v2_code": "51b4b98de194a821",
     "matharena_common": "9a3cb0fbc83f5fe2",
-    "mcp_atlas": "dd5c4e4508a82de8",
+    "mcp_atlas": "ac68fb2c9f0d4518",
     "mcp_bench": "4ac832afd9c40aa0",
     "medxpertqa": "79264394fed00cec",
     "metrics": "8ea8ee6755e2694f",

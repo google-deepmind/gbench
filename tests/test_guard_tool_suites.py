@@ -138,11 +138,11 @@ def test_mcp_atlas_checks_its_own_network_before_mongodb_and_the_environment(mon
         order.append(len(docker.cmds))
         return rec(*a, **k)
     monkeypatch.setattr(CG, "require_metadata_blocked", guard)
-    sb = M._start_container("gbench-mcp-atlas:f24ba3fb")
+    sb = M._start_container("gbench-mcp-atlas:a0b3c979")
     # the environment's network and the credentialed servers' network, each checked right
     # after `docker network create`, before the MongoDB and the two agent-environment containers
-    assert rec.calls == [("mcp_atlas", "gbench-mcp-atlas:f24ba3fb", sb.network, M.DOCS_URL),
-                         ("mcp_atlas", "gbench-mcp-atlas:f24ba3fb", sb.cred_network, M.DOCS_URL)]
+    assert rec.calls == [("mcp_atlas", "gbench-mcp-atlas:a0b3c979", sb.network, M.DOCS_URL),
+                         ("mcp_atlas", "gbench-mcp-atlas:a0b3c979", sb.cred_network, M.DOCS_URL)]
     assert order == [1, 2]
     assert docker.cmds[0][:4] == ["docker", "network", "create", sb.network]
     assert docker.cmds[1][:4] == ["docker", "network", "create", sb.cred_network]
@@ -155,9 +155,9 @@ def test_mcp_atlas_operator_mongodb_checks_both_run_networks(monkeypatch):
     docker = _Docker()
     monkeypatch.setattr(M.subprocess, "run", docker)
     rec = _guard(monkeypatch)
-    sb = M._start_container("gbench-mcp-atlas:f24ba3fb")
-    assert rec.calls == [("mcp_atlas", "gbench-mcp-atlas:f24ba3fb", sb.network, M.DOCS_URL),
-                         ("mcp_atlas", "gbench-mcp-atlas:f24ba3fb", sb.cred_network, M.DOCS_URL)]
+    sb = M._start_container("gbench-mcp-atlas:a0b3c979")
+    assert rec.calls == [("mcp_atlas", "gbench-mcp-atlas:a0b3c979", sb.network, M.DOCS_URL),
+                         ("mcp_atlas", "gbench-mcp-atlas:a0b3c979", sb.cred_network, M.DOCS_URL)]
     assert sb.mongo_container is None and None not in (sb.network, sb.cred_network)
 
 
@@ -168,7 +168,7 @@ def test_mcp_atlas_refused_guard_starts_nothing_and_removes_the_network(monkeypa
     monkeypatch.setattr(M.subprocess, "run", docker)
     _guard(monkeypatch, refuse=True)
     with pytest.raises(RuntimeError, match="metadata server reachable"):
-        M._start_container("gbench-mcp-atlas:f24ba3fb")
+        M._start_container("gbench-mcp-atlas:a0b3c979")
     assert not any(c[:2] == ["docker", "run"] for c in docker.cmds)
     created = docker.cmds[0]
     assert created[:3] == ["docker", "network", "create"]
@@ -182,7 +182,7 @@ def test_mcp_atlas_refused_guard_with_operator_mongodb_starts_nothing(monkeypatc
     monkeypatch.setattr(M.subprocess, "run", docker)
     _guard(monkeypatch, refuse=True)
     with pytest.raises(RuntimeError, match="metadata server reachable"):
-        M._start_container("gbench-mcp-atlas:f24ba3fb")
+        M._start_container("gbench-mcp-atlas:a0b3c979")
     assert not any(c[:2] == ["docker", "run"] for c in docker.cmds)
     assert [c[:3] for c in docker.cmds] == [["docker", "network", "create"],
                                             ["docker", "network", "rm"]]
@@ -202,12 +202,12 @@ def test_mcp_atlas_real_guard_refuses_a_reachable_metadata_server(monkeypatch):
         return subprocess.CompletedProcess(cmd, 0, "id\n", "")
     monkeypatch.setattr(subprocess, "run", fake)
     with pytest.raises(RuntimeError) as ei:
-        M._start_container("gbench-mcp-atlas:f24ba3fb")
+        M._start_container("gbench-mcp-atlas:a0b3c979")
     assert CG.FIREWALL_COMMAND in str(ei.value)
     network = cmds[0][3]
     [probe] = [c for c in cmds if CG.PROBE_LABEL in c]
     assert probe[probe.index("--network") + 1] == network and "--pull" in probe
-    assert "gbench-mcp-atlas:f24ba3fb" in probe
+    assert "gbench-mcp-atlas:a0b3c979" in probe
     assert not any(c[:3] == ["docker", "run", "-d"] for c in cmds)
 
 

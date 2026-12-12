@@ -321,7 +321,7 @@ def test_prerequisites_name_the_local_build(monkeypatch):
     monkeypatch.delenv("GBENCH_MCP_ATLAS_SANDBOX_URL", raising=False)
     monkeypatch.setattr(M.shutil, "which", lambda name: None)
     ok, reason = M.check_mcp_atlas_prerequisites()
-    assert not ok and "docker build -t gbench-mcp-atlas:f24ba3fb -f docker/mcp_atlas.Dockerfile docker" in reason
+    assert not ok and "docker build -t gbench-mcp-atlas:a0b3c979 -f docker/mcp_atlas.Dockerfile docker" in reason
 
 
 def test_prerequisites_refuse_an_image_from_another_commit(monkeypatch):
@@ -391,7 +391,7 @@ def test_a_failed_docker_run_removes_what_it_created(monkeypatch):
 
     monkeypatch.setattr(M.subprocess, "run", run)
     with pytest.raises(RuntimeError, match="INFRA REQUIRED.*port is already allocated"):
-        M._start_container("gbench-mcp-atlas:f24ba3fb")
+        M._start_container("gbench-mcp-atlas:a0b3c979")
     [started] = [c for c in cmds if c[:3] == ["docker", "run", "-d"] and "-p" in c]
     assert started[:4] == ["docker", "run", "-d", "--name"]
     assert started[started.index("-p") + 1].startswith("127.0.0.1:")
@@ -562,7 +562,7 @@ def test_dockerfile_and_doc_are_plain_ascii():
 def test_doc_matches_the_code():
     flat = " ".join(DOC.split())
     for needle in (M.DATASET_REVISION, M.UPSTREAM_REVISION, "Pass Rate % (Public 500)",
-                   "docker build -t gbench-mcp-atlas:f24ba3fb -f docker/mcp_atlas.Dockerfile docker",
+                   "docker build -t gbench-mcp-atlas:a0b3c979 -f docker/mcp_atlas.Dockerfile docker",
                    "GBENCH_MCP_ATLAS_IMAGE", "GBENCH_MCP_ATLAS_SANDBOX_URL",
                    "GBENCH_MCP_ATLAS_TEMPERATURE", "--max-output-tokens", "2026-07-17T19:29:31Z",
                    "Tool call timed out after 60s", "Error: [", M.IMAGE_REVISION_LABEL):

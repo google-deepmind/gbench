@@ -164,7 +164,7 @@ MIT License (permission notice: see "MIT License text" below)
 * gbench/third_party/eval_suites/mcp_atlas.py and docker/mcp_atlas.Dockerfile
     Server health-check calls, tool-reply mapping, claim-scoring prompt and
     schema, and the agent-environment Dockerfile, from
-    github.com/scaleapi/mcp-atlas at commit f24ba3fb. Copyright (c) 2026 Scale.
+    github.com/scaleapi/mcp-atlas at commit a0b3c979. Copyright (c) 2026 Scale.
     The Dockerfile's `mongo` target downloads the release's
     data_exports/mongo_dump_video_game_store-UNZIP-FIRST.zip (same MIT
     repository) at build time; it is not shipped.

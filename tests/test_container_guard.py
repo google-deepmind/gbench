@@ -111,7 +111,7 @@ def test_default_network_is_the_bridge(monkeypatch):
 def test_reachable_is_infra_required_naming_the_rule_and_its_persistence(monkeypatch):
     fake = _install(monkeypatch, FakeDocker([REACH]))
     with pytest.raises(RuntimeError) as ei:
-        cg.require_metadata_blocked("mcp_atlas", "gbench-mcp-atlas:f24ba3fb", "bridge",
+        cg.require_metadata_blocked("mcp_atlas", "gbench-mcp-atlas:a0b3c979", "bridge",
                                     "docs/evals/mcp_atlas.md")
     msg = str(ei.value)
     assert "[INFRA REQUIRED] mcp_atlas" in msg
@@ -121,7 +121,7 @@ def test_reachable_is_infra_required_naming_the_rule_and_its_persistence(monkeyp
     assert "docs/evals/mcp_atlas.md" in msg
     # cached: the next call raises again without a second probe
     with pytest.raises(RuntimeError):
-        cg.require_metadata_blocked("mcp_atlas", "gbench-mcp-atlas:f24ba3fb", "bridge")
+        cg.require_metadata_blocked("mcp_atlas", "gbench-mcp-atlas:a0b3c979", "bridge")
     assert len(fake.runs) == 1
 
 

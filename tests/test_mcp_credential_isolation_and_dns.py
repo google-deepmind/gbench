@@ -796,7 +796,7 @@ def test_only_the_credentialed_container_gets_the_credentials(monkeypatch):
     docker = _Docker()
     monkeypatch.setattr(M.subprocess, "run", docker)
     monkeypatch.setattr(CG, "require_metadata_blocked", lambda *a, **k: CG.UNREACHABLE)
-    sb = M._start_container("gbench-mcp-atlas:f24ba3fb")
+    sb = M._start_container("gbench-mcp-atlas:a0b3c979")
     runs = [c for c in docker.cmds if c[:3] == ["docker", "run", "-d"]]
     [cred] = [c for c in runs if sb.cred_container in c]
     [env] = [c for c in runs if c[c.index("--name") + 1] == sb.container]
@@ -826,7 +826,7 @@ def test_an_unset_credential_stops_the_run_before_anything_starts(monkeypatch):
     docker = _Docker()
     monkeypatch.setattr(M.subprocess, "run", docker)
     with pytest.raises(RuntimeError) as ei:
-        M._start_container("gbench-mcp-atlas:f24ba3fb")
+        M._start_container("gbench-mcp-atlas:a0b3c979")
     msg = str(ei.value)
     assert "2 of the 15 MCP servers that need credentials" in msg
     assert "airtable: AIRTABLE_API_KEY unset (it also needs the release's Airtable base" in msg
@@ -1218,3 +1218,128 @@ def test_the_changed_files_are_plain_ascii_without_internal_labels():
         for label in ("wave" + " 2", "wave" + "2", "the " + "reviewer", "coordi" + "nator",
                       "integ" + "rator"):
             assert label not in low, (rel, label)
+
+
+# =========================================================================== #
+# mcp_atlas 1.2.8 (a0b3c979): SANDBOX_AUTH_TOKEN bearer auth + enabled_tools
+# =========================================================================== #
+def test_mcp_atlas_containers_get_distinct_off_argv_bearer_tokens(monkeypatch):
+    monkeypatch.delenv("MONGODB_CONNECTION_STRING", raising=False)
+    _atlas_credentials(monkeypatch)
+    seen = []
+
+    def fake_run(cmd, **kw):
+        seen.append((list(cmd), kw.get("env")))
+        if cmd[:2] == ["docker", "exec"]:
+            return subprocess.CompletedProcess(cmd, 0, "1\n", "")
+        if cmd[:3] == ["docker", "inspect", "-f"]:
+            return subprocess.CompletedProcess(cmd, 0, "true\n", "")
+        return subprocess.CompletedProcess(cmd, 0, "id\n", "")
+
+    monkeypatch.setattr(M.subprocess, "run", fake_run)
+    monkeypatch.setattr(CG, "require_metadata_blocked", lambda *a, **k: CG.UNREACHABLE)
+    sb = M._start_container("gbench-mcp-atlas:a0b3c979")
+    assert sb.auth_token and sb.cred_auth_token
+    assert sb.auth_token != sb.cred_auth_token
+    runs = [(c, env) for c, env in seen if c[:3] == ["docker", "run", "-d"]]
+    [(cred_cmd, cred_env)] = [(c, e) for c, e in runs if sb.cred_container in c]
+    [(env_cmd, env_env)] = [(c, e) for c, e in runs if c[c.index("--name") + 1] == sb.container]
+    # Passed by variable name (off argv), with distinct values in subprocess env
+    assert cred_cmd[cred_cmd.index(M.SANDBOX_AUTH_TOKEN_ENV) - 1] == "-e"
+    assert env_cmd[env_cmd.index(M.SANDBOX_AUTH_TOKEN_ENV) - 1] == "-e"
+    assert sb.cred_auth_token not in " ".join(cred_cmd + env_cmd)
+    assert sb.auth_token not in " ".join(cred_cmd + env_cmd)
+    assert cred_env[M.SANDBOX_AUTH_TOKEN_ENV] == sb.cred_auth_token
+    assert env_env[M.SANDBOX_AUTH_TOKEN_ENV] == sb.auth_token
+    # Both tokens are registered as secrets so redact_text masks them
+    assert sb.auth_token not in M.redact_text(f"Bearer {sb.auth_token}")
+    assert sb.cred_auth_token not in M.redact_text(f"Bearer {sb.cred_auth_token}")
+
+
+def test_exec_argv_with_auth_keeps_token_off_argv():
+    argv = M._exec_argv("c", "POST", "/call-tool", 60, True, with_auth=True)
+    assert argv[:6] == ["docker", "exec", "-i", "-e", M.SANDBOX_AUTH_TOKEN_ENV, "c"]
+    assert argv[-1] == "http://127.0.0.1:1984/call-tool"
+    assert "--data-binary" in argv and "@-" in argv
+    assert any("Authorization: Bearer $SANDBOX_AUTH_TOKEN" in a for a in argv)
+
+
+def test_http_and_execute_mcp_tool_send_bearer_token(monkeypatch):
+    received_auth = []
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _check_auth(self):
+            auth = self.headers.get("Authorization")
+            received_auth.append((self.command, self.path, auth))
+            if self.path != "/" and auth != "Bearer test-sandbox-token-1234":
+                body = b'{"detail":"Unauthorized"}'
+                self.send_response(401)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return False
+            return True
+
+        def do_GET(self):
+            if not self._check_auth():
+                return
+            body = json.dumps({"servers": [["calculator", "OK"]], "total": 1, "online": 1}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            if not self._check_auth():
+                return
+            n = int(self.headers.get("Content-Length") or 0)
+            _ = self.rfile.read(n)
+            if self.path == "/list-tools":
+                payload = [{"name": "calculator_calculate", "inputSchema": {"type": "object"}}]
+            else:
+                payload = [{"type": "text", "text": "4"}]
+            body = json.dumps(payload).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    srv, url = _serve(H)
+    try:
+        # Missing token gets a clear 401 hint
+        sb_no_auth = M._Sandbox(url)
+        with pytest.raises(RuntimeError, match="SANDBOX_AUTH_TOKEN"):
+            M._external_enabled_servers(sb_no_auth)
+
+        # Valid token succeeds on /enabled-servers, /list-tools, and /call-tool
+        sb = M._Sandbox(url, auth_token="test-sandbox-token-1234")
+        assert M._external_enabled_servers(sb) == ["calculator"]
+        assert M._list_tools(sb) == [{"name": "calculator_calculate",
+                                      "inputSchema": {"type": "object"}}]
+        assert _call(sb, "calculator_calculate", {"expression": "2+2"}) == "4"
+        assert ("GET", "/enabled-servers", "Bearer test-sandbox-token-1234") in received_auth
+        assert ("POST", "/list-tools", "Bearer test-sandbox-token-1234") in received_auth
+        assert ("POST", "/call-tool", "Bearer test-sandbox-token-1234") in received_auth
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_execute_mcp_tool_enforces_per_sample_enabled_tools(env_server):
+    calls, url = env_server
+    sb = M._Sandbox(url, container="env")
+    sb.sample_enabled_tools = {0: frozenset(["calculator_calculate"])}
+    # Disallowed tool is rejected locally before contacting the environment
+    out = _call(sb, "cli-mcp-server_run_command", {"command": "id"})
+    assert out == "Error: Tool cli-mcp-server_run_command is not enabled for this task"
+    assert calls == []
+    assert sb.error_replies == 1
+    # Allowed tool executes normally
+    assert _call(sb, "calculator_calculate", {"expression": "1+1"}) == "from env"
+    assert len(calls) == 1

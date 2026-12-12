@@ -420,7 +420,7 @@ def test_prerequisites_refuse_an_image_without_this_server_template(monkeypatch)
     search["value"] = "removed:brave-search,exa,oxylabs"          # built by an earlier gbench
     ok, reason = M.check_mcp_atlas_prerequisites()
     assert not ok and "'removed:brave-search'" in reason
-    assert "docker build -t gbench-mcp-atlas:f24ba3fb -f docker/mcp_atlas.Dockerfile docker" in reason
+    assert "docker build -t gbench-mcp-atlas:a0b3c979 -f docker/mcp_atlas.Dockerfile docker" in reason
     search["value"] = M.IMAGE_SEARCH_LABEL_VALUE
     assert M.check_mcp_atlas_prerequisites() == (True, "")
 

@@ -1,15 +1,15 @@
 # MCP-Atlas agent environment for gbench's `mcp_atlas` suite, built LOCALLY (never pulled).
 #
 # This is the release's own services/agent-environment/Dockerfile from scaleapi/mcp-atlas at the
-# pinned commit (image version 1.2.7): its MCP servers (gbench runs 35 of the 36, see addition 4)
+# pinned commit (image version 1.2.8): its MCP servers (gbench runs 35 of the 36, see addition 4)
 # behind one HTTP API on port 1984 (/list-tools, /call-tool, /enabled-servers). Every release
 # step is kept, in order.
 # The additions, each marked "gbench:" below:
 #
-#   1. The base image is pinned to the exact base of the published 1.2.7 image
+#   1. The base image is pinned to the exact base of the published 1.2.7/1.2.8 image
 #      (uv 0.9.30-python3.12-bookworm-slim; its layers are byte-identical to that image's first
 #      five), and the source comes from a clone of the pinned commit instead of a local checkout.
-#   2. Unpinned dependencies are resolved as of the published image's build time
+#   2. Unpinned dependencies are resolved as of the published 1.2.7 image's build time
 #      (RESOLVE_CUTOFF, taken from the 1.2.7 image config: install layer created
 #      2026-07-17T19:29:31Z). The release pins every MCP server package, but not what those
 #      packages depend on, and uvx/npx resolve some servers when the container starts. Resolved
@@ -46,8 +46,8 @@
 # next to the environment when MONGODB_CONNECTION_STRING is not set.
 #
 # Build (from the gbench repo root; the build context is not used):
-#   docker build -t gbench-mcp-atlas:f24ba3fb -f docker/mcp_atlas.Dockerfile docker
-#   docker build --target mongo -t gbench-mcp-atlas-mongo:f24ba3fb -f docker/mcp_atlas.Dockerfile docker
+#   docker build -t gbench-mcp-atlas:a0b3c979 -f docker/mcp_atlas.Dockerfile docker
+#   docker build --target mongo -t gbench-mcp-atlas-mongo:a0b3c979 -f docker/mcp_atlas.Dockerfile docker
 # Run: gbench starts two containers of this image per run itself, each told which servers to
 # start by the environment's own ENABLED_SERVERS variable. The environment container runs the 20
 # servers that need no credential (among them the model's shell, code and file tools, and
@@ -60,7 +60,7 @@ ARG MONGO_BASE_IMAGE=mongo:8.0.32@sha256:4968f22d0c6c10ef29952f3e807f62872ba22b3
 
 # ---- target `mongo`: the release's MongoDB sample data (gbench addition) --------------------
 FROM ${MONGO_BASE_IMAGE} AS mongo
-ARG MCP_ATLAS_REF=f24ba3fb0bfa484c86acb28431fad6d7282455f9
+ARG MCP_ATLAS_REF=a0b3c97962e5b5e5b5dd7c519cdd699e9804ac16
 ARG MONGO_DUMP_SHA256=83f2919e33d5237f31a5f12362038f4a23e648701d4cfc190f0dd53cfc2f7453
 LABEL gbench.mcp_atlas_mongo.revision="${MCP_ATLAS_REF}" \
       gbench.mcp_atlas_mongo.dump_sha256="${MONGO_DUMP_SHA256}"
@@ -82,7 +82,7 @@ CMD ["mongod", "--dbpath", "/data/atlas-db", "--bind_ip_all"]
 # ---- default target: the agent environment ----------------------------------------------------
 FROM ${UV_BASE_IMAGE}
 
-ARG MCP_ATLAS_REF=f24ba3fb0bfa484c86acb28431fad6d7282455f9
+ARG MCP_ATLAS_REF=a0b3c97962e5b5e5b5dd7c519cdd699e9804ac16
 ARG RESOLVE_CUTOFF=2026-07-17T19:29:31Z
 LABEL gbench.mcp_atlas.revision="${MCP_ATLAS_REF}" \
       gbench.mcp_atlas.resolve_cutoff="${RESOLVE_CUTOFF}" \
@@ -126,12 +126,15 @@ RUN mkdir -p /data
 RUN mv /agent-environment/data/* /data/ 2>/dev/null || true
 RUN rm -rf /agent-environment/data
 
-# Install git submodules from CSV to specified directories
-RUN while IFS=',' read -r url sha path; do \
+# Install git submodules from CSV to specified directories.
+# Fail the build if any clone/checkout fails or HEAD doesn't match the pinned SHA.
+RUN set -e; \
+    while IFS=',' read -r url sha path; do \
     echo "Installing $url at $sha to $path"; \
     rm -rf "$path" 2>/dev/null || true; \
-    git clone "$url" "$path"; \
-    cd "$path" && git checkout "$sha"; \
+    git clone "$url" "$path" || exit 1; \
+    git -C "$path" checkout "$sha" || exit 1; \
+    [ "$(git -C "$path" rev-parse HEAD)" = "$sha" ] || { echo "SHA mismatch for $path"; exit 1; }; \
 done < /data/repos/git_submodule_info.csv
 
 # Set up MCP code executor workspace (depends on copied repo structure)
