@@ -55,9 +55,9 @@ def _flat(text):
 # --- image ----------------------------------------------------------------------------------
 
 def test_default_image_is_tagged_with_the_pinned_commit():
-    assert LB.LIVEBENCH_COMMIT == "0baa4aa7a78dc0276c0ccf28779dba1113580e18"
+    assert LB.LIVEBENCH_COMMIT == "1d1006a0d10ece52c2e706f8a208a659b5bbb96f"
     assert LB.LIVEBENCH_IMAGE_DEFAULT == "gbench-livebench:" + LB.LIVEBENCH_COMMIT[:8]
-    assert LB.LIVEBENCH_IMAGE_DEFAULT == "gbench-livebench:0baa4aa7"
+    assert LB.LIVEBENCH_IMAGE_DEFAULT == "gbench-livebench:1d1006a0"
 
 
 def test_image_knob_overrides_and_empty_means_default(monkeypatch):
@@ -106,7 +106,7 @@ def test_missing_image_names_the_tagged_build_from_the_pinned_checkout(monkeypat
     with pytest.raises(RuntimeError) as err:
         LB._check_prereqs(LB.LIVEBENCH_IMAGE_DEFAULT)
     msg = str(err.value)
-    assert "gbench-livebench:0baa4aa7' not found" in msg
+    assert "gbench-livebench:1d1006a0' not found" in msg
     assert LB.BUILD_COMMAND in msg
     assert f"git -C /path/to/LiveBench checkout {LB.LIVEBENCH_COMMIT}" in msg
     assert "docs/evals/livebench.md" in msg
@@ -114,7 +114,7 @@ def test_missing_image_names_the_tagged_build_from_the_pinned_checkout(monkeypat
 
 def test_doc_configuration_table_states_both_defaults():
     doc = _read(DOC)
-    assert "| `GBENCH_LIVEBENCH_IMAGE` | image tag (default `gbench-livebench:0baa4aa7`" in doc
+    assert "| `GBENCH_LIVEBENCH_IMAGE` | image tag (default `gbench-livebench:1d1006a0`" in doc
     assert "| `GBENCH_LIVEBENCH_RELEASE` | the LiveBench release date (default `2024-11-25`" in doc
     assert "(default = latest)" not in doc
     assert "GBENCH_LIVEBENCH_RELEASE=2025-04-02" not in doc
@@ -203,9 +203,9 @@ def _run(monkeypatch, tmp_path, release=None, scored=None, answered=None, output
 
 def test_a_default_run_uses_the_tagged_image_and_the_pinned_release(monkeypatch, tmp_path):
     r, seen = _run(monkeypatch, tmp_path)
-    assert seen["checked"] == seen["lookup_image"] == "gbench-livebench:0baa4aa7"
+    assert seen["checked"] == seen["lookup_image"] == "gbench-livebench:1d1006a0"
     cmd = seen["cmd"]
-    assert cmd[cmd.index("-v") + 2] == "gbench-livebench:0baa4aa7"
+    assert cmd[cmd.index("-v") + 2] == "gbench-livebench:1d1006a0"
     inner = cmd[-1]
     # both LiveBench scripts get the release
     assert inner.count("--livebench-release-option 2024-11-25") == 2
@@ -319,5 +319,5 @@ def test_an_image_of_another_commit_names_the_tagged_build(monkeypatch, tmp_path
     monkeypatch.setattr(LB.subprocess, "run", fake_run)
     r = LB.run_livebench("m", "http://h/v1", 4, max_output_tokens=4096)
     reason = r["leaderboard_comparable_reason"]
-    assert "holds LiveBench bc5164c1841e, not the pinned 0baa4aa7a78d" in reason
+    assert "holds LiveBench bc5164c1841e, not the pinned 1d1006a0d10e" in reason
     assert LB.BUILD_COMMAND in reason

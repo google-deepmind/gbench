@@ -610,7 +610,7 @@ def test_mmmu_pro_request_follows_infer_gpt(monkeypatch):
     assert mmmu_pro.SYSTEM_MESSAGE == ("You are ChatGPT, a large language model trained by OpenAI, "
                                        "based on the GPT-4 architecture.")
     assert mmmu_pro.OFFICIAL_SAMPLING.send_temperature is False
-    assert "268471d0" in mmmu_pro.OFFICIAL_SAMPLING.reference
+    assert "b26bdefc" in mmmu_pro.OFFICIAL_SAMPLING.reference
     seen = {}
 
     def fake_run(**kw):

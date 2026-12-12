@@ -238,7 +238,7 @@ print("GBENCH_LIVEBENCH_QUESTIONS " + json.dumps(out), flush=True)
 _JUDGMENT_DIR = "model_judgment"
 
 #: The LiveBench commit the suite and docker/livebench.Dockerfile are reconciled against.
-LIVEBENCH_COMMIT = "0baa4aa7a78dc0276c0ccf28779dba1113580e18"
+LIVEBENCH_COMMIT = "1d1006a0d10ece52c2e706f8a208a659b5bbb96f"
 
 #: The local image gbench runs by default: docker/livebench.Dockerfile built with a LiveBench
 #: checkout at LIVEBENCH_COMMIT as the context, tagged with that commit (it is never pulled; an

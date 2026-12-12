@@ -332,8 +332,8 @@ def test_live_settings_are_the_leaderboards_ten_tabs_in_its_order():
 
 
 def test_live_multilang_tabs_pin_their_splits():
-    assert LV.MULTILANG_REVISION == "3638632e8153a10ca422c1022bed79023084b5c9"
-    assert LV.WINDOWS_REVISION == "b9fa25f2732dbc2c93b9738b610d053d8b7bd7a9"
+    assert LV.MULTILANG_REVISION == "b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2"
+    assert LV.WINDOWS_REVISION == "45c30d227055e19ab2e52a1ed8dd899e1f5bfa67"
     assert LV.MULTILANG_TAB_SPLITS == {"ccpp": ("c", "cpp"), "csharp": ("cs",),
                                        "java": ("java",), "tsjs": ("js", "ts"), "go": ("go",),
                                        "rust": ("rust",)}
@@ -346,7 +346,7 @@ def test_live_multilang_tabs_pin_their_splits():
         assert set(LV.LAUNCH_COLUMNS) <= set(part["columns"])
     assert "language" in LV.setting_splits("windows")[0]["columns"]
     assert LV.setting_dataset_label("tsjs") == (
-        "SWE-bench-Live/MultiLang@3638632e8153a10ca422c1022bed79023084b5c9 (js + ts)")
+        "SWE-bench-Live/MultiLang@b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2 (js + ts)")
 
 
 def test_live_leaderboard_totals_and_the_reason_when_no_row_matches():

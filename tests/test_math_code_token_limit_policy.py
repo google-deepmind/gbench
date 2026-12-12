@@ -755,7 +755,7 @@ def test_livebench_operator_temperature_is_written_into_the_config(monkeypatch, 
 def test_livebench_image_from_another_commit_is_not_comparable(monkeypatch, tmp_path):
     r, _, _, _ = _livebench(monkeypatch, tmp_path, commit="bc5164c1841e3cf099b4fb48c59b49ee0a734bef")
     assert r["livebench_image_commit"].startswith("bc5164c1")
-    assert "holds LiveBench bc5164c1841e, not the pinned 0baa4aa7a78d" in \
+    assert "holds LiveBench bc5164c1841e, not the pinned 1d1006a0d10e" in \
         r["leaderboard_comparable_reason"]
 
 

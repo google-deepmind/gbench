@@ -30,7 +30,7 @@ This is not `allenai/ai2_arc` (a grade-school science multiple-choice set).
 ## Protocol
 - Prompt: `prompts/system_prompt.txt` from
   [arcprize/arc-agi-benchmarking](https://github.com/arcprize/arc-agi-benchmarking) (commit
-  `28e67d54`), verbatim, filled exactly as `prompt_manager.convert_task_pairs_to_prompt` does
+  `82d20e68`), verbatim, filled exactly as `prompt_manager.convert_task_pairs_to_prompt` does
   (`--Example i--` blocks with JSON grids). One user message per test pair.
 - Two attempts per test pair (`--attempt-count` below 2 is raised to 2; a higher value is
   honoured but makes the run non-comparable).

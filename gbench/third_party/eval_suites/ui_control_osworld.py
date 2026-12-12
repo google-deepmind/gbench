@@ -14,11 +14,11 @@
 # limitations under the License.
 
 # Evaluation Suite: ui_control_osworld
-# Description: OSWorld - execution-based desktop computer-use benchmark (369 tasks, deterministic verifier)
+# Description: OSWorld - execution-based desktop computer-use benchmark (368 tasks, deterministic verifier)
 
 """gbench native built-in runner for ui_control_osworld (Tool Use & Agentic Workflows).
 
-Canonical OSWorld (github.com/xlang-ai/OSWorld): 369 real desktop tasks over an Ubuntu-desktop VM. A
+Canonical OSWorld (github.com/xlang-ai/OSWorld): 368 real desktop tasks over an Ubuntu-desktop VM. A
 computer-use agent observes screenshots and emits pyautogui actions over many steps; each task is
 scored by a DETERMINISTIC per-task evaluator (getters read the final VM state, compare to a
 reference) -> a binary/graded result.txt in [0,1]. NO LLM judge (so NO GEMINI dependency).
@@ -124,7 +124,7 @@ DOCS_URL = "docs/evals/ui_control_osworld.md"
 #: (GBENCH_OSWORLD_MODEL_API_KEY) stays with gbench's relay (model_endpoint_relay).
 MODEL_KEY_PLACEHOLDER = "dummy"
 
-_IMAGE_DEFAULT = "gbench-ui-control-osworld:fc31a904"
+_IMAGE_DEFAULT = "gbench-ui-control-osworld:10f830d8"
 #: OSWorld's docker provider (desktop_env/providers/docker/provider.py at the pinned OSWorld
 #: commit) starts the task VM container from this image by name, i.e. its `latest` tag, and pulls
 #: it when it is missing; gbench never pulls it.
@@ -135,7 +135,7 @@ _TASK_IMAGE_DEFAULT = "happysixd/osworld-docker"
 #: check requires the task image to be this digest, pulled by digest and tagged with the name.
 TASK_IMAGE_DIGEST = "sha256:0e6497a9295647cf05bf2b2af522fdd79bdeba2737595259cab310a3bcf6baa9"
 TASK_IMAGE_PINNED = f"{_TASK_IMAGE_DEFAULT}@{TASK_IMAGE_DIGEST}"
-_FULL_TASK_COUNT = 369
+_FULL_TASK_COUNT = 368
 #: How the launcher draws an --eval-limit subset (its summary's selection.limit_draw; an image
 #: whose launcher does not report it predates the seeded draw and took the head of the list).
 LIMIT_DRAW = "stratified_indices(key=domain, seed=ui_control_osworld)"

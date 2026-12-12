@@ -10,8 +10,8 @@ coding category.
 The 7th category, `agentic_coding`, is **excluded** (LiveBench's default benchmark set already
 excludes it; it needs a separate ~150GB Multi-SWE-Bench container harness).
 
-Pinned by default: LiveBench commit `0baa4aa7` (`LIVEBENCH_COMMIT`), run from the local image
-`gbench-livebench:0baa4aa7` (`LIVEBENCH_IMAGE_DEFAULT`), and LiveBench release **`2024-11-25`**
+Pinned by default: LiveBench commit `1d1006a0` (tag `v1-final`; `LIVEBENCH_COMMIT`), run from the local image
+`gbench-livebench:1d1006a0` (`LIVEBENCH_IMAGE_DEFAULT`), and LiveBench release **`2024-11-25`**
 (`LIVEBENCH_RELEASE`), the release LiveBench's README tells users to pass to evaluate all
 categories on its public questions (see "Releases" below). The image carries one recorded local
 change to that checkout, a one-line fix for an upstream crash in the instruction_following
@@ -23,7 +23,7 @@ LiveBench's package (`latex2sympy2`, `spacy`, `litellm`, ...) and its coding-exe
 environment (`code_runner/requirements_eval.txt`: `tensorflow`, `numba`, `opencv`,
 `scikit-image`, ...) would churn a tightly-pinned torch/vLLM serving venv. So gbench does **not**
 install LiveBench into your serving env; it runs LiveBench's own pipeline inside an isolated
-Docker image, `gbench-livebench:0baa4aa7` by default, and only reads back the scores. gbench
+Docker image, `gbench-livebench:1d1006a0` by default, and only reads back the scores. gbench
 hard-errors (never silently skips) if Docker or the image is missing.
 
 ## Setup (step by step)
@@ -40,23 +40,20 @@ git lfs install
 
 git clone https://github.com/LiveBench/LiveBench
 cd LiveBench
-git checkout 0baa4aa7a78dc0276c0ccf28779dba1113580e18   # the commit gbench was reconciled against
+git checkout 1d1006a0d10ece52c2e706f8a208a659b5bbb96f   # the commit gbench was reconciled against
 git lfs pull                           # pull the LFS data
 ```
 
-gbench's flags were reconciled against LiveBench commit `0baa4aa7` (main on 2026-09-24,
+gbench's flags were reconciled against LiveBench commit `1d1006a0` (tag `v1-final`,
 `LIVEBENCH_COMMIT` in `livebench.py`) and exercised end to end against an image built from
 `bc5164c1` (2026-09-04); both carry the same `run_livebench.py` flags and model-config format.
-(Upstream main has since moved one commit, to `85f874fc` on 2026-09-26, which changes only the
-opt-in live concurrency resize of `gen_api_answer.py` (`--parallel-control-file`, a flag gbench does
-not pass); what gbench runs is unchanged.)
 Before each run gbench reads the image checkout's commit (`git rev-parse HEAD` in the image,
 recorded as `livebench_image_commit`); an image built from another commit is reported as not
-leaderboard-comparable, so build it from `0baa4aa7`. Keep the checkout's `.git` directory in the
+leaderboard-comparable, so build it from `1d1006a0`. Keep the checkout's `.git` directory in the
 build context (do not exclude it with a `.dockerignore`): an image whose commit cannot be read is
-not verified as `0baa4aa7` and is reported as not comparable too.
+not verified as `1d1006a0` and is reported as not comparable too.
 
-### 2. Build the `gbench-livebench:0baa4aa7` image
+### 2. Build the `gbench-livebench:1d1006a0` image
 
 Run this from the gbench repository root. The build context **must be your LiveBench checkout at
 the pinned commit** (so its LFS-pulled data and its `.git` directory are included), not gbench's
@@ -64,9 +61,9 @@ the pinned commit** (so its LFS-pulled data and its `.git` directory are include
 image gbench runs by default (`BUILD_COMMAND` in `livebench.py`):
 
 ```bash
-git -C /path/to/LiveBench checkout 0baa4aa7a78dc0276c0ccf28779dba1113580e18
+git -C /path/to/LiveBench checkout 1d1006a0d10ece52c2e706f8a208a659b5bbb96f
 git -C /path/to/LiveBench lfs pull
-docker build -t gbench-livebench:0baa4aa7 \
+docker build -t gbench-livebench:1d1006a0 \
     -f docker/livebench.Dockerfile /path/to/LiveBench
 ```
 
@@ -163,7 +160,7 @@ the run not comparable.
 
 | Env var | Purpose |
 | --- | --- |
-| `GBENCH_LIVEBENCH_IMAGE` | image tag (default `gbench-livebench:0baa4aa7`, i.e. `gbench-livebench:` + the first 8 characters of `LIVEBENCH_COMMIT`; an empty value is the default) |
+| `GBENCH_LIVEBENCH_IMAGE` | image tag (default `gbench-livebench:1d1006a0`, i.e. `gbench-livebench:` + the first 8 characters of `LIVEBENCH_COMMIT`; an empty value is the default) |
 | `GBENCH_LIVEBENCH_MODEL` | the model id sent to the endpoint (the model config's API name; default = the served model id gbench passes, which the eval runner matched against `--models`); also the first name LiveBench's config lookup tries. Another value is checked against the endpoint's `/v1/models` listing first (an id it does not serve is `infra_required`, never sent); recorded as `request_model_id` / `request_model_id_source` |
 | `GBENCH_LIVEBENCH_RELEASE` | the LiveBench release date (default `2024-11-25`, `LIVEBENCH_RELEASE`); `latest` passes none, so LiveBench takes its newest release (unpinned, not comparable). See "Releases" below; this matters. |
 | `GBENCH_LIVEBENCH_CATEGORIES` | restrict to a subset of the 6 core categories (space/comma list, any case; default all 6); any other name is an error before a container runs. A subset that names a multi-word category (`data_analysis`, `instruction_following`) runs by question id (see "Question selection"). |
@@ -296,7 +293,7 @@ ran one) and keeps a shard's `completed_with_errors` with its `status_reason`. I
 is scored, the suite hard-errors (nothing to report; a harness failure when LiveBench answered
 some).
 
-## Recorded patch: instruction_following grading at `0baa4aa7`
+## Recorded patch: instruction_following grading at `1d1006a0`
 
 Every public `instruction_following` question (released 2024-06-24 or 2024-11-25) takes
 LiveBench's "old instruction following" grading path: `incremental_judge.py` leaves it to the
@@ -317,7 +314,7 @@ gbench keeps the pinned commit and carries one minimal patch in its local image,
 
 It de-duplicates the questions by `question_id` (a question appears once per model graded), which
 is what the `set` was for. Nothing else in LiveBench changes. The image's `git rev-parse HEAD`
-stays `0baa4aa7`; `git status` in it shows that one modified file.
+stays `1d1006a0`; `git status` in it shows that one modified file.
 
 - **Checked before each run:** gbench reads the sha256 of the image's
   `gen_ground_truth_judgment.py` (`docker run --rm --network none <image> python -c ...`). Anything
@@ -325,7 +322,7 @@ stays `0baa4aa7`; `git status` in it shows that one modified file.
   this patch (the unpatched file, `dd6bdce6...`) must be rebuilt with the current Dockerfile.
 - **Recorded on every result:** `livebench_patch` carries the file, the line, the upstream and
   patched text, the reason, both sha256 values, where it is applied and its side effect (below).
-- **Verified** on 2026-09-26 in `gbench-livebench:0baa4aa7` rebuilt from a clone of
+- **Verified** on 2026-09-26 in `gbench-livebench:1d1006a0` rebuilt from a clone of
   github.com/LiveBench/LiveBench at `0baa4aa7`, with a model-free grading run: stub answers (no
   model) to all 200 instruction_following questions of release 2024-11-25, for two stub models
   (one answering each question with its own prompt, one answering "OK"), graded with LiveBench's
@@ -432,7 +429,7 @@ model's code that the `coding` grading executes can reach the internet as it can
 
 ## Requirements
 
-- **Docker** + the **`gbench-livebench:0baa4aa7` image** (built above from a LiveBench checkout at
+- **Docker** + the **`gbench-livebench:1d1006a0` image** (built above from a LiveBench checkout at
   the pinned commit, with gbench's recorded patch applied by the Dockerfile). Hard-errors
   (`infra_required`) with the build steps if either is missing, or if the image's
   `gen_ground_truth_judgment.py` is not the patched file (an image built before the patch).

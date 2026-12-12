@@ -303,9 +303,9 @@ def test_every_pinned_split_has_a_content_fingerprint():
     assert CB.SPLIT_SHA256["test"].startswith("1939f0b7e4fca575")
     assert ML.SPLIT_SHA256["test"].startswith("83441ebb91ffa12c")
     assert LV.SPLIT_SHA256 == {
-        "lite": "b9252aeb085eb949f01b8464bee76240d474146c9a4f6aed1bbb693c2b94755e",
+        "lite": "17278a4a12841dfec0d846669cc09252520d453a833fbc4c2e55c0d20dd5e0c1",
         "full": "b231d1932ce614df07b6b4237db2a6f4eb6020213d0d9e919d95a62b976cf95e",
-        "verified": "d3ae023598f62e0c24a025a5091ec6ef97224b62dd8aeb6224d7b14154e55974"}
+        "verified": "586db20b224a5f7b3647512ede070c8ecd05f3d8cf69ce6ba0a4bb79cae33b24"}
 
 
 def test_fingerprint_is_the_same_for_loaded_rows_and_the_file_written_from_them(tmp_path):

@@ -84,11 +84,11 @@ from .mrcr import _get_server_max_model_len
 
 logger = logging.getLogger(__name__)
 
-#: RULER @ c3f5e3b4: scripts/config_models.sh TEMPERATURE="0.0", TOP_P="1.0" (TOP_K="32" is not
+#: RULER @ db43f92f: scripts/config_models.sh TEMPERATURE="0.0", TOP_P="1.0" (TOP_K="32" is not
 #: sent by the chat-API client), and call_api.py `--random_seed` default 0, which that client
 #: sends as `seed`.
 OFFICIAL_SAMPLING = OfficialSampling(
-    reference="NVIDIA/RULER scripts/config_models.sh + pred/call_api.py @c3f5e3b4 "
+    reference="NVIDIA/RULER scripts/config_models.sh + pred/call_api.py @db43f92f "
               "(temperature 0.0, top_p 1.0, seed 0)",
     temperature=0.0, params={"top_p": 1.0, "seed": 0})
 
@@ -96,9 +96,10 @@ PILLAR = "Long Context"
 DOCS_URL = "docs/evals/ruler.md"
 
 _ENV = "GBENCH_RULER_DIR"
-#: NVIDIA/RULER main as of 2026-09-24. The data generators live in the checkout, so a different
-#: commit can generate different haystacks; the checkout is verified against this at run time.
-_RULER_REVISION = "c3f5e3b4f87f97e048793bb510a3a6b19a46bf3a"
+#: NVIDIA/RULER main as of 2026-12-12 (includes PR #117 fixing niah.py index overwrite). The data
+#: generators live in the checkout, so a different commit can generate different haystacks; the
+#: checkout is verified against this at run time.
+_RULER_REVISION = "db43f92ff634bbce1c33d1fb15858aec4bba509a"
 #: Name under which the served model's chat template is registered as a RULER model template.
 _TEMPLATE_NAME = "gbench-served-chat"
 

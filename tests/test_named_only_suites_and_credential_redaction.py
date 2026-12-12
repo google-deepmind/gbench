@@ -729,7 +729,7 @@ def test_canonical_sync_follows_the_updates():
     assert "no --force-temperature by default" in CS["livebench"]["method"]
     assert "printed in full" in CS["putnam_formal"]["method"]
     assert "infra_required" in CS["bfcl"]["method"].split("agentic delegated to bfcl_v4_agentic")[1]
-    assert CS["ui_control_osworld"]["revision"] == "fc31a9049664292fcb35d6e501ee1dc839f2cf6d"
+    assert CS["ui_control_osworld"]["revision"] == "10f830d8af0557c72c4a43b7a8a9e49fce09e3cd"
     assert "SimpleAgentSolver" in CS["swe_lancer"]["method"]
     for name, entry in CS.items():
         assert not [c for c in json.dumps(entry) if ord(c) > 127], name

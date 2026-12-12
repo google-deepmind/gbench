@@ -1,6 +1,6 @@
 # Canonical OSWorld orchestrator image for gbench's `ui_control_osworld` suite, built LOCALLY.
 #
-# OSWorld (github.com/xlang-ai/OSWorld) is an EXECUTION-BASED desktop computer-use benchmark: 369
+# OSWorld (github.com/xlang-ai/OSWorld) is an EXECUTION-BASED desktop computer-use benchmark: 368
 # real tasks over an Ubuntu-desktop VM. A computer-use agent observes screenshots and emits
 # pyautogui mouse/keyboard actions over many steps; each task is scored by a DETERMINISTIC per-task
 # evaluator (getters read the final VM state + compare to a reference) -> NO LLM judge. This
@@ -11,7 +11,7 @@
 # the served model over /v1.
 #
 # Build (context = gbench/docker):
-#   docker build -t gbench-ui-control-osworld:fc31a904 -f gbench/docker/ui_control_osworld.Dockerfile gbench/docker
+#   docker build -t gbench-ui-control-osworld:10f830d8 -f gbench/docker/ui_control_osworld.Dockerfile gbench/docker
 #
 # A GRADED run REQUIRES a host with /dev/kvm (nested virtualization): the OSWorld VM only becomes
 # ready (300s /screenshot poll) with hardware acceleration; without KVM QEMU falls back to TCG
@@ -30,10 +30,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Pin the OSWorld harness (no upstream tags -> pin a commit).
-ARG OSWORLD_REF=fc31a9049664292fcb35d6e501ee1dc839f2cf6d
+ARG OSWORLD_REF=10f830d8af0557c72c4a43b7a8a9e49fce09e3cd
 RUN git clone https://github.com/xlang-ai/OSWorld /app/OSWorld \
     && cd /app/OSWorld && git checkout "${OSWORLD_REF}"
-ENV OSWORLD_REF=fc31a9049664292fcb35d6e501ee1dc839f2cf6d
+ENV OSWORLD_REF=10f830d8af0557c72c4a43b7a8a9e49fce09e3cd
 WORKDIR /app/OSWorld
 # Harness deps + the docker SDK (the `docker` provider uses docker.from_env(), not the CLI),
 # installed against ui_control_osworld.constraints.txt (the resolved set of the image whose model

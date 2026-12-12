@@ -7,22 +7,22 @@
 # LiveBench's run_livebench.py (inference via --api-base against the gbench-served model, then
 # grading) and reads the resulting all_groups.csv.
 #
-# Reconciled against LiveBench commit 0baa4aa7a78dc0276c0ccf28779dba1113580e18 (LIVEBENCH_COMMIT
+# Reconciled against LiveBench commit 1d1006a0d10ece52c2e706f8a208a659b5bbb96f (tag v1-final; LIVEBENCH_COMMIT
 # in gbench/runners/eval_suites/livebench.py). Build it from the gbench repository root, with a
 # LiveBench checkout at that commit as the build context (not gbench's docker/ directory), and
 # tag it with the commit's first 8 characters, the image gbench runs by default
 # (LIVEBENCH_IMAGE_DEFAULT; an untagged gbench-livebench, i.e. :latest, is not used):
-#   git -C /path/to/LiveBench checkout 0baa4aa7a78dc0276c0ccf28779dba1113580e18
+#   git -C /path/to/LiveBench checkout 1d1006a0d10ece52c2e706f8a208a659b5bbb96f
 #   git -C /path/to/LiveBench lfs pull
-#   docker build -t gbench-livebench:0baa4aa7 \
+#   docker build -t gbench-livebench:1d1006a0 \
 #       -f docker/livebench.Dockerfile /path/to/LiveBench
 #
 # The context must carry the checkout's LFS-pulled *.json data and its .git directory: before each
 # run gbench reads the commit with `git rev-parse HEAD` in this image, and an image whose commit
-# cannot be read (or is not 0baa4aa7) is reported as not leaderboard-comparable.
+# cannot be read (or is not 1d1006a0) is reported as not leaderboard-comparable.
 #
 # One local change to the pinned checkout (LIVEBENCH_PATCH in livebench.py, recorded on every
-# result as livebench_patch): at 0baa4aa7, livebench/gen_ground_truth_judgment.py line 480 builds
+# result as livebench_patch): at 1d1006a0, livebench/gen_ground_truth_judgment.py line 480 builds
 # the old-format instruction_following question list with list(set(...)) over the question dicts,
 # which raises TypeError: unhashable type: 'dict', so that category is never graded. The RUN step
 # after COPY checks the file's sha256 against the pinned one, replaces that one line with a
