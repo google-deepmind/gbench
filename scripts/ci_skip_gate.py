@@ -56,6 +56,7 @@ IMPORT_NAMES: Dict[str, List[str]] = {
     "pillow": ["PIL"],
     "multi-swe-bench": ["multi_swe_bench"],
     "pytest-asyncio": ["pytest_asyncio"],
+    "pytest-xdist": ["xdist"],
 }
 
 _NO_MODULE = re.compile(r"No module named '([\w.]+)'")
@@ -162,9 +163,18 @@ def pytest_collectreport(report):
     _record_skip(report)
 
 
+@pytest.hookimpl(optionalhook=True)
+def pytest_testnodedown(node, error):
+    workeroutput = getattr(node, "workeroutput", None) or {}
+    _MISSING.update(workeroutput.get("ci_skip_gate_missing", ()))
+
+
 @pytest.hookimpl(tryfirst=True)
 def pytest_sessionfinish(session, exitstatus):
     config = session.config
+    if hasattr(config, "workeroutput"):
+        config.workeroutput["ci_skip_gate_missing"] = sorted(_MISSING)
+        return
     extras = [e.strip() for e in config.getoption("--skip-gate-extras").split(",") if e.strip()]
     declared = declared_modules(Path(config.getoption("--skip-gate-pyproject")), extras)
     bad = sorted((m, owning_distribution(m, declared)) for m in _MISSING

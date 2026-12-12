@@ -602,13 +602,14 @@ def test_the_removed_leftovers_are_gone():
 
 # -- CI helpers --------------------------------------------------
 
-def _gate_run(tmp_path, test_body, declared):
+def _gate_run(tmp_path, test_body, declared, extra_args=()):
     (tmp_path / "pyproject.toml").write_text(
         '[project]\nname = "x"\nversion = "0"\ndependencies = []\n'
         f'[project.optional-dependencies]\ndev = {json.dumps(declared)}\n')
     (tmp_path / "test_gate_probe.py").write_text(textwrap.dedent(test_body))
     env = dict(os.environ, PYTHONPATH=str(SCRIPTS))
     return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                           *extra_args,
                            "-p", "ci_skip_gate", "--skip-gate-pyproject",
                            str(tmp_path / "pyproject.toml"), "--rootdir", str(tmp_path),
                            str(tmp_path / "test_gate_probe.py")],
@@ -633,6 +634,19 @@ def test_ci_skip_gate_fails_a_module_level_skip_too(tmp_path):
             pass
     """, ["fakepkg_xyz_declared"])
     assert r.returncode == 1, r.stdout
+
+
+def test_ci_skip_gate_fails_custom_reason_importorskip_under_xdist(tmp_path):
+    pytest.importorskip("xdist")
+    r = _gate_run(tmp_path, """
+        import pytest
+        def test_x():
+            pytest.importorskip("fakepkg_xyz_declared", reason="harness not installed")
+        def test_y():
+            assert True
+    """, ["fakepkg_xyz_declared"], extra_args=("-n", "2"))
+    assert r.returncode == 1, r.stdout
+    assert "fakepkg_xyz_declared" in r.stdout
 
 
 def test_ci_skip_gate_only_notes_an_undeclared_module(tmp_path):
