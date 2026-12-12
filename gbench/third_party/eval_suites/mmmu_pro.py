@@ -16,7 +16,7 @@
 """Native MMMU-Pro multimodal vision evaluation suite.
 
 Follows the official MMMU-Pro inference and scoring code (MMMU-Benchmark/MMMU `mmmu-pro/`
-@ 268471d0d488258990025331c7528359c324aa25: `infer/infer_gpt.py`, `prompts.yaml`,
+@ b26bdefc7e5e007962fde8f93b2bb53c99c8d13d: `infer/infer_gpt.py`, `prompts.yaml`,
 `evaluate.py`) on the pinned `MMMU/MMMU_Pro` test split, 1,730 questions per setting:
 
 * **standard (10 options)** - the question, then the options as ``A. ...`` lines, then the
@@ -70,7 +70,7 @@ from .sampling import allocate_limit, parse_shard, shard_select, stratified_indi
 logger = logging.getLogger(__name__)
 
 DATASET = "MMMU/MMMU_Pro"
-DATASET_REVISION = "563f3e84bb3b90893083a1f039cfa13077f2302b"
+DATASET_REVISION = "0d7426df4ccb3d8704a992fe6850abee7c262127"
 STANDARD = "standard (10 options)"
 VISION = "vision"
 SETTING_KEYS = {STANDARD: "standard_10", VISION: "vision"}
@@ -88,13 +88,13 @@ PROMPTS = {
 }
 MODE_CHOICES = {"both": ("cot", "direct"), "cot": ("cot",), "direct": ("direct",)}
 
-#: mmmu-pro/infer/infer_gpt.py @268471d0 request_with_images: the system turn, verbatim.
+#: mmmu-pro/infer/infer_gpt.py @b26bdefc request_with_images: the system turn, verbatim.
 SYSTEM_MESSAGE = ("You are ChatGPT, a large language model trained by OpenAI, based on the GPT-4 "
                   "architecture.")
 #: The same request sends no temperature and max_tokens=4096 (infer(..., max_tokens=4096)).
 UPSTREAM_MAX_TOKENS = 4096
 OFFICIAL_SAMPLING = OfficialSampling(
-    reference="MMMU-Benchmark/MMMU mmmu-pro/infer/infer_gpt.py @268471d0 request_with_images "
+    reference="MMMU-Benchmark/MMMU mmmu-pro/infer/infer_gpt.py @b26bdefc request_with_images "
               "(no temperature; max_tokens 4096)",
     send_temperature=False, max_tokens=UPSTREAM_MAX_TOKENS)
 

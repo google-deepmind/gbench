@@ -21,7 +21,7 @@
 # read-only at $WILDCLAW_SEARCH_TOOL_DIR at run time.
 #
 # Build (context = gbench/docker):
-#   docker build -t gbench-wildclawbench:316334cc-v9 -f gbench/docker/wildclawbench.Dockerfile gbench/docker
+#   docker build -t gbench-wildclawbench:3d22dcf2-v9 -f gbench/docker/wildclawbench.Dockerfile gbench/docker
 #
 # PROVISIONED HOST CHECKOUT (swe_lancer-style): the large, partly un-redistributable workspace (3
 # YouTube videos) and the 13.5GB task image are NOT baked. A graded run needs, on the host:
@@ -78,11 +78,11 @@ LABEL org.gbench.docker_cli="${DOCKER_CLI_VERSION}" org.gbench.ubuntu_snapshot="
 # Bake the pinned harness as a provenance/version reference (the graded run uses the IDENTITY-mounted
 # host checkout, not this copy - a container path can't be a host bind-mount source). WILDCLAW_REF
 # is the SHA gbench pins and docs against.
-ARG WILDCLAW_REF=316334ccc4a87b9b5635ad73da99b4dfc0b3887e
+ARG WILDCLAW_REF=3d22dcf20b2cba1b56f2784cc0265ef566ef6402
 RUN git clone https://github.com/internlm/WildClawBench /opt/wildclawbench-ref \
     && cd /opt/wildclawbench-ref && git checkout "${WILDCLAW_REF}" \
     && echo "${WILDCLAW_REF}" > /opt/wildclawbench-ref/.gbench_pinned_ref
-ENV WILDCLAW_REF=316334ccc4a87b9b5635ad73da99b4dfc0b3887e
+ENV WILDCLAW_REF=3d22dcf20b2cba1b56f2784cc0265ef566ef6402
 
 # gbench adapter: the launcher (drives run_batch + parses the score tree), the Gemini proxy (judge
 # cascade + agent web search + model relay), and the entrypoint. /app/gbench is where the runner

@@ -12,7 +12,7 @@ extraction, and QA over padded documents).
 
 | What | Pin |
 | --- | --- |
-| NVIDIA/RULER checkout (data generators + task configs) | commit `c3f5e3b4f87f97e048793bb510a3a6b19a46bf3a` (main, 2026-07-22) |
+| NVIDIA/RULER checkout (data generators + task configs) | commit `db43f92ff634bbce1c33d1fb15858aec4bba509a` (main, 2026-12-12) |
 
 RULER is a data-*generation* benchmark, not a fixed dataset, so the checkout's revision
 decides what is measured. The suite runs `git rev-parse HEAD` and `git status` in the
@@ -142,7 +142,7 @@ hard-errors instead (see the pre-send context check above).
 
   git clone https://github.com/NVIDIA/RULER
   cd RULER
-  git checkout c3f5e3b4f87f97e048793bb510a3a6b19a46bf3a
+  git checkout db43f92ff634bbce1c33d1fb15858aec4bba509a
   git lfs pull                           # fetch english_words.json (and other *.json blobs)
   # corpora for niah + qa tasks (written as untracked files, which the revision check allows):
   python scripts/data/synthetic/json/download_paulgraham_essay.py

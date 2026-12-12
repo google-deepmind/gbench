@@ -1,6 +1,6 @@
 # SWE-agent-for-eval rollout image for gbench's `swe_bench_live` suite, built LOCALLY.
 #
-# SWE-bench-Live's evaluation README (microsoft/SWE-bench-Live@62d02936 evaluation/README.md, "The
+# SWE-bench-Live's evaluation README (microsoft/SWE-bench-Live@f04ca5c1 evaluation/README.md, "The
 # forked source codes of the agents we used to run SWE-bench-Live") names njukenanli/SWE-agent-for-eval
 # as the SWE-agent the leaderboard's SWE-agent rows ran. This image carries that fork at a pinned
 # commit, installed exactly as its README says (a Python 3.12 venv, `pip install --editable .`, then

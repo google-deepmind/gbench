@@ -379,7 +379,7 @@ def test_the_host_reports_the_limit_and_names_cut_replies():
 
 def test_the_wildclawbench_image_check_refuses_the_old_image():
     assert wildclawbench.HARNESS_ERRORS_VERSION == "9"
-    assert wildclawbench._IMAGE_DEFAULT == "gbench-wildclawbench:316334cc-v9"
+    assert wildclawbench._IMAGE_DEFAULT == "gbench-wildclawbench:3d22dcf2-v9"
     df = (REPO / "gbench" / "docker" / "wildclawbench.Dockerfile").read_text()
     assert f'LABEL {wildclawbench.HARNESS_ERRORS_LABEL}="9"' in df
     assert f"docker build -t {wildclawbench._IMAGE_DEFAULT} " in df
@@ -403,7 +403,7 @@ def test_the_wildclawbench_image_check_refuses_the_old_image():
     ("wildclawbench", ["### Judge output limit", "`gemini_usage.max_tokens_cut`",
                        "`gemini_usage.outage_after_max_tokens`", "`native_finish_reason`",
                        "`org.gbench.wildclawbench-harness-errors=9`",
-                       "gbench-wildclawbench:316334cc-v9"]),
+                       "gbench-wildclawbench:3d22dcf2-v9"]),
 ])
 def test_the_guides_describe_the_limit(name, needles):
     doc = _doc(name)

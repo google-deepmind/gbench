@@ -30,7 +30,7 @@ id for `data/evaluation` (so every file is byte-identical to upstream's) and is 
 `$GBENCH_CACHE_DIR/arc_agi/<commit>/evaluation`. A failed download or a mismatch stops the suite
 (infra_required); there is no other source.
 
-Aggregation follows arcprize/arc-agi-benchmarking `scoring.py` (commit 28e67d54): a task scores
+Aggregation follows arcprize/arc-agi-benchmarking `scoring.py` (commit 82d20e68): a task scores
 the fraction of its test pairs solved (`score_task`: task_score / num_pairs) and the headline is
 the mean over tasks (`score_submission`: total_score / total_tasks). 19 of the 400 tasks have
 two or three test pairs; averaging over the 419 pairs would weight those tasks double.
@@ -101,12 +101,12 @@ _RETRY_ATTEMPTS = 2
 #: The provider adapters send only the fields a model's models.yml entry sets; without a
 #: temperature there, none is sent.
 OFFICIAL_SAMPLING = OfficialSampling(
-    reference=("arcprize/arc-agi-benchmarking@28e67d54 adapters/openai_base.py + "
+    reference=("arcprize/arc-agi-benchmarking@82d20e68 adapters/openai_base.py + "
                "schemas.ModelConfig: the API kwargs are the model config's own fields, and a "
                "config without a temperature sends none"),
     send_temperature=False)
 
-# Verbatim arcprize/arc-agi-benchmarking prompts/system_prompt.txt (commit 28e67d54), filled the
+# Verbatim arcprize/arc-agi-benchmarking prompts/system_prompt.txt (commit 82d20e68), filled the
 # way prompt_manager.convert_task_pairs_to_prompt fills it.
 _PROMPT_TEMPLATE = (
     "You are participating in a puzzle solving competition. You are an expert at "
@@ -292,7 +292,7 @@ def _load_arc_agi_samples(
 
 
 # --- BEGIN verbatim port: arcprize/arc-agi-benchmarking src/arc_agi_benchmarking/utils/parsing.py
-# (commit 28e67d54b05df5be10281892243c509a42a874f1, Apache-2.0). Upstream's Attempt model
+# (commit 82d20e6859f5e1bf7ebca20870d74d6929d9714f, Apache-2.0). Upstream's Attempt model
 # (schemas.py) runs parse_and_validate_json on every raw answer: the first \boxed{...} that
 # holds a JSON list of lists wins, else the last bracketed JSON list of lists (backscan).
 # Unchanged except that ProviderJsonExtractor (unused here) is not ported. ---

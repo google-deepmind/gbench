@@ -498,7 +498,7 @@ def test_livebench_unequal_instruction_following_tasks_are_not_comparable(monkey
 def test_livebench_doc_describes_the_recorded_patch():
     doc = (ROOT / "docs" / "evals" / "livebench.md").read_text(encoding="utf-8")
     assert doc.isascii()
-    assert "## Recorded patch: instruction_following grading at `0baa4aa7`" in doc
+    assert "## Recorded patch: instruction_following grading at `1d1006a0`" in doc
     assert "Known upstream defect" not in doc
     p = LB.LIVEBENCH_PATCH
     assert p["sha256_upstream"] in doc and p["sha256_patched"] in doc

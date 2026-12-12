@@ -89,7 +89,7 @@ def test_the_runner_copy_matches_the_image_files():
 
 def test_the_image_label_and_default_tag_are_bumped():
     assert W.HARNESS_ERRORS_VERSION == "9"
-    assert W._IMAGE_DEFAULT == "gbench-wildclawbench:316334cc-v9"
+    assert W._IMAGE_DEFAULT == "gbench-wildclawbench:3d22dcf2-v9"
     df = open(os.path.join(_DOCKER_DIR, "wildclawbench.Dockerfile"), encoding="utf-8").read()
     assert f'LABEL {W.HARNESS_ERRORS_LABEL}="9"' in df
     assert f"docker build -t {W._IMAGE_DEFAULT} " in df
@@ -287,7 +287,7 @@ def test_the_guides_describe_the_timeout():
     for needle in ("`AGENT_WEB_SEARCH_TIMEOUT_S`", "OpenClaw waits at most 60 s",
                    "`tools.web.search.timeoutSeconds` to 60", "94.8%", "deadline of 57 s",
                    "`org.gbench.wildclawbench-harness-errors=9`",
-                   "gbench-wildclawbench:316334cc-v9"):
+                   "gbench-wildclawbench:3d22dcf2-v9"):
         assert needle in doc, needle
     knobs = open(os.path.join(_REPO, "docs", "evals", "env-knobs.md"), encoding="utf-8").read()
     assert "`org.gbench.wildclawbench-harness-errors=9`" in knobs

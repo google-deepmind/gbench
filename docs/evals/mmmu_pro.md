@@ -1,6 +1,6 @@
 # mmmu_pro
 
-MMMU-Pro (`MMMU/MMMU_Pro`, test split, pinned revision `563f3e84`): multimodal,
+MMMU-Pro (`MMMU/MMMU_Pro`, test split, pinned revision `0d7426df`): multimodal,
 multi-discipline multiple choice, 1,730 questions, in the two settings the MMMU-Pro score is
 built from:
 
@@ -10,7 +10,7 @@ built from:
   besides the prompt.
 
 ## Protocol
-Ported from the official MMMU-Pro code (MMMU-Benchmark/MMMU `mmmu-pro/` @ `268471d0`:
+Ported from the official MMMU-Pro code (MMMU-Benchmark/MMMU `mmmu-pro/` @ `b26bdefc`:
 `infer/infer_gpt.py`, `prompts.yaml`, `evaluate.py`):
 
 - **Prompts**: `prompts.yaml` verbatim, both modes. CoT standard: "Answer the preceding

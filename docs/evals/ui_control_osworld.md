@@ -8,12 +8,12 @@
 > See docs/evals_roadmap.md entry #3.
 
 Canonical **OSWorld** ([github.com/xlang-ai/OSWorld](https://github.com/xlang-ai/OSWorld)), an
-**execution-based** desktop computer-use benchmark: **369 real tasks** over an Ubuntu-desktop VM. A
+**execution-based** desktop computer-use benchmark: **368 real tasks** over an Ubuntu-desktop VM. A
 computer-use agent observes screenshots and emits `pyautogui` mouse/keyboard actions over many
 steps; each task is scored by a **deterministic per-task evaluator** (getters read the final VM
 state and compare to a reference), writing a `result.txt` value in [0,1]. There is no LLM judge, so no Gemini key is needed.
 
-Pinned harness: commit `fc31a9049664292fcb35d6e501ee1dc839f2cf6d`.
+Pinned harness: commit `10f830d8af0557c72c4a43b7a8a9e49fce09e3cd`.
 
 ## What gbench changes (everything else is upstream verbatim)
 - Delegates to the pinned OSWorld harness inside a LOCAL orchestrator image
@@ -88,7 +88,7 @@ metal or a nested-virt-enabled VM.
 
 ### 2. Build the LOCAL orchestrator image (gbench never pulls it)
 ```bash
-docker build -t gbench-ui-control-osworld:fc31a904 -f gbench/docker/ui_control_osworld.Dockerfile gbench/docker
+docker build -t gbench-ui-control-osworld:10f830d8 -f gbench/docker/ui_control_osworld.Dockerfile gbench/docker
 ```
 Bakes the pinned OSWorld harness + its deps (torch/transformers/opencv/pyautogui) + the docker SDK,
 installed against `gbench/docker/ui_control_osworld.constraints.txt` (the resolved set of the image
@@ -139,7 +139,7 @@ provider on docker's default bridge) has network access, and a docker container 
 metadata server at `169.254.169.254`, which hands out the VM's service-account token. Before the
 orchestrator starts, gbench checks that it is unreachable from docker's default bridge and from a
 user-defined bridge network (gbench creates a temporary one, `gbench-metadata-probe-<id>`, and
-removes it right after): a short-lived probe container of `gbench-ui-control-osworld:fc31a904`
+removes it right after): a short-lived probe container of `gbench-ui-control-osworld:10f830d8`
 (`--pull never`) opens and closes a TCP connection to `169.254.169.254:80` and sends nothing. A
 connection that opens, or a probe without a clear verdict, hard-errors (`infra_required`) naming
 the fix. Block it once on the host; gbench never runs sudo or changes the host's firewall itself:
@@ -255,7 +255,7 @@ gbench --evals-only \
 ## Environment knobs
 | Env var | Default | Meaning |
 |---|---|---|
-| `GBENCH_UI_CONTROL_OSWORLD_IMAGE` | `gbench-ui-control-osworld:fc31a904` | orchestrator image tag |
+| `GBENCH_UI_CONTROL_OSWORLD_IMAGE` | `gbench-ui-control-osworld:10f830d8` | orchestrator image tag |
 | `GBENCH_UI_CONTROL_OSWORLD_TASK_IMAGE` | `happysixd/osworld-docker` | must be unset or `happysixd/osworld-docker`: OSWorld's docker provider starts that name (the pinned digest, step 4); another value is `infra_required` |
 | `GBENCH_OSWORLD_VM_DIR` | (required) | identity-mounted dir holding `docker_vm_data/Ubuntu.qcow2`; each run writes to its own `gbench_runs/<run id>/` under it |
 | `GBENCH_OSWORLD_MODEL_ENDPOINT` | (derived) | override the model `/v1` URL |

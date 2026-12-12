@@ -60,31 +60,31 @@ The Python tabs (scored by the SWE-bench-Live fork of the swebench harness):
 
 | Setting | Split @ Hub commit | Rows | Content sha256 |
 | --- | --- | --- | --- |
-| `lite` | `lite` @ `b51a86422e10cfd403beb4773e5a2947953e36ec` | 300 | `b9252aeb085eb949f01b8464bee76240d474146c9a4f6aed1bbb693c2b94755e` |
+| `lite` | `lite` @ `babb27e45e072219195db7a744bbf0d3c1a36e56` | 300 | `17278a4a12841dfec0d846669cc09252520d453a833fbc4c2e55c0d20dd5e0c1` |
 | `full` | `full` @ `3da151be953883d3cd4e1ea0dc7a042ff2abf8f4` | 1319 | `b231d1932ce614df07b6b4237db2a6f4eb6020213d0d9e919d95a62b976cf95e` |
-| `verified` | `verified` @ `b51a86422e10cfd403beb4773e5a2947953e36ec` | 500 | `d3ae023598f62e0c24a025a5091ec6ef97224b62dd8aeb6224d7b14154e55974` |
+| `verified` | `verified` @ `babb27e45e072219195db7a744bbf0d3c1a36e56` | 500 | `586db20b224a5f7b3647512ede070c8ecd05f3d8cf69ce6ba0a4bb79cae33b24` |
 
-- `lite` and `verified` come from Hub main as of 2026-09-24 (`b51a8642`). Upstream keeps both
+- `lite` and `verified` come from Hub main as of 2026-11-03 (`babb27e4`). Upstream keeps both
   splits frozen for leaderboard comparisons.
 - `full` comes from `3da151be` (2025-05-21), the last commit whose `full` split holds the 1,319
   issues of the May 2025 release (created 2024-01 to 2025-04). Every Full row on the leaderboard
   has `total: 1319` (`reports-0605.jsonl`). The split has grown since: the next data upload
-  (`12b98891`, 2025-07-02) made it 1,565 rows, and at `b51a8642` it holds 1,888 rows. No
+  (`12b98891`, 2025-07-02) made it 1,565 rows, and at `babb27e4` it holds 1,888 rows. No
   leaderboard row scores the larger set. All 1,319 rows are unchanged in it, and their
   `starryzhang` instance images are the ones built for that release.
 
 The multi-language tabs, from `SWE-bench-Live/MultiLang` at
-`3638632e8153a10ca422c1022bed79023084b5c9` (Hub main as of 2026-09-20; its data files are those
-of the 2026-08-20 upload, 1,077 instances in eight language splits), and the Windows tab, from
-`SWE-bench-Live/Windows` at `b9fa25f2732dbc2c93b9738b610d053d8b7bd7a9` (Hub main as of
-2026-09-20, data of 2026-09-10). All are scored by upstream's multi-language harness:
+`b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2` (Hub main as of 2026-11-24; 1,077 instances in eight
+language splits), and the Windows tab, from
+`SWE-bench-Live/Windows` at `45c30d227055e19ab2e52a1ed8dd899e1f5bfa67` (Hub main as of
+2026-11-03, data of 2026-09-10). All are scored by upstream's multi-language harness:
 
 | Setting | Tab | Splits | Rows | Content sha256 (per split) |
 | --- | --- | --- | --- | --- |
-| `ccpp` | C/C++ | `c` (111) + `cpp` (142) | 253 | `c`: `713f362bef00486539bf457dd08b74713066d764a07fbbea9c12d1936461a0a8`; `cpp`: `6f0c50cca9be037126623f7f8af9d10ffc55f405dc51fdfe14d35b635e57eae5` |
+| `ccpp` | C/C++ | `c` (111) + `cpp` (142) | 253 | `c`: `f9981fc382709b6f4d8f70b0e2850d4ce5130ef3108a45af0687de6c54bb19be`; `cpp`: `4a60707595c4138284d7492dcc69093a567c565055a022a390560752fd616ca5` |
 | `csharp` | C# | `cs` | 136 | `4086e1640f6d69ce7a2ef9c7b14d39b510c77cfddc4cae86efef5934177a3236` |
 | `java` | Java | `java` | 160 | `aa6dce064c88cf51109da87a6e993b8d05b786ef2e1a9da3791e1e8054289480` |
-| `tsjs` | TS/JS | `js` (108) + `ts` (111) | 219 | `js`: `9cf48e9b78e56670ea210778bad59341fe2fda00e3d2d4e7937f7e35e4c4ef8e`; `ts`: `a3944c6d25f2d7112910e6d9a76cd5fc7f3dcadb2c5387a33d4db4c20826124f` |
+| `tsjs` | TS/JS | `js` (108) + `ts` (111) | 219 | `js`: `9cf48e9b78e56670ea210778bad59341fe2fda00e3d2d4e7937f7e35e4c4ef8e`; `ts`: `d0e08c00db0825ce8496a169b9cb79bfb700022a841f55c2b597ccc98b522576` |
 | `go` | Go | `go` | 138 | `261851b6adc60e90747bd07e0b48ff5ad6f3ba7a5f8808c4e9b780a9c9fe8528` |
 | `rust` | Rust | `rust` | 171 | `b60c2965b1def9aa90d1e8b3a22d09d8544336108202a972798e2aa804150917` |
 | `windows` | Windows | `test` (Windows dataset) | 66 | `1f2a2e4057b1408b8932b1474cf8c9f0ce94b1862c25c4fdb53525b23fc432c5` |
@@ -273,7 +273,7 @@ SWE-agent rows (`SWE-bench-Live/submission` `submissions/multilang/all_languages
    `swebench.harness.run_evaluation` (namespace `starryzhang`); the multi-language tabs run
    **upstream's multi-language harness**, `python -m evaluation.evaluation --dataset <tab rows>
    --patch_dir <predictions> --platform linux --workers N --output_dir <dir> --overwrite 1`
-   from `microsoft/SWE-bench-Live` at `62d02936a0726fbf4597b05bd07b09fb99eddae6` with its
+   from `microsoft/SWE-bench-Live` at `f04ca5c17493fea076b3ae0eee7d21916c074bda` with its
    RepoLaunch submodule at `c4b623d930f3728e5338664bb634021b98492cbf` (the harness that
    repository's README gives for `SWE-bench-Live/MultiLang` and `SWE-bench-Live/Windows`; the
    README points Python-dataset users to the fork). Both run inside the local image
@@ -550,7 +550,7 @@ Run knobs reach the agents through gbench's relay (both scaffolds use litellm wi
 | `GBENCH_SWE_BENCH_LIVE_TRAJ_DIR` | where the trajectories go (default: `<run results dir>/agent_trajectories/`) |
 | `GBENCH_SWE_BENCH_LIVE_AGENT_IMAGE` | the SWE-agent-for-eval image name, if you retag it (default `gbench-sweagent-for-eval:82422422-rex3`) |
 | `GBENCH_SWE_BENCH_LIVE_WIN_AGENT_DIR` | Windows tab: checkout of Win-Agent at `47d85cff` |
-| `GBENCH_SWE_BENCH_LIVE_HARNESS_DIR` | Windows tab: checkout of microsoft/SWE-bench-Live at `62d02936` with its launch submodule |
+| `GBENCH_SWE_BENCH_LIVE_HARNESS_DIR` | Windows tab: checkout of microsoft/SWE-bench-Live at `f04ca5c1` with its launch submodule |
 | `GBENCH_CACHE_DIR` | root of the pinned dataset snapshots (default `~/.cache/gbench`) |
 
 The harness's thread cap (`GBENCH_SWE_OMP_THREADS`) reaches the task containers both Linux
@@ -796,7 +796,7 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   Docker CLI pinned (`docker-ce-cli` `5:29.8.0-1~ubuntu.24.04~noble`) and the fork's Python
   dependencies pinned by `gbench/docker/swe_bench_live.constraints.txt` (`datasets` 5.0.1,
   `docker` 7.2.0, ...). It also holds upstream's multi-language harness,
-  `microsoft/SWE-bench-Live` at `62d02936a0726fbf4597b05bd07b09fb99eddae6` with
+  `microsoft/SWE-bench-Live` at `f04ca5c17493fea076b3ae0eee7d21916c074bda` with
   `microsoft/RepoLaunch` at `c4b623d930f3728e5338664bb634021b98492cbf` in `launch/`, fetched by
   commit (the build checks that the harness commit's submodule entry names that RepoLaunch
   commit) and imported once at build time. The installed versions are recorded in the image
@@ -815,7 +815,7 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   Windows Server); `GBENCH_SWE_BENCH_LIVE_WIN_AGENT_DIR` pointing at a checkout of
   `github.com/njukenanli/Win-Agent` at `47d85cffd5342a513fa3fb72ec4b5347ced9bb36`;
   `GBENCH_SWE_BENCH_LIVE_HARNESS_DIR` pointing at a checkout of
-  `github.com/microsoft/SWE-bench-Live` at `62d02936a0726fbf4597b05bd07b09fb99eddae6` after
+  `github.com/microsoft/SWE-bench-Live` at `f04ca5c17493fea076b3ae0eee7d21916c074bda` after
   `git submodule update --init` (RepoLaunch at `c4b623d9...`); and the Python packages
   `litellm`, `docker`, `pyyaml` and `datasets` (Win-Agent's `requirements.txt` and the
   harness's imports; `datasets` is a base dependency of gbench, the others are in its

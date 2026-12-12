@@ -929,7 +929,7 @@ def test_trajectories_are_written_under_the_run_results_dir(monkeypatch, stub_ro
 _PINNED = {
     "copilot_bench_swe": ("SWE-bench/SWE-bench_Verified", "78f471bf655a3137b2e8a75af1501690ec009ec3"),
     "swe_bench_multilingual": ("SWE-bench/SWE-bench_Multilingual", "846e647b9f33c0b51b739d005d13d85493c9af09"),
-    "swe_bench_live": ("SWE-bench-Live/SWE-bench-Live", "b51a86422e10cfd403beb4773e5a2947953e36ec"),
+    "swe_bench_live": ("SWE-bench-Live/SWE-bench-Live", "babb27e45e072219195db7a744bbf0d3c1a36e56"),
 }
 
 

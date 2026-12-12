@@ -199,7 +199,7 @@ room for the images, remove it from `NAMED_ONLY_SUITES` so `--evals all` include
 
 ### #3: `ui_control_osworld`, run on a nested-virt host (status: implemented; needs a KVM host; effort: S, infra only)
 
-**What it measures.** Canonical OSWorld (`github.com/xlang-ai/OSWorld`, pinned `fc31a90`): 369
+**What it measures.** Canonical OSWorld (`github.com/xlang-ai/OSWorld`, pinned `10f830d8`): 368
 execution-scored desktop computer-use tasks; a CU agent drives an Ubuntu-desktop VM (screenshots +
 `pyautogui`) and each task is graded by a deterministic per-task evaluator. No LLM judge.
 

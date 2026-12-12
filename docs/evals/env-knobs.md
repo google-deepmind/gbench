@@ -948,7 +948,7 @@ Each suite reads only the knobs listed under it. Names are canonical; where a ba
 exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs/evals/<suite>.md`.
 
 ### Pillar 1: general knowledge and reasoning
-- livebench: `GBENCH_LIVEBENCH_IMAGE` (default `gbench-livebench:0baa4aa7`, the local image tagged
+- livebench: `GBENCH_LIVEBENCH_IMAGE` (default `gbench-livebench:1d1006a0`, the local image tagged
   with the first 8 characters of LIVEBENCH_COMMIT; never pulled), `GBENCH_LIVEBENCH_MODEL`,
   `GBENCH_LIVEBENCH_RELEASE` (default `2024-11-25`, LIVEBENCH_RELEASE; `latest` leaves the release
   to LiveBench, unpinned and not comparable), `GBENCH_LIVEBENCH_CATEGORIES`,
@@ -1040,7 +1040,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   dir>/agent_trajectories/`, the system temp dir outside a gbench run).
 - swe_bench_live Windows tab: `GBENCH_SWE_BENCH_LIVE_WIN_AGENT_DIR` (checkout of
   njukenanli/Win-Agent at 47d85cff) and `GBENCH_SWE_BENCH_LIVE_HARNESS_DIR` (checkout of
-  microsoft/SWE-bench-Live at 62d02936 with its launch submodule), read only on a Windows Docker
+  microsoft/SWE-bench-Live at f04ca5c1 with its launch submodule), read only on a Windows Docker
   host; on any other host a Windows tab selected with other tabs is reported infra_required in
   settings.windows while they run.
 - SWE family images: `GBENCH_MINI_SWE_AGENT_V2_IMAGE` (default `gbench-mini-swe-agent-v2:2.4.2-2.4.6`;
@@ -1312,7 +1312,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_TAU2_OPENAI_BASE_URL`, `GBENCH_TAU2_EMBED_MODEL`, `GBENCH_TAU2_EMBED_BASE_URL`,
   `GBENCH_TAU2_EMBED_API_KEY`, `GBENCH_TAU2_EMBED_BATCH` (and the `TAU2_EMBED_*` aliases).
   `GBENCH_TAU2_BENCH_SRC`, `GBENCH_TAU2_ENV_RUN` and `TAU2_DATA_DIR` are no longer used.
-- wildclawbench: `GBENCH_WILDCLAWBENCH_IMAGE` (default `gbench-wildclawbench:316334cc-v9`, built
+- wildclawbench: `GBENCH_WILDCLAWBENCH_IMAGE` (default `gbench-wildclawbench:3d22dcf2-v9`, built
   locally, never pulled), `GBENCH_WILDCLAWBENCH_HOST_DIR`,
   `GBENCH_WILDCLAWBENCH_TASK_IMAGE` (default `wildclawbench-ubuntu:v1.3`, built locally, never
   pulled), `GBENCH_WILDCLAWBENCH_CATEGORIES`, `GBENCH_WILDCLAWBENCH_TASK`,
@@ -1381,7 +1381,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   18789-18793 and 18800-18899 to be free on 127.0.0.1 (checked before the run; infra_required
   otherwise). Removed: `GBENCH_WILDCLAWBENCH_JUDGE_ENDPOINT` (setting it logs a warning).
 - ui_control_osworld (not in `--evals all`; runs when named): `GBENCH_UI_CONTROL_OSWORLD_IMAGE`
-  (default `gbench-ui-control-osworld:fc31a904`, built locally, never pulled),
+  (default `gbench-ui-control-osworld:10f830d8`, built locally, never pulled),
   `GBENCH_UI_CONTROL_OSWORLD_TASK_IMAGE` (must be unset or `happysixd/osworld-docker`, the name
   OSWorld's docker provider starts, which must be the pinned
   happysixd/osworld-docker@sha256:0e6497a9295647cf05bf2b2af522fdd79bdeba2737595259cab310a3bcf6baa9;

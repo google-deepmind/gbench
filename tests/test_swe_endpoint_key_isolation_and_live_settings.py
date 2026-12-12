@@ -589,7 +589,7 @@ def test_live_pins_the_leaderboard_full_set():
     assert LV.PYTHON_SETTINGS == ("lite", "full", "verified") == LV.SETTINGS[:3]
     assert LV.SETTING_REVISION == {"lite": LV._REVISION, "full": LV._FULL_REVISION,
                                    "verified": LV._REVISION}
-    assert LV._REVISION == "b51a86422e10cfd403beb4773e5a2947953e36ec"
+    assert LV._REVISION == "babb27e45e072219195db7a744bbf0d3c1a36e56"
     assert LV._FULL_REVISION == "3da151be953883d3cd4e1ea0dc7a042ff2abf8f4"
     assert LV.SPLIT_ROWS == {"lite": 300, "full": 1319, "verified": 500}
     assert LV.SPLIT_SHA256["full"] == (

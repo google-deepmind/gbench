@@ -158,7 +158,7 @@ logger = logging.getLogger(__name__)
 PILLAR = "Tool Use & Agentic Workflows"
 DOCS_URL = "docs/evals/wildclawbench.md"
 
-_IMAGE_DEFAULT = "gbench-wildclawbench:316334cc-v9"
+_IMAGE_DEFAULT = "gbench-wildclawbench:3d22dcf2-v9"
 _TASK_IMAGE_DEFAULT = "wildclawbench-ubuntu:v1.3"
 _FULL_TASK_COUNT = 60
 #: Default port of the orchestrator's Gemini proxy: distinct from gaia2's 18790, and outside the

@@ -107,7 +107,7 @@ MIT License (permission notice: see "MIT License text" below)
 
 * gbench/third_party/eval_suites/arc_agi.py
     prompts/system_prompt.txt and src/arc_agi_benchmarking/utils/parsing.py from
-    github.com/arcprize/arc-agi-benchmarking at commit 28e67d54.
+    github.com/arcprize/arc-agi-benchmarking at commit 82d20e68.
     Copyright (c) 2025 ARC Prize Foundation. The ARC-AGI-1 evaluation data comes
     from github.com/fchollet/ARC-AGI at commit 39903044 (Apache-2.0), downloaded
     at run time, not redistributed.
@@ -279,7 +279,7 @@ Apache License 2.0 (license text: LICENSE)
 * gbench/third_party/eval_suites/mmmu_pro.py
     mmmu-pro/prompts.yaml and parse_multi_choice_response, and the
     request_with_images system message of mmmu-pro/infer/infer_gpt.py, from
-    github.com/MMMU-Benchmark/MMMU at commit 268471d0. The MMMU authors.
+    github.com/MMMU-Benchmark/MMMU at commit b26bdefc. The MMMU authors.
 
 * gbench/third_party/eval_suites/vqa_common.py (relaxed correctness)
     pix2struct/metrics.py relaxed_correctness from
@@ -287,7 +287,7 @@ Apache License 2.0 (license text: LICENSE)
 
 * gbench/third_party/eval_suites/ruler.py
     Scoring constants and string_match metrics from scripts/eval/synthetic of
-    github.com/NVIDIA/RULER at commit c3f5e3b4. NVIDIA.
+    github.com/NVIDIA/RULER at commit db43f92f. NVIDIA.
 
 * gbench/third_party/eval_suites/i18n_translate.py
     The WMT19 test sets and BLEU / chrF scoring come from the sacrebleu package

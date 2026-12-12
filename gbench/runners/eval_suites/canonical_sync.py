@@ -244,9 +244,9 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "limited run"),
     },
     "wildclawbench": {
-        "synced": "2026-10-13",
+        "synced": "2026-12-12",
         "upstream": "github.com/internlm/WildClawBench",
-        "revision": "316334ccc4a87b9b5635ad73da99b4dfc0b3887e",
+        "revision": "3d22dcf20b2cba1b56f2784cc0265ef566ef6402",
         "dataset": "internlm/WildClawBench",
         "method": ("delegated to eval/run_batch.py (OpenClaw 2026.3.11 in "
                    "wildclawbench-ubuntu:v1.3); the external services the harness calls are on "
@@ -1865,9 +1865,9 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "(pass@7 kept as pass_rate_at_7); leaderboard_comparable=False (judge)"),
     },
     "livebench": {
-        "synced": "2026-10-11",
+        "synced": "2026-12-12",
         "upstream": "github.com/LiveBench/LiveBench",
-        "revision": "0baa4aa7a78dc0276c0ccf28779dba1113580e18",
+        "revision": "1d1006a0d10ece52c2e706f8a208a659b5bbb96f (tag v1-final)",
         "dataset": ("livebench/{coding,data_analysis,instruction_following,language,math,reasoning} "
                     "(6 core categories, agentic_coding excluded; questions fixed by "
                     "--livebench-release-option, pinned to release 2024-11-25 by default "
@@ -1933,10 +1933,10 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "when the model config sets a temperature, and makes the run non-comparable; "
                    "official_sampling recorded); enable_thinking via model-config api_kwargs "
                    "chat_template_kwargs (verified on a stub endpoint); the image's LiveBench "
-                   "commit is read (livebench_image_commit): any commit other than 0baa4aa7, or "
+                   "commit is read (livebench_image_commit): any commit other than 1d1006a0, or "
                    "none readable (no .git in the build context), is non-comparable; default "
-                   "image gbench-livebench:0baa4aa7 (LIVEBENCH_IMAGE_DEFAULT: "
-                   "docker/livebench.Dockerfile built with a LiveBench checkout at 0baa4aa7 as "
+                   "image gbench-livebench:1d1006a0 (LIVEBENCH_IMAGE_DEFAULT: "
+                   "docker/livebench.Dockerfile built with a LiveBench checkout at 1d1006a0 as "
                    "the context, the NLTK and spaCy data its instruction_following grading "
                    "fetches at run time (punkt, punkt_tab, averaged_perceptron_tagger, "
                    "stopwords, en_core_web_sm) baked in, a failed download failing the build, "
@@ -2186,10 +2186,10 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                     "tool_call_dropped_seen, unclassified_empty_seen, answer_in_thinking_rate_seen)")),
     },
     "arc_agi": {
-        "synced": "2026-10-10",
+        "synced": "2026-12-12",
         "upstream": ("github.com/arcprize/arc-agi-benchmarking (harness) + "
                      "github.com/fchollet/ARC-AGI (data)"),
-        "revision": "28e67d54b05df5be10281892243c509a42a874f1",
+        "revision": "82d20e6859f5e1bf7ebca20870d74d6929d9714f",
         "dataset": ("github.com/fchollet/ARC-AGI@399030444e0ab0cc8b4e199870fb20b863846f34 "
                     "data/evaluation (ARC-AGI-1 evaluation, 400 tasks / 419 pairs; codeload "
                     "archive, cached under $GBENCH_CACHE_DIR/arc_agi)"),
@@ -2862,12 +2862,12 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                     "2.4.x row); GBENCH_COPILOT_BENCH_SWE_MODE=oneshot opt-in is never comparable")),
     },
     "swe_bench_live": {
-        "synced": "2026-10-11",
+        "synced": "2026-12-12",
         "upstream": ("the SWE-bench-Live leaderboard "
                      "SWE-bench-Live/swe-bench-live.github.io@90e8720259d7 (ten tabs, "
                      "leaderboard.js validSets; resolved / report.total) + "
                      "github.com/SWE-bench-Live/SWE-bench-Live fork (Lite, Full, Verified) + "
-                     "microsoft/SWE-bench-Live@62d02936a0726fbf4597b05bd07b09fb99eddae6 "
+                     "microsoft/SWE-bench-Live@f04ca5c17493fea076b3ae0eee7d21916c074bda "
                      "evaluation/evaluation.py with "
                      "microsoft/RepoLaunch@c4b623d930f3728e5338664bb634021b98492cbf (C/C++, C#, "
                      "Java, TS/JS, Go, Rust, Windows) + "
@@ -2876,33 +2876,33 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                      "MultiLang tabs) + "
                      "njukenanli/Win-Agent@47d85cffd5342a513fa3fb72ec4b5347ced9bb36 (Windows)"),
         "revision": ("a145aa87c62361532dacaa243398978164b234b7, "
-                     "62d02936a0726fbf4597b05bd07b09fb99eddae6, "
+                     "f04ca5c17493fea076b3ae0eee7d21916c074bda, "
                      "c4b623d930f3728e5338664bb634021b98492cbf, "
                      "47d85cffd5342a513fa3fb72ec4b5347ced9bb36, "
                      "824224225e1e952b48da91f2d1bde38adb2115f2 (the SWE-bench-Live fork harness; "
                      "microsoft/SWE-bench-Live main; its RepoLaunch submodule; Win-Agent; "
                      "SWE-agent-for-eval)"),
-        "dataset": ("SWE-bench-Live/SWE-bench-Live@b51a86422e10cfd403beb4773e5a2947953e36ec "
+        "dataset": ("SWE-bench-Live/SWE-bench-Live@babb27e45e072219195db7a744bbf0d3c1a36e56 "
                     "(lite, 300, content sha256 "
-                    "b9252aeb085eb949f01b8464bee76240d474146c9a4f6aed1bbb693c2b94755e; "
+                    "17278a4a12841dfec0d846669cc09252520d453a833fbc4c2e55c0d20dd5e0c1; "
                     "verified, 500 rows / 499 ids, "
-                    "d3ae023598f62e0c24a025a5091ec6ef97224b62dd8aeb6224d7b14154e55974) and "
+                    "586db20b224a5f7b3647512ede070c8ecd05f3d8cf69ce6ba0a4bb79cae33b24) and "
                     "@3da151be953883d3cd4e1ea0dc7a042ff2abf8f4 (full, 1319, "
                     "b231d1932ce614df07b6b4237db2a6f4eb6020213d0d9e919d95a62b976cf95e: the May "
                     "2025 full split every leaderboard Full row is scored on; 12b98891 "
-                    "(2025-07-02) grew it to 1,565 and it holds 1,888 rows at b51a8642, which "
+                    "(2025-07-02) grew it to 1,565 and it holds 1,888 rows at babb27e4, which "
                     "no leaderboard row scores); "
-                    "SWE-bench-Live/MultiLang@3638632e8153a10ca422c1022bed79023084b5c9 (c 111 "
-                    "713f362bef00486539bf457dd08b74713066d764a07fbbea9c12d1936461a0a8, cpp 142 "
-                    "6f0c50cca9be037126623f7f8af9d10ffc55f405dc51fdfe14d35b635e57eae5, cs 136 "
+                    "SWE-bench-Live/MultiLang@b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2 (c 111 "
+                    "f9981fc382709b6f4d8f70b0e2850d4ce5130ef3108a45af0687de6c54bb19be, cpp 142 "
+                    "4a60707595c4138284d7492dcc69093a567c565055a022a390560752fd616ca5, cs 136 "
                     "4086e1640f6d69ce7a2ef9c7b14d39b510c77cfddc4cae86efef5934177a3236, go 138 "
                     "261851b6adc60e90747bd07e0b48ff5ad6f3ba7a5f8808c4e9b780a9c9fe8528, java 160 "
                     "aa6dce064c88cf51109da87a6e993b8d05b786ef2e1a9da3791e1e8054289480, js 108 "
                     "9cf48e9b78e56670ea210778bad59341fe2fda00e3d2d4e7937f7e35e4c4ef8e, rust 171 "
                     "b60c2965b1def9aa90d1e8b3a22d09d8544336108202a972798e2aa804150917, ts 111 "
-                    "a3944c6d25f2d7112910e6d9a76cd5fc7f3dcadb2c5387a33d4db4c20826124f; tabs "
+                    "d0e08c00db0825ce8496a169b9cb79bfb700022a841f55c2b597ccc98b522576; tabs "
                     "ccpp = c + cpp, csharp = cs, tsjs = js + ts) and "
-                    "SWE-bench-Live/Windows@b9fa25f2732dbc2c93b9738b610d053d8b7bd7a9 (test, 66, "
+                    "SWE-bench-Live/Windows@45c30d227055e19ab2e52a1ed8dd899e1f5bfa67 (test, 66, "
                     "1f2a2e4057b1408b8932b1474cf8c9f0ce94b1862c25c4fdb53525b23fc432c5); the "
                     "board rows of the growing multi-language and Windows tabs keep the totals "
                     "of earlier snapshots (recorded per setting in leaderboard_totals; today "
@@ -3461,9 +3461,9 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "window (replies_cut_off_by_budget)"),
     },
     "ruler": {
-        "synced": "2026-10-09.2",
+        "synced": "2026-12-12",
         "upstream": "github.com/NVIDIA/RULER",
-        "revision": "c3f5e3b4f87f97e048793bb510a3a6b19a46bf3a",
+        "revision": "db43f92ff634bbce1c33d1fb15858aec4bba509a",
         "method": ("pinned checkout's prepare.py (revision verified at run time) in "
                    "--prepare_for_ns mode with the served chat template, so template + prompt + "
                    "answer_prefix + cap fit the band; input+answer_prefix as one user turn "
@@ -4102,9 +4102,9 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "budget (replies_cut_off_by_budget)"),
     },
     "mmmu_pro": {
-        "synced": "2026-10-09.2",
-        "upstream": "github.com/MMMU-Benchmark/MMMU mmmu-pro/@268471d0",
-        "revision": "563f3e84bb3b90893083a1f039cfa13077f2302b",
+        "synced": "2026-12-12",
+        "upstream": "github.com/MMMU-Benchmark/MMMU mmmu-pro/@b26bdefc",
+        "revision": "0d7426df4ccb3d8704a992fe6850abee7c262127",
         "dataset": "MMMU/MMMU_Pro (standard (10 options) + vision, test, 1,730 each)",
         "method": ("official prompts.yaml CoT + Direct, infer_gpt option format and <image "
                    "n>-ordered images, parse_multi_choice_response (seeded random fallback); score"
@@ -4362,9 +4362,9 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "socket, the image or iptables access to the host's DOCKER-USER chain"),
     },
     "ui_control_osworld": {
-        "synced": "2026-10-09.2",
+        "synced": "2026-12-12",
         "upstream": "github.com/xlang-ai/OSWorld",
-        "revision": "fc31a9049664292fcb35d6e501ee1dc839f2cf6d",
+        "revision": "10f830d8af0557c72c4a43b7a8a9e49fce09e3cd",
         "method": ("registered, not in --evals all (runs when named); delegated to the pinned "
                    "OSWorld run.py in a local orchestrator image "
                    "(gbench/docker/ui_control_osworld.Dockerfile), docker provider with sibling "
@@ -4567,7 +4567,7 @@ SHARED_SYNC: Dict[str, Dict[str, str]] = {
                             "code fingerprint baseline recorded 2026-09-28"
                             "; presharded_for_base passes rows already sharded by a suite's own "
                             "loader to run_eval_suite unchanged")},
-    "swebench_common": {"synced": "2026-10-11",
+    "swebench_common": {"synced": "2026-12-12",
                         "method": ("the SWE-bench execution harness helpers (patch scoring, "
                                    "EndpointRelay, infra_required); code fingerprint baseline "
                                    "recorded 2026-09-28"
@@ -5308,7 +5308,7 @@ CODE_FP: Dict[str, str] = {
     "aime": "833ff412563ea0af",
     "amc_aime": "6763dc4e600cbf8d",
     "api_bank": "dd846408ab4638b5",
-    "arc_agi": "fdf47ea3af8a135a",
+    "arc_agi": "f412824285b39c16",
     "base": "fd6f12a21067598b",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
@@ -5354,7 +5354,7 @@ CODE_FP: Dict[str, str] = {
     "lab_bench": "573a8b61d2fa4b14",
     "lcb": "b7f9a22c6d66d4d1",
     "limit_plan": "a7d1663f62ae3824",
-    "livebench": "94201e82a1e6d594",
+    "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "d4b94cbc654fe120",
     "longbench_v2_code": "e36a445ffb7f3091",
     "matharena_common": "7f2cc975019e7777",
@@ -5365,7 +5365,7 @@ CODE_FP: Dict[str, str] = {
     "mmlu": "7715bf80f7058e3f",
     "mmlu_pro": "8a2a41edb38925cc",
     "mmlu_redux": "22640bf43bf32ba4",
-    "mmmu_pro": "b25e861a4455f834",
+    "mmmu_pro": "390f12fe4aee8ea4",
     "mobilegym": "7778a8893a3891f4",
     "mobilegym_pp": "a938d62cbe80c099",
     "mrcr": "8ac5086f100bdc03",
@@ -5378,7 +5378,7 @@ CODE_FP: Dict[str, str] = {
     "omnidocbench": "8e2fb942b528ef82",
     "putnam": "fda2daa44212e435",
     "putnam_formal": "d3fddf828c75c269",
-    "ruler": "41bd62fee5f9fcc4",
+    "ruler": "7a42593e12813a37",
     "sampling": "12c2132c1d713f9c",
     "sandbox": "e54065193eaaf6b3",
     "scicode": "273f15c37bf7b32d",
@@ -5390,12 +5390,12 @@ CODE_FP: Dict[str, str] = {
     "skillsbench": "a9f3a9de9165d5a2",
     "spider2": "ecb94de7e567ce47",
     "swe_agentic": "6235c964140d9a51",
-    "swe_bench_live": "4167471f5ad51c6e",
+    "swe_bench_live": "86af3916d4f8d38f",
     "swe_bench_multilingual": "589139e0b8c2e76b",
     "swe_bench_pro": "518dbd859d94ef0f",
     "swe_lancer": "9b4911f5d93de00a",
     "swe_thread_cap": "8b9561e7c7f7c1fb",
-    "swebench_common": "c1f99e628860711b",
+    "swebench_common": "44a53142be50d88b",
     "t_eval": "1bd22e79189c50ba",
     "tau2": "4882d354d4342707",
     "tau3": "0f5c202d0cecd0f3",
@@ -5403,10 +5403,10 @@ CODE_FP: Dict[str, str] = {
     "terminal_bench": "010dcfa73cf3aa7f",
     "textvqa": "1b137b80e259bba7",
     "toolbench": "19e66b933a5ee91b",
-    "ui_control_osworld": "37857029595375d9",
+    "ui_control_osworld": "a0a8cf7bf1e2a491",
     "vqa_common": "891527af55a8d7d4",
     "wildbench": "5b39dad04dc9e710",
-    "wildclawbench": "4d52c606065d1020",
+    "wildclawbench": "3388fc8cc47e21a1",
     "wmdp": "064e102e8ed419cb",
 }
 #: anchor_digest() of each entry when its fingerprint was recorded.
@@ -5418,7 +5418,7 @@ FP_ANCHORS: Dict[str, str] = {
     "aime": "de1425ab70625533",
     "amc_aime": "6c69c599e5ccd2f7",
     "api_bank": "5017e44c4cb0f7bc",
-    "arc_agi": "6647fbee1910387f",
+    "arc_agi": "d3f23433cbe5be40",
     "base": "11b9b68b3b48598e",
     "beam_128k": "edbfdde3fb426c32",
     "bfcl": "7b3aa73d3137646f",
@@ -5464,7 +5464,7 @@ FP_ANCHORS: Dict[str, str] = {
     "lab_bench": "a0fd9156e3930c86",
     "lcb": "208901a7d64d1285",
     "limit_plan": "618fb6f9d8e2172d",
-    "livebench": "b2fd1d9c017dd368",
+    "livebench": "f692951bddecf72a",
     "loft_scifact": "9a34be18b4813f91",
     "longbench_v2_code": "51b4b98de194a821",
     "matharena_common": "9a3cb0fbc83f5fe2",
@@ -5475,7 +5475,7 @@ FP_ANCHORS: Dict[str, str] = {
     "mmlu": "7bc762bbf3695c54",
     "mmlu_pro": "7b5dc1e34235d5ad",
     "mmlu_redux": "2f4d8ee467c72b67",
-    "mmmu_pro": "583262900efc7c10",
+    "mmmu_pro": "080afe730fda96ee",
     "mobilegym": "96205c8e6054eab0",
     "mobilegym_pp": "c501901f05b754cb",
     "mrcr": "c62dc9289f6b2e1a",
@@ -5488,7 +5488,7 @@ FP_ANCHORS: Dict[str, str] = {
     "omnidocbench": "29e690e47345b01e",
     "putnam": "a6e0f63cbce722e4",
     "putnam_formal": "1cce16349eea2c5b",
-    "ruler": "0f52b0d8a7202208",
+    "ruler": "c7a742d8bf6b7e3a",
     "sampling": "618fb6f9d8e2172d",
     "sandbox": "8ea8ee6755e2694f",
     "scicode": "39e11d402b483bb4",
@@ -5500,12 +5500,12 @@ FP_ANCHORS: Dict[str, str] = {
     "skillsbench": "962e451b39044da3",
     "spider2": "dcbb6ecc32f17124",
     "swe_agentic": "11b9b68b3b48598e",
-    "swe_bench_live": "87a1cee90ea37850",
+    "swe_bench_live": "f8db1ceb87c59837",
     "swe_bench_multilingual": "e374781a3a8cfcc7",
     "swe_bench_pro": "026f31701dad350d",
     "swe_lancer": "9144d83a0751f1bf",
     "swe_thread_cap": "bc6b97c502cfd552",
-    "swebench_common": "065d8cc9ad9051eb",
+    "swebench_common": "36952e6be3dca612",
     "t_eval": "b250176d86f308aa",
     "tau2": "0a9a77cd7666ef74",
     "tau3": "a95497cbe0902f9b",
@@ -5513,10 +5513,10 @@ FP_ANCHORS: Dict[str, str] = {
     "terminal_bench": "982c728fdad1d5c3",
     "textvqa": "a7311d0cc564cf14",
     "toolbench": "ba29cacb6086ae5b",
-    "ui_control_osworld": "8334a8708a3ed1ad",
+    "ui_control_osworld": "1834133b9901ab84",
     "vqa_common": "8ea8ee6755e2694f",
     "wildbench": "b8bfcbeac835e0ae",
-    "wildclawbench": "5787a12f5ef01f06",
+    "wildclawbench": "89e6b509210d797a",
     "wmdp": "3ecc1d3bc602b9f5",
 }
 #: The suites and shared modules each one imports, directly or through others.

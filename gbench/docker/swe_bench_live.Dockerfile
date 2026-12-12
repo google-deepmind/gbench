@@ -67,7 +67,7 @@ RUN python3 -m pip install --no-cache-dir --break-system-packages \
 # pyproject names the package `swebench`, which would replace the fork above. gbench runs it with
 # PYTHONPATH=/opt/swe-bench-live-main/launch:/opt/swe-bench-live-main; everything it imports
 # (docker, datasets, typing_extensions) is already installed and pinned above.
-ARG SWE_BENCH_LIVE_MAIN_REF=62d02936a0726fbf4597b05bd07b09fb99eddae6
+ARG SWE_BENCH_LIVE_MAIN_REF=f04ca5c17493fea076b3ae0eee7d21916c074bda
 ARG REPOLAUNCH_REF=c4b623d930f3728e5338664bb634021b98492cbf
 RUN git init -q /opt/swe-bench-live-main \
     && git -C /opt/swe-bench-live-main fetch -q --depth 1 https://github.com/microsoft/SWE-bench-Live "${SWE_BENCH_LIVE_MAIN_REF}" \

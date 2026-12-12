@@ -10,7 +10,7 @@ judge**) is `docker exec`'d for a per-metric 0-1 score. gbench delegates the who
 upstream harness (`eval/run_batch.py`) inside a LOCAL orchestrator image, driven
 **docker-out-of-docker**.
 
-Pinned harness commit: `316334ccc4a87b9b5635ad73da99b4dfc0b3887e` (the task image ships OpenClaw
+Pinned harness commit: `3d22dcf20b2cba1b56f2784cc0265ef566ef6402` (the task image ships OpenClaw
 2026.3.11).
 
 ## External models and services: the Gemini API only
@@ -581,7 +581,7 @@ served), and in `thinking_off` the requests that turned thinking off, sent at th
 
 ### 1. Build the LOCAL orchestrator image (gbench never pulls)
 ```bash
-docker build -t gbench-wildclawbench:316334cc-v9 -f gbench/docker/wildclawbench.Dockerfile gbench/docker
+docker build -t gbench-wildclawbench:3d22dcf2-v9 -f gbench/docker/wildclawbench.Dockerfile gbench/docker
 ```
 Bakes the pinned harness's Python runtime (`python-dotenv`, `pyyaml`, installed against
 `gbench/docker/wildclawbench.constraints.txt`; the build fails on any other set) + the Docker CLI at
@@ -598,7 +598,7 @@ once on the host and IDENTITY-mounted into the orchestrator (docker-out-of-docke
 task bind-mount source to resolve on the host):
 ```bash
 git clone https://github.com/internlm/WildClawBench.git /srv/WildClawBench
-cd /srv/WildClawBench && git checkout 316334ccc4a87b9b5635ad73da99b4dfc0b3887e
+cd /srv/WildClawBench && git checkout 3d22dcf20b2cba1b56f2784cc0265ef566ef6402
 pip install -U "huggingface_hub[cli]"
 # NOTE: use --include "workspace/**" (a directory PREFIX). A bare positional `workspace`
 # is resolved by `hf download` as a single FILE and 404s; --include also skips the repo's
@@ -689,7 +689,7 @@ harness error, the modality means and `weighted_overall`) over the union of the 
 | Env var | Default | Meaning |
 |---|---|---|
 | `GBENCH_WILDCLAWBENCH_HOST_DIR` | (required; else `$GBENCH_PREREQS_DIR/WildClawBench` if it exists) | provisioned WildClawBench checkout (harness + workspace), identity-mounted |
-| `GBENCH_WILDCLAWBENCH_IMAGE` | `gbench-wildclawbench:316334cc-v9` | orchestrator image tag |
+| `GBENCH_WILDCLAWBENCH_IMAGE` | `gbench-wildclawbench:3d22dcf2-v9` | orchestrator image tag |
 | `GBENCH_WILDCLAWBENCH_TASK_IMAGE` | `wildclawbench-ubuntu:v1.3` | prebaked task image (host-loaded) |
 | `GBENCH_WILDCLAWBENCH_TASK_NETWORK` | `bridge` | task-container docker network (`bridge`, `host`, or a network name); the metadata-server check runs on it; `host` needs the OpenClaw ports free on this host (checked) |
 | `GBENCH_WILDCLAWBENCH_TASK_HOST` | `172.17.0.1` | when the network is not `host`: the address the proxy listens on and the task containers reach it at (the judge URL is `http://<host>:<judge port>/v1`, also the origin of their `web_search` and model calls); when set it must be a gateway address of the task network (`docker network inspect`) |
@@ -716,12 +716,12 @@ warning): the task containers always reach the orchestrator's Gemini proxy at th
 
 ## What hard-errors (`infra_required`, never a skip / never a fake number)
 - Docker CLI / daemon not reachable.
-- Orchestrator image `gbench-wildclawbench:316334cc-v9` not built, or built before the current harness-error
+- Orchestrator image `gbench-wildclawbench:3d22dcf2-v9` not built, or built before the current harness-error
   accounting, the thinking-off mapping, the launcher's shard checks, the web-search timeout,
   model-request and workdir handling, the Gemini output limit and the 60 s agent web_search
   timeout (no image label `org.gbench.wildclawbench-harness-errors=9`; an older image such as
   `gbench-wildclawbench:316334cc-v8`, label 8, is refused): rebuild it with
-  `docker build -t gbench-wildclawbench:316334cc-v9 -f gbench/docker/wildclawbench.Dockerfile gbench/docker`.
+  `docker build -t gbench-wildclawbench:3d22dcf2-v9 -f gbench/docker/wildclawbench.Dockerfile gbench/docker`.
 - `GBENCH_WILDCLAWBENCH_TASK_NETWORK=host` while one of the OpenClaw ports (18789-18793,
   18800-18899) is in use on this host.
 - The cloud metadata server answers from a container on the task network, or the probe could not

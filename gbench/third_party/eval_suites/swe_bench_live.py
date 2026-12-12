@@ -166,9 +166,9 @@ logger = logging.getLogger(__name__)
 PILLAR = "Coding & Software Engineering"
 DOCS_URL = "docs/evals/swe_bench_live.md"
 _DATASET = "SWE-bench-Live/SWE-bench-Live"
-#: Hub commit of the Lite and Verified settings (Hub main since 2026-09-04). Both splits are
+#: Hub commit of the Lite and Verified settings (Hub main since 2026-11-03). Both splits are
 #: frozen upstream.
-_REVISION = "b51a86422e10cfd403beb4773e5a2947953e36ec"
+_REVISION = "babb27e45e072219195db7a744bbf0d3c1a36e56"
 #: Hub commit of the Full setting: the last commit whose `full` split is the 1,319 rows the
 #: leaderboard's Full rows are scored on (the May 2025 release; the next data upload,
 #: 12b98891 on 2025-07-02, grew it to 1,565).
@@ -176,12 +176,11 @@ _FULL_REVISION = "3da151be953883d3cd4e1ea0dc7a042ff2abf8f4"
 _NAMESPACE = "starryzhang"
 
 MULTILANG_DATASET = "SWE-bench-Live/MultiLang"
-#: Hub main as of 2026-09-20 (its data files are those of the 2026-08-20 upload, 62dc0745: 1,077
-#: instances in 8 language splits).
-MULTILANG_REVISION = "3638632e8153a10ca422c1022bed79023084b5c9"
+#: Hub main as of 2026-11-24 (1,077 instances in 8 language splits; fixes in c, cpp, and ts).
+MULTILANG_REVISION = "b0c7fbf2a4b5c67823518c9a249cbdc4d61d67f2"
 WINDOWS_DATASET = "SWE-bench-Live/Windows"
-#: Hub main as of 2026-09-20 (data of 868cf7b0, 2026-09-10: 66 instances).
-WINDOWS_REVISION = "b9fa25f2732dbc2c93b9738b610d053d8b7bd7a9"
+#: Hub main as of 2026-11-03 (66 instances; data unchanged from 868cf7b0).
+WINDOWS_REVISION = "45c30d227055e19ab2e52a1ed8dd899e1f5bfa67"
 
 #: The leaderboard's tabs, in its order (leaderboard.js validSets = index.html tab buttons).
 SETTINGS = ("lite", "full", "verified", "ccpp", "csharp", "java", "tsjs", "go", "rust",
@@ -210,9 +209,9 @@ SNAPSHOT_COLUMNS = ("instance_id", "repo", "base_commit", "problem_statement", "
                     "test_cmds", "log_parser", "FAIL_TO_PASS", "PASS_TO_PASS")
 SPLIT_ROWS = {"lite": 300, "full": 1319, "verified": 500}
 SPLIT_SHA256 = {
-    "lite": "b9252aeb085eb949f01b8464bee76240d474146c9a4f6aed1bbb693c2b94755e",
+    "lite": "17278a4a12841dfec0d846669cc09252520d453a833fbc4c2e55c0d20dd5e0c1",
     "full": "b231d1932ce614df07b6b4237db2a6f4eb6020213d0d9e919d95a62b976cf95e",
-    "verified": "d3ae023598f62e0c24a025a5091ec6ef97224b62dd8aeb6224d7b14154e55974",
+    "verified": "586db20b224a5f7b3647512ede070c8ecd05f3d8cf69ce6ba0a4bb79cae33b24",
 }
 #: The columns upstream's multi-language harness reads from a MultiLang or Windows row
 #: (evaluation.py run_instance / evaluate_instance / get_instance_month), plus what the
@@ -223,14 +222,14 @@ LAUNCH_COLUMNS = ("instance_id", "repo", "problem_statement", "base_commit", "te
                   "PASS_TO_PASS", "docker_image", "created_at")
 #: MultiLang splits at MULTILANG_REVISION: (rows, content sha256).
 MULTILANG_SPLITS = {
-    "c": (111, "713f362bef00486539bf457dd08b74713066d764a07fbbea9c12d1936461a0a8"),
-    "cpp": (142, "6f0c50cca9be037126623f7f8af9d10ffc55f405dc51fdfe14d35b635e57eae5"),
+    "c": (111, "f9981fc382709b6f4d8f70b0e2850d4ce5130ef3108a45af0687de6c54bb19be"),
+    "cpp": (142, "4a60707595c4138284d7492dcc69093a567c565055a022a390560752fd616ca5"),
     "cs": (136, "4086e1640f6d69ce7a2ef9c7b14d39b510c77cfddc4cae86efef5934177a3236"),
     "go": (138, "261851b6adc60e90747bd07e0b48ff5ad6f3ba7a5f8808c4e9b780a9c9fe8528"),
     "java": (160, "aa6dce064c88cf51109da87a6e993b8d05b786ef2e1a9da3791e1e8054289480"),
     "js": (108, "9cf48e9b78e56670ea210778bad59341fe2fda00e3d2d4e7937f7e35e4c4ef8e"),
     "rust": (171, "b60c2965b1def9aa90d1e8b3a22d09d8544336108202a972798e2aa804150917"),
-    "ts": (111, "a3944c6d25f2d7112910e6d9a76cd5fc7f3dcadb2c5387a33d4db4c20826124f"),
+    "ts": (111, "d0e08c00db0825ce8496a169b9cb79bfb700022a841f55c2b597ccc98b522576"),
 }
 #: The MultiLang splits behind each tab. Verified against the board: its 2026-01-08 rows have
 #: C/C++ total 48 and TS/JS total 162, the c + cpp (31 + 17) and js + ts (75 + 87) row counts
@@ -252,10 +251,10 @@ _IMAGE_DEFAULT = "gbench-swe-bench-live:a145aa87"
 #: Commit of the SWE-bench-Live fork the image installs (gbench/docker/swe_bench_live.Dockerfile
 #: SWE_BENCH_LIVE_REF), recorded in its `org.gbench.swe_bench_live_fork` label.
 FORK_COMMIT = "a145aa87c62361532dacaa243398978164b234b7"
-#: microsoft/SWE-bench-Live main (2026-09-25): `evaluation/evaluation.py`, the harness upstream's
+#: microsoft/SWE-bench-Live main (2026-11-24): `evaluation/evaluation.py`, the harness upstream's
 #: README gives for SWE-bench-Live/MultiLang and SWE-bench-Live/Windows. Image label
 #: `org.gbench.swe_bench_live_main`.
-MAIN_COMMIT = "62d02936a0726fbf4597b05bd07b09fb99eddae6"
+MAIN_COMMIT = "f04ca5c17493fea076b3ae0eee7d21916c074bda"
 #: microsoft/RepoLaunch, the `launch` submodule MAIN_COMMIT points at (the harness imports its
 #: container runtime and log-parser runner). Image label `org.gbench.repolaunch`.
 REPOLAUNCH_COMMIT = "c4b623d930f3728e5338664bb634021b98492cbf"
@@ -272,7 +271,7 @@ WIN_AGENT_SAMPLING = OfficialSampling(
     send_temperature=False, send_max_tokens=False)
 
 #: njukenanli/SWE-agent-for-eval main (2026-06-02): the SWE-agent microsoft/SWE-bench-Live's
-#: evaluation README (@62d02936 evaluation/README.md, "The forked source codes of the agents we
+#: evaluation README (@f04ca5c1 evaluation/README.md, "The forked source codes of the agents we
 #: used to run SWE-bench-Live") names, and the scaffold of the Python and MultiLang tabs here. It
 #: runs from the LOCAL image SWEAGENT_IMAGE_DEFAULT (gbench/docker/sweagent_for_eval.Dockerfile,
 #: label `org.gbench.sweagent_for_eval`).
