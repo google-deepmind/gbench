@@ -307,9 +307,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
 
   useEffect(() => {
     setExpandedPartKey(null);
-    if (!runId) {
-      setPartialDetail(null);
-    }
+    setPartialDetail(null);
   }, [runId]);
 
   useEffect(() => {

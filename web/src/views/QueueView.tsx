@@ -54,14 +54,14 @@ function JobStatusBadge({ job }: { job: JobSummary }) {
       );
     case 'failed':
       return (
-        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--rose-soft)] text-[var(--rose)] border border-[var(--rose)]/30">
-          EXIT 1 · MODEL FAIL
+        <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--amber-soft)] text-[var(--amber)] border border-[var(--amber)]/30">
+          FINISHED · CHECKS FAILED
         </span>
       );
     case 'harness_error':
       return (
         <span className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--crimson-soft)] text-[var(--crimson)] border border-[var(--crimson)]/30">
-          EXIT {job.exit_code ?? 2} · HARNESS ERR
+          FAILED · EXIT {job.exit_code ?? 2} HARNESS ERR
         </span>
       );
     case 'cancelled':
