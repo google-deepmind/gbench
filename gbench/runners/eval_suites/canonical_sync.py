@@ -4684,6 +4684,8 @@ _INFRA_MODULES = frozenset({"__init__", "canonical_sync", "loader"})
 VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'acebench': {"code_fp": '8877be3eaf780809',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
+    'base': {"code_fp": '42abca45d2307316',
+        "reason": 'infra and throughput only: decode_generated_token_ids prefers the local tokenizer before /detokenize; no prompt, sampling, judge config, or scoring verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
         "reason": 'packaging path move only: _json_repair_vendor moved verbatim to gbench/third_party/_json_repair_vendor; no request or score changes'},
     'bfcl_v4_agentic': {"code_fp": '971ad5c13f75e7cc',
@@ -5293,7 +5295,7 @@ CODE_FP: Dict[str, str] = {
     "amc_aime": "6763dc4e600cbf8d",
     "api_bank": "dd846408ab4638b5",
     "arc_agi": "fdf47ea3af8a135a",
-    "base": "be2696bf62771c98",
+    "base": "42abca45d2307316",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
     "bfcl_live": "a386bfd6bb032473",
