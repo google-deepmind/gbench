@@ -206,6 +206,13 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [authenticated, nav.route, refreshQueueAndHardware]);
 
+  useEffect(() => {
+    if (!authenticated) return;
+    if (nav.route === 'runs' || nav.route === 'compare') {
+      void refreshRuns();
+    }
+  }, [authenticated, nav.route, refreshRuns]);
+
   async function handleLogout() {
     await logoutSession();
     clearMemoryAuth();
