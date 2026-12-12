@@ -100,7 +100,7 @@ def test_terminal_bench_sends_the_window_timeout_and_no_sdk_retries(monkeypatch,
     assert "max_tokens" not in llm
     rec = TB.model_client_timeout(0)
     assert rec["timeout_s"] == T_WINDOW and rec["retries"] == 0 and rec["hidden_cap_removed"]
-    assert rec["version"] == TB.HARNESS_LITELLM_VERSION == "1.91.0"
+    assert rec["version"] == TB.HARNESS_LITELLM_VERSION == "1.113.2"
 
 
 def test_terminal_bench_sizes_the_timeout_from_an_opt_in_turn_cap(monkeypatch, window):
@@ -391,8 +391,8 @@ def test_skillsbench_image_pins_the_patch_and_the_agent():
     assert "COPY skillsbench_benchflow_transport.patch" in df
     assert f"ARG DEEPAGENTS_VERSION={SB.DEEPAGENTS_VERSION}" in df
     assert f"ARG LANGCHAIN_OPENAI_VERSION={SB.LANGCHAIN_OPENAI_VERSION}" in df
-    assert (f'"deepagents=={SB.DEEPAGENTS_VERSION} '
-            f'langchain-openai=={SB.LANGCHAIN_OPENAI_VERSION} && "') in patch
+    assert 'grep -q "^deepagents==${DEEPAGENTS_VERSION} " benchflow/agents/requirements/deepagents.txt' in df
+    assert 'grep -q "^langchain-openai==${LANGCHAIN_OPENAI_VERSION} " benchflow/agents/requirements/deepagents.txt' in df
     assert "--- a/benchflow/agents/deepagents_acp_shim.py" in patch
     assert 'kwargs["timeout"] = request_timeout' in patch
     assert f"docker build -t {SB._IMAGE_DEFAULT} " in df

@@ -144,5 +144,5 @@ def test_prerequisites_reject_an_image_without_the_sidecar_patch(monkeypatch):
 
 
 def test_default_image_is_the_rebuilt_tag():
-    assert P.V2_IMAGE_DEFAULT == "gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt"
+    assert P.V2_IMAGE_DEFAULT == "gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt"
     assert P.v2_image() == P.V2_IMAGE_DEFAULT or P.os.environ.get("GBENCH_SWE_BENCH_PRO_IMAGE")

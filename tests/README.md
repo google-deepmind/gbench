@@ -39,7 +39,7 @@ the pinned release, the session summary says so (`tests/conftest.py`),
 since those tests then checked another release.
 
 The harnesses whose own pins conflict with gbench's run in local images.
-tau2-bench (tau2, tau3), Harbor 0.20.0 (terminal_bench) and semgrep 1.51.0
+tau2-bench (tau2, tau3), Harbor 0.28.0 (terminal_bench) and semgrep 1.51.0
 with Meta's Insecure Code Detector (cyberseceval) are not installed by any
 extra. The BFCL suites run bfcl-eval in the local gbench-bfcl image; the
 dev extra installs the same release only for the unit tests that run its

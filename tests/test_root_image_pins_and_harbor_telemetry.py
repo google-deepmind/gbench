@@ -390,7 +390,7 @@ def test_the_guide_documents_harbor_telemetry_off():
     doc = " ".join(_read("docs/evals/terminal_bench.md").split())
     assert "gets `HARBOR_TELEMETRY=0`" in doc and "`harness_telemetry`" in doc
     assert "gbench leaves Harbor's default alone" not in doc
-    assert '-e HARBOR_TELEMETRY=0 gbench-terminal-bench:harbor-0.20.0' in doc
+    assert '-e HARBOR_TELEMETRY=0 gbench-terminal-bench:harbor-0.28.0' in doc
 
 
 # =========================================================================== #

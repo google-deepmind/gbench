@@ -20,7 +20,7 @@ stratification and the one-shot prompts; the agent itself sees each task's `inst
 
 **Harness.** Scale's V2 reference setup: the Harbor task directories and locked-protocol tooling
 in `scaleapi/SWE-bench_Pro-os` at commit `66f92766bba642462d4bbe5479e83f91f9211862` (`v2/`: 642
-task directories, `hard51_ids.txt`, `tooling/`), run with **Harbor 0.22.0** (the version of the
+task directories, `hard51_ids.txt`, `tooling/`), run with **Harbor 0.28.0** (previously Harbor 0.22.0 in the
 tree's release gate, `v2/GATE.md`). The `default` config's instance ids are exactly the task
 directory names, and the `hard` config's are exactly `hard51_ids.txt`. Every `task.toml` names
 the task image
@@ -105,7 +105,7 @@ locked agents and Harbor's local docker backend instead of Modal:
    unchanged verifier runs there, so nothing the agent did to its own sandbox can reach the
    verdict. Only tasks whose agent trial is the model's own outcome (see below) are re-graded.
 
-Re-grade verdicts follow Harbor 0.22.0. A trial whose verifier finished is scored with its
+Re-grade verdicts follow Harbor 0.28.0. A trial whose verifier finished is scored with its
 reward. A trial whose verifier started and then raised `VerifierTimeoutError` (the patch made a
 test hang past the 3000 s verifier budget), `RewardFileNotFoundError`, `RewardFileEmptyError` or
 `VerifierOutputParseError` ran on the patched tree and is the patch's outcome: it scores 0, as
@@ -143,7 +143,7 @@ Run knobs:
 | `GBENCH_SWE_OMP_THREADS` | OpenMP/BLAS thread cap passed to the agent (`--ae`) and the verifier (`--ve`) environments (`0` disables): with Harbor's 1-CPU quota a test would otherwise spin up threads for every host core |
 | `GBENCH_SWE_BENCH_PRO_TASK_HOST` | the address gbench's relay listens on, which the sandboxes reach the endpoint through (default `172.17.0.1`, the docker bridge gateway; see below) |
 | `GBENCH_SWE_BENCH_PRO_TASK_ENDPOINT` | not used by the V2 locked protocol or the one-shot mode: the sandboxes reach the endpoint only through gbench's relay, which forwards to the endpoint gbench was given |
-| `GBENCH_SWE_BENCH_PRO_IMAGE` | harness image name (default `gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt`) |
+| `GBENCH_SWE_BENCH_PRO_IMAGE` | harness image name (default `gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt`) |
 | `GBENCH_SWE_BENCH_PRO_TRAJ_DIR` | parent of the work directory (default: `<run results dir>/agent_trajectories/`) |
 | `GBENCH_SWE_BENCH_PRO_MODE` | `oneshot` for the single-request mode |
 | `GBENCH_SWEBENCH_PRO_AGENTIC` | `=1` routes to the separately maintained engine (below) |
@@ -320,9 +320,9 @@ are the v1 ones: Docker + the Python `docker` SDK, a clone of `scaleapi/SWE-benc
   the egress sidecar base).
 - **The local harness image** (gbench never pulls it; building it needs network access):
   ```bash
-  docker build -t gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt -f gbench/docker/swe_bench_pro_v2.Dockerfile gbench/docker
+  docker build -t gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt -f gbench/docker/swe_bench_pro_v2.Dockerfile gbench/docker
   ```
-  It installs Harbor 0.22.0 against `gbench/docker/swe_bench_pro_v2.constraints.txt` (the resolved
+  It installs Harbor 0.28.0 against `gbench/docker/swe_bench_pro_v2.constraints.txt` (the resolved
   set of the checked image; the build fails on any other set) with the Docker CLI, compose and
   buildx plugins at pinned versions (`docker-ce-cli=5:29.8.1-1~ubuntu.24.04~noble`,
   `docker-compose-plugin=5.5.1-1~ubuntu.24.04~noble`,
@@ -355,7 +355,7 @@ are the v1 ones: Docker + the Python `docker` SDK, a clone of `scaleapi/SWE-benc
   both modes), gbench checks that it is unreachable from docker's default bridge and from a
   user-defined bridge network, the kind of network Harbor's compose projects create (gbench
   creates a temporary one, `gbench-metadata-probe-<id>`, and removes it right after): a
-  short-lived probe container of `gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt` (`--pull never`) opens and closes a
+  short-lived probe container of `gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt` (`--pull never`) opens and closes a
   TCP connection to `169.254.169.254:80` and sends nothing. The same probe container resolves
   the hosts every sandbox installs the agent from before the model's first step
   (`SANDBOX_INSTALL_HOSTS`): `LockedMiniSwe.install` installs curl, git, python3 and build tools
@@ -374,7 +374,7 @@ are the v1 ones: Docker + the Python `docker` SDK, a clone of `scaleapi/SWE-benc
   ```
   See [toolchains.md](toolchains.md#cloud-vms-the-metadata-server). The v1 route
   (`GBENCH_SWEBENCH_PRO_AGENTIC=1`) and the v1 scorer run the same metadata server check before
-  the engine or the v1 harness starts a container, probing with `gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt` or,
+  the engine or the v1 harness starts a container, probing with `gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt` or,
   without it, a local `jefzda/sweap-images` image; with neither on the host they hard-error. It
   checks no host names: that route's engine is maintained separately.
 
@@ -389,7 +389,7 @@ through the image the same way gbench runs it, here on one task (add `-i` flags 
 ```bash
 W=$(mktemp -d) && docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$W:$W" -e HOME="$W" --user "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker.sock)" \
-  gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt harbor run -p v2/tasks -e docker -n 3 -a oracle -y \
+  gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt harbor run -p v2/tasks -e docker -n 3 -a oracle -y \
   -i instance_NodeBB__NodeBB-00c70ce7b0541cfc94afe567921d7668cdc8f4ac-vnan \
   --jobs-dir "$W/jobs" --job-name oracle
 ```

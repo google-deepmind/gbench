@@ -97,7 +97,7 @@ def test_pro_pins_v2_and_keeps_the_v1_table_for_the_engine():
     assert (P._CONFIG, P._HARD_CONFIG) == ("default", "hard")
     assert (P.V2_TASK_COUNT, P.HARD_TASK_COUNT) == (642, 51)
     assert P.HARNESS_COMMIT == "66f92766bba642462d4bbe5479e83f91f9211862"
-    assert P.HARBOR_VERSION == "0.22.0" and P.MINI_SWE_AGENT_VERSION == "2.4.6"
+    assert P.HARBOR_VERSION == "0.28.0" and P.MINI_SWE_AGENT_VERSION == "2.4.6"
     assert P.AGENT_CONFIG_SHA256 == ("7275afa9920a6fb1b9ec66ab74cee44121db9b0276bb9fa90f5ec0"
                                      "597e523a45")
     assert P._V1_REVISION == "307bd006a0a3807424d3c5525eaf98ca8e63aed3"
@@ -922,7 +922,7 @@ def test_v2_prereq_checks_image_labels_without_an_opt_in(monkeypatch):
     monkeypatch.setattr(P.subprocess, "run", lambda cmd, **kw: _proc(0, json.dumps(labels)))
     ok, why = P.check_swe_bench_pro_v2_prerequisites()
     assert not ok and "0.23.0" in why and "\n" not in why
-    labels["org.gbench.harbor"] = "0.22.0"
+    labels["org.gbench.harbor"] = "0.28.0"
     monkeypatch.delenv("GBENCH_SWE_BENCH_PRO_RUN", raising=False)
     monkeypatch.delenv("SWE_BENCH_PRO_RUN", raising=False)
     assert P.check_swe_bench_pro_v2_prerequisites() == (True, "")

@@ -17,7 +17,7 @@
 
 terminal_bench
   * Harbor is checked, and run, in the local harness image, at the TB2.1 leaderboard's release
-    (0.20.0, the image's labels); gbench's interpreter and a `harbor` on PATH are never used;
+    (0.28.0, the image's labels); gbench's interpreter and a `harbor` on PATH are never used;
   * the defaults are the leaderboard's (temperature 1, json parser, no max_tokens, timeout
     multiplier 1.0, no thread-cap env), the dataset is pinned to its content hash, and every
     opt-in deviation is named;
@@ -87,7 +87,7 @@ def test_harbor_is_checked_in_the_harness_image_at_the_leaderboards_release(monk
     sock = tmp_path / "docker.sock"
     sock.write_text("")
     monkeypatch.setattr(TB, "_DOCKER_SOCKET", str(sock))
-    build = ("docker build -t gbench-terminal-bench:harbor-0.20.0 "
+    build = ("docker build -t gbench-terminal-bench:harbor-0.28.0 "
              "-f gbench/docker/terminal_bench.Dockerfile gbench/docker")
     assert TB.harbor_image_build_command() == build
     monkeypatch.setattr(TB, "harbor_image_record", lambda image=None: None)
@@ -96,7 +96,7 @@ def test_harbor_is_checked_in_the_harness_image_at_the_leaderboards_release(monk
     assert "pip install" not in why and "uv tool install" not in why
     for labels in ({"org.gbench.harbor": "0.14.0",
                     "org.gbench.terminal_bench_lock": TB.TB21_LOCK_COMMIT},
-                   {"org.gbench.harbor": "0.20.0", "org.gbench.terminal_bench_lock": "0" * 40},
+                   {"org.gbench.harbor": "0.28.0", "org.gbench.terminal_bench_lock": "0" * 40},
                    {}):
         monkeypatch.setattr(TB, "harbor_image_record", lambda image=None, _l=labels: {
             "image": TB.HARBOR_IMAGE_DEFAULT, "id": "sha256:x", "labels": _l})
@@ -106,8 +106,8 @@ def test_harbor_is_checked_in_the_harness_image_at_the_leaderboards_release(monk
         "image": TB.HARBOR_IMAGE_DEFAULT, "id": "sha256:abc", "labels": dict(TB.HARBOR_IMAGE_LABELS)})
     assert TB.check_terminal_bench_prerequisites() == (True, "")   # PATH has no harbor
     assert TB._VERIFIED_IMAGE["id"] == "sha256:abc"
-    assert TB.HARBOR_VERSION == "0.20.0"
-    assert TB.HARBOR_IMAGE_LABELS == {"org.gbench.harbor": "0.20.0",
+    assert TB.HARBOR_VERSION == "0.28.0"
+    assert TB.HARBOR_IMAGE_LABELS == {"org.gbench.harbor": "0.28.0",
                                       "org.gbench.terminal_bench_lock": TB.TB21_LOCK_COMMIT}
     monkeypatch.setattr(TB, "_DOCKER_SOCKET", str(tmp_path / "absent.sock"))
     ok, why = TB.check_terminal_bench_prerequisites()
@@ -239,7 +239,7 @@ def _run(monkeypatch, env=None, thinking=True):
 
 def test_a_default_run_records_the_harness_and_names_only_the_trial_count(monkeypatch):
     res = _run(monkeypatch)
-    assert res["harbor_version"] == "0.20.0"
+    assert res["harbor_version"] == "0.28.0"
     assert res["dataset"] == TB.DEFAULT_DATASET and res["dataset_ref"] == TB.DATASET_REF
     assert res["agent_parser"] == "json" and res["agent_timeout_multiplier"] == 1.0
     assert res["turn_max_tokens"] is None and res["container_threads"] is None
@@ -368,6 +368,7 @@ _SKILLSBENCH_ADAPTER_SHA256 = {
     "5": "8e5177e93519b75d80dde728512202815b12e24ed654a5cc2e5649a8580f11fc",
     "6": "bc9d12b49a39ac7f54e4c5a49d5198044eabf475041962cce96ea35e3a08ff25",
     "7": "df297c5a5a3d01ebf82c926a1474d0021a4ef1038535170a746d502031f243e3",
+    "8": "d45e2bd18ad6ddffdadb8797584d7c20945a2b896dd5444585514fc08da0e980",
 }
 
 

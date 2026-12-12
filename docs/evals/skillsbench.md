@@ -32,7 +32,7 @@ verifier produces the reward. gbench authors no agent loop and no judge; it driv
   `pythonhosted.org`, `python.org`, `pytorch.org`, `nodejs.org`, `npmjs.org` or `npmjs.com` failing
   to resolve before its tests started (no pytest `test session starts` header), is a harness
   error, the DNS failure when something outside its task container corroborates it (another such
-  task in the run, or a fresh probe container of `gbench-skillsbench:9a1f4dd5-h7` after the run, on docker's
+  task in the run, or a fresh probe container of `gbench-skillsbench:9a1f4dd5-h8` after the run, on docker's
   default bridge and a new user-defined network, that cannot resolve one of the hosts either): it
   is listed per condition in `harness_error_tasks` (`kind` `dns` with the hosts, or
   `no_reward`), counted in `harness_errors`, left out of its condition's mean and `n_scored`, and
@@ -76,9 +76,9 @@ verifier produces the reward. gbench authors no agent loop and no judge; it driv
   records them as `sandbox_build_retries` (`{condition: {task: n}}`, `{}` when none; `null` from
   an image that does not record them).
 
-### Agent + model wiring (BenchFlow 0.6.3)
+### Agent + model wiring (BenchFlow 0.10.5)
 
-The pinned BenchFlow (**0.6.3**, from the repo's own `uv.lock`) does **not** ship the leaderboard's
+The pinned BenchFlow (**0.10.5**, installed against `gbench/docker/skillsbench.constraints.txt`) defaults to `deepagents` (and also ships `opencode` via `GBENCH_SKILLSBENCH_AGENT`).
 `opencode` agent; its open-model agents (`deepagents`, `codex`, ...) read
 `BENCHFLOW_PROVIDER_BASE_URL` / `BENCHFLOW_PROVIDER_API_KEY`. gbench defaults to **`deepagents`** and
 injects the gbench `/v1` endpoint via `--agent-env BENCHFLOW_PROVIDER_BASE_URL=... --agent-env
@@ -107,8 +107,8 @@ containers still reach the model through it, because it sets the run's temperatu
 
 - **Docker** with a **reachable daemon whose socket is mounted** (the harness passes
   `-v /var/run/docker.sock` + the identity-mounted workdir; docker-out-of-docker was verified).
-- **The `gbench-skillsbench:9a1f4dd5-h7` image, built LOCALLY** (never pulled): clones benchflow-ai/skillsbench
-  at a pinned commit, `uv sync --locked`s BenchFlow 0.6.3 on the image's Python 3.12 (recorded in
+- **The `gbench-skillsbench:9a1f4dd5-h8` image, built LOCALLY** (never pulled): clones benchflow-ai/skillsbench
+  at a pinned commit and installs BenchFlow 0.10.5 against `gbench/docker/skillsbench.constraints.txt` on the image's Python 3.12 (recorded in
   `/opt/gbench/pip-freeze.txt`), and installs the Docker CLI **and the `docker compose` v2 plugin**
   (BenchFlow's docker sandbox drives `docker compose`) at pinned versions
   (`docker-ce-cli=5:29.8.1-1~ubuntu.24.04~noble`,
@@ -116,12 +116,12 @@ containers still reach the model through it, because it sets the run's temperatu
   `org.gbench.docker_compose`; Debian packages from the Ubuntu archive snapshot `20260925T120000Z`,
   recorded in `/opt/gbench/dpkg-versions.txt`):
   ```bash
-  docker build -t gbench-skillsbench:9a1f4dd5-h7 -f gbench/docker/skillsbench.Dockerfile gbench/docker
+  docker build -t gbench-skillsbench:9a1f4dd5-h8 -f gbench/docker/skillsbench.Dockerfile gbench/docker
   ```
   The build applies `gbench/docker/skillsbench_benchflow_transport.patch` to BenchFlow's
   deepagents agent, checking each file's sha256 before and after: the agent's ChatOpenAI gets the
   request timeout gbench passes (`GBENCH_MODEL_REQUEST_TIMEOUT_S`), and the agent install in each
-  task container pins `deepagents==0.7.23` and `langchain-openai==1.7.0` (the latest releases when
+  task container pins `deepagents==0.7.26` and `langchain-openai==1.7.2` (upstream `--require-hashes` lock in BenchFlow 0.10.5; verified at build time and recorded in labels).
   the 2026-10-10 gbench run resolved them; their dependencies with `--exclude-newer
   2026-10-10T19:31:32Z`) instead of whatever PyPI serves at run time (labels
   `org.gbench.deepagents`, `org.gbench.langchain_openai`, `org.gbench.benchflow_shim_sha256`,
@@ -131,7 +131,7 @@ containers still reach the model through it, because it sets the run's temperatu
   `org.gbench.benchflow_docker_sandbox_sha256`): a task environment build that fails because the
   Docker daemon's containerd store could not commit a layer is retried like BenchFlow's other
   transient build failures (above).
-  The image carries the label `org.gbench.skillsbench-harness=7` (the adapter that applies
+  The image carries the label `org.gbench.skillsbench-harness=8` (the adapter that applies
   `--shard`, stops on a malformed `GBENCH_SHARD` instead of running the whole task set, draws an
   `--eval-limit` subset with a seeded draw balanced across the task categories, records the task
   lists it ran, runs the with-skills condition with `--skill-mode with-skill`, deals
@@ -156,7 +156,7 @@ containers still reach the model through it, because it sets the run's temperatu
   orchestrator starts, gbench checks that it is unreachable from docker's default bridge and from a
   user-defined bridge network, the kind BenchFlow's `docker compose` sandboxes use (gbench creates a
   temporary one, `gbench-metadata-probe-<id>`, and removes it right after): a short-lived probe
-  container of `gbench-skillsbench:9a1f4dd5-h7` (`--pull never`) opens and closes a TCP connection to
+  container of `gbench-skillsbench:9a1f4dd5-h8` (`--pull never`) opens and closes a TCP connection to
   `169.254.169.254:80` and sends nothing. Each task's verifier installs its test tools in the task
   container at run time (`apt-get` from the Ubuntu or Debian archive, uv from `astral.sh`, `uvx`
   fetching Python from GitHub and the test packages from PyPI), and so does BenchFlow's agent
@@ -182,7 +182,7 @@ containers still reach the model through it, because it sets the run's temperatu
 | var | effect |
 | --- | --- |
 | `GBENCH_SKILLSBENCH_TEMPERATURE` | the temperature gbench's relay sets on every model request, in both modes (default 1.0 with `--thinking`, 0.0 without, or `--temperature`) |
-| `GBENCH_SKILLSBENCH_IMAGE` | override the image name (default `gbench-skillsbench:9a1f4dd5-h7`) |
+| `GBENCH_SKILLSBENCH_IMAGE` | override the image name (default `gbench-skillsbench:9a1f4dd5-h8`) |
 | `GBENCH_SKILLSBENCH_CONDITIONS` | comma list from `{without-skills,with-skills}` (default `without-skills`) |
 | `GBENCH_SKILLSBENCH_AGENT` | agent (default `deepagents`; `oracle` for a model-free smoke) |
 | `GBENCH_SKILLSBENCH_TASK_HOST` | bridge host the task containers use to reach `/v1` (default `172.17.0.1`): where gbench's relay listens, which runs on every run |

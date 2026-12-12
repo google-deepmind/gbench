@@ -1040,7 +1040,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
 - SWE family images: `GBENCH_MINI_SWE_AGENT_V2_IMAGE` (default `gbench-mini-swe-agent-v2:2.4.2-2.4.6`;
   copilot_bench_swe / swe_bench_multilingual rollouts), `GBENCH_SWEBENCH_V5_IMAGE` (default
   `gbench-swebench-v5:5.0.2`; their scoring), `GBENCH_SWE_BENCH_PRO_IMAGE` (default
-  `gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt`), `GBENCH_SWE_BENCH_LIVE_IMAGE` (default
+  `gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt`), `GBENCH_SWE_BENCH_LIVE_IMAGE` (default
   `gbench-swe-bench-live:a145aa87`; swe_bench_live's harness and scoring image, built locally from
   gbench/docker, never pulled; see docs/evals/swe_bench_live.md), `GBENCH_SWE_BENCH_LIVE_AGENT_IMAGE` (default
   `gbench-sweagent-for-eval:82422422-rex3`; swe_bench_live's SWE-agent-for-eval rollouts),
@@ -1066,7 +1066,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_TB_CONTAINER_THREADS`, `GBENCH_TB_PARSER`, `GBENCH_TB_KEEP_JOBS_DIR`,
   `GBENCH_TB_SALVAGE_PATCH`. Trials: 5 per task (Harbor `-k 5`, the TB2.1 leaderboard minimum);
   an `--attempt-count` above 5 raises it, below keeps 5. Harbor runs in the local image
-  `gbench-terminal-bench:harbor-0.20.0`, with gbench's Harbor task cache at
+  `gbench-terminal-bench:harbor-0.28.0`, with gbench's Harbor task cache at
   `$GBENCH_CACHE_DIR/harbor`; of this host's environment the harness container gets only
   OPENAI_API_KEY=EMPTY, OPENAI_BASE_URL and, when set, the `HARBOR_*` variables (other than
   `HARBOR_TELEMETRY`: gbench always sets `HARBOR_TELEMETRY=0`, Harbor's telemetry off) and the
@@ -1229,7 +1229,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `BAAI/bge-large-en-v1.5`), `GBENCH_COMPLEXFUNCBENCH_EMBED_DEVICE` (default `cpu`),
   `GBENCH_COMPLEXFUNCBENCH_RAPIDAPI_TIMEOUT_S` (the timeout
   of one RapidAPI request of the response-based tier, 60 s by default; upstream sets none).
-- skillsbench: `GBENCH_SKILLSBENCH_IMAGE` (default `gbench-skillsbench:9a1f4dd5-h7`, built locally,
+- skillsbench: `GBENCH_SKILLSBENCH_IMAGE` (default `gbench-skillsbench:9a1f4dd5-h8`, built locally,
   never pulled), `GBENCH_SKILLSBENCH_AGENT` (default `deepagents`), `GBENCH_SKILLSBENCH_TASKS`,
   `GBENCH_SKILLSBENCH_CONDITIONS` (default `without-skills`), `GBENCH_SKILLSBENCH_TIMEOUT_S`
   (default 86400), `GBENCH_SKILLSBENCH_API_KEY`,

@@ -104,9 +104,9 @@ def test_the_terminal_bench_stamp_describes_the_image():
     from gbench.runners.eval_suites.canonical_sync import CANONICAL_SYNC
     entry = CANONICAL_SYNC["terminal_bench"]
     method, revision = entry["method"], entry["revision"]
-    assert "gbench-terminal-bench:harbor-0.20.0" in method
-    assert "gbench-terminal-bench:harbor-0.20.0" in revision
-    assert "'harbor==0.20.0'" in method
+    assert "gbench-terminal-bench:harbor-0.28.0" in method
+    assert "gbench-terminal-bench:harbor-0.28.0" in revision
+    assert "'harbor==0.28.0'" in method
     assert "sys.executable" not in method and "pip install 'harbor" not in method
     assert "harness_image" in method
 

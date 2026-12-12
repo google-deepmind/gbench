@@ -12,7 +12,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-# Entrypoint for the gbench-skillsbench image. Runs the launcher, which drives BenchFlow 0.6.3
+# Entrypoint for the gbench-skillsbench image. Runs the launcher, which drives BenchFlow 0.10.5
 # docker-out-of-docker. CRITICAL: BenchFlow bind-mounts its working dirs into sibling task
 # containers, so SKILLSBENCH_WORKDIR must be an IDENTITY mount (same path on host + orchestrator)
 # and TMPDIR must point there; the harness sets this up. The model-under-test is the gbench /v1

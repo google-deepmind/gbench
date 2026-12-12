@@ -38,25 +38,25 @@ newgrp docker
 
 ---
 
-### 2. The harness image: Harbor 0.20.0, built locally
-gbench runs Harbor from a local image, `gbench-terminal-bench:harbor-0.20.0`
+### 2. The harness image: Harbor 0.28.0, built locally
+gbench runs Harbor from a local image, `gbench-terminal-bench:harbor-0.28.0`
 ([`gbench/docker/terminal_bench.Dockerfile`](../../gbench/docker/terminal_bench.Dockerfile)),
 never from its own Python environment and never from a `harbor` executable on `PATH`. The image
 holds Harbor at the TB2.1 leaderboard's release (terminal-bench-2-1 `leaderboard/uv.lock` at
-commit `7131e43`: harbor 0.20.0) with every package of Harbor's dependency closure at the version
+commit `7131e43`, upgraded to harbor 0.28.0) with every package of Harbor's dependency closure at the version
 that lock resolves
 ([`terminal_bench.constraints.txt`](../../gbench/docker/terminal_bench.constraints.txt); the build
 fails if anything else ends up installed), plus the Docker CLI 29.1.3 with its compose 2.40.3 and
 buildx 0.37.1 plugins (each checked against its sha256), on `python:3.12-slim` at a fixed digest
-(Harbor 0.20.0 needs Python 3.12 or later). Build it once, from the repository root (gbench never
+(Harbor 0.28.0 needs Python 3.12 or later). Build it once, from the repository root (gbench never
 pulls it):
 
 ```bash
-docker build -t gbench-terminal-bench:harbor-0.20.0 -f gbench/docker/terminal_bench.Dockerfile gbench/docker
-docker run --rm gbench-terminal-bench:harbor-0.20.0 harbor --version   # 0.20.0
+docker build -t gbench-terminal-bench:harbor-0.28.0 -f gbench/docker/terminal_bench.Dockerfile gbench/docker
+docker run --rm gbench-terminal-bench:harbor-0.28.0 harbor --version   # 0.28.0
 ```
 
-Before a run, gbench checks that the image is on the host and that its labels name Harbor 0.20.0
+Before a run, gbench checks that the image is on the host and that its labels name Harbor 0.28.0
 and that lock (`org.gbench.harbor`, `org.gbench.terminal_bench_lock`); a missing image, or one built
 from anything else, **hard-errors** (`infra_required`) with the build command. The result records
 `harbor_version`, `harness_image` (the tag, the image id, the Harbor release and the lock
@@ -95,12 +95,12 @@ the host is not used). Download the pinned version there with the image, from th
 CACHE="${GBENCH_CACHE_DIR:-$HOME/.cache/gbench}/harbor"
 mkdir -p "$CACHE"
 docker run --rm --network host --user "$(id -u):$(id -g)" \
-    -v "$CACHE:/harbor-home/.cache/harbor" -e HARBOR_TELEMETRY=0 gbench-terminal-bench:harbor-0.20.0 \
+    -v "$CACHE:/harbor-home/.cache/harbor" -e HARBOR_TELEMETRY=0 gbench-terminal-bench:harbor-0.28.0 \
     harbor dataset download terminal-bench/terminal-bench-2-1@sha256:7d7bdc1cbedad549fc1140404bd4dc45e5fd0ea7c4186773687d177ad3a0699a --cache
 ```
 
 (`--cache` writes Harbor's content-addressed cache layout, the one `harbor run` reads; without it
-Harbor 0.20.0 exports the tasks into the working directory.) gbench also reads the task images from
+Harbor 0.28.0 exports the tasks into the working directory.) gbench also reads the task images from
 this cache (`$CACHE/tasks/packages/terminal-bench/<task>/<content hash>/task.toml`,
 `[environment] docker_image`) for the check in step 4 and for the pre-pull. gbench runs that
 download itself before a run whose tasks the cache lacks (`dataset_cache` in the result: the tasks
@@ -118,7 +118,7 @@ verdict does not depend on the image); nothing is pulled for it.
 With `--shard` or `--eval-limit`, gbench lists the pinned dataset's tasks with Harbor's own
 resolver in the same image (`terminal_bench.TASK_NAMES_SCRIPT`, without the docker socket).
 
-Harbor 0.20.0 sends usage telemetry to PostHog by default (its `harbor/telemetry.py`: the command,
+Harbor 0.28.0 sends usage telemetry to PostHog by default (its `harbor/telemetry.py`: the command,
 the agent and model names, the dataset refs, the job's mean reward, token counts and cost). gbench
 turns it off: every harness container it starts gets `HARBOR_TELEMETRY=0` (Harbor's own opt-out,
 `_telemetry_disabled`), whatever your shell sets `HARBOR_TELEMETRY` to, and the image sets the same
@@ -251,7 +251,7 @@ waits for one request as long as the agent's own request timeout plus 120 s (bel
 6 hours.
 
 ### Request timeout of the agent's model calls
-Harbor's LiteLLM wrapper calls `litellm.acompletion` without a timeout, and LiteLLM 1.91.0 (the
+Harbor's LiteLLM wrapper calls `litellm.acompletion` without a timeout, and LiteLLM 1.113.2 (the
 harness image's) then gives each request 600 s (`COMPLETION_HTTP_FALLBACK_SECONDS`), with the OpenAI
 SDK's 2 retries; Harbor retries a failed call 3 times itself. Terminus-2 sends no `max_tokens`, so
 a turn that needed more than 600 s of decode was dropped and asked again: a hidden cap on the turn's
@@ -274,7 +274,7 @@ When running mixed evaluation campaigns (e.g. `--evals all` or combining academi
 ## Behavior when prerequisites are missing
 
 This suite **hard-errors** (never skips, never reports a fabricated 0%): if Docker or its socket is
-unavailable, if the harness image with Harbor 0.20.0 is not built (step 2), if the metadata server
+unavailable, if the harness image with Harbor 0.28.0 is not built (step 2), if the metadata server
 check (step 4) fails, if the task list of a `--shard` or `--eval-limit` run cannot be enumerated, or
 if the Harbor harness crashes or completes with **zero parseable trials**,
 the run raises `infra_required` and is recorded as a `status:"error"` row (the sweep continues).
@@ -291,7 +291,7 @@ without a shard or `--eval-limit` all 89 tasks of the pinned dataset, x 5, less 
 `expected_trials` records the product) are harness errors too: counted in `harness_errors` and
 `failed_requests`, never scored as a 0. So a full run that Harbor ended early (killed, say, after
 15 of 445 trials) is `completed_with_errors`, `partial: true` and not comparable, never a clean
-score over the trials it did write. Harbor 0.20.0's `harbor run` exits 0 once its job completed,
+score over the trials it did write. Harbor 0.28.0's `harbor run` exits 0 once its job completed,
 whatever its trials' outcomes, so a non-zero exit (`harbor_returncode`) means its process failed or
 was killed: the run is `completed_with_errors` and not comparable (`Harbor exited with status N`)
 even when every trial has a result. `status_reason` names every harness error. A run whose every
@@ -353,7 +353,7 @@ the model's outcome ones included.
 
 ## Harbor version
 
-The TB2.1 leaderboard runs Harbor **0.20.0** (`leaderboard/uv.lock`), and the result parsing here
+gbench runs Harbor **0.28.0** (pinned in `gbench/docker/terminal_bench.constraints.txt`), and the result parsing here
 follows its `result.json` schema (`n_completed_trials`, `evals[<name>].metrics[].mean`,
 `verifier_result.rewards`) and its Terminus-2 source (the salvage patch). The prerequisite check
 requires the harness image built with exactly that release and the lock's package versions (step 2)
@@ -376,7 +376,7 @@ removes it.
 ## Leaderboard comparability
 
 The defaults are the TB2.1 leaderboard's settings, except the temperature (gbench's rule above):
-Harbor 0.20.0 (in the harness image, with the
+Harbor 0.28.0 (in the harness image, with the
 lock's package versions), the dataset at its pinned
 content hash, Terminus-2 at `temperature: 1` (configs/leaderboard.yaml; its `reasoning_effort`
 values are keyed on hosted models and do not apply to a served model) with its default `json`
@@ -388,7 +388,7 @@ container or the verifier (leaderboard/SUBMIT.md). The result records them (`har
 `container_threads`, `official_sampling`, `max_output_tokens_note`).
 
 It also runs the leaderboard's **5 trials per task** (`-k 5`) with its **retries**: a trial that
-raised an exception Harbor retries (Harbor 0.20.0's `RetryConfig` defaults: every exception but
+raised an exception Harbor retries (Harbor 0.28.0's `RetryConfig` defaults: every exception but
 the agent and verifier timeouts, a missing, empty or unreadable reward, a usage limit, a safety
 refusal, an authentication error and an unknown model) is run again up to 3 times
 (`retry: max_retries: 3` in configs/leaderboard.yaml; `harbor run --max-retries 3`,

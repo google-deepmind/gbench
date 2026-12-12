@@ -21,7 +21,7 @@
 SWE-bench Pro V2: `ScaleAI/SWE-bench_Pro` config `default` (V2 since 2026-09-22, 642 tasks) and
 config `hard` (HARD-51) at a pinned Hub revision, run with Scale's V2 reference setup: the Harbor
 task directories and locked-protocol tooling of scaleapi/SWE-bench_Pro-os at a pinned commit
-(`v2/`), under Harbor 0.22.0 (the release gate's version) with its local docker backend. Two
+(`v2/`), under Harbor 0.28.0 with its local docker backend. Two
 Harbor jobs, exactly as `v2/README.md` "Running" documents them:
 
   1. agent job: `locked_mini_swe:LockedMiniSwe` (mini-swe-agent 2.4.6 installed in each task
@@ -37,7 +37,7 @@ result also carries the in-sandbox rate ("Report the re-graded number; publish b
 rates on HARD-51, the second task of the dataset's eval.yaml (SWE_Bench_Pro_hard), computed from
 the same trials.
 Harbor and the pinned tree run in the LOCAL image
-gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt (gbench/docker/swe_bench_pro_v2.Dockerfile),
+gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt (gbench/docker/swe_bench_pro_v2.Dockerfile),
 docker-out-of-docker. The agent in each sandbox gets
 OPENAI_API_KEY=EMPTY and reaches the endpoint only through gbench's relay (a KeyForwarder that adds
 the endpoint's key when it has one, base.endpoint_api_key: VLLM_API_KEY, else OPENAI_API_KEY, so
@@ -55,7 +55,7 @@ every sandbox installs the agent from resolve there, SANDBOX_INSTALL_HOSTS) must
 (infra_required otherwise); the v1 route checks the metadata server before the engine runs
 (require_v1_network_blocked).
 
-Re-grade verdicts follow Harbor 0.22.0 (`regrade_verdict`): a trial whose verifier finished is
+Re-grade verdicts follow Harbor 0.28.0 (`regrade_verdict`): a trial whose verifier finished is
 scored with its reward; a trial whose verifier started and then timed out or left no usable
 reward (VerifierTimeoutError, RewardFileNotFoundError, RewardFileEmptyError,
 VerifierOutputParseError: the verifier exceptions Harbor's default RetryConfig does not retry)
@@ -149,8 +149,8 @@ V2_DATASET_LABEL = (f"{_DATASET}@{_REVISION} (config default = SWE-bench Pro V2,
 #: SHA256SUMS when the image is built).
 HARNESS_REPO = "scaleapi/SWE-bench_Pro-os"
 HARNESS_COMMIT = "66f92766bba642462d4bbe5479e83f91f9211862"
-#: Harbor release of the V2 release gate (v2/GATE.md: "Harbor 0.22").
-HARBOR_VERSION = "0.22.0"
+#: Pinned Harbor release in the V2 harness image.
+HARBOR_VERSION = "0.28.0"
 #: The reference mini-swe-agent entry of the locked protocol (v2/README.md "Running").
 AGENT_IMPORT = "locked_mini_swe:LockedMiniSwe"
 AGENT_CONFIG = "v2/tooling/configs/mini_toolcall.yaml"
@@ -159,7 +159,7 @@ AGENT_CONFIG_SHA256 = "7275afa9920a6fb1b9ec66ab74cee44121db9b0276bb9fa90f5ec0597
 #: newest release, which was 2.4.6 when V2 shipped. gbench pins it (`--ak version=`).
 MINI_SWE_AGENT_VERSION = "2.4.6"
 REGRADE_IMPORT = "patch_replay:PatchReplayAgent"
-V2_IMAGE_DEFAULT = "gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt"
+V2_IMAGE_DEFAULT = "gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt"
 #: readTimeout the image writes into Harbor's egress-control sidecar config (gost.yaml, handler
 #: metadata; image label org.gbench.egress_sidecar_read_timeout). gost's own default is 15 s.
 EGRESS_SIDECAR_READ_TIMEOUT = "8760h"
@@ -181,8 +181,8 @@ _MODEL_EXIT_STATUSES = ("Submitted", "LimitsExceeded", "TimeExceeded", "Repeated
 INFRA_RETRIES = 1
 #: Harbor exceptions of a verifier that started and ran on the patched tree without producing a
 #: usable reward: the verifier budget ran out (a test the patch made hang) or the reward file is
-#: missing, empty or unparsable. They are in Harbor 0.22.0's default RetryConfig.exclude_exceptions
-#: (models/job/config.py), and its metrics (metrics/base.py) count a trial without a reward as 0,
+#: missing, empty or unparsable. They are in Harbor 0.28.0's default RetryConfig.exclude_exceptions
+#: (models/trial/error_policy.py), and its metrics (metrics/base.py) count a trial without a reward as 0,
 #: so they are the patch's outcome, not infrastructure.
 _VERIFIER_OUTCOME_EXCEPTIONS = ("VerifierTimeoutError", "RewardFileNotFoundError",
                                 "RewardFileEmptyError", "VerifierOutputParseError")
