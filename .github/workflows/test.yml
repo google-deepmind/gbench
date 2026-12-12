@@ -119,7 +119,7 @@ jobs:
       # missing declared dependency; -rs lists every skip and its reason.
       env:
         PYTHONPATH: scripts
-      run: python -m pytest -p ci_skip_gate --skip-gate-extras dev,evals,omnidocbench -rs -p no:cacheprovider
+      run: python -m pytest -n auto --dist worksteal -p ci_skip_gate --skip-gate-extras dev,evals,omnidocbench -rs -p no:cacheprovider
 
   # Single stable check to require in branch protection. Requiring the
   # matrix legs by name means editing the rule every time the Python

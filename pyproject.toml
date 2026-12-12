@@ -75,6 +75,7 @@ local = []
 dev = [
     "pytest",
     "pytest-asyncio",
+    "pytest-xdist",
     "ruff",
     "mypy",
     # chat-template rendering in the Gemma 4 template check (tools/template_checks/; a model-artifact check, not a unit test).
