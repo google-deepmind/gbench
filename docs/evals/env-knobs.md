@@ -1162,7 +1162,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   bridge gateway adds it and the containers hold `EMPTY` (a placeholder key is passed as it is);
   `OPENAI_DEFAULT_HEADERS` is not passed. The project root must hold no `.env` (bfcl_v4_agentic.md,
   Credentials and the execution guard).
-- mcp_atlas: `GBENCH_MCP_ATLAS_IMAGE` (agent-environment image tag, default `gbench-mcp-atlas:f24ba3fb`),
+- mcp_atlas: `GBENCH_MCP_ATLAS_IMAGE` (agent-environment image tag, default `gbench-mcp-atlas:a0b3c979`),
   `GBENCH_MCP_ATLAS_SANDBOX_URL` (use an agent environment that is already running in place of
   the environment container: it must be configured with no server that needs a credential and hold
   no credential variable, which gbench checks through its own code tool (the tool's environment
@@ -1170,8 +1170,11 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   establishes its cloud metadata server verdict through its own code tool before the model starts
   and hard-errors without either verdict, and the credentialed servers and the MongoDB data still
   run in gbench's own container, so docker and the image are needed too),
+  `SANDBOX_AUTH_TOKEN` (shared-secret bearer token for an external `GBENCH_MCP_ATLAS_SANDBOX_URL`
+  running `scaleapi/mcp-atlas` 1.2.8+; gbench generates distinct per-run tokens automatically for
+  containers it starts),
   `GBENCH_MCP_ATLAS_MONGO_IMAGE` (the MongoDB sample-data image, default
-  `gbench-mcp-atlas-mongo:f24ba3fb`, used when `MONGODB_CONNECTION_STRING` is unset).
+  `gbench-mcp-atlas-mongo:a0b3c979`, used when `MONGODB_CONNECTION_STRING` is unset).
 - gaia: `GBENCH_GAIA_SPLIT` (`validation`, the default, scored locally; `test` writes the
   leaderboard submission JSONL under `<results dir>/gaia_submission/` and ends `infra_required`).
 - nestful: `GBENCH_NESTFUL_FUNC_DIR` (data_v2/executable_functions of an IBM/NESTFUL checkout at

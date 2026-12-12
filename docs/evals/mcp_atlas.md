@@ -7,7 +7,7 @@ claims (GTFA_CLAIMS) that a complete answer must state. It measures multi-server
 orchestration and grounded answering.
 
 gbench runs the released harness, [scaleapi/mcp-atlas](https://github.com/scaleapi/mcp-atlas)
-at commit `f24ba3fb0bfa484c86acb28431fad6d7282455f9`: its agent environment (built locally),
+at commit `a0b3c97962e5b5e5b5dd7c519cdd699e9804ac16`: its agent environment (built locally),
 its agent-loop limits and tool-call handling, and its claim scorer. The one substitution: the
 **search tools** of the release's four search-engine servers (brave-search, ddg-search, exa,
 oxylabs) are served by Gemini Google Search grounding behind the same tool names and argument
@@ -26,13 +26,15 @@ release's own credentials: ddg-search's `fetch_content` (no key), exa's `web_fet
 - `--eval-limit N` draws a seeded subset of N tasks.
 
 ## Agent environment (the MCP servers)
-The release's `services/agent-environment` image (version 1.2.7): its MCP servers behind one
-HTTP API on port 1984. The release configures 36; gbench's image runs 35 of them, all but
+The release's `services/agent-environment` image (version 1.2.8): its MCP servers behind one
+HTTP API on port 1984 (all endpoints except `/` and `/health` require `Authorization: Bearer
+<SANDBOX_AUTH_TOKEN>`; gbench generates distinct per-run tokens automatically for containers it
+starts). The release configures 36; gbench's image runs 35 of them, all but
 brave-search, whose two tools are both search tools and are served by gbench (next section).
 ddg-search, exa and oxylabs run, for their page tools. gbench never pulls a prebuilt image (it
 starts its containers with `docker run --pull never`). `docker/mcp_atlas.Dockerfile` is the
 release Dockerfile, step by step, plus five marked additions:
-- the base is pinned to the exact base of the published 1.2.7 image
+- the base is pinned to the exact base of the published 1.2.7/1.2.8 image
   (`ghcr.io/astral-sh/uv:0.9.30-python3.12-bookworm-slim`, by digest), and the source is a clone
   of the pinned commit;
 - unpinned dependencies resolve as of the published image's build time,
@@ -59,8 +61,10 @@ release Dockerfile, step by step, plus five marked additions:
   Debian packages it installed (which float with the Debian archive, as the release's do), Node
   and npm in `/opt/gbench`.
 
-At the pinned commit the environment differs from the published 1.2.7 image only by a
-starlette 1.0.1 bump in its `uv.lock`.
+At the pinned commit (`1.2.8`), upstream added mandatory bearer-token auth on the sandbox HTTP API
+(`SANDBOX_AUTH_TOKEN`, VULN-3072), per-task `enabledTools` enforcement in `callTool` (VULN-3074),
+SHA-pinned git MCP servers (VULN-3070), fail-fast submodule SHA verification in the Dockerfile
+(VULN-3077), and updated `uv.lock` (`mcp` 1.30.0).
 
 **Two containers, and the credentials in only one of them.** The model under test runs shell
 commands, code and file operations in the environment (`cli-mcp-server_run_command`,
@@ -583,9 +587,9 @@ released code.
 ## Requirements
 - **Docker** and the locally built image. The build needs network access (GitHub, npm, PyPI
   and the pinned base image) and takes several minutes; the image uses about 4.9 GB of disk
-  (1.05 GB of content, like the published 1.2.7 image), plus the build cache:
+  (1.05 GB of content, like the published 1.2.8 image), plus the build cache:
   ```bash
-  docker build -t gbench-mcp-atlas:f24ba3fb -f docker/mcp_atlas.Dockerfile docker
+  docker build -t gbench-mcp-atlas:a0b3c979 -f docker/mcp_atlas.Dockerfile docker
   ```
   `GBENCH_MCP_ATLAS_IMAGE` names a different tag. A missing image, one built from another
   commit, or one without the label `gbench.mcp_atlas.search_servers=removed:brave-search` (built
@@ -595,7 +599,7 @@ released code.
   sample data (about 1.5 GB of disk, 318 MB of content; the build pulls the pinned `mongo` base
   image and downloads the dump from GitHub):
   ```bash
-  docker build --target mongo -t gbench-mcp-atlas-mongo:f24ba3fb -f docker/mcp_atlas.Dockerfile docker
+  docker build --target mongo -t gbench-mcp-atlas-mongo:a0b3c979 -f docker/mcp_atlas.Dockerfile docker
   ```
   `GBENCH_MCP_ATLAS_MONGO_IMAGE` names a different tag. A missing image, or one built from
   another commit, is `infra_required` with this command.
@@ -645,7 +649,7 @@ released code.
   | weather-data | `WEATHER_API_KEY` | the `github.com/geobio/weather-mcp-server` server (WeatherAPI.com) | [weatherapi.com](https://www.weatherapi.com/) API key; free plan | |
 
   The release's step-by-step data setup is in its
-  [`data_exports/README.md`](https://github.com/scaleapi/mcp-atlas/blob/f24ba3fb0bfa484c86acb28431fad6d7282455f9/data_exports/README.md).
+  [`data_exports/README.md`](https://github.com/scaleapi/mcp-atlas/blob/a0b3c97962e5b5e5b5dd7c519cdd699e9804ac16/data_exports/README.md).
   gbench cannot see what an account holds, so it cannot check that the sample data is loaded;
   without it, as that README says, the servers still work but return empty results or errors
   where a task refers to the data.
@@ -654,14 +658,17 @@ released code.
   `pip install jsonschema`; without it the suite is `infra_required`). The dataset is public.
 
 ## Env knobs
-- `GBENCH_MCP_ATLAS_IMAGE`: the agent-environment image tag, default `gbench-mcp-atlas:f24ba3fb`.
+- `GBENCH_MCP_ATLAS_IMAGE`: the agent-environment image tag, default `gbench-mcp-atlas:a0b3c979`.
 - `GBENCH_MCP_ATLAS_SANDBOX_URL`: use an environment that is already running in place of the
   environment container. It must run no credentialed server, and gbench establishes the
   metadata-server verdict through its code tool before the model runs anything there (see
   [Agent environment](#agent-environment-the-mcp-servers)); the credentialed servers (exa and
   oxylabs included) and the mongodb data still run in gbench's own container.
+- `SANDBOX_AUTH_TOKEN`: bearer token for an external `GBENCH_MCP_ATLAS_SANDBOX_URL` running
+  `scaleapi/mcp-atlas` 1.2.8+ (sent as `Authorization: Bearer <token>` on `/enabled-servers`,
+  `/list-tools`, and `/call-tool`). Not needed when gbench starts the containers itself.
 - `GBENCH_MCP_ATLAS_MONGO_IMAGE`: the MongoDB sample-data image tag, default
-  `gbench-mcp-atlas-mongo:f24ba3fb`.
+  `gbench-mcp-atlas-mongo:a0b3c979`.
 - `GBENCH_MCP_ATLAS_TEMPERATURE`: send this temperature for this suite (default: 1.0 with
   `--thinking`, 0.0 without; the harness sends none).
 - The judge cascade knobs (`GBENCH_JUDGE_MODELS`, ...) and the search knobs for the search tools
@@ -690,8 +697,8 @@ export LARA_ACCESS_KEY_ID=... LARA_ACCESS_KEY_SECRET=... NPS_API_KEY=... NOTION_
 export OXYLABS_USERNAME=... OXYLABS_PASSWORD=... SLACK_MCP_XOXC_TOKEN=... SLACK_MCP_XOXD_TOKEN=...
 export TWELVE_DATA_API_KEY=... WEATHER_API_KEY=...
 # optional: export MONGODB_CONNECTION_STRING=... (else gbench's local MongoDB image is used)
-docker build -t gbench-mcp-atlas:f24ba3fb -f docker/mcp_atlas.Dockerfile docker
-docker build --target mongo -t gbench-mcp-atlas-mongo:f24ba3fb -f docker/mcp_atlas.Dockerfile docker
+docker build -t gbench-mcp-atlas:a0b3c979 -f docker/mcp_atlas.Dockerfile docker
+docker build --target mongo -t gbench-mcp-atlas-mongo:a0b3c979 -f docker/mcp_atlas.Dockerfile docker
 gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
        --tokenizer google/gemma-4-E4B-it --evals mcp_atlas --max-output-tokens 16384
 ```

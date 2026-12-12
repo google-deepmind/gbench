@@ -135,12 +135,12 @@ def test_a_failed_prerequisite_check_also_names_unset_credentials(monkeypatch):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr(M, "gemini_required_skip", lambda *a: None)
     monkeypatch.setattr(M, "check_mcp_atlas_prerequisites",
-                        lambda: (False, "image gbench-mcp-atlas:f24ba3fb not found."))
+                        lambda: (False, "image gbench-mcp-atlas:a0b3c979 not found."))
     monkeypatch.setattr(M, "_open_sandbox", lambda: pytest.fail("a sandbox was started"))
     with pytest.raises(RuntimeError) as ei:
         M.run_mcp_atlas("m", "http://127.0.0.1:1/v1", concurrency=1)
     msg = str(ei.value)
-    assert "image gbench-mcp-atlas:f24ba3fb not found." in msg
+    assert "image gbench-mcp-atlas:a0b3c979 not found." in msg
     assert "Also," in msg and "exa: EXA_API_KEY" in msg and "slack: SLACK_MCP_XOXC_TOKEN" in msg
 
 

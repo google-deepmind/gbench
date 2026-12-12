@@ -1134,7 +1134,8 @@ def test_both_mcp_atlas_networks_are_checked_with_their_host_names(monkeypatch):
     monkeypatch.setattr(M, "_free_port", lambda: 4555)
     monkeypatch.setattr(M, "_create_network", lambda name: name)
     monkeypatch.setattr(M, "_local_mongo_wanted", lambda: False)
-    monkeypatch.setattr(M, "_run_credentialed", lambda image, base, network, mongo: "cred")
+    monkeypatch.setattr(M, "_run_credentialed",
+                        lambda image, base, network, mongo, auth_token=None: "cred")
     monkeypatch.setattr(M.subprocess, "run",
                         lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, "id", ""))
     sb = M._start_container("img")

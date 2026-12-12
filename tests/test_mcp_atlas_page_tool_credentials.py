@@ -140,7 +140,7 @@ def test_the_container_env_carries_exa_and_oxylabs_credentials_by_name_only(monk
     docker = _Docker()
     monkeypatch.setattr(M.subprocess, "run", docker)
     monkeypatch.setattr(CG, "require_metadata_blocked", lambda *a, **k: CG.UNREACHABLE)
-    sb = M._start_container("gbench-mcp-atlas:f24ba3fb")
+    sb = M._start_container("gbench-mcp-atlas:a0b3c979")
     runs = [c for c in docker.cmds if c[:3] == ["docker", "run", "-d"]]
     [cred] = [c for c in runs if c[c.index("--name") + 1] == sb.cred_container]
     [env] = [c for c in runs if c[c.index("--name") + 1] == sb.container]
@@ -172,7 +172,7 @@ def test_each_unset_variable_stops_the_run_naming_it_and_its_server(server, var,
     docker = _Docker()
     monkeypatch.setattr(M.subprocess, "run", docker)
     with pytest.raises(RuntimeError) as ei:
-        M._start_container("gbench-mcp-atlas:f24ba3fb")
+        M._start_container("gbench-mcp-atlas:a0b3c979")
     msg = str(ei.value)
     assert "INFRA REQUIRED" in msg
     assert f"1 of the {len(M.CREDENTIALED_SERVERS)} MCP servers that need credentials" in msg
@@ -501,7 +501,7 @@ def test_the_doc_states_the_rules_and_the_run_command():
     for var in CRED_VARS:
         assert var in run, var
     assert "--evals mcp_atlas" in run and "--max-output-tokens" in run
-    assert "docker build -t gbench-mcp-atlas:f24ba3fb -f docker/mcp_atlas.Dockerfile docker" in run
+    assert "docker build -t gbench-mcp-atlas:a0b3c979 -f docker/mcp_atlas.Dockerfile docker" in run
     for host in M.CREDENTIALED_HOSTS + M.ENVIRONMENT_HOSTS:
         assert f"`{host}`" in DOC, host
     for server in M.KEYLESS_SERVERS + M.CREDENTIALED_SERVERS:

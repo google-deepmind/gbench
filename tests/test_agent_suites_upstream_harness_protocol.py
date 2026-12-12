@@ -1032,7 +1032,7 @@ def test_mcp_atlas_starts_the_release_mongodb_next_to_the_environment(monkeypatc
     _atlas_credentials(monkeypatch)
     docker = _Docker()
     monkeypatch.setattr(M.subprocess, "run", docker)
-    sb = M._start_container("gbench-mcp-atlas:f24ba3fb")
+    sb = M._start_container("gbench-mcp-atlas:a0b3c979")
     net_create, cred_net_create, mongo_run, ping, cred_run, env_run = docker.cmds
     assert net_create[:3] == ["docker", "network", "create"] and net_create[3] == sb.network
     assert cred_net_create[:3] == ["docker", "network", "create"]
@@ -1040,7 +1040,7 @@ def test_mcp_atlas_starts_the_release_mongodb_next_to_the_environment(monkeypatc
     # the release's MongoDB data next to the credentialed servers (the mongodb server's home)
     assert mongo_run[mongo_run.index("--network") + 1] == sb.cred_network
     assert mongo_run[mongo_run.index("--network-alias") + 1] == "mongo"
-    assert mongo_run[-1] == "gbench-mcp-atlas-mongo:f24ba3fb" and mongo_run[4] == sb.mongo_container
+    assert mongo_run[-1] == "gbench-mcp-atlas-mongo:a0b3c979" and mongo_run[4] == sb.mongo_container
     assert ping[:3] == ["docker", "exec", sb.mongo_container] and "mongosh" in ping
     assert cred_run[cred_run.index("--network") + 1] == sb.cred_network
     assert "MONGODB_CONNECTION_STRING=mongodb://mongo:27017/" in cred_run
@@ -1060,7 +1060,7 @@ def test_mcp_atlas_operator_mongodb_needs_no_container(monkeypatch):
     _atlas_credentials(monkeypatch)
     docker = _Docker()
     monkeypatch.setattr(M.subprocess, "run", docker)
-    sb = M._start_container("gbench-mcp-atlas:f24ba3fb")
+    sb = M._start_container("gbench-mcp-atlas:a0b3c979")
     runs = [c for c in docker.cmds if c[:2] == ["docker", "run"]]
     [cred_run, env_run] = runs
     assert sb.mongo_container is None and not any("mongo" == c[-1] for c in runs)
@@ -1082,7 +1082,7 @@ def test_mcp_atlas_failed_environment_start_removes_the_mongodb_container(monkey
 
     monkeypatch.setattr(M.subprocess, "run", run)
     with pytest.raises(RuntimeError, match="port is already allocated"):
-        M._start_container("gbench-mcp-atlas:f24ba3fb")
+        M._start_container("gbench-mcp-atlas:a0b3c979")
     env_rm, cred_rm, mongo_rm, net_rm, cred_net_rm = docker.cmds[-5:]
     assert env_rm[:3] == ["docker", "rm", "-f"] and not env_rm[3].endswith(("-mongo", "-cred"))
     assert cred_rm[:3] == ["docker", "rm", "-f"] and cred_rm[3].endswith("-cred")
@@ -1098,7 +1098,7 @@ def test_mcp_atlas_prerequisites_name_the_mongodb_build(monkeypatch):
 
     def run(cmd, **kw):
         if cmd[:3] == ["docker", "image", "inspect"]:
-            if cmd[-1] == "gbench-mcp-atlas:f24ba3fb":
+            if cmd[-1] == "gbench-mcp-atlas:a0b3c979":
                 value = (M.IMAGE_SEARCH_LABEL_VALUE if M.IMAGE_SEARCH_LABEL in cmd[4]
                          else M.UPSTREAM_REVISION)
                 return subprocess.CompletedProcess(cmd, 0, value + "\n", "")
@@ -1107,7 +1107,7 @@ def test_mcp_atlas_prerequisites_name_the_mongodb_build(monkeypatch):
 
     monkeypatch.setattr(M.subprocess, "run", run)
     ok, reason = M.check_mcp_atlas_prerequisites()
-    assert not ok and ("docker build --target mongo -t gbench-mcp-atlas-mongo:f24ba3fb "
+    assert not ok and ("docker build --target mongo -t gbench-mcp-atlas-mongo:a0b3c979 "
                        "-f docker/mcp_atlas.Dockerfile docker") in reason
     monkeypatch.setenv("MONGODB_CONNECTION_STRING", "mongodb://db:27017/")
     assert M.check_mcp_atlas_prerequisites() == (True, "")
@@ -1134,7 +1134,7 @@ def test_mcp_atlas_dockerfile_builds_the_release_mongodb_dump():
     # the mongo target comes first, so a plain build still produces the environment image
     assert df.index("AS mongo") < df.index("FROM ${UV_BASE_IMAGE}")
     doc = _doc("mcp_atlas.md")
-    for needle in ("docker build --target mongo -t gbench-mcp-atlas-mongo:f24ba3fb -f "
+    for needle in ("docker build --target mongo -t gbench-mcp-atlas-mongo:a0b3c979 -f "
                    "docker/mcp_atlas.Dockerfile docker", "GBENCH_MCP_ATLAS_MONGO_IMAGE",
                    M.MONGO_DUMP_SHA256, "16,764"):
         assert needle in doc, needle

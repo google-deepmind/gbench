@@ -295,7 +295,7 @@ _VENV = re.compile(r"(^|\s)(uv (run|venv|sync|tool install)|python3? -m venv|vir
 #: argv literals that name `uv run` but run inside a local image, never on the host.
 _UV_IN_IMAGE = {
     # mcp_atlas.CREDENTIALED_COMMAND: the credentialed-servers container's command (upstream's own
-    # CMD in the gbench-mcp-atlas:f24ba3fb image), started with `docker exec`.
+    # CMD in the gbench-mcp-atlas:a0b3c979 image), started with `docker exec`.
     ("gbench/third_party/eval_suites/mcp_atlas.py", ("uv", "run", "python", "-m", "uvicorn")),
 }
 
