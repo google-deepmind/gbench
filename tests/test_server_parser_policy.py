@@ -530,7 +530,7 @@ def test_the_provenance_records_where_the_data_really_comes_from():
             in cy["checksum"])
     tb = CS["terminal_bench"]["method"]
     assert "sha256:7d7bdc1cbedad549fc1140404bd4dc45e5fd0ea7c4186773687d177ad3a0699a" in tb
-    assert ("harbor_version" in tb and "'harbor==0.20.0'" in tb
+    assert ("harbor_version" in tb and "'harbor==0.28.0'" in tb
             and "neither checked nor recorded" not in tb)
 
 

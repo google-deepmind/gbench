@@ -367,12 +367,12 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "wildclawbench_artifacts"),
     },
     "skillsbench": {
-        "synced": "2026-10-13",
+        "synced": "2026-12-12",
         "upstream": "github.com/benchflow-ai/skillsbench",
         "revision": "9a1f4dd5f7659f75707435da3ce854b6e48321d1",
-        "method": ("delegated to BenchFlow 0.6.3 (deterministic verifier); oracle pipeline "
+        "method": ("delegated to BenchFlow 0.10.5 (deterministic verifier); oracle pipeline "
                    "verified; the orchestrator image must carry label "
-                   "org.gbench.skillsbench-harness=7 (its launcher applies GBENCH_SHARD, exits "
+                   "org.gbench.skillsbench-harness=8 (its launcher applies GBENCH_SHARD, exits "
                    "on a malformed one, records n_tasks_full and tasks_selected, and runs the "
                    "with-skills condition with --skill-mode with-skill; gbench validates the "
                    "shard and forwards the normalized I/N), else infra_required naming the "
@@ -691,10 +691,10 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "--shard comes before the --eval-limit draw"),
     },
     "swe_bench_pro": {
-        "synced": "2026-10-11.2",
+        "synced": "2026-12-12",
         "upstream": ("github.com/scaleapi/SWE-bench_Pro-os v2/ (642 Harbor tasks, HARD-51 ids, "
-                     "locked-protocol tooling) run with Harbor 0.22.0 (PyPI; the v2/GATE.md "
-                     "version) in the local image gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt"),
+                     "locked-protocol tooling) run with Harbor 0.28.0 (PyPI) in the local image "
+                     "gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt"),
         "revision": "66f92766bba642462d4bbe5479e83f91f9211862",
         "dataset": ("ScaleAI/SWE-bench_Pro@2d52cb3df914a3fcf80c7f66738b3a88ae37fc50 (config "
                     "default = SWE-bench Pro V2, test, 642; config hard = HARD-51; ids equal "
@@ -708,10 +708,10 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "agent phase no-network + --allow-agent-host, task.toml 3000 s budgets) then "
                    "the patch_replay:PatchReplayAgent re-grade on pristine images = headline; "
                    "in-sandbox rate and HARD-51 (eval.yaml SWE_Bench_Pro_hard) reported too; "
-                   "re-grade verdicts as in Harbor 0.22.0 (a reward is the verdict; a verifier "
+                   "re-grade verdicts as in Harbor 0.28.0 (a reward is the verdict; a verifier "
                    "that started and raised VerifierTimeoutError/RewardFileNotFoundError/RewardFil"
                    "eEmptyError/VerifierOutputParseError scores 0: the verifier members of "
-                   "models/job/config.py RetryConfig.exclude_exceptions, and metrics/base.py "
+                   "models/trial/error_policy.py RetryConfig.exclude_exceptions, and metrics/base.py "
                    "counts a trial without a reward as 0); one infrastructure retry pass for tasks"
                    " that never reached the model and for re-grades that failed outside the "
                    "verifier (v2/GATE.md re-ran only sandbox errors); a task still without a "
@@ -722,7 +722,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "rollout was the model's outcome) and HARD-51, counted in harness_errors, "
                    "completed_with_errors, and the headline withheld (accuracy null, status error)"
                    " when no task was scored; no opt-in variable; tree checked against "
-                   "v2/SHA256SUMS at image build; job arguments checked with harbor 0.22.0 "
+                   "v2/SHA256SUMS at image build; job arguments checked with harbor 0.28.0 "
                    "--print-config; locked config unchanged except "
                    "chat_template_kwargs.enable_thinking; GBENCH_SWEBENCH_PRO_AGENTIC=1 routes to "
                    "the maintained engine (v1 harness, tag v1.0 raw-sample table, labelled a v1 "
@@ -4197,24 +4197,24 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    " truncation)"),
     },
     "terminal_bench": {
-        "synced": "2026-10-11.2",
+        "synced": "2026-12-12",
         "dataset": "terminal-bench/terminal-bench-2-1",
         "upstream": "Harbor framework (Terminal-Bench 2.1)",
         "revision": ("sha256:7d7bdc1cbedad549fc1140404bd4dc45e5fd0ea7c4186773687d177ad3a0699a "
                      "(terminal-bench/terminal-bench-2-1 at the TB2.1 leaderboard's "
                      "DATASET_REF, terminal-bench-2-1@7131e4375048a0e408a8fb404b5f499d726b695b "
-                     "leaderboard/src/leaderboard/core/hub.py); harness Harbor 0.20.0 in the "
-                     "local image gbench-terminal-bench:harbor-0.20.0 (packages at "
-                     "terminal-bench-2-1@7131e43 leaderboard/uv.lock)"),
-        "method": ("delegated to Harbor 0.20.0 Docker sandboxes (the TB2.1 leaderboard's lock, "
-                   "terminal-bench-2-1@7131e43 leaderboard/uv.lock), Harbor's CLI run in the "
-                   "local harness image gbench-terminal-bench:harbor-0.20.0 "
+                     "leaderboard/src/leaderboard/core/hub.py); harness Harbor 0.28.0 in the "
+                     "local image gbench-terminal-bench:harbor-0.28.0 (packages pinned in "
+                     "gbench/docker/terminal_bench.constraints.txt)"),
+        "method": ("delegated to Harbor 0.28.0 Docker sandboxes (dataset pin "
+                   "terminal-bench-2-1@7131e43), Harbor's CLI run in the "
+                   "local harness image gbench-terminal-bench:harbor-0.28.0 "
                    "(gbench/docker/terminal_bench.Dockerfile: python:3.12-slim by digest, "
-                   "'harbor==0.20.0' and every package of its dependency closure at the lock's "
-                   "version from gbench/docker/terminal_bench.constraints.txt, the build "
+                   "'harbor==0.28.0' and every package of its dependency closure pinned in "
+                   "gbench/docker/terminal_bench.constraints.txt, the build "
                    "failing on anything else installed, the Docker CLI 29.1.3 with compose "
                    "2.40.3 and buildx 0.37.1 by sha256; never pulled), its labels "
-                   "org.gbench.harbor=0.20.0 and "
+                   "org.gbench.harbor=0.28.0 and "
                    "org.gbench.terminal_bench_lock=7131e4375048a0e408a8fb404b5f499d726b695b "
                    "checked before every run (a missing or other image is infra_required naming "
                    "the build command), docker-out-of-docker (the docker socket, the jobs "
@@ -4297,16 +4297,16 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "Harbor's PackageDatasetClient in the harness image, without the docker "
                    "socket (89 tasks on 2026-09-27, and again through the image on 2026-09-28); "
                    "the result records harbor_version, dataset and dataset_ref (the result "
-                   "parsing and the salvage patch follow Harbor 0.20.0); a run without "
+                   "parsing and the salvage patch follow Harbor 0.28.0); a run without "
                    "--shard/--eval-limit expects FULL_TASK_COUNT (89) x k trials and counts the "
                    "ones without a result as harness_errors missing (completed_with_errors, "
                    "partial, not comparable; expected_trials recorded); a non-zero Harbor exit "
-                   "(harbor_returncode; Harbor 0.20.0 exits 0 after a completed job) is "
+                   "(harbor_returncode; Harbor 0.28.0 exits 0 after a completed job) is "
                    "completed_with_errors and not comparable; status_reason names every harness "
                    "error; setting_deviations lists the non-harness reasons; merge_shards "
                    "re-counts the union of the shards' trials"
                    "; harbor run --max-retries 3 (the TB2.1 leaderboard's retry.max_retries, "
-                   "configs/leaderboard.yaml at 7131e43; Harbor 0.20.0 RetryConfig default "
+                   "configs/leaderboard.yaml at 7131e43; Harbor 0.28.0 RetryConfig default "
                    "exclusions), so a trial that raised a retried exception is rerun and its last"
                    " attempt scored; result trial_max_retries; the harness container mounts the "
                    "daemon socket the docker CLI uses (DOCKER_HOST / docker context; a non-unix "
@@ -5377,12 +5377,12 @@ CODE_FP: Dict[str, str] = {
     "seal_tools": "63af4bd5e1da8260",
     "search_tool": "3b98cf8635520d6e",
     "simpleqa": "7d614960a82d45b2",
-    "skillsbench": "6f778fa8974ab4e2",
+    "skillsbench": "a9f3a9de9165d5a2",
     "spider2": "ecb94de7e567ce47",
     "swe_agentic": "6235c964140d9a51",
     "swe_bench_live": "4167471f5ad51c6e",
     "swe_bench_multilingual": "589139e0b8c2e76b",
-    "swe_bench_pro": "de4b985e6a61ee61",
+    "swe_bench_pro": "518dbd859d94ef0f",
     "swe_lancer": "9b4911f5d93de00a",
     "swe_thread_cap": "8b9561e7c7f7c1fb",
     "swebench_common": "c1f99e628860711b",
@@ -5390,7 +5390,7 @@ CODE_FP: Dict[str, str] = {
     "tau2": "4882d354d4342707",
     "tau3": "0f5c202d0cecd0f3",
     "tau_common": "84398b7dfe65ade8",
-    "terminal_bench": "485acbf59d7235df",
+    "terminal_bench": "010dcfa73cf3aa7f",
     "textvqa": "1b137b80e259bba7",
     "toolbench": "19e66b933a5ee91b",
     "ui_control_osworld": "37857029595375d9",
@@ -5487,12 +5487,12 @@ FP_ANCHORS: Dict[str, str] = {
     "seal_tools": "b45f416b1aa7bf56",
     "search_tool": "d630982407afdc0f",
     "simpleqa": "5ab27c4c95c24a62",
-    "skillsbench": "b7995fbb29b1e5f0",
+    "skillsbench": "962e451b39044da3",
     "spider2": "dcbb6ecc32f17124",
     "swe_agentic": "11b9b68b3b48598e",
     "swe_bench_live": "87a1cee90ea37850",
     "swe_bench_multilingual": "e374781a3a8cfcc7",
-    "swe_bench_pro": "1b5a0cdb8e47aed7",
+    "swe_bench_pro": "026f31701dad350d",
     "swe_lancer": "9144d83a0751f1bf",
     "swe_thread_cap": "bc6b97c502cfd552",
     "swebench_common": "065d8cc9ad9051eb",
@@ -5500,7 +5500,7 @@ FP_ANCHORS: Dict[str, str] = {
     "tau2": "0a9a77cd7666ef74",
     "tau3": "a95497cbe0902f9b",
     "tau_common": "6e073e479a631450",
-    "terminal_bench": "8451a220761af370",
+    "terminal_bench": "982c728fdad1d5c3",
     "textvqa": "a7311d0cc564cf14",
     "toolbench": "ba29cacb6086ae5b",
     "ui_control_osworld": "8334a8708a3ed1ad",

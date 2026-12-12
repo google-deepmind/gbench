@@ -15,8 +15,8 @@
 
 """Official Terminal-Bench 2.1 evaluation suite via Harbor framework & Docker sandboxes.
 
-Harness: Harbor 0.20.0 (the TB2.1 leaderboard's lock, terminal-bench-2-1@7131e43
-leaderboard/uv.lock), run from the local harness image HARBOR_IMAGE_DEFAULT
+Harness: Harbor 0.28.0 (dataset pin terminal-bench-2-1@7131e43), run from the local harness image
+HARBOR_IMAGE_DEFAULT
 (gbench/docker/terminal_bench.Dockerfile: Harbor and every package of its dependency closure at
 the lock's versions, gbench/docker/terminal_bench.constraints.txt, plus the Docker CLI with its
 compose and buildx plugins), on the dataset pinned to the leaderboard's content hash
@@ -122,7 +122,7 @@ one hard-errors (infra_required) instead of reporting 0. A trial whose result.js
 (`parse`) and each expected trial Harbor wrote no result for (`missing`: the selected tasks, or in
 a run without a shard or limit the pinned dataset's FULL_TASK_COUNT (89) tasks, x k, less the
 trials found; `expected_trials` records the product) are harness errors of the same kind: counted
-in `harness_errors` and `failed_requests`, never scored. Harbor 0.20.0's `harbor run` exits 0 once
+in `harness_errors` and `failed_requests`, never scored. Harbor 0.28.0's `harbor run` exits 0 once
 its job completed, whatever its trials' outcomes, so a non-zero exit (`harbor_returncode`) means
 its process failed or was killed: the run is completed_with_errors and not leaderboard-comparable,
 whatever it managed to write. `status_reason` names every harness error; `setting_deviations`
@@ -217,10 +217,9 @@ DEFAULT_DATASET = "terminal-bench/terminal-bench-2-1"
 DATASET_REF = "sha256:7d7bdc1cbedad549fc1140404bd4dc45e5fd0ea7c4186773687d177ad3a0699a"
 #: What `harbor run -d` and the shard enumeration are given.
 DATASET_SPEC = f"{DEFAULT_DATASET}@{DATASET_REF}"
-#: The Harbor release of the TB2.1 leaderboard (terminal-bench-2-1@7131e43 leaderboard/uv.lock:
-#: harbor 0.20.0; leaderboard/pyproject.toml harbor[modal]>=0.20.0). The result parsing and the
-#: salvage patch follow its sources.
-HARBOR_VERSION = "0.20.0"
+#: The pinned Harbor release (gbench/docker/terminal_bench.Dockerfile; TB2.1 dataset lock at
+#: terminal-bench-2-1@7131e43). The result parsing and the salvage patch follow its sources.
+HARBOR_VERSION = "0.28.0"
 #: The terminal-bench-2-1 commit whose leaderboard/uv.lock the harness image follows (Harbor
 #: HARBOR_VERSION and its dependency closure: gbench/docker/terminal_bench.constraints.txt).
 TB21_LOCK_COMMIT = "7131e4375048a0e408a8fb404b5f499d726b695b"
@@ -244,7 +243,7 @@ TRIAL_MAX_RETRIES = 3
 #: How many task images the host pulls at once before Harbor starts (prepull_task_images).
 PREPULL_CONCURRENCY = 4
 #: HOME in the harness image (world-writable there), and where gbench's Harbor cache is mounted
-#: (Harbor's cache is ~/.cache/harbor: harbor.constants.CACHE_DIR in 0.20.0).
+#: (Harbor's cache is ~/.cache/harbor: harbor.constants.CACHE_DIR in 0.28.0).
 _IMAGE_HOME = "/harbor-home"
 _IMAGE_HARBOR_CACHE = _IMAGE_HOME + "/.cache/harbor"
 #: Where the salvage patch (terminus_salvage_patch.py) is mounted, read-only.
@@ -257,7 +256,7 @@ _PASSED_ENV_PREFIXES = ("HARBOR_",)
 _PASSED_ENV_NAMES = ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY",
                      "http_proxy", "https_proxy", "no_proxy", "all_proxy")
 #: Variables every harness container gets with this value, whatever this host's environment has.
-#: Harbor 0.20.0 sends usage events to PostHog (harbor/telemetry.py: the command, the agent and
+#: Harbor 0.28.0 sends usage events to PostHog (harbor/telemetry.py: the command, the agent and
 #: model names, the dataset refs, the job's mean reward, token counts and cost) unless
 #: HARBOR_TELEMETRY is one of 0/false/no/off/disabled (_telemetry_disabled). gbench turns it off:
 #: no event leaves the harness container, and nothing Harbor runs or scores changes.
@@ -266,16 +265,16 @@ _FORCED_ENV = {"HARBOR_TELEMETRY": "0"}
 HARNESS_TELEMETRY = {"harbor_telemetry": "disabled", "env": "HARBOR_TELEMETRY=0"}
 #: The TB2.1 leaderboard's Terminus-2 settings. configs/leaderboard.yaml (and the per-model
 #: leaderboard configs) pass `temperature: 1` to every terminus-2 agent; Terminus-2 itself sends
-#: no max_tokens (harbor 0.20.0 terminus_2.py and llms/lite_llm.py), so none is sent in either
+#: no max_tokens (harbor 0.28.0 terminus_2.py and llms/lite_llm.py), so none is sent in either
 #: thinking mode.
 TERMINAL_BENCH_SAMPLING = OfficialSampling(
     reference=("terminal-bench-2-1@7131e4375048a0e408a8fb404b5f499d726b695b configs/"
-               "leaderboard.yaml (terminus-2 kwargs temperature: 1); harbor 0.20.0 "
+               "leaderboard.yaml (terminus-2 kwargs temperature: 1); harbor 0.28.0 "
                "harbor/agents/terminus_2/terminus_2.py (parser_name='json') and llms/lite_llm.py "
                "(no max_tokens); leaderboard/SUBMIT.md (timeout_multiplier unset or 1.0, no "
                "agent or verifier timeout overrides, no resource overrides)"),
     temperature=1.0, send_max_tokens=False)
-#: Terminus-2's default action parser (harbor 0.20.0 terminus_2.py:161).
+#: Terminus-2's default action parser (harbor 0.28.0 terminus_2.py).
 CANONICAL_PARSER = "json"
 #: Trials per task: the TB2.1 leaderboard's minimum (leaderboard/SUBMIT.md: at least 5 trials per
 #: task), passed to Harbor as `-k`. An explicit --attempt-count above it runs that many; never
@@ -317,7 +316,7 @@ def missing_trials_reason(missing: int, expected_tasks: int, n_trials: int) -> s
 
 
 def harbor_exit_reason(returncode: int) -> str:
-    """The comparability reason for a Harbor process that exited non-zero. Harbor 0.20.0's
+    """The comparability reason for a Harbor process that exited non-zero. Harbor 0.28.0's
     `harbor run` exits 0 once its job completed, whatever its trials' outcomes, so any other
     status means its process failed or was killed (137: SIGKILL, e.g. the OOM killer)."""
     return (f"Harbor exited with status {returncode} (its process failed or was killed; a "
@@ -565,7 +564,7 @@ def _turn_token_cap(enable_thinking: bool) -> int:
 
 #: The LiteLLM version in the harness image (HARBOR_IMAGE_DEFAULT), recorded with the request
 #: timeout (`model_client_timeout`).
-HARNESS_LITELLM_VERSION = "1.91.0"
+HARNESS_LITELLM_VERSION = "1.113.2"
 
 
 def model_client_timeout(turn_cap: int) -> Dict[str, Any]:
@@ -592,7 +591,7 @@ def model_client_timeout(turn_cap: int) -> Dict[str, Any]:
                        + ("GBENCH_TB_TURN_MAX_TOKENS" if turn_cap else "served context window")
                        + f"={int(tokens)}); max_retries 0 (Harbor's tenacity retry, 3 attempts, "
                        "unchanged)"),
-            "replaces": "LiteLLM 1.91.0 default 600 s x 3 SDK attempts",
+            "replaces": f"LiteLLM {HARNESS_LITELLM_VERSION} default 600 s x 3 SDK attempts",
             "hidden_cap_removed": True}
 
 
@@ -738,7 +737,7 @@ def _job_stats_totals(job_stats: Dict[str, Any]) -> Tuple[int, int]:
     that happened on 2026-08-18 - and it was reading three keys Harbor does not emit
     (`n_trials`, `n_passed`, `n_success`) plus a `mean_reward` that lives elsewhere. It
     therefore returned 0 and the run published "nothing was measured" over a completed
-    2h40 job. Harbor 0.20.0 puts the totals at `n_completed_trials` and the score under
+    2h40 job. Harbor 0.28.0 puts the totals at `n_completed_trials` and the score under
     `evals[<name>].metrics[0].mean`.
     """
     total = int(job_stats.get("n_completed_trials")
@@ -1055,7 +1054,7 @@ def harbor_command(args: List[str], *, jobs_dir: Optional[str] = None,
 
 def harbor_download_command() -> str:
     """The shell command that downloads the pinned dataset (DATASET_SPEC) with the harness image
-    into gbench's Harbor cache, as the invoking user (`--cache`: Harbor 0.20.0's content-addressed
+    into gbench's Harbor cache, as the invoking user (`--cache`: Harbor 0.28.0's content-addressed
     cache layout, the one `harbor run` reads; without it the tasks are exported to the working
     directory), with Harbor's telemetry off (_FORCED_ENV)."""
     cache = harbor_cache_dir()

@@ -1,10 +1,10 @@
 # Terminal-Bench 2.1 harness image for gbench's `terminal_bench` suite, built LOCALLY.
 #
-# It holds Harbor 0.20.0, the release of the TB2.1 leaderboard's lock
-# (harbor-framework/terminal-bench-2-1@7131e43 leaderboard/uv.lock), with every package of Harbor's
-# dependency closure at the version that lock resolves (terminal_bench.constraints.txt; the build
-# fails if anything else is installed), and the Docker CLI with its compose and buildx plugins
-# (clients only). gbench runs `harbor run` in it with Harbor's local docker backend: the task
+# It holds Harbor 0.28.0 with every package of Harbor's dependency closure pinned in
+# terminal_bench.constraints.txt (the build fails if anything else is installed), and the Docker
+# CLI with its compose and buildx plugins (clients only). The TB2.1 dataset pin remains
+# harbor-framework/terminal-bench-2-1@7131e43. gbench runs `harbor run` in it with Harbor's local
+# docker backend: the task
 # containers run on the HOST daemon through the mounted docker socket (docker-out-of-docker), and
 # the jobs directory is mounted at the same path on both sides because Harbor bind-mounts each
 # trial's directories into its task container. The container runs as the invoking user, on the host
@@ -13,9 +13,9 @@
 # (HARBOR_TELEMETRY=0); see docs/evals/terminal_bench.md.
 #
 # Build (context = gbench/docker; the tag is the one gbench runs):
-#   docker build -t gbench-terminal-bench:harbor-0.20.0 -f gbench/docker/terminal_bench.Dockerfile gbench/docker
+#   docker build -t gbench-terminal-bench:harbor-0.28.0 -f gbench/docker/terminal_bench.Dockerfile gbench/docker
 #
-# Base: python:3.12-slim at a fixed digest (Harbor 0.20.0 requires Python 3.12 or later).
+# Base: python:3.12-slim at a fixed digest (Harbor 0.28.0 requires Python 3.12 or later).
 FROM python:3.12-slim@sha256:78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea
 
 ENV PYTHONUNBUFFERED=1 \
@@ -49,9 +49,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && docker --version && docker compose version && docker buildx version \
     && rm -rf /var/lib/apt/lists/*
 
-# Harbor at the leaderboard's release, every dependency at the lock's version (wheels only), then
+# Harbor at the pinned release, every dependency at the pinned version (wheels only), then
 # the check that the installed set is exactly the pinned one; the resolved set is recorded.
-ARG HARBOR_VERSION=0.20.0
+ARG HARBOR_VERSION=0.28.0
 ARG TB21_LOCK_COMMIT=7131e4375048a0e408a8fb404b5f499d726b695b
 COPY terminal_bench.constraints.txt /opt/harbor/constraints.txt
 COPY terminal_bench_verify_env.py /opt/harbor/verify_env.py

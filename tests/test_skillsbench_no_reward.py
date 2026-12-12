@@ -113,13 +113,13 @@ def test_the_patch_targets_the_checked_upstream_file():
     assert not re.search(r"^-(?!--)", text, re.M)
     df = open(DOCKERFILE, encoding="utf-8").read()
     assert "COPY skillsbench_benchflow_build_retry.patch" in df
-    assert ("ARG BENCHFLOW_DOCKER_SANDBOX_UPSTREAM_SHA256=426645c0be56d0f441869ef752b41b6ba0e15ec"
-            "e1e54dac359110acc8d4fe5f2") in df
+    assert ("ARG BENCHFLOW_DOCKER_SANDBOX_UPSTREAM_SHA256=806eb947233cf0bf0f752ba843b03722ee9929d"
+            "5fd0b629b40c4d5b5b088ef5e") in df
     assert '"${BENCHFLOW_DOCKER_SANDBOX_SHA256}  benchflow/sandbox/docker.py" | sha256sum -c -' \
         in df
     assert 'LABEL org.gbench.benchflow_docker_sandbox_sha256="${BENCHFLOW_DOCKER_SANDBOX_SHA256}"' \
         in df
-    assert SB.HARNESS_VERSION == "7" and SB._IMAGE_DEFAULT == "gbench-skillsbench:9a1f4dd5-h7"
+    assert SB.HARNESS_VERSION == "8" and SB._IMAGE_DEFAULT == "gbench-skillsbench:9a1f4dd5-h8"
 
 
 def test_the_launcher_counts_benchflows_build_retries(monkeypatch):

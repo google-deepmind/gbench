@@ -10,7 +10,7 @@
 # provider; the deterministic verifier produces the reward. No judge, no GEMINI key.
 #
 # Build (context = gbench/docker):
-#   docker build -t gbench-skillsbench:9a1f4dd5-h7 -f gbench/docker/skillsbench.Dockerfile gbench/docker
+#   docker build -t gbench-skillsbench:9a1f4dd5-h8 -f gbench/docker/skillsbench.Dockerfile gbench/docker
 #
 # A graded run needs: a reachable Docker daemon (socket mounted), network egress (the ~28 tasks
 # that fetch public toolchains/data at build + the OpenCode agent install), and a served model at
@@ -56,47 +56,54 @@ RUN curl -LsSf "https://astral.sh/uv/${UV_VERSION}/install.sh" | env UV_INSTALL_
     && /usr/local/bin/uv --version | grep -q "^uv ${UV_VERSION} "
 ENV PATH="/usr/local/bin:${PATH}"
 
-# Clone SkillsBench at a pinned commit (bakes tasks/ + the open-model runner) and uv-sync it so
-# `uv run bench` resolves the BenchFlow harness.
+# Clone SkillsBench at a pinned commit (bakes tasks/) and install BenchFlow 0.10.5 into
+# /app/skillsbench/.venv on the system Python against skillsbench.constraints.txt (skillsbench's
+# pyproject.toml still pins benchflow<0.7, so we install benchflow==0.10.5 directly and invoke
+# `uv run --no-sync bench`). The build fails if anything else is installed; the resolved set is
+# recorded in /opt/gbench/pip-freeze.txt.
 ARG SKILLSBENCH_REF=9a1f4dd5f7659f75707435da3ce854b6e48321d1
 RUN git clone https://github.com/benchflow-ai/skillsbench /app/skillsbench \
     && cd /app/skillsbench && git checkout "${SKILLSBENCH_REF}"
 WORKDIR /app/skillsbench
-# Exactly the checkout's uv.lock: the build fails if the lock does not match pyproject.toml. The
-# environment is built on the system python3 (no managed CPython is downloaded; the build fails
-# if uv picks another interpreter), and its resolved set is recorded.
-RUN uv sync --locked \
+ARG BENCHFLOW_VERSION=0.10.5
+COPY skillsbench.constraints.txt /opt/gbench/skillsbench.constraints.txt
+RUN uv venv --python /usr/bin/python3 .venv \
+    && uv pip install --python .venv/bin/python -c /opt/gbench/skillsbench.constraints.txt \
+        "benchflow==${BENCHFLOW_VERSION}" \
     && .venv/bin/python -c "import sys; assert sys.base_prefix == '/usr', sys.base_prefix" \
-    && uv pip freeze --python .venv/bin/python > /opt/gbench/pip-freeze.txt
-LABEL org.gbench.docker_cli="${DOCKER_CLI_VERSION}" \
+    && .venv/bin/python -c "import importlib.metadata as m, sys; sys.exit(m.version('benchflow') != '${BENCHFLOW_VERSION}')" \
+    && uv pip freeze --python .venv/bin/python | LC_ALL=C sort > /opt/gbench/pip-freeze.txt \
+    && grep -v -e '^#' -e '^$' /opt/gbench/skillsbench.constraints.txt | LC_ALL=C sort \
+        | diff - /opt/gbench/pip-freeze.txt \
+    && uv run --no-sync bench --version
+LABEL org.gbench.benchflow="${BENCHFLOW_VERSION}" \
+      org.gbench.docker_cli="${DOCKER_CLI_VERSION}" \
       org.gbench.docker_compose="${DOCKER_COMPOSE_VERSION}" \
       org.gbench.ubuntu_snapshot="${UBUNTU_SNAPSHOT}"
 
 # gbench's fix to BenchFlow's deepagents agent (skillsbench_benchflow_transport.patch), applied to
-# the environment's site-packages with each file's sha256 checked before and after: the shim gives
-# ChatOpenAI the request timeout gbench passes (GBENCH_MODEL_REQUEST_TIMEOUT_S), and the agent
-# install pins deepagents and langchain-openai (with --exclude-newer for their dependencies)
-# instead of installing whatever PyPI serves at run time. The labels record the pins and the
-# patched files' sha256.
-ARG BENCHFLOW_SHIM_UPSTREAM_SHA256=0e44ea10f14d6441c68bfd63aff4c8396207f9234318316a682b11f47a87f8ca
-ARG BENCHFLOW_SHIM_SHA256=7f04c4606e1ae9718d8bcb518af0d6a28294284407d8f3928263ae683afc8b95
-ARG BENCHFLOW_REGISTRY_UPSTREAM_SHA256=7216f4a5a6379f7ed9b087f50f5a2ef8495e6589966ccc68be850020dc983c35
-ARG BENCHFLOW_REGISTRY_SHA256=dd5316f7d45acc14b85cf1b8644afdbc6229aedcd1305a16e6c373f861dd2743
-ARG DEEPAGENTS_VERSION=0.7.23
-ARG LANGCHAIN_OPENAI_VERSION=1.7.0
+# the environment's site-packages with the file's sha256 checked before and after: the shim gives
+# ChatOpenAI the request timeout gbench passes (GBENCH_MODEL_REQUEST_TIMEOUT_S). Upstream BenchFlow
+# 0.10.5 hash-pins deepagents and langchain-openai in benchflow/agents/requirements/deepagents.txt;
+# the build verifies those pins and records them in labels.
+ARG BENCHFLOW_SHIM_UPSTREAM_SHA256=eb024cb8f941965f49022d1798eaa18b837b1ff0154d9a6851d5052d295509d3
+ARG BENCHFLOW_SHIM_SHA256=7c0de6aeeed85ab6f855175b89f85c497ed6401223c38ff4c39392229314a2c0
+ARG BENCHFLOW_REGISTRY_UPSTREAM_SHA256=54ce5e4d8eff9b8bdca4e073111dc86830387ea36ea79e2ec7fc34d3e2820389
+ARG DEEPAGENTS_VERSION=0.7.26
+ARG LANGCHAIN_OPENAI_VERSION=1.7.2
 COPY skillsbench_benchflow_transport.patch /opt/gbench/skillsbench-benchflow-transport.patch
 RUN cd /app/skillsbench/.venv/lib/python3.12/site-packages \
     && echo "${BENCHFLOW_SHIM_UPSTREAM_SHA256}  benchflow/agents/deepagents_acp_shim.py" | sha256sum -c - \
     && echo "${BENCHFLOW_REGISTRY_UPSTREAM_SHA256}  benchflow/agents/registry.py" | sha256sum -c - \
     && git -C /app/skillsbench apply --directory=.venv/lib/python3.12/site-packages /opt/gbench/skillsbench-benchflow-transport.patch \
     && echo "${BENCHFLOW_SHIM_SHA256}  benchflow/agents/deepagents_acp_shim.py" | sha256sum -c - \
-    && echo "${BENCHFLOW_REGISTRY_SHA256}  benchflow/agents/registry.py" | sha256sum -c - \
-    && grep -q "deepagents==${DEEPAGENTS_VERSION} langchain-openai==${LANGCHAIN_OPENAI_VERSION}" benchflow/agents/registry.py \
-    && /app/skillsbench/.venv/bin/python -c "import benchflow.agents.registry as r; c = r.AGENTS['deepagents'].install_cmd; assert 'deepagents==${DEEPAGENTS_VERSION}' in c and 'GBENCH_MODEL_REQUEST_TIMEOUT_S' in r._DEEPAGENTS_SHIM, c"
+    && grep -q "^deepagents==${DEEPAGENTS_VERSION} " benchflow/agents/requirements/deepagents.txt \
+    && grep -q "^langchain-openai==${LANGCHAIN_OPENAI_VERSION} " benchflow/agents/requirements/deepagents.txt \
+    && /app/skillsbench/.venv/bin/python -c "import benchflow.agents.registry as r; c = r.AGENTS['deepagents'].install_cmd; assert '--require-hashes' in c and 'GBENCH_MODEL_REQUEST_TIMEOUT_S' in r._DEEPAGENTS_SHIM, c"
 LABEL org.gbench.deepagents="${DEEPAGENTS_VERSION}" \
       org.gbench.langchain_openai="${LANGCHAIN_OPENAI_VERSION}" \
       org.gbench.benchflow_shim_sha256="${BENCHFLOW_SHIM_SHA256}" \
-      org.gbench.benchflow_registry_sha256="${BENCHFLOW_REGISTRY_SHA256}"
+      org.gbench.benchflow_registry_sha256="${BENCHFLOW_REGISTRY_UPSTREAM_SHA256}"
 
 # gbench's fix to BenchFlow's docker sandbox (skillsbench_benchflow_build_retry.patch), applied the
 # same way with the file's sha256 checked before and after: BenchFlow re-runs a task environment's
@@ -105,8 +112,8 @@ LABEL org.gbench.deepagents="${DEEPAGENTS_VERSION}" \
 # failed to commit: rename .../ingest/... .../blobs/...: no such file or directory") to that list.
 # On 2026-10-13 it failed lab-unit-harmonization's build before the agent started, and the task
 # wrote no reward. The build runs before the agent starts; any other build failure is unchanged.
-ARG BENCHFLOW_DOCKER_SANDBOX_UPSTREAM_SHA256=426645c0be56d0f441869ef752b41b6ba0e15ece1e54dac359110acc8d4fe5f2
-ARG BENCHFLOW_DOCKER_SANDBOX_SHA256=1265bca48b418492de9d94f9e3dfb1783da3024302d5c67b1b3dcbc1204e6a0f
+ARG BENCHFLOW_DOCKER_SANDBOX_UPSTREAM_SHA256=806eb947233cf0bf0f752ba843b03722ee9929d5fd0b629b40c4d5b5b088ef5e
+ARG BENCHFLOW_DOCKER_SANDBOX_SHA256=56f356417851f201a96b967436bef339c8cf34c1484e6a2200aae4eff26ed11f
 COPY skillsbench_benchflow_build_retry.patch /opt/gbench/skillsbench-benchflow-build-retry.patch
 RUN cd /app/skillsbench/.venv/lib/python3.12/site-packages \
     && echo "${BENCHFLOW_DOCKER_SANDBOX_UPSTREAM_SHA256}  benchflow/sandbox/docker.py" | sha256sum -c - \
@@ -129,10 +136,11 @@ RUN chmod +x /app/adapter/skillsbench_entrypoint.sh
 # of a two-condition run (SKILLSBENCH_CONDITION_LIMITS, nested draws); since 6 it passes
 # SKILLSBENCH_AGENT_IDLE_TIMEOUT_S as --agent-idle-timeout and GBENCH_MODEL_REQUEST_TIMEOUT_S to
 # the agent (with the BenchFlow patch above); since 7 it records the environment builds BenchFlow
-# re-ran (sandbox_build_retries; with the build-retry patch above). The gbench runner refuses an
-# image without this label at this value (skillsbench.HARNESS_VERSION), so a stale image is
-# rebuilt instead of silently ignoring a shard or taking the head of the task list.
-LABEL org.gbench.skillsbench-harness="7"
+# re-ran (sandbox_build_retries; with the build-retry patch above); since 8 it runs BenchFlow
+# 0.10.5 (`uv run --no-sync bench`, upstream hash-pinned deepagents 0.7.26 / langchain-openai 1.7.2).
+# The gbench runner refuses an image without this label at this value (skillsbench.HARNESS_VERSION),
+# so a stale image is rebuilt instead of silently ignoring a shard or taking the head of the task list.
+LABEL org.gbench.skillsbench-harness="8"
 
 ENV SKILLSBENCH_DIR=/app/skillsbench
 ENV ADAPTER_DIR=/app/adapter

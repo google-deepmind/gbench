@@ -150,24 +150,32 @@ def test_a_reward_is_the_verdict_whatever_the_exception():
     assert TB.trial_exception_verdict(_result("APIConnectionError"), 1.0) == (None, None)
 
 
-#: Harbor 0.20.0's default RetryConfig.exclude_exceptions (harbor/models/job/config.py, the
-#: field's default_factory), the release terminal_bench runs in its harness image. Harbor runs only
-#: in that image, so the host's Harbor (another release, or none) is never what is checked.
-HARBOR_0_20_0_RETRY_EXCLUDED = frozenset({
-    "AgentTimeoutError", "VerifierTimeoutError", "RewardFileNotFoundError",
-    "RewardFileEmptyError", "VerifierOutputParseError", "ApiUsageLimitError",
-    "AgentSafetyRefusalError", "AgentAuthenticationError", "ModelNotFoundError"})
+#: Harbor 0.28.0's default RetryConfig.exclude_exceptions (harbor/models/trial/error_policy.py
+#: default_retry_exclusions()), the release terminal_bench runs in its harness image. Harbor runs
+#: only in that image, so the host's Harbor (another release, or none) is never what is checked.
+HARBOR_0_28_0_RETRY_EXCLUDED = frozenset({
+    "APIResponseValidationError", "AgentAuthenticationError", "AgentSafetyRefusalError",
+    "AgentTimeoutError", "AgentVersionTooOldError", "ApiProviderResourceNotFoundError",
+    "AuthenticationError", "BadRequestError", "BudgetExceededError", "CancelledError",
+    "ContentPolicyViolationError", "ContextLengthExceededError", "ContextWindowExceededError",
+    "DspyImportError", "MissingExtraError", "ModelNotFoundError", "NonZeroAgentExitCodeError",
+    "NotFoundError", "OutputLengthExceededError", "OutputTokenExceededError",
+    "PermissionDeniedError", "RegradeError", "RewardFileEmptyError", "RewardFileNotFoundError",
+    "ServiceOperationsUnsupportedError", "UnprocessableEntityError",
+    "UnsupportedModelParametersError", "UnsupportedParamsError", "VercelScopeError",
+    "VerifierOutputParseError", "VerifierTimeoutError"})
 
 
 def test_the_docstrings_attribute_only_harbors_own_exclusions_to_harbor():
-    """Harbor's default RetryConfig.exclude_exceptions holds AgentTimeoutError and the four
-    verifier exceptions; the three other model outcomes are gbench's attribution."""
-    assert TB.HARBOR_VERSION == "0.20.0", "record the new release's RetryConfig defaults above"
-    excluded = HARBOR_0_20_0_RETRY_EXCLUDED
+    """Harbor 0.28.0's default RetryConfig.exclude_exceptions (error_policy.py) now includes
+    AgentTimeoutError, the four verifier exceptions, NonZeroAgentExitCodeError,
+    ContextLengthExceededError, and OutputLengthExceededError."""
+    assert TB.HARBOR_VERSION == "0.28.0", "record the new release's RetryConfig defaults above"
+    excluded = HARBOR_0_28_0_RETRY_EXCLUDED
     assert {"AgentTimeoutError", *TB.VERIFIER_OUTCOME_EXCEPTIONS} <= excluded
     for exc in ("NonZeroAgentExitCodeError", "ContextLengthExceededError",
                 "OutputLengthExceededError"):
-        assert exc not in excluded
+        assert exc in excluded
     doc = open(os.path.join(REPO, "docs", "evals", "terminal_bench.md"), encoding="utf-8").read()
     text = " ".join(doc.split())
     assert "gbench's own attribution" in text and "exceptions_kept_as_model_outcome" in text

@@ -71,7 +71,7 @@ def test_the_image_pins_its_base_its_tools_and_harbor():
     assert froms == ["python:3.12-slim@sha256:"
                      "78387bc3881b8273120a12ebe6c1ab22b018ccc2c9adf565ae1ac9b536e184ea"]
     args = _args(text)
-    assert args["HARBOR_VERSION"] == TB.HARBOR_VERSION == "0.20.0"
+    assert args["HARBOR_VERSION"] == TB.HARBOR_VERSION == "0.28.0"
     assert args["TB21_LOCK_COMMIT"] == TB.TB21_LOCK_COMMIT
     for tool in ("DOCKER", "COMPOSE", "BUILDX"):
         assert re.fullmatch(r"[0-9a-f]{64}", args[f"{tool}_SHA256"]), tool
@@ -88,9 +88,9 @@ def test_the_image_pins_its_base_its_tools_and_harbor():
     # the documented build command is the one gbench names, and produces the tag gbench runs
     assert "#   " + TB.harbor_image_build_command() in text.splitlines()
     assert TB.harbor_image_build_command() == (
-        "docker build -t gbench-terminal-bench:harbor-0.20.0 "
+        "docker build -t gbench-terminal-bench:harbor-0.28.0 "
         "-f gbench/docker/terminal_bench.Dockerfile gbench/docker")
-    assert TB.harbor_image() == TB.HARBOR_IMAGE_DEFAULT == "gbench-terminal-bench:harbor-0.20.0"
+    assert TB.harbor_image() == TB.HARBOR_IMAGE_DEFAULT == "gbench-terminal-bench:harbor-0.28.0"
     # any uid can run it: HOME is world-writable in the image
     assert "chmod 1777 /harbor-home" in text and "ENV HOME=/harbor-home" in text
 
@@ -99,14 +99,14 @@ def test_the_constraints_are_the_leaderboard_locks_versions():
     lines = [ln for ln in CONSTRAINTS.read_text(encoding="utf-8").splitlines()]
     assert all(ln.isascii() for ln in lines)
     header = " ".join(ln for ln in lines if ln.startswith("#"))
-    assert TB.TB21_LOCK_COMMIT in header and "leaderboard/uv.lock" in header
+    assert TB.HARBOR_VERSION in header and "terminal_bench_verify_env.py" in header
     pins = [ln for ln in lines if ln and not ln.startswith("#")]
     assert all(re.fullmatch(r"[a-z0-9][a-z0-9._-]*==[0-9][0-9A-Za-z.+-]*", p) for p in pins), pins
     names = [p.split("==")[0] for p in pins]
-    assert len(names) == len(set(names)) == 83
+    assert len(names) == len(set(names)) == 114
     got = dict(p.split("==") for p in pins)
     assert got["harbor"] == TB.HARBOR_VERSION
-    assert got["litellm"] == "1.91.0" and got["openai"] == "2.44.0"
+    assert got["litellm"] == "1.113.2" and got["openai"] == "3.67.0"
 
 
 def test_the_build_check_refuses_anything_the_constraints_do_not_pin(tmp_path, monkeypatch):
@@ -396,7 +396,7 @@ def test_without_cached_tasks_the_hint_downloads_with_the_image(monkeypatch, tmp
     assert TB.harbor_download_command() == (
         f"mkdir -p {cache} && docker run --rm --network host --user \"$(id -u):$(id -g)\" "
         f"-v {cache}:/harbor-home/.cache/harbor -e HARBOR_TELEMETRY=0 "
-        f"gbench-terminal-bench:harbor-0.20.0 harbor dataset download {TB.DATASET_SPEC} --cache")
+        f"gbench-terminal-bench:harbor-0.28.0 harbor dataset download {TB.DATASET_SPEC} --cache")
 
 
 def test_the_guide_documents_the_image():

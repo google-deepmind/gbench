@@ -99,7 +99,7 @@ dev = [
 #     cannot build SWE-bench-Live test specs); also needs Docker.
 #   - aider_polyglot -> Docker plus aider's own benchmark image aider-benchmark:5dc9490b (every language
 #     toolchain in it; docker/aider_polyglot.Dockerfile) and the polyglot-benchmark exercises.
-#   - swe_bench_pro -> Docker plus its local image gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt (the 'docker' SDK
+#   - swe_bench_pro -> Docker plus its local image gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt (the 'docker' SDK
 #     only for the maintained-engine route); multi_swe_bench -> Docker + the 'docker' SDK and
 #     the 'multi-swe-bench' package (scored by its own harness).
 #   - hmmt / aime -> Docker plus the local image gbench-matharena:b89f2f0a (MathArena's grader).
@@ -109,7 +109,7 @@ dev = [
 #   - spider2 -> pandas/sqlite (base install) + local gold/DB dirs (see docs).
 #   - Harnesses whose own pins conflict with this environment run in local images and are not
 #     installed here: tau2 / tau3 (tau2-bench, gbench-tau2:b7ea9074), terminal_bench (Harbor
-#     0.20.0, gbench-terminal-bench:harbor-0.20.0), bfcl / bfcl_live / bfcl_v4_agentic (bfcl-eval,
+#     0.28.0, gbench-terminal-bench:harbor-0.28.0), bfcl / bfcl_live / bfcl_v4_agentic (bfcl-eval,
 #     gbench-bfcl:2026.3.23), cyberseceval (Meta's Insecure Code Detector with semgrep 1.51.0,
 #     gbench-cyberseceval:114d02388213-semgrep-1.51.0), and the ones named above. Each suite's
 #     doc gives the build command.

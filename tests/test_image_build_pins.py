@@ -285,9 +285,11 @@ def test_toolbench_records_its_python_and_debian_sets():
 
 def test_skillsbench_builds_its_environment_on_the_system_python_and_records_it():
     text = _code(_read("gbench/docker/skillsbench.Dockerfile"))
-    assert "RUN uv sync --locked" in text
+    assert "uv venv --python /usr/bin/python3 .venv" in text
+    assert "-c /opt/gbench/skillsbench.constraints.txt" in text
     assert "sys.base_prefix == '/usr'" in text
-    assert "uv pip freeze --python .venv/bin/python > /opt/gbench/pip-freeze.txt" in text
+    assert "uv pip freeze --python .venv/bin/python | LC_ALL=C sort > /opt/gbench/pip-freeze.txt" in text
+    assert "| diff - /opt/gbench/pip-freeze.txt" in text
     # the compose plugin comes from the same pinned apt step as the CLI
     assert text.count("apt-get install") == 3
 

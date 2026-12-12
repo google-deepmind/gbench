@@ -24,7 +24,7 @@ environment scored by a DETERMINISTIC pytest verifier (reward in [0,1] written t
 run to the bundled upstream BenchFlow runner inside a LOCAL orchestrator container
 (gbench/docker/skillsbench.Dockerfile), run docker-OUT-of-docker: `bench eval run --backend docker`
 builds + runs each TASK container as a sibling on the host daemon. The agent (GBENCH_SKILLSBENCH_AGENT,
-default deepagents: the pinned BenchFlow 0.6.3 does not ship the leaderboard's opencode agent) runs
+default deepagents in BenchFlow 0.10.5; opencode is also available via GBENCH_SKILLSBENCH_AGENT) runs
 inside each task container, pointed at the gbench /v1 endpoint via an injected openai-compatible
 provider; the task's verifier produces the reward. The result's `agent` and metric name the agent
 that ran.
@@ -152,7 +152,7 @@ logger = logging.getLogger(__name__)
 PILLAR = "Tool Use & Agentic Workflows"
 DOCS_URL = "docs/evals/skillsbench.md"
 
-_IMAGE_DEFAULT = "gbench-skillsbench:9a1f4dd5-h7"
+_IMAGE_DEFAULT = "gbench-skillsbench:9a1f4dd5-h8"
 _FULL_TASK_COUNT = 87
 #: What the orchestrator, and through it the agent in each task container, gets as
 #: GBENCH_MODEL_API_KEY: a placeholder, never a key. An endpoint key (GBENCH_SKILLSBENCH_API_KEY)
@@ -165,25 +165,26 @@ RELAY_PATHS = tuple(EndpointRelay.ALLOWED_PATHS) + ("/v1/responses",)
 #: The image label of an orchestrator whose adapter (gbench/docker/skillsbench_run.py and
 #: skillsbench_entrypoint.sh) is the current one: it applies GBENCH_SHARD, draws an --eval-limit
 #: subset with a seeded draw balanced across the task categories (reported in its summary's
-#: `selection`) and runs the with-skills arm with `--skill-mode with-skill` (BenchFlow 0.6.3 raises
+#: `selection`) and runs the with-skills arm with `--skill-mode with-skill` (BenchFlow raises
 #: when --skills-dir is set without it). An image without the label, or with another value,
 #: predates that adapter: a --shard run would silently run the whole set, a limited run would take
 #: the first tasks of the sorted list and a with-skills run (the lift) would fail. Since 7 the
 #: image retries the containerd layer-commit failure of an environment build
 #: (skillsbench_benchflow_build_retry.patch) and its summary records the retries
-#: (`sandbox_build_retries`). Bump it with every change to the adapter files (a test pins their
-#: fingerprint to this value).
+#: (`sandbox_build_retries`); since 8 it runs BenchFlow 0.10.5 (`uv run --no-sync bench`, upstream
+#: hash-pinned deepagents 0.7.26 / langchain-openai 1.7.2). Bump it with every change to the
+#: adapter files (a test pins their fingerprint to this value).
 HARNESS_LABEL = "org.gbench.skillsbench-harness"
-HARNESS_VERSION = "7"
+HARNESS_VERSION = "8"
 #: The paths on which the relay sets the temperature and the chat template's thinking switch
 #: (EndpointRelay.PATCHED_SUFFIXES): chat completions and completions, what deepagents (langchain
 #: ChatOpenAI) calls. The Responses API (/v1/responses, BenchFlow's codex agent) is relayed but
 #: not patched.
 THINKING_RELAY_PATHS = ("/v1/chat/completions", "/v1/completions")
-#: The agent's pinned packages in the image (skillsbench_benchflow_transport.patch; labels
-#: org.gbench.deepagents / org.gbench.langchain_openai), recorded with the request timeout.
-DEEPAGENTS_VERSION = "0.7.23"
-LANGCHAIN_OPENAI_VERSION = "1.7.0"
+#: The agent's pinned packages in the image (BenchFlow 0.10.5 benchflow/agents/requirements/deepagents.txt;
+#: labels org.gbench.deepagents / org.gbench.langchain_openai), recorded with the request timeout.
+DEEPAGENTS_VERSION = "0.7.26"
+LANGCHAIN_OPENAI_VERSION = "1.7.2"
 
 
 #: Agents whose model requests carry no thinking switch the relay sets: the model-free oracle
@@ -249,7 +250,7 @@ def transport_timeouts() -> Dict[str, Any]:
     source = f"base.request_timeout_s(served context window={tokens})"
     return {
         "model_client_timeout": {
-            "client": "langchain_openai.ChatOpenAI (deepagents ACP shim, BenchFlow 0.6.3)",
+            "client": "langchain_openai.ChatOpenAI (deepagents ACP shim, BenchFlow 0.10.5)",
             "version": f"langchain-openai {LANGCHAIN_OPENAI_VERSION}, deepagents "
                        f"{DEEPAGENTS_VERSION}",
             "timeout_s": timeout, "retries": 2,
@@ -514,7 +515,7 @@ def dns_harness_errors(workdir: str, summary: Dict[str, Any]
 _COMPOSE_FAILURE = re.compile(
     r"^Docker compose command failed for environment \S+\. Command: docker compose .*?"
     r"\.ya?ml ([a-z][\w-]*)", re.S)
-#: BenchFlow's error categories (benchflow._utils.scoring.classify_error, BenchFlow 0.6.3) of a
+#: BenchFlow's error categories (benchflow._utils.scoring.classify_error, BenchFlow 0.10.5) of a
 #: failure in the agent's phase: its model requests, its ACP transport or its time limits. Such a
 #: rollout is in stage `agent` even when the agent produced no token (its first request failed).
 AGENT_ERROR_CATEGORIES = frozenset({
@@ -532,7 +533,7 @@ def no_reward_cause(result: Dict[str, Any]) -> Dict[str, Any]:
     characters, whitespace collapsed), plus `compose_command` (the subcommand) when a
     `docker compose` command failed. `stage` is, in this order: `environment_build` /
     `environment_start` when the task environment's `docker compose build` / `up` failed;
-    `sandbox_command` for any other failed compose command (BenchFlow 0.6.3 checks `cp`, `stop`
+    `sandbox_command` for any other failed compose command (BenchFlow 0.10.5 checks `cp`, `stop`
     and `down`, used before the agent, before the verifier and at teardown; agent_ran tells
     which side of the agent it was); `environment_setup` for a sandbox startup failure (category
     `sandbox_setup`, `sandbox_startup_info`);
@@ -686,7 +687,7 @@ def run_skillsbench(
     # relay below sets it on every model request of the delegated agent (deepagents).
     applied_temperature = thinking_temperature(bool(enable_thinking), kwargs)
     conditions = os.environ.get("GBENCH_SKILLSBENCH_CONDITIONS", "without-skills")
-    # The pinned BenchFlow (0.6.3) does not ship the leaderboard's `opencode` agent; its open-model
+    # Default agent is deepagents (BenchFlow 0.10.5 also ships opencode; opt in via GBENCH_SKILLSBENCH_AGENT).
     # agents (deepagents/codex/...) read BENCHFLOW_PROVIDER_BASE_URL. Default to deepagents.
     agent = os.environ.get("GBENCH_SKILLSBENCH_AGENT", "deepagents")
     limit = kwargs.get("limit")
@@ -939,7 +940,7 @@ def run_skillsbench(
     reasons = []
     if agent != "opencode":
         reasons.append(f"agent '{agent}' differs from the leaderboard's reference agent (opencode); "
-                       f"the pinned BenchFlow 0.6.3 default is deepagents")
+                       f"the pinned BenchFlow 0.10.5 default is deepagents")
     if not is_full and not sharded:
         reasons.append("not the full 87-task set")
     if not both_conditions:

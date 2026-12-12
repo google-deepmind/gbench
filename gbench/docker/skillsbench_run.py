@@ -15,10 +15,10 @@
 # limitations under the License.
 #
 # gbench launcher for SkillsBench, run INSIDE the gbench-skillsbench image. It drives the BenchFlow
-# 0.6.3 CLI directly (the repo's own open-model runner script targets an OLDER benchflow: it uses
-# `--backend`/opencode, but the locked 0.6.3 CLI uses `--sandbox` and ships deepagents/codex/etc.,
+# 0.10.5 CLI directly (the repo's own open-model runner script targets an OLDER benchflow: it uses
+# `--backend`/opencode, while BenchFlow 0.10.5 uses `--sandbox` and ships deepagents/opencode/etc.,
 # configuring the model via BENCHFLOW_PROVIDER_BASE_URL/API_KEY). For each condition x task it runs
-#   uv run bench eval run --tasks-dir <task> --agent <agent> --sandbox docker --jobs-dir <jobs>
+#   uv run --no-sync bench eval run --tasks-dir <task> --agent <agent> --sandbox docker --jobs-dir <jobs>
 #       [--model <model> --agent-env BENCHFLOW_PROVIDER_BASE_URL=.. --agent-env BENCHFLOW_PROVIDER_API_KEY=..]
 #       [--skills-dir <task>/environment/skills]      # with-skills condition
 # and parses each rollout's result.json `rewards.reward` (the DETERMINISTIC per-task verifier; no
@@ -271,7 +271,7 @@ def _run_one(task, condition, agent, jobs_dir, retries=None):
     """The task's reward (None when the rollout wrote none); with a dict `retries`, the number of
     environment builds BenchFlow re-ran is stored there under the task when it is not 0."""
     task_dir = os.path.join(SKILLSBENCH_DIR, "tasks", task)
-    cmd = ["uv", "run", "bench", "eval", "run",
+    cmd = ["uv", "run", "--no-sync", "bench", "eval", "run",
            "--tasks-dir", task_dir, "--agent", agent, "--sandbox", "docker",
            "--jobs-dir", jobs_dir,
            "--concurrency", os.environ.get("SKILLSBENCH_CONCURRENCY", "1")]
@@ -295,7 +295,7 @@ def _run_one(task, condition, agent, jobs_dir, retries=None):
     if condition == "with-skills":
         skills_dir = os.path.join(task_dir, "environment", "skills")
         if os.path.isdir(skills_dir):
-            # BenchFlow 0.6.3 defaults --skill-mode to no-skill and RAISES when --skills-dir is
+            # BenchFlow defaults --skill-mode to no-skill and RAISES when --skills-dir is
             # set without with-skill, so the with-skills arm (the lift metric) needs both flags.
             cmd += ["--skills-dir", skills_dir, "--skill-mode", "with-skill"]
     env = dict(os.environ)

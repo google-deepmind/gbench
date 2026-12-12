@@ -1,8 +1,8 @@
 # SWE-bench Pro V2 harness image for gbench's `swe_bench_pro` suite, built LOCALLY.
 #
 # SWE-bench Pro V2 ships as Harbor task directories plus locked-protocol tooling in
-# scaleapi/SWE-bench_Pro-os (`v2/`), run with Harbor. This image holds Harbor 0.22.0 (the release
-# gate's version, v2/GATE.md) and that tree at a pinned commit, checked against the tree's own
+# scaleapi/SWE-bench_Pro-os (`v2/`), run with Harbor. This image holds Harbor 0.28.0 and that tree
+# at a pinned commit, checked against the tree's own
 # v2/SHA256SUMS. gbench runs two `harbor run` jobs in it (the locked_mini_swe agent job, then the
 # patch_replay re-grade) with Harbor's local docker backend: the task sandboxes, the egress-control
 # sidecar Harbor uses for the offline agent phase, and its probe run on the HOST daemon through the
@@ -10,7 +10,7 @@
 # both sides because Harbor bind-mounts trial directories into the sandboxes.
 #
 # Build (context = gbench/docker):
-#   docker build -t gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt -f gbench/docker/swe_bench_pro_v2.Dockerfile gbench/docker
+#   docker build -t gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt -f gbench/docker/swe_bench_pro_v2.Dockerfile gbench/docker
 #
 # A graded run needs: a reachable Docker daemon whose kernel supports nftables fib rules (Harbor's
 # egress control), network egress in the setup and verifier phases (instance images from ghcr.io,
@@ -56,7 +56,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 # resolved set of the image whose Harbor install was checked). --break-system-packages: ubuntu
 # 24.04's python is externally managed and this image is single-purpose. The build fails unless
 # the interpreter holds exactly that set; the set is recorded.
-ARG HARBOR_VERSION=0.22.0
+ARG HARBOR_VERSION=0.28.0
 COPY swe_bench_pro_v2.constraints.txt /opt/gbench/swe_bench_pro_v2.constraints.txt
 RUN PIP_CONSTRAINT=/opt/gbench/swe_bench_pro_v2.constraints.txt \
         python3 -m pip install --no-cache-dir --break-system-packages "harbor==${HARBOR_VERSION}" \

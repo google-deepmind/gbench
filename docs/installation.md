@@ -47,9 +47,9 @@ pip install vllm
 #  hard-errors with an install/provision hint if its dependency is absent)
 pip install -e ".[evals]"
 
-# terminal_bench runs Harbor 0.20.0 in its local image (docs/evals/terminal_bench.md); nothing
+# terminal_bench runs Harbor 0.28.0 in its local image (docs/evals/terminal_bench.md); nothing
 # to install here:
-#   docker build -t gbench-terminal-bench:harbor-0.20.0 -f gbench/docker/terminal_bench.Dockerfile gbench/docker
+#   docker build -t gbench-terminal-bench:harbor-0.28.0 -f gbench/docker/terminal_bench.Dockerfile gbench/docker
 
 # OR install the local Web UI (`gbench-web`)
 pip install -e ".[web]"
@@ -92,7 +92,7 @@ python -m nltk.downloader punkt punkt_tab
 >   `swe_bench_multilingual` run mini-swe-agent 2.4.2 / 2.4.6 in the local image
 >   `gbench-mini-swe-agent-v2:2.4.2-2.4.6` and score
 >   with swebench 5.0.2 in `gbench-swebench-v5:5.0.2`; `swe_bench_pro` runs SWE-bench Pro V2 under
->   Harbor 0.22.0 in `gbench-swe-bench-pro-v2:harbor-0.22.0-66f92766-sidecar-rt` (build commands in each suite doc).
+>   Harbor 0.28.0 in `gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt` (build commands in each suite doc).
 >   `copilot_bench_swe`, `swe_bench_multilingual`, `swe_bench_live` and `multi_swe_bench` pull
 >   their instance images with the host's Docker CLI (your `docker login` applies) before a
 >   scaffold or harness container starts task containers from them; those containers get no
@@ -113,8 +113,8 @@ python -m nltk.downloader punkt punkt_tab
 > the `[evals]` extra plus, in some cases, Docker or extra assets; see each suite's
 > guide under [`docs/evals/`](evals/). The competition-math suites graded by MathArena's
 > own grader (`hmmt`, `aime`) need Docker and the locally built `gbench-matharena:b89f2f0a` image.
-> `terminal_bench` runs Harbor 0.20.0 in the local image `gbench-terminal-bench:harbor-0.20.0`
-> (`docker build -t gbench-terminal-bench:harbor-0.20.0 -f gbench/docker/terminal_bench.Dockerfile gbench/docker`;
+> `terminal_bench` runs Harbor 0.28.0 in the local image `gbench-terminal-bench:harbor-0.28.0`
+> (`docker build -t gbench-terminal-bench:harbor-0.28.0 -f gbench/docker/terminal_bench.Dockerfile gbench/docker`;
 > gBench's own interpreter needs no Harbor). LLM-judged suites (`simpleqa`, `frames`,
 > `browsecomp`, `humanitys_last_exam`, `putnam_formal` (no-answer answer review), `acebench` (agent_multi_turn user simulator; without the key only that category is reported infra_required and the other categories run), ...) require `GEMINI_API_KEY` (or a key list in
 > `GEMINI_API_KEYS`) and **hard-error** (never skip) if it is absent, so a judged suite is

@@ -1,12 +1,12 @@
-gbench fix for BenchFlow 0.6.3's docker sandbox, applied by gbench/docker/skillsbench.Dockerfile
+gbench fix for BenchFlow 0.10.5's docker sandbox, applied by gbench/docker/skillsbench.Dockerfile
 to the orchestrator's environment (/app/skillsbench/.venv/lib/python3.12/site-packages). Paths are
 relative to that directory.
 
 benchflow/sandbox/docker.py: BenchFlow retries a task environment's `docker compose build` twice
 (2 s, then 5 s later) when the failure matches _DOCKER_BUILD_RETRYABLE_ERRORS, its list of
-transient build failures (apt signature errors, no space left, read/connection timeouts). The
-list did not include a failure of the Docker daemon's containerd image store while it commits a
-layer:
+transient build failures (apt signature errors, no space left, read/connection timeouts,
+BUILDKIT_NEVER_STARTED). The list did not include a failure of the Docker daemon's containerd
+image store while it commits a layer:
 
   failed to export layer: CreateDiff: mount callback failed on ...: failed to commit: rename
   /var/lib/containerd/io.containerd.content.v1.content/ingest/<ref>/data
@@ -23,10 +23,10 @@ failure of this kind still fails it. The launcher records each retry (sandbox_bu
 
 --- a/benchflow/sandbox/docker.py
 +++ b/benchflow/sandbox/docker.py
-@@ -51,6 +51,18 @@
-     re.compile(r"readtimeouterror", re.IGNORECASE),
+@@ -396,6 +396,18 @@
      re.compile(r"read timed out", re.IGNORECASE),
      re.compile(r"connection (?:timed out|reset by peer)", re.IGNORECASE),
+     BUILDKIT_NEVER_STARTED,
 +    # gbench (skillsbench_benchflow_build_retry.patch): the Docker daemon's containerd image
 +    # store lost a layer while committing it ("failed to export layer ... failed to commit:
 +    # rename .../ingest/<ref>/data .../blobs/sha256/<digest>: no such file or directory"): a
@@ -41,4 +41,4 @@ failure of this kind still fails it. The launcher records each retry (sandbox_bu
 +    ),
  )
  
- # Compose-up network-race retry config lives in _compose so the host docker
+ # Two jobs building the same task at once (every main image is tagged
