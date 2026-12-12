@@ -383,10 +383,12 @@ def test_the_provenance_records_the_page_tool_and_merge_decisions():
     # verdict-preserving changes are declared with exactly the current fingerprint
     fps = cs.code_fingerprints()
     # swe_lancer, toolbench and omnidocbench changed a verdict since (the 2026-10-07 thinking
-    # temperature, the 2026-10-09 --eval-limit rule): their synced moved, and their earlier
-    # verdict-preserving declarations are gone
+    # temperature, the 2026-10-09 --eval-limit rule): their synced moved; any later
+    # verdict-preserving change must declare exactly the current fingerprint
     for name in ("swe_lancer", "toolbench", "omnidocbench"):
-        assert C[name]["synced"] >= "2026-10-07" and name not in cs.VERDICT_PRESERVING, name
+        assert C[name]["synced"] >= "2026-10-07", name
+        if name in cs.VERDICT_PRESERVING:
+            assert cs.VERDICT_PRESERVING[name]["code_fp"] == fps[name], name
     # base's context-retry, pass^k and status changes moved its synced date; any later
     # verdict-preserving change must declare exactly the current fingerprint
     assert S["base"]["synced"] >= "2026-09-29"
