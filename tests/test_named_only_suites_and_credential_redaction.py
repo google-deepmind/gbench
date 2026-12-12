@@ -79,7 +79,7 @@ def test_named_only_suites_are_registered_but_not_in_evals_all():
     from gbench.runners import evals as E
     from gbench.runners.eval_suites import SUITES, resolve_suite_name
     from gbench.runners.eval_suites.canonical_sync import CANONICAL_SYNC
-    assert set(E.NAMED_ONLY_SUITES) == {"chartography", "swe_lancer", "ui_control_osworld"}
+    assert set(E.NAMED_ONLY_SUITES) == {"chartography", "complex_constraints", "swe_lancer", "ui_control_osworld"}
     in_pillars = {s for _, su in E.BUILTIN_PILLARS for s in su}
     for name in E.NAMED_ONLY_SUITES:
         assert name in SUITES and name in in_pillars and name in CANONICAL_SYNC, name
@@ -90,6 +90,7 @@ def test_named_only_suites_are_registered_but_not_in_evals_all():
     assert pillar_of["swe_lancer"].startswith("3.")
     assert pillar_of["acebench"].startswith("5.")
     assert pillar_of["chartography"].startswith("6.")
+    assert pillar_of["complex_constraints"].startswith("1.")
     assert len(E.builtin_all_suites()) == len(in_pillars) - len(E.NAMED_ONLY_SUITES)
 
 

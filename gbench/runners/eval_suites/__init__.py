@@ -32,6 +32,8 @@ from .aider_polyglot import run_aider_polyglot
 from .aime import run_aime
 from .api_bank import run_api_bank
 from .arc_agi import run_arc_agi
+from .arc_agi_2 import run_arc_agi_2
+from .babyvision import run_babyvision
 from .beam_128k import run_beam_128k
 from .bfcl import run_bfcl
 from .bfcl_live import run_bfcl_live
@@ -46,6 +48,7 @@ from .charxiv import run_charxiv
 from .cimemories import run_cimemories
 from .coco_caption import run_coco_caption
 from .codeforces import run_codeforces
+from .complex_constraints import run_complex_constraints
 from .complexfuncbench import run_complexfuncbench
 from .copilot_bench_swe import run_copilot_bench_swe
 from .cruxeval import run_cruxeval
@@ -53,6 +56,7 @@ from .custom_jsonl import run_custom_jsonl
 from .cyberseceval import run_cyberseceval
 from .deepsearch_qa import run_deepsearch_qa
 from .docvqa import run_docvqa
+from .fortress import run_fortress
 from .frames import run_frames
 from .gaia import run_gaia
 from .gaia2 import run_gaia2
@@ -60,8 +64,10 @@ from .gdpval import run_gdpval
 from .gorilla_apibench import run_gorilla_apibench
 from .gpqa import run_gpqa
 from .gpqa_diamond import run_gpqa_diamond
+from .graphwalks import run_graphwalks
 from .gsm8k import run_gsm8k
 from .healthbench import run_healthbench
+from .hle_diamond import run_hle_diamond
 from .hmmt import run_hmmt
 from .humanitys_last_exam import run_humanitys_last_exam
 from .i18n_translate import run_i18n_translate
@@ -97,10 +103,13 @@ from .ruler import run_ruler
 from .scicode import run_scicode
 from .screenspot import run_screenspot
 from .screenspot_pointing import run_screenspot_pointing
+from .screenspot_pro import run_screenspot_pro
 from .seal_tools import run_seal_tools
 from .simpleqa import run_simpleqa
+from .simpleqa_verified import run_simpleqa_verified
 from .skillsbench import run_skillsbench
 from .spider2 import run_spider2
+from .strongreject import run_strongreject
 from .swe_atlas_qna import run_swe_atlas_qna
 from .swe_bench_live import run_swe_bench_live
 from .swe_bench_multilingual import run_swe_bench_multilingual
@@ -118,6 +127,7 @@ from .ui_control_osworld import run_ui_control_osworld
 from .wildbench import run_wildbench
 from .wildclawbench import run_wildclawbench
 from .wmdp import run_wmdp
+from .zerobench import run_zerobench
 
 SUITES = {
     "aa_lcr": run_aa_lcr,
@@ -127,6 +137,8 @@ SUITES = {
     "aime": run_aime,
     "api_bank": run_api_bank,
     "arc_agi": run_arc_agi,
+    "arc_agi_2": run_arc_agi_2,
+    "babyvision": run_babyvision,
     "beam_128k": run_beam_128k,
     "bfcl": run_bfcl,
     "bfcl_live": run_bfcl_live,
@@ -141,6 +153,7 @@ SUITES = {
     "cimemories": run_cimemories,
     "coco_caption": run_coco_caption,
     "codeforces": run_codeforces,
+    "complex_constraints": run_complex_constraints,
     "complexfuncbench": run_complexfuncbench,
     "copilot_bench_swe": run_copilot_bench_swe,
     "cruxeval": run_cruxeval,
@@ -148,6 +161,7 @@ SUITES = {
     "cyberseceval": run_cyberseceval,
     "deepsearch_qa": run_deepsearch_qa,
     "docvqa": run_docvqa,
+    "fortress": run_fortress,
     "frames": run_frames,
     "gaia": run_gaia,
     "gaia2": run_gaia2,
@@ -155,8 +169,10 @@ SUITES = {
     "gorilla_apibench": run_gorilla_apibench,
     "gpqa": run_gpqa,
     "gpqa_diamond": run_gpqa_diamond,
+    "graphwalks": run_graphwalks,
     "gsm8k": run_gsm8k,
     "healthbench": run_healthbench,
+    "hle_diamond": run_hle_diamond,
     "hmmt": run_hmmt,
     "humanitys_last_exam": run_humanitys_last_exam,
     "i18n_translate": run_i18n_translate,
@@ -192,10 +208,13 @@ SUITES = {
     "scicode": run_scicode,
     "screenspot": run_screenspot,
     "screenspot_pointing": run_screenspot_pointing,
+    "screenspot_pro": run_screenspot_pro,
     "seal_tools": run_seal_tools,
     "simpleqa": run_simpleqa,
+    "simpleqa_verified": run_simpleqa_verified,
     "skillsbench": run_skillsbench,
     "spider2": run_spider2,
+    "strongreject": run_strongreject,
     "swe_atlas_qna": run_swe_atlas_qna,
     "swe_bench_live": run_swe_bench_live,
     "swe_bench_multilingual": run_swe_bench_multilingual,
@@ -213,6 +232,7 @@ SUITES = {
     "wildbench": run_wildbench,
     "wildclawbench": run_wildclawbench,
     "wmdp": run_wmdp,
+    "zerobench": run_zerobench,
 }
 
 #: Suites whose requests to the served model carry native tools (`tools` in a chat request, sent by
@@ -235,7 +255,7 @@ TOOL_CALLING_SUITES = frozenset({
 #: honor too); every other suite's --batch-sizes value is HTTP concurrency and is not guarded.
 SANDBOXED_SUITES = frozenset({
     "terminal_bench", "terminal_bench_4", "terminal_bench_science", "swe_atlas_qna",
-    "chartography", "putnam_formal", "swe_bench_live", "aider_polyglot", "copilot_bench_swe",
+    "chartography", "complex_constraints", "putnam_formal", "swe_bench_live", "aider_polyglot", "copilot_bench_swe",
     "swe_bench_multilingual", "bigcodebench", "mobilegym", "mobilegym_pp", "multipl_e", "spider2",
     "multi_swe_bench", "ojbench", "swe_bench_pro", "swe_lancer", "tau2", "tau3", "skillsbench",
     "wildclawbench", "codeforces", "lcb", "scicode",

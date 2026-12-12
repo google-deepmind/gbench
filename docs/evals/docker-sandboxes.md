@@ -3,7 +3,7 @@
 Several suites run each task inside its own Docker container (and, for compose-based ones,
 its own Docker **network**):
 
-- `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `swe_atlas_qna`, `chartography`: Harbor spins up one Docker Compose environment per trial
+- `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `swe_atlas_qna`, `chartography`, `complex_constraints`: Harbor spins up one Docker Compose environment per trial
 - `swe_bench_pro`, `swe_bench_live`, `swe_lancer`, `multi_swe_bench`: one container per
   instance, applying the model's patch and running the repo's tests
 
@@ -34,7 +34,7 @@ leftover containers, overruns that almost immediately.
 
 `gbench --calibrate` prints `Docker networks: N free of M` (the free networks of the daemon's
 pools, or of the defaults above when `daemon.json` sets none), and the pre-run guard refuses a
-`--sandboxes` above the free networks when `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `swe_atlas_qna`, `chartography`, `swe_bench_pro` or `swe_lancer`
+`--sandboxes` above the free networks when `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `swe_atlas_qna`, `chartography`, `complex_constraints`, `swe_bench_pro` or `swe_lancer`
 (the suites that create one network per concurrent task) is selected, printing the
 `daemon.json` remedy below; `GBENCH_SKIP_CALIBRATION_GUARD=1` overrides it.
 

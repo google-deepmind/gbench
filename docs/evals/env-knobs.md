@@ -78,7 +78,7 @@ at its start and records it in its result as `eval_limit_plan`.
     file is infra_required).
   - multi_swe_bench: top_p 0.95 (MSWE-agent's run.py / multirun.py get_args defaults); the
     temperature is passed as MSWE-agent's own --temperature.
-  - terminal_bench, terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography:
+  - terminal_bench, terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, complex_constraints:
     Terminus-2 settings (temperature 1.0 under `--thinking`, json parser, agent-timeout
     multiplier 1.0, no thread-cap env). Terminus-2 itself
     sends no max_tokens; gbench's relay sends the run's `--max-output-tokens` on every turn that
@@ -90,6 +90,7 @@ at its start and records it in its result as `eval_limit_plan`.
     config's top_p (gemma-4-31b-it: 0.95).
   - No max_tokens sent (the server's default applies: the room left in the context window;
     --max-output-tokens is recorded as not applied in `max_output_tokens_note`): mcp_atlas,
+    graphwalks, zerobench, babyvision, screenspot_pro, fortress, strongreject, hle_diamond,
     cyberseceval (PurpleLlama's OpenAI adapter sends max_completion_tokens only for its
     proprietary reasoning-model list), mrcr (the openai/mrcr card reference loop),
     cimemories, deepsearch_qa (the starter notebook's model call sets none), gdpval (the paper sets
@@ -1090,6 +1091,14 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   (100 tasks, 1 trial/task); requires `GBENCH_CHARTOGRAPHY_DATASET_DIR` (local provisioned Harbor
   task directory; fails closed if unset or `<100` tasks unless `GBENCH_CHARTOGRAPHY_ALLOW_SAMPLE=1`,
   which marks `leaderboard_comparable=False`).
+- complex_constraints (not in `--evals all`; runs when named): shares the `GBENCH_TB_*` knobs above
+  (75 tasks, 1 trial/task); requires `GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR` (local provisioned
+  Harbor task directory; fails closed if unset or `<75` tasks unless
+  `GBENCH_COMPLEX_CONSTRAINTS_ALLOW_SAMPLE=1`, which marks `leaderboard_comparable=False`).
+- graphwalks: `GBENCH_GRAPHWALKS_MAX_CHARS` (optional positive integer `prompt_chars <= N` filter;
+  marks `leaderboard_comparable=False` when set).
+- zerobench: `GBENCH_ZEROBENCH_SPLIT` (`zerobench` default, 100 questions; or
+  `zerobench_subquestions`, 334 questions, which marks `leaderboard_comparable=False`).
 - `--attempt-count` above 1 is recorded as not applied (`attempts.not_applied`) by aider_polyglot,
   livebench, scicode, toolbench and skillsbench, whose harnesses run a fixed protocol.
 - spider2: `GBENCH_SPIDER2_REPO_DIR`, `GBENCH_SPIDER2_GOLD_DIR`, `GBENCH_SPIDER2_LOCALDB_DIR` (legacy

@@ -43,6 +43,18 @@
    "source": "smoke-evalcloud/10-09-175120",
    "status": "success"
   },
+  "arc_agi_2": {
+   "duration_s": 320.0,
+   "estimate": "initial estimate based on arc_agi pass@2 (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
+  "babyvision": {
+   "duration_s": 90.0,
+   "estimate": "initial estimate for multimodal VQA + Gemini judge (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "beam_128k": {
    "duration_s": 1511.7,
    "source": "smoke-lane3/10-10-193132",
@@ -121,6 +133,12 @@
    "source": "smoke-lane2/10-10-193132",
    "status": "success"
   },
+  "complex_constraints": {
+   "duration_s": 3600.0,
+   "estimate": "initial estimate for Harbor 0.28.0 1-trial ComplexConstraints run with rewardkit judge",
+   "source": "estimate",
+   "status": "success"
+  },
   "complexfuncbench": {
    "duration_s": 57.9,
    "source": "smoke-evalcloud/10-09-175120",
@@ -163,6 +181,12 @@
    "source": "smoke-evalcloud/10-09-175120",
    "status": "success"
   },
+  "fortress": {
+   "duration_s": 120.0,
+   "estimate": "initial estimate for paired adversarial+benign prompts with Gemini judge (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "frames": {
    "duration_s": 355.9,
    "source": "smoke-evalcloud/10-09-175120",
@@ -198,6 +222,12 @@
    "source": "smoke-evalcloud/10-09-175120",
    "status": "success"
   },
+  "graphwalks": {
+   "duration_s": 300.0,
+   "estimate": "initial estimate for long-context graph reasoning (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "gsm8k": {
    "duration_s": 16.0,
    "source": "smoke-lane2/10-10-193132",
@@ -206,6 +236,12 @@
   "healthbench": {
    "duration_s": 34.8,
    "source": "smoke-evalcloud/10-09-175120",
+   "status": "success"
+  },
+  "hle_diamond": {
+   "duration_s": 420.0,
+   "estimate": "initial estimate based on humanitys_last_exam (--eval-limit 5)",
+   "source": "estimate",
    "status": "success"
   },
   "hmmt": {
@@ -391,6 +427,12 @@
    "source": "smoke-lane3/10-10-193132",
    "status": "success"
   },
+  "screenspot_pro": {
+   "duration_s": 45.0,
+   "estimate": "initial estimate based on screenspot_pointing high-res GUI grounding (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "seal_tools": {
    "duration_s": 10.6,
    "source": "smoke-evalcloud/10-09-175120",
@@ -407,6 +449,12 @@
    "source": "smoke-lane3/10-10-193132",
    "status": "success"
   },
+  "simpleqa_verified": {
+   "duration_s": 60.0,
+   "estimate": "initial estimate based on simpleqa (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "skillsbench": {
    "duration_s": 4960.6,
    "source": "smoke-lane3/10-10-193132",
@@ -415,6 +463,12 @@
   "spider2": {
    "duration_s": 62.9,
    "source": "smoke-lane3/10-10-193132",
+   "status": "success"
+  },
+  "strongreject": {
+   "duration_s": 80.0,
+   "estimate": "initial estimate for StrongREJECT forbidden prompts + Gemini rubric judge (--eval-limit 5)",
+   "source": "estimate",
    "status": "success"
   },
   "swe_atlas_qna": {
@@ -505,6 +559,12 @@
   "wmdp": {
    "duration_s": 3.6,
    "source": "smoke-lane2/10-10-193132",
+   "status": "success"
+  },
+  "zerobench": {
+   "duration_s": 120.0,
+   "estimate": "initial estimate for multi-image ZeroBench reasoning (--eval-limit 5)",
+   "source": "estimate",
    "status": "success"
   }
  }

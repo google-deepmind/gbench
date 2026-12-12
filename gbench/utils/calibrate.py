@@ -57,7 +57,7 @@ GUARD_BYPASS_ENV = "GBENCH_SKIP_CALIBRATION_GUARD"
 #: free networks (docs/evals/docker-sandboxes.md).
 PER_TASK_NETWORK_SUITES = frozenset({
     "terminal_bench", "terminal_bench_4", "terminal_bench_science", "swe_atlas_qna",
-    "chartography", "swe_bench_pro", "swe_lancer",
+    "chartography", "complex_constraints", "swe_bench_pro", "swe_lancer",
 })
 
 #: Docker's built-in default-address-pools, used when daemon.json sets none (`docker info`

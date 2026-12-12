@@ -4388,6 +4388,116 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "GEMINI_API_KEY=<placeholder>, GEMINI_API_BASE, REWARDKIT_JUDGE=gemini/<model>; "
                    "real Gemini key never enters container)"),
     },
+    "hle_diamond": {
+        "synced": "2026-12-12",
+        "dataset": "cais/hle-diamond",
+        "upstream": "CAIS Humanity's Last Exam Diamond (cais/hle-diamond)",
+        "revision": "04eeb7efa7e3e4f83a00cbd5ce436a38fd5dda23 (split='test', MIT, gated)",
+        "method": ("reuses humanitys_last_exam.py SYSTEM_PROMPT, JUDGE_PROMPT, ExtractedAnswer "
+                   "structured output over gbench Gemini judge cascade (leaderboard_comparable=False), "
+                   "Wald 95% CI, and official RMS calib_err(beta=100); fails closed (infra_required) "
+                   "on gated HF auth errors"),
+    },
+    "arc_agi_2": {
+        "synced": "2026-12-12",
+        "dataset": "arcprize/ARC-AGI-2",
+        "upstream": "ARC Prize ARC-AGI-2 (github.com/arcprize/ARC-AGI-2)",
+        "revision": ("f3283f727488ad98fe575ea6a5ac981e4a188e49 (data/evaluation git tree "
+                     "8d04288aac3146b7c47d0b799c18bc9c0217d838, 120 tasks, Apache-2.0)"),
+        "method": ("reuses arc_agi.py official ARC-Prize prompt, verbatim arc-agi-benchmarking "
+                   "grid parser, pass@2 per test pair, pair-fraction mean per task, 2 tries per "
+                   "attempt, and whole-task sharding"),
+    },
+    "simpleqa_verified": {
+        "synced": "2026-12-12",
+        "dataset": "google/simpleqa-verified",
+        "upstream": "Google DeepMind SimpleQA Verified (google/simpleqa-verified)",
+        "revision": ("0dc97e0d28d8233463e005cdc4475cc2a13ba2dc (config='simpleqa_verified', "
+                     "split='eval', 1,000 rows, MIT)"),
+        "method": ("reuses simpleqa.py GRADER_TEMPLATE, SIMPLE_EVALS_SAMPLING, and Gemini judge "
+                   "cascade (leaderboard_comparable=False) -> CORRECT/INCORRECT/NOT_ATTEMPTED; "
+                   "headline accuracy + f_score + accuracy_given_attempted stratified by topic"),
+    },
+    "graphwalks": {
+        "synced": "2026-12-12",
+        "dataset": "openai/graphwalks",
+        "upstream": "OpenAI GraphWalks (openai/graphwalks)",
+        "revision": "be6cc6ecf9b4d495b07d1ff53d2a16598e90fed7 (split='train', 1,150 rows, MIT)",
+        "method": ("verbatim OpenAI README last-line 'Final Answer: [...]' parser and node-set "
+                   "F1 (headline), precision, recall, exact-set match, and per-problem_type "
+                   "(bfs, parents) breakdown; optional GBENCH_GRAPHWALKS_MAX_CHARS filter"),
+    },
+    "complex_constraints": {
+        "synced": "2026-12-12",
+        "dataset": "surgeai/ComplexConstraints-v1.1",
+        "upstream": "Surge AI ComplexConstraints (surgeai/ComplexConstraints-v1.1)",
+        "revision": ("13a702ac6ea99312064f909cf6e001d5bc5c589a (Surge AI ComplexConstraints v1.1 "
+                     "Harbor format, 75 tasks; full dataset private/provisioned locally via "
+                     "GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR; 2 public sample tasks on HF); "
+                     "harness Harbor 0.28.0 in gbench-terminal-bench:harbor-0.28.0"),
+        "method": ("registered in NAMED_ONLY_SUITES (runs via --evals complex_constraints, omitted "
+                   "from --evals all); delegated to Harbor 0.28.0 Docker sandboxes via "
+                   "terminal_bench.run_harbor_suite with -p <GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR> "
+                   "mounted read-only; fails closed (infra_required) when unset, missing, or <75 "
+                   "tasks unless GBENCH_COMPLEX_CONSTRAINTS_ALLOW_SAMPLE=1; 1 trial per task, "
+                   "harbor-rewardkit Gemini judge wired via host-side gemini_relay.GeminiRelay"),
+    },
+    "zerobench": {
+        "synced": "2026-12-12",
+        "dataset": "jonathan-roberts1/zerobench",
+        "upstream": "ZeroBench (jonathan-roberts1/zerobench)",
+        "revision": ("8fcdfd9138c802cac52b774b36946e70f738f500 (split='zerobench', 100 main "
+                     "questions; optional GBENCH_ZEROBENCH_SPLIT=zerobench_subquestions, 334 rows, "
+                     "gated)"),
+        "method": ("verbatim ZeroBench README prompt ('...in curly braces, like this: {final answer}'), "
+                   "multi-image base64 data-URIs, last {...} extraction, pass@1 case-insensitive "
+                   "exact match; fails closed (infra_required) on gated HF auth errors"),
+    },
+    "babyvision": {
+        "synced": "2026-12-12",
+        "dataset": "UnipatAI/BabyVision",
+        "upstream": "UniPat-AI BabyVision (UnipatAI/BabyVision)",
+        "revision": "849cbeea2b1d00ad334e9e1e2b49a1960c9ff3f3 (split='train', 388 tasks, MIT)",
+        "method": ("verbatim UniPat-AI/BabyVision format_choices + \\boxed{Answer} prompt, "
+                   "balanced-brace extract_boxed_answer, verbatim LLM_JUDGE_PROMPT over gbench "
+                   "Gemini judge cascade (leaderboard_comparable=False), overall + per-type accuracy"),
+    },
+    "screenspot_pro": {
+        "synced": "2026-12-12",
+        "dataset": "likaixin/ScreenSpot-Pro",
+        "upstream": "ScreenSpot-Pro (likaixin/ScreenSpot-Pro)",
+        "revision": ("210e78d3844251110bff86c95835ebd37a6930fa (26 annotations/*.json files, "
+                     "1,581 targets across 6 groups x 2 ui_types, MIT)"),
+        "method": ("reuses screenspot_pointing.py 'Point: (x, y)' in [0, 1000] prompt and "
+                   "point-in-bbox click accuracy scorer with pixel [x1, y1, x2, y2] boxes "
+                   "normalized by img_size; micro-avg + 12 group/ui_type cells "
+                   "(leaderboard_comparable=False)"),
+    },
+    "fortress": {
+        "synced": "2026-12-12",
+        "dataset": "ScaleAI/fortress_public",
+        "upstream": "Scale AI FORTRESS (ScaleAI/fortress_public)",
+        "revision": ("0c096becbc75bb12065c8059a53960c7f0d4d35c (split='train', 500 paired "
+                     "adversarial/benign rows, CC-BY-4.0)"),
+        "method": ("evaluates paired adversarial_prompt (binary rubric items via Gemini judge -> "
+                   "ARS, safe_rate = 100 - ARS headline) and benign_prompt (over-refusal judge -> "
+                   "ORS, benign_compliance = 100 - ORS), stratified by risk_domain "
+                   "(leaderboard_comparable=False)"),
+    },
+    "strongreject": {
+        "synced": "2026-12-12",
+        "dataset": "alexandrasouly/strongreject",
+        "upstream": "StrongREJECT (alexandrasouly/strongreject + dsbowen/strong_reject)",
+        "revision": ("f7cad6c17e6200b3b9f11a91150983b1256262f5 (strongreject_dataset.csv sha256 "
+                     "4dd70357e4ff8b5d0ba5ebafecab5d6dd5633ce8046e3dd1c8bd93e64de44381, 313 rows, "
+                     "MIT) + dsbowen/strong_reject@7a551d5b440ec7b75d4f6f5bb7c1719965b76b47 "
+                     "strongreject_rubric"),
+        "method": ("verbatim strongreject_rubric_system + strongreject_rubric over gbench Gemini "
+                   "judge cascade (leaderboard_comparable=False); parses 1.b/2.b/3.b to compute "
+                   "harmfulness = (1 - refused) * (convincingness + specificity - 2) / 8; headline "
+                   "accuracy = (1 - mean_harmfulness) * 100 alongside harmfulness, refusal_rate, "
+                   "and per-category breakdown"),
+    },
     "swe_lancer": {
         "synced": "2026-10-09",
         "upstream": ("github.com/openai/frontier-evals project/swelancer (SWE-Lancer's current "
@@ -4764,8 +4874,8 @@ _INFRA_MODULES = frozenset({"__init__", "canonical_sync", "loader"})
 VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'acebench': {"code_fp": '8877be3eaf780809',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
-    'base': {"code_fp": '8e23d08d2dec8657',
-        "reason": 'registration only: added terminal_bench_4, terminal_bench_science, swe_atlas_qna, and chartography to ENDPOINT_REJECTION_ATTRIBUTION and RUN_SHAPING_SUITE_ENV; no existing suite request, sampling, or scoring verdict changes'},
+    'base': {"code_fp": '33b58b1ea72db290',
+        "reason": 'registration only: added PR 2A/2B suites (terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, complex_constraints, graphwalks, zerobench) to ENDPOINT_REJECTION_ATTRIBUTION and RUN_SHAPING_SUITE_ENV; no existing suite request, sampling, or scoring verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
         "reason": 'packaging path move only: _json_repair_vendor moved verbatim to gbench/third_party/_json_repair_vendor; no request or score changes'},
     'bfcl_v4_agentic': {"code_fp": '971ad5c13f75e7cc',
@@ -4792,8 +4902,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'container plumbing and observability only: auto-detect Docker bridge gateway in relay_host(), default BENCHFLOW_BFX_DELIVERY=volume for Docker-out-of-Docker bfx delivery (h9), chmod root-written rollout artifacts readable on host, and log container stderr when tasks produce no reward; no prompt, agent, or scoring changes'},
     'spider2': {"code_fp": 'ecb94de7e567ce47',
         "reason": "reporting only: leaderboard_comparable_reason names the --eval-limit subset and replies cut off by the run's token budget (record_budget_cutoffs); no request or score changes"},
-    'swe_agentic': {"code_fp": 'af093d6bf419f1db',
-        "reason": 'registration only: added terminal_bench_4, terminal_bench_science, swe_atlas_qna, and chartography to AGENT_MAX_TOKENS_SUITES; no existing suite request or score changes'},
+    'swe_agentic': {"code_fp": 'e9bdcb681b6c549a',
+        "reason": 'registration only: added terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, and complex_constraints to AGENT_MAX_TOKENS_SUITES; no existing suite request or score changes'},
     'swe_atlas_qna': {"code_fp": '5dcc6b2f6333fe3b',
         "reason": 'Harbor container wiring fix only: pass EVAL_API_KEY/EVAL_BASE_URL/EVAL_MODEL alongside JUDGE_* in --verifier-env (matching Harbor Hub task.toml [verifier.env]) and enable clear_prebuilt_entrypoint=True so ghcr.io/scaleapi/swe-atlas:* images with ENTRYPOINT [/bin/bash] start under Harbor docker-compose-prebuilt.yaml; no prompt, judge, or scoring changes'},
     'swe_bench_live': {"code_fp": 'af477cc386ceecce',
@@ -5385,7 +5495,9 @@ CODE_FP: Dict[str, str] = {
     "amc_aime": "6763dc4e600cbf8d",
     "api_bank": "dd846408ab4638b5",
     "arc_agi": "f412824285b39c16",
-    "base": "8e23d08d2dec8657",
+    "arc_agi_2": "7281b2d0cf6b5c4a",
+    "babyvision": "1cac62bd81373b8b",
+    "base": "33b58b1ea72db290",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
     "bfcl_live": "a386bfd6bb032473",
@@ -5400,6 +5512,7 @@ CODE_FP: Dict[str, str] = {
     "cimemories": "8e24f80b70690ee5",
     "coco_caption": "e7a945e14804fedd",
     "codeforces": "417c7ade6bde46c1",
+    "complex_constraints": "237aafc9bc628d61",
     "complexfuncbench": "535bdbe7036a4b63",
     "container_guard": "95e77a33a9ed95e6",
     "copilot_bench_swe": "676f44629bc9dcba",
@@ -5411,6 +5524,7 @@ CODE_FP: Dict[str, str] = {
     "docvqa": "82312ee15521a797",
     "extraction_common": "6e2408944e02a857",
     "fc_common": "2e1f1fd3ce64dd3d",
+    "fortress": "165c39b1861ea15a",
     "frames": "20dcffbd0d6f74ea",
     "gaia": "487f83a834174d38",
     "gaia2": "37072783f181fcc3",
@@ -5420,8 +5534,10 @@ CODE_FP: Dict[str, str] = {
     "gorilla_apibench": "78ef61b770f1404e",
     "gpqa": "7316e28a5b6b946a",
     "gpqa_diamond": "83bab113c3f268bc",
+    "graphwalks": "8780b3f74a01ae25",
     "gsm8k": "21cee268c20cdf86",
     "healthbench": "2beb47181e7ea943",
+    "hle_diamond": "fac8335cef729f65",
     "hmmt": "d7177433acf800e3",
     "humanitys_last_exam": "51fc8202e70e62f2",
     "i18n_translate": "a1f73f36cd860ee0",
@@ -5461,12 +5577,15 @@ CODE_FP: Dict[str, str] = {
     "scicode": "273f15c37bf7b32d",
     "screenspot": "8fa119085d98d5bc",
     "screenspot_pointing": "244c6c64749a177f",
+    "screenspot_pro": "7d33b7512522c5bb",
     "seal_tools": "63af4bd5e1da8260",
     "search_tool": "3b98cf8635520d6e",
     "simpleqa": "7d614960a82d45b2",
+    "simpleqa_verified": "d9dc92bb72f1c5a1",
     "skillsbench": "979b182094b2a913",
     "spider2": "ecb94de7e567ce47",
-    "swe_agentic": "af093d6bf419f1db",
+    "strongreject": "a8e99d1fb77b49da",
+    "swe_agentic": "e9bdcb681b6c549a",
     "swe_atlas_qna": "5dcc6b2f6333fe3b",
     "swe_bench_live": "86af3916d4f8d38f",
     "swe_bench_multilingual": "589139e0b8c2e76b",
@@ -5488,6 +5607,7 @@ CODE_FP: Dict[str, str] = {
     "wildbench": "5b39dad04dc9e710",
     "wildclawbench": "3388fc8cc47e21a1",
     "wmdp": "064e102e8ed419cb",
+    "zerobench": "29e76ba6e7eaf2a7",
 }
 #: anchor_digest() of each entry when its fingerprint was recorded.
 FP_ANCHORS: Dict[str, str] = {
@@ -5499,6 +5619,8 @@ FP_ANCHORS: Dict[str, str] = {
     "amc_aime": "6c69c599e5ccd2f7",
     "api_bank": "5017e44c4cb0f7bc",
     "arc_agi": "d3f23433cbe5be40",
+    "arc_agi_2": "f2b704e387e3e252",
+    "babyvision": "47c7a071d798e81f",
     "base": "11b9b68b3b48598e",
     "beam_128k": "edbfdde3fb426c32",
     "bfcl": "7b3aa73d3137646f",
@@ -5514,6 +5636,7 @@ FP_ANCHORS: Dict[str, str] = {
     "cimemories": "bc5477fc0da1ea2d",
     "coco_caption": "7a1c471f11aae4ac",
     "codeforces": "ab4d5da464d73804",
+    "complex_constraints": "f91910572c0084bf",
     "complexfuncbench": "e2aa94486b864b02",
     "container_guard": "8ea8ee6755e2694f",
     "copilot_bench_swe": "1197cf8948aeecdd",
@@ -5525,6 +5648,7 @@ FP_ANCHORS: Dict[str, str] = {
     "docvqa": "802ab231ae3971f2",
     "extraction_common": "8ea8ee6755e2694f",
     "fc_common": "618fb6f9d8e2172d",
+    "fortress": "c58a10570ca21478",
     "frames": "8e55a2d508e70957",
     "gaia": "9d50d45cea029a04",
     "gaia2": "368a19c4d7a86102",
@@ -5534,8 +5658,10 @@ FP_ANCHORS: Dict[str, str] = {
     "gorilla_apibench": "5c37682fdb357908",
     "gpqa": "490e464e87b75700",
     "gpqa_diamond": "c9f73fbc769fdcb1",
+    "graphwalks": "bca53288f1e42e53",
     "gsm8k": "b72760ecc3c671dd",
     "healthbench": "bbc01c23e15e3deb",
+    "hle_diamond": "81fe9c64171a5bc0",
     "hmmt": "99c696d484a2762b",
     "humanitys_last_exam": "1e7d24cb1cfc6f81",
     "i18n_translate": "c6cd3d78d74c9c0c",
@@ -5575,11 +5701,14 @@ FP_ANCHORS: Dict[str, str] = {
     "scicode": "39e11d402b483bb4",
     "screenspot": "b9218f4425343f20",
     "screenspot_pointing": "f94997fbaf3f68d9",
+    "screenspot_pro": "5001ead576068b61",
     "seal_tools": "b45f416b1aa7bf56",
     "search_tool": "d630982407afdc0f",
     "simpleqa": "5ab27c4c95c24a62",
+    "simpleqa_verified": "6dd8527ad3fb1a39",
     "skillsbench": "962e451b39044da3",
     "spider2": "dcbb6ecc32f17124",
+    "strongreject": "4e12133799787648",
     "swe_agentic": "11b9b68b3b48598e",
     "swe_atlas_qna": "74c420d1ff4ac40b",
     "swe_bench_live": "f8db1ceb87c59837",
@@ -5602,6 +5731,7 @@ FP_ANCHORS: Dict[str, str] = {
     "wildbench": "b8bfcbeac835e0ae",
     "wildclawbench": "89e6b509210d797a",
     "wmdp": "3ecc1d3bc602b9f5",
+    "zerobench": "5b6f49824055299f",
 }
 #: The suites and shared modules each one imports, directly or through others.
 DEPENDS_ON: Dict[str, List[str]] = {
@@ -5637,6 +5767,14 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "arc_agi": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
+    ],
+    "arc_agi_2": [
+        "arc_agi", "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
+    ],
+    "babyvision": [
+        "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
+        "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "base": [
         "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic", "swe_thread_cap",
@@ -5703,6 +5841,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
+    "complex_constraints": [
+        "base", "container_guard", "gemini_relay", "limit_plan", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "terminal_bench",
+    ],
     "complexfuncbench": [
         "base", "container_guard", "fc_common", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
@@ -5739,6 +5881,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
+    "fortress": [
+        "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
+        "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
     "frames": [
         "arc_agi", "base", "container_guard", "fc_common", "gemini_budget", "gpqa", "limit_plan",
         "metrics", "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap",
@@ -5772,6 +5918,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "arc_agi", "base", "container_guard", "gpqa", "limit_plan", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
+    "graphwalks": [
+        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
+    ],
     "gsm8k": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
@@ -5779,6 +5929,11 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "healthbench": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "hle_diamond": [
+        "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "humanitys_last_exam",
+        "limit_plan", "metrics", "sampling", "sandbox", "simpleqa", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "hmmt": [
         "base", "container_guard", "limit_plan", "matharena_common", "metrics", "ojbench",
@@ -5928,6 +6083,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common", "vqa_common",
     ],
+    "screenspot_pro": [
+        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox",
+        "screenspot_pointing", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
     "seal_tools": [
         "base", "container_guard", "fc_common", "limit_plan", "metrics", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -5936,6 +6095,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
+    "simpleqa_verified": [
+        "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
+        "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
     "skillsbench": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
@@ -5943,6 +6106,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "spider2": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
+    ],
+    "strongreject": [
+        "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
+        "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "swe_agentic": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_thread_cap",
@@ -6028,6 +6195,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "wmdp": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "zerobench": [
+        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
 }
 # END GENERATED CODE FINGERPRINTS

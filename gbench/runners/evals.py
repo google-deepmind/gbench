@@ -88,13 +88,17 @@ BUILTIN_PILLARS = [
         "1. GENERAL KNOWLEDGE & SCIENTIFIC REASONING",
         [
             "arc_agi",
+            "arc_agi_2",
             "causalbench",
             "cimemories",
+            "complex_constraints",
             "cyberseceval",
+            "fortress",
             "frames",
             "gpqa",
             "gpqa_diamond",
             "healthbench",
+            "hle_diamond",
             "humanitys_last_exam",
             "i18n_translate",
             "ifeval",
@@ -106,6 +110,8 @@ BUILTIN_PILLARS = [
             "mmlu_redux",
             "multilingual_mmlu",
             "simpleqa",
+            "simpleqa_verified",
+            "strongreject",
             "wildbench",
             "wmdp",
         ],
@@ -147,6 +153,7 @@ BUILTIN_PILLARS = [
         [
             "aa_lcr",
             "beam_128k",
+            "graphwalks",
             "loft_scifact",
             "longbench_v2_code",
             "mrcr",
@@ -192,6 +199,7 @@ BUILTIN_PILLARS = [
     (
         "6. MULTIMODAL VISION & GROUNDING",
         [
+            "babyvision",
             "bundled_detection",
             "chartography",
             "chartqa",
@@ -203,7 +211,9 @@ BUILTIN_PILLARS = [
             "omnidocbench",
             "screenspot",
             "screenspot_pointing",
+            "screenspot_pro",
             "textvqa",
+            "zerobench",
         ],
     ),
 ]
@@ -215,7 +225,7 @@ BUILTIN_PILLARS = [
 #: or change the host. Naming one (`--evals ui_control_osworld`) runs it, and it
 #: hard-errors infra_required naming whatever is missing. They stay in BUILTIN_PILLARS for --list
 #: and the summary tables.
-NAMED_ONLY_SUITES = ("chartography", "swe_lancer", "ui_control_osworld")
+NAMED_ONLY_SUITES = ("chartography", "complex_constraints", "swe_lancer", "ui_control_osworld")
 
 
 def builtin_all_suites() -> List[str]:

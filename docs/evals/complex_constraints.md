@@ -1,0 +1,22 @@
+# `complex_constraints` — Surge AI ComplexConstraints (v1.1)
+
+**Pillar:** `1. GENERAL KNOWLEDGE & SCIENTIFIC REASONING` (in `NAMED_ONLY_SUITES`; omitted from `--evals all`)
+**Dataset:** `surgeai/ComplexConstraints-v1.1` @ `13a702ac6ea99312064f909cf6e001d5bc5c589a` (75 tasks, CC-BY-4.0, Harbor format)
+**Runner:** `gbench/third_party/eval_suites/complex_constraints.py` (Harbor 0.28.0 via `gbench-terminal-bench:harbor-0.28.0`)
+
+## Protocol & Scoring
+- Runs 1 trial per task in isolated Harbor 0.28.0 Docker sandboxes via `terminal_bench.run_harbor_suite` with `-p <GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR>` mounted read-only.
+- The verifier runs `harbor-rewardkit` against gbench's host-side `GeminiRelay` on Docker's bridge gateway (`--verifier-env GEMINI_API_KEY=<placeholder>`, `GEMINI_API_BASE`, `REWARDKIT_JUDGE=gemini/<model>`); real Gemini keys never enter the container.
+
+## Prerequisites & Environment Knobs
+- Docker daemon + local `gbench-terminal-bench:harbor-0.28.0` image.
+- `GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR`: required path to the locally provisioned 75-task Harbor directory (`<dir>/<task>/task.toml`).
+- `GBENCH_COMPLEX_CONSTRAINTS_ALLOW_SAMPLE=1`: opt-in flag allowing `<75` tasks (e.g., the 2 public HuggingFace sample tasks; marks `leaderboard_comparable=False`).
+- `GEMINI_API_KEY` or `GEMINI_API_KEYS` for the `GeminiRelay`.
+
+## Example
+```bash
+export GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR=/path/to/complex-constraints-v1.1
+export GEMINI_API_KEY=...
+gbench --remote-endpoint http://127.0.0.1:8000/v1 --evals complex_constraints --eval-limit 5 --max-output-tokens 65536
+```

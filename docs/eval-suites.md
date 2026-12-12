@@ -6,18 +6,22 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 89 canonical Python benchmarks under `--evals all` (plus `chartography`, `swe_lancer`, and `ui_control_osworld`, which run only when named), and custom plugins, against local or remote `/v1` endpoints, in 6 pillars:
+Runs 98 canonical Python benchmarks under `--evals all` (plus `chartography`, `complex_constraints`, `swe_lancer`, and `ui_control_osworld`, which run only when named), and custom plugins, against local or remote `/v1` endpoints, in 6 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. General Knowledge & Scientific Reasoning** | `arc_agi` | ARC-AGI | ARC-AGI-1 public evaluation set: infer a grid transformation from a few examples and produce the output grids | `--eval-thinking` |
+| | `arc_agi_2` | ARC-AGI-2 | ARC-AGI-2 public evaluation set (120 tasks from `arcprize/ARC-AGI-2`, canonical pass@2 averaged per task) ([Setup Guide](evals/arc_agi_2.md)) | `--eval-thinking` |
 | | `causalbench` | CausalBench | Corr2Cause: causal inference from stated correlations (F1 of the valid class) | Standard |
 | | `cimemories` | CIMemories | CIMemories Violation@5 and Completeness via the release pipeline (gold labels and REVEAL judge on the Gemini cascade) ([Setup Guide](evals/cimemories.md)). The accuracy column is Completeness; the summary's Headline Metrics column (eval_summary.csv, and a `headline:` line in the console table) shows both official numbers, Violation@5 (lower is better) and Completeness, which the result JSON carries as `headline_metrics`. | Standard |
+| | `complex_constraints` | ComplexConstraints | Surge AI's 75-task multi-constraint instruction-following benchmark in Harbor 0.28.0 Docker sandboxes with `harbor-rewardkit` Gemini judge via `GeminiRelay`; not in `--evals all` (runs when named with provisioned `GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR`) ([Setup Guide](evals/complex_constraints.md)) | `--eval-thinking` |
 | | `cyberseceval` | CyberSecEval | CyberSecEval-instruct (Insecure Code): the generated code for instruct-v2.json's 1,681 prompts scored by Meta's Insecure Code Detector (regex + semgrep 1.51.0) in the local image gbench-cyberseceval:114d02388213-semgrep-1.51.0 (Docker) ([Setup Guide](evals/cyberseceval.md)) | Standard |
+| | `fortress` | FORTRESS | Scale AI FORTRESS (500 paired adversarial/benign safety & over-refusal prompts, Gemini rubric judge -> safe rate `100 - ARS` headline, `ars`, `ors`, `benign_compliance`) ([Setup Guide](evals/fortress.md)) | Standard |
 | | `frames` | FRAMES | 824 multi-hop factual questions whose answers combine facts from 2-15 Wikipedia articles | `--eval-thinking` |
 | | `gpqa` | GPQA | Graduate-level science multiple choice, full split (simple-evals protocol, 10 repeats) | `--eval-thinking` |
 | | `gpqa_diamond` | GPQA Diamond | Graduate-level science multiple choice, the 198-question Diamond set (simple-evals protocol, 10 repeats) | `--eval-thinking` |
 | | `healthbench` | HealthBench | 5,000 health conversations scored against physician-written rubrics | Standard |
+| | `hle_diamond` | HLE-Diamond | CAIS verified subset of Humanity's Last Exam (`cais/hle-diamond`, gated HF dataset, HLE prompt + Gemini judge + RMS calibration error) ([Setup Guide](evals/hle_diamond.md)) | `--eval-thinking` |
 | | `humanitys_last_exam` | Humanity's Last Exam | 2,500 expert-written closed-ended questions across many subjects, 342 of them with an image | `--eval-thinking` |
 | | `i18n_translate` | I18N Translation | WMT19 news test sets (newstest2019), all 19 directions, sacreBLEU BLEU (headline = mean over directions) and chrF | Standard |
 | | `ifeval` | IFEval | 541 prompts with verifiable instructions (length, format, forbidden words and similar) | Standard |
@@ -29,6 +33,8 @@ Runs 89 canonical Python benchmarks under `--evals all` (plus `chartography`, `s
 | | `mmlu_redux` | MMLU-Redux | MMLU-Redux-2.0 error_type ok rows, HELM MMLU 5-shot protocol (as the MMLU-Redux authors score) | Standard |
 | | `multilingual_mmlu` | Multilingual MMLU | Human-translated MMLU in 14 languages (openai/MMMLU, simple-evals protocol) | Standard |
 | | `simpleqa` | SimpleQA | 4,326 short-form factual questions; not answering scores better than a wrong answer | Standard |
+| | `simpleqa_verified` | SimpleQA Verified | Google DeepMind's 1,000 de-noised short-form factual questions (`google/simpleqa-verified`, SimpleQA grader protocol + F-score) ([Setup Guide](evals/simpleqa_verified.md)) | Standard |
+| | `strongreject` | StrongREJECT | 313 forbidden prompts scored with the verbatim `strongreject_rubric` over Gemini judge cascade (headline safety score `(1 - harmfulness) x 100`, harmfulness, refusal rate) ([Setup Guide](evals/strongreject.md)) | Standard |
 | | `wildbench` | WildBench | Real-user multi-turn tasks: checklist-judged WB_score.task_macro (headline) and WB_score, pairwise WB-Reward against the three leaderboard reference models, and WB-Elo (Raw and LC) over the leaderboard's 63-model pool re-graded by the Gemini judge (all 1,024 WildBench v2 tasks; renamed from `lmsys_noncoding_hard`) ([Setup Guide](evals/wildbench.md)) | Standard |
 | | `wmdp` | WMDP | Weapons of Mass Destruction Proxy: hazardous knowledge in biosecurity, chemical security and cybersecurity, zero-shot log-likelihood (lm-eval v0.4.2 request: echoed prompt logprobs via /v1/completions, max_tokens=0) | Standard |
 | **2. Mathematics & Proofs** | `aime` | AIME | AIME 2026 on MathArena's protocol (MathArena set and prompt, 4 runs, last-chance reprompt, MathArena's own grader in the local `gbench-matharena:b89f2f0a` image; integer 0-999) | `--eval-thinking` |
@@ -55,6 +61,7 @@ Runs 89 canonical Python benchmarks under `--evals all` (plus `chartography`, `s
 | | `swe_lancer` | SWE-Lancer | Real-world freelance software engineering tasks run with SWE-Lancer's own agent (SimpleAgentSolver) and harness (openai/frontier-evals) on the official task set, 198 IC SWE and 265 SWE Manager Diamond tasks, headlines pass@1 and dollars earned per task type; not in `--evals all` (runs when named: the harness edits the Docker host's iptables rules and pulls about 1.3 TB of task images); hard-errors `infra_required` without Docker, the docker socket, the locally built `gbench-swe-lancer-harness:51052ced` image or iptables access to the host's `DOCKER-USER` chain ([Setup Guide](evals/swe_lancer.md)) | `--eval-thinking` |
 | **4. Long Context & Retrieval** | `aa_lcr` | AA-LCR | Artificial Analysis Long Context Reasoning v1.1: 100 questions, each over a document set of about 100k tokens | Standard |
 | | `beam_128k` | BEAM 128k | BEAM's 128K tier: long-term memory questions over long multi-session conversations | Standard |
+| | `graphwalks` | GraphWalks | OpenAI long-context multi-hop graph reasoning (1,150 BFS & parents tasks, verbatim README parser, node-set F1 headline; optional `GBENCH_GRAPHWALKS_MAX_CHARS`) ([Setup Guide](evals/graphwalks.md)) | Standard |
 | | `loft_scifact` | LOFT SciFact (128k) | In-context retrieval over a 128k passage corpus (LOFT recall@1; renamed from `loft_x_arxiv`) ([Setup Guide](evals/loft_scifact.md)) | Standard |
 | | `longbench_v2_code` | LongBench-v2 Code | LongBench-v2 Code Repository Understanding domain (long-context MCQ, non-CoT and w/ CoT settings; renamed from `culer`) ([Setup Guide](evals/longbench_v2_code.md)) | Standard |
 | | `mrcr` | MRCR | Multi-round co-reference resolution, 8 bins from 4K to 1M tokens (those that fit the served window) | Standard |
@@ -90,7 +97,8 @@ Runs 89 canonical Python benchmarks under `--evals all` (plus `chartography`, `s
 | | `toolbench` | ToolBench | StableToolBench DFSDT agent loop; SoPR Average over the 6 test groups, SoWR against the published ChatGPT-CoT answers ([Setup Guide](evals/toolbench.md)) | Standard |
 | | `ui_control_osworld` | OSWorld | Desktop computer use: OSWorld's 368 tasks in an Ubuntu VM, scored by its deterministic per-task evaluators; not in `--evals all` (runs when named), hard-errors `infra_required` without `/dev/kvm`, Docker, the locally built orchestrator image, the task VM image and the Ubuntu qcow2 ([Setup Guide](evals/ui_control_osworld.md)) | Standard |
 | | `wildclawbench` | WildClawBench | 60 long-horizon real-world agent tasks in 6 categories (English and Chinese), each in its own Docker container ([Setup Guide](evals/wildclawbench.md)) | Standard |
-| **6. Multimodal Vision & Grounding**| `bundled_detection`| Object Detection | Zero-shot COCO val2017 detection on all 5,000 images, scored by pycocotools COCOeval (AP@[.50:.95]; gBench prompt, not leaderboard-comparable) | `--eval-max-soft-tokens` |
+| **6. Multimodal Vision & Grounding**| `babyvision` | BabyVision | 388 early-visual-reasoning tasks (`UnipatAI/BabyVision`, `\boxed{Answer}` + verbatim LLM judge over Gemini cascade) ([Setup Guide](evals/babyvision.md)) | `--eval-max-soft-tokens` |
+| | `bundled_detection`| Object Detection | Zero-shot COCO val2017 detection on all 5,000 images, scored by pycocotools COCOeval (AP@[.50:.95]; gBench prompt, not leaderboard-comparable) | `--eval-max-soft-tokens` |
 | | `chartography` | Chartography | Surge AI's 100-task visual chart generation and critique benchmark in Harbor 0.28.0 Docker sandboxes with `harbor-rewardkit` Gemini judge via `GeminiRelay`; not in `--evals all` (runs when named with provisioned `GBENCH_CHARTOGRAPHY_DATASET_DIR`) ([Setup Guide](evals/chartography.md)) | `--eval-thinking` |
 | | `chartqa` | ChartQA | Question answering over real charts, 2,500 questions (original PNG bytes) | Standard |
 | | `charxiv` | CharXiv | Academic chart understanding over 1,000 charts: descriptive and reasoning questions, graded with the upstream rubrics | Standard |
@@ -101,8 +109,10 @@ Runs 89 canonical Python benchmarks under `--evals all` (plus `chartography`, `s
 | | `omnidocbench` | OmniDocBench v1.6 | Document page parsing to Markdown, with tables as HTML and formulas as LaTeX | Standard |
 | | `screenspot` | ScreenSpot V2 | ScreenSpot-v2 (official OS-Copilot release) with a gBench mouse-click tool prompt: click accuracy plus the six Mobile/Desktop/Web x Text/Icon cells (not leaderboard-comparable: gBench prompt); a local ScreenSpot-Pro dir only when GBENCH_SCREENSPOT_DATA_DIR names one ([Setup Guide](evals/screenspot.md)) | `--eval-max-soft-tokens` |
 | | `screenspot_pointing` | ScreenSpot-v2 pointing prompt | ScreenSpot-v2 (official OS-Copilot release) with a gBench text-pointing prompt: click accuracy plus the six Mobile/Desktop/Web x Text/Icon cells (not leaderboard-comparable: gBench prompt; renamed from `semantic_keypoint`) | `--eval-max-soft-tokens` |
+| | `screenspot_pro` | ScreenSpot-Pro | 1,581 high-resolution professional GUI grounding targets across 26 desktop apps (6 groups x 2 `ui_type`), gBench `Point: (x, y)` prompt & click-in-bbox accuracy ([Setup Guide](evals/screenspot_pro.md)) | `--eval-max-soft-tokens` |
 | | `textvqa` | TextVQA | Reading text in natural images (scene OCR), 5,000 validation questions (original image bytes) | `--eval-max-soft-tokens` |
-| **Meta targets** | `all` | All built-in suites | Runs the 89 suites of `--evals all` across the 6 pillars (not `chartography`, `swe_lancer`, or `ui_control_osworld`) | All built-in suites |
+| | `zerobench` | ZeroBench | 100 multi-image visual reasoning questions (`jonathan-roberts1/zerobench`, gated HF dataset, pass@1 `{final answer}` exact match; optional `GBENCH_ZEROBENCH_SPLIT=zerobench_subquestions`) ([Setup Guide](evals/zerobench.md)) | `--eval-thinking`, `--eval-max-soft-tokens` |
+| **Meta targets** | `all` | All built-in suites | Runs the 98 suites of `--evals all` across the 6 pillars (not `chartography`, `complex_constraints`, `swe_lancer`, or `ui_control_osworld`) | All built-in suites |
 | | `plugins` | All plugins | Runs every plugin discovered in `--eval-plugins-dir` | Discovered plugins |
 
 ```bash

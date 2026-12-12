@@ -309,7 +309,7 @@ def _package_version(name: str) -> Optional[str]:
 AGENT_MAX_TOKENS_SUITES = frozenset({
     "swe_bench_live", "swe_bench_pro", "swe_bench_multilingual", "multi_swe_bench",
     "copilot_bench_swe", "terminal_bench", "terminal_bench_4", "terminal_bench_science",
-    "swe_atlas_qna", "chartography", "skillsbench", "wildclawbench", "gaia2", "tau2",
+    "swe_atlas_qna", "chartography", "complex_constraints", "skillsbench", "wildclawbench", "gaia2", "tau2",
     "tau3", "toolbench", "agent_dojo", "swe_lancer",
     "ui_control_osworld", "bfcl_v4_agentic", "aider_polyglot",
     "mobilegym", "mobilegym_pp"})

@@ -1850,6 +1850,9 @@ ENDPOINT_REJECTION_ATTRIBUTION: Dict[str, str] = {
     "chartography": ("harness_error for a 400/422 (swebench_common.ENDPOINT_EXCEPTIONS); "
                      "upstream: Terminus-2's ContextLengthExceededError handling for a history "
                      "the model grew past the window"),
+    "complex_constraints": ("harness_error for a 400/422 (swebench_common.ENDPOINT_EXCEPTIONS); "
+                            "upstream: Terminus-2's ContextLengthExceededError handling for a "
+                            "history the model grew past the window"),
     "mcp_bench": ("harness_error (model_replies.failed_requests: every endpoint or connection "
                   "error of a model request); upstream: MCP-Bench's own handling of a rejected "
                   "over-context request (rejected_over_context)"),
@@ -1987,6 +1990,14 @@ RUN_SHAPING_SUITE_ENV: Dict[str, Dict[str, str]] = {
                      "GBENCH_TB_TIMEOUT_MULTIPLIER": "prompt",
                      "GBENCH_TB_CONTAINER_THREADS": "prompt",
                      "GBENCH_TB_SALVAGE_PATCH": "prompt"},
+    "complex_constraints": {"GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR": "dataset",
+                            "GBENCH_COMPLEX_CONSTRAINTS_ALLOW_SAMPLE": "dataset",
+                            "GBENCH_TB_PARSER": "prompt", "GBENCH_TB_TURN_MAX_TOKENS": "decode",
+                            "GBENCH_TB_TIMEOUT_MULTIPLIER": "prompt",
+                            "GBENCH_TB_CONTAINER_THREADS": "prompt",
+                            "GBENCH_TB_SALVAGE_PATCH": "prompt"},
+    "graphwalks": {"GBENCH_GRAPHWALKS_MAX_CHARS": "dataset"},
+    "zerobench": {"GBENCH_ZEROBENCH_SPLIT": "dataset"},
     "toolbench": {"GBENCH_TOOLBENCH_GROUPS": "dataset", "GBENCH_TOOLBENCH_METHOD": "prompt",
                   "GBENCH_TOOLBENCH_EVAL_TIMES": "scoring", "GBENCH_TOOLBENCH_REFERENCE": "scoring",
                   "GBENCH_TOOLBENCH_REFERENCE_DIR": "scoring",
