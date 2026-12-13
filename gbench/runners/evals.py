@@ -229,7 +229,12 @@ BUILTIN_PILLARS = [
     ),
     (
         "8. PRETRAINING & BASE-MODEL EVALS",
-        [],
+        [
+            "lambada_openai",
+            "long_context_ppl",
+            "paloma",
+            "wikitext",
+        ],
     ),
 ]
 
@@ -246,8 +251,8 @@ PT_CROSS_PILLAR_SUITES = ("mmlu", "wmdp")
 #: and the summary tables.
 NAMED_ONLY_SUITES = (
     "agents_last_exam", "biomysterybench", "chartography", "complex_constraints",
-    "cybergym", "deepswe", "officeqa_pro", "programbench",
-    "swe_lancer", "ui_control_osworld",
+    "cybergym", "deepswe", "lambada_openai", "long_context_ppl", "officeqa_pro",
+    "paloma", "programbench", "swe_lancer", "ui_control_osworld", "wikitext",
 )
 
 

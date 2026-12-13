@@ -4721,6 +4721,44 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "(stratified_indices(key=difficulty, seed=mobilegym_pp)); merge_shards "
                    "re-scores the union of sample_traces"),
     },
+    "wikitext": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/Salesforce/wikitext",
+        "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+        "dataset": "Salesforce/wikitext (wikitext-2-raw-v1, test split)",
+        "method": ("lm-evaluation-harness wikitext_detokenizer with bounded strided rolling "
+                   "windows (window<=2048, stride<=512) over /v1/completions echo=True, "
+                   "max_tokens=0, logprobs=1; reports bits-per-byte (BPB, lower is better) "
+                   "alongside word_perplexity and token_perplexity"),
+    },
+    "paloma": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/allenai/paloma",
+        "revision": "65cd6fc59dba021b21db414fa5e8d7765ffbe5e6",
+        "dataset": "allenai/paloma (8 validation domains, gated HF dataset)",
+        "method": ("bounded strided rolling log-likelihood windows (window<=2048, stride<=512) "
+                   "over /v1/completions echo=True, max_tokens=0, logprobs=1; reports macro "
+                   "bits-per-byte across domains (lower is better), micro BPB, and per-domain BPB"),
+    },
+    "lambada_openai": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/EleutherAI/lambada_openai",
+        "revision": "900124bf3b8235c6daf21033af9948b3f07346c4",
+        "dataset": "EleutherAI/lambada_openai (en, test split, 5,153 passages)",
+        "method": ("lm-evaluation-harness lambada_openai protocol: split passage on last space, "
+                   "score target word continuation via /v1/completions echo=True, max_tokens=0, "
+                   "logprobs=1; reports exact greedy match accuracy (%) and target perplexity"),
+    },
+    "long_context_ppl": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/emozilla/pg19-test",
+        "revision": "c5e39bf32e33f9111323aa68d7d9000d22722035",
+        "dataset": "emozilla/pg19-test (Parquet mirror of PG19 test split, 100 books)",
+        "method": ("bounded strided rolling log-likelihood windows (window<=2048, stride<=512, "
+                   "up to 32,768 tokens per book) over /v1/completions echo=True, max_tokens=0, "
+                   "logprobs=1; reports bits-per-byte (lower is better), word_perplexity, and "
+                   "token_perplexity"),
+    },
 }
 
 
@@ -5655,11 +5693,13 @@ CODE_FP: Dict[str, str] = {
     "imo_answer_bench": "10db7e689a2c0c8a",
     "infographicvqa": "4a56ed8980b264d0",
     "lab_bench": "573a8b61d2fa4b14",
+    "lambada_openai": "b51ef4ad4727c75e",
     "lcb": "b7f9a22c6d66d4d1",
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "d4b94cbc654fe120",
     "loglikelihood_common": "7976ce1081edf9db",
+    "long_context_ppl": "cef8f04849e961aa",
     "longbench_v2_code": "e36a445ffb7f3091",
     "matharena_common": "7f2cc975019e7777",
     "mcp_atlas": "5c93fd8d8d98c0c7",
@@ -5681,6 +5721,7 @@ CODE_FP: Dict[str, str] = {
     "officeqa_pro": "4cf300619748fdaf",
     "ojbench": "e272b1ebc4ff34cd",
     "omnidocbench": "8e2fb942b528ef82",
+    "paloma": "04d72520ffd0978b",
     "programbench": "a0bf67f04a9c721d",
     "putnam": "fda2daa44212e435",
     "putnam_formal": "d3fddf828c75c269",
@@ -5717,6 +5758,7 @@ CODE_FP: Dict[str, str] = {
     "toolbench": "19e66b933a5ee91b",
     "ui_control_osworld": "a0a8cf7bf1e2a491",
     "vqa_common": "891527af55a8d7d4",
+    "wikitext": "35127037900099f6",
     "wildbench": "5b39dad04dc9e710",
     "wildclawbench": "3388fc8cc47e21a1",
     "wmdp": "e35172abc3e0ef6c",
@@ -5786,11 +5828,13 @@ FP_ANCHORS: Dict[str, str] = {
     "imo_answer_bench": "ace829f0f5f989a4",
     "infographicvqa": "35650ab471e2a5e5",
     "lab_bench": "a0fd9156e3930c86",
+    "lambada_openai": "8ad9f063375bf877",
     "lcb": "208901a7d64d1285",
     "limit_plan": "618fb6f9d8e2172d",
     "livebench": "f692951bddecf72a",
     "loft_scifact": "9a34be18b4813f91",
     "loglikelihood_common": "81086eacbe95bbb9",
+    "long_context_ppl": "4e634de34e309fbc",
     "longbench_v2_code": "51b4b98de194a821",
     "matharena_common": "9a3cb0fbc83f5fe2",
     "mcp_atlas": "ac68fb2c9f0d4518",
@@ -5812,6 +5856,7 @@ FP_ANCHORS: Dict[str, str] = {
     "officeqa_pro": "888083ef18923b1e",
     "ojbench": "e35aba08aa10abb0",
     "omnidocbench": "29e690e47345b01e",
+    "paloma": "c30e4134df09fca6",
     "programbench": "9d960dac57d03a0f",
     "putnam": "a6e0f63cbce722e4",
     "putnam_formal": "1cce16349eea2c5b",
@@ -5848,6 +5893,7 @@ FP_ANCHORS: Dict[str, str] = {
     "toolbench": "ba29cacb6086ae5b",
     "ui_control_osworld": "1834133b9901ab84",
     "vqa_common": "8ea8ee6755e2694f",
+    "wikitext": "71fc77f1ab772b9e",
     "wildbench": "b8bfcbeac835e0ae",
     "wildclawbench": "89e6b509210d797a",
     "wmdp": "3ecc1d3bc602b9f5",
@@ -6099,6 +6145,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "arc_agi", "base", "container_guard", "fc_common", "limit_plan", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
+    "lambada_openai": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
     "lcb": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
@@ -6118,6 +6168,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "loglikelihood_common": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
+    ],
+    "long_context_ppl": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "longbench_v2_code": [
         "arc_agi", "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
@@ -6198,6 +6252,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "omnidocbench": [
         "base", "charxiv", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "paloma": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "programbench": [
         "base", "container_guard", "gemini_relay", "limit_plan", "sampling", "sandbox",
@@ -6330,6 +6388,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "vqa_common": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
+    ],
+    "wikitext": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "wildbench": [
         "arc_agi", "base", "container_guard", "fc_common", "gemini_budget", "gpqa", "limit_plan",

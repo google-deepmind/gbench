@@ -170,7 +170,7 @@ def test_rename_map_and_registry():
         assert old not in SUITES and old not in builtin and old not in CANONICAL_SYNC, old
         assert (DOCS / f"{new}.md").exists() and (SUITE_DIR / f"{new}.py").exists(), new
         assert not (DOCS / f"{old}.md").exists() and not (SUITE_DIR / f"{old}.py").exists(), old
-    assert len(builtin) == 108
+    assert len(builtin) == 112
 
 
 def test_renamed_modules_carry_their_registry_names():

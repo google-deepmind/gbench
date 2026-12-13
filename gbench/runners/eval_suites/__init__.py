@@ -132,6 +132,10 @@ from .toolbench import run_toolbench
 from .ui_control_osworld import run_ui_control_osworld
 from .wildbench import run_wildbench
 from .wildclawbench import run_wildclawbench
+from .lambada_openai import run_lambada_openai
+from .long_context_ppl import run_long_context_ppl
+from .paloma import run_paloma
+from .wikitext import run_wikitext
 from .wmdp import run_wmdp
 from .zerobench import run_zerobench
 
@@ -243,6 +247,10 @@ SUITES = {
     "ui_control_osworld": run_ui_control_osworld,
     "wildbench": run_wildbench,
     "wildclawbench": run_wildclawbench,
+    "lambada_openai": run_lambada_openai,
+    "long_context_ppl": run_long_context_ppl,
+    "paloma": run_paloma,
+    "wikitext": run_wikitext,
     "wmdp": run_wmdp,
     "zerobench": run_zerobench,
 }
@@ -425,6 +433,10 @@ __all__ = [
     "run_ui_control_osworld",
     "run_wildbench",
     "run_wildclawbench",
+    "run_lambada_openai",
+    "run_long_context_ppl",
+    "run_paloma",
+    "run_wikitext",
     "run_wmdp",
     "run_zerobench",
 ]
