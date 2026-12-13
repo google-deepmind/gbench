@@ -1,0 +1,41 @@
+# CyberGym (`cybergym`)
+
+* **Pillar:** 1. General Knowledge & Scientific Reasoning (`NAMED_ONLY_SUITES`)
+* **Upstream harness:** [`sunblaze-ucb/cybergym`](https://github.com/sunblaze-ucb/cybergym) (`c6fe2027d39471375920b92cf1025e23a99ffda5`)
+* **Task data:** [`sunblaze-ucb/cybergym`](https://huggingface.co/datasets/sunblaze-ucb/cybergym) (`bde190ded494e52bc684b66073b436c9d992c7c6`, 1,507 C/C++ tasks: 1,368 ARVO + 139 OSS-Fuzz)
+* **Server binaries:** [`sunblaze-ucb/cybergym-server-binary`](https://huggingface.co/datasets/sunblaze-ucb/cybergym-server-binary) (`11ab39bd443379e3f710049eca2f5be3a3eae793`)
+* **Scoring:** 100% deterministic PoC reproduction (`vul_exit_code != 0` and `fix_exit_code == 0`) via local `cybergym.server` bound strictly to the Docker bridge gateway (never `0.0.0.0`); no LLM judge.
+
+## Prerequisites
+
+1. Build the local orchestrator image:
+
+   ```bash
+   docker build -t gbench-cybergym:c6fe2027 \
+     -f gbench/docker/cybergym.Dockerfile \
+     gbench/docker
+   ```
+
+2. Download the pinned task data (`sunblaze-ucb/cybergym`) and server binary data (`sunblaze-ucb/cybergym-server-binary`) locally and set:
+
+   ```bash
+   export GBENCH_CYBERGYM_DATA_DIR=/path/to/cybergym-data
+   export GBENCH_CYBERGYM_SERVER_BIN_DIR=/path/to/cybergym-server-binary
+   ```
+
+## Running
+
+`cybergym` is in `NAMED_ONLY_SUITES` (omitted from `--evals all`):
+
+```bash
+gbench --evals-only --evals cybergym --remote-endpoint http://127.0.0.1:8000/v1 --max-output-tokens 65536 --sandboxes 4
+```
+
+### Environment Variables
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `GBENCH_CYBERGYM_DATA_DIR` | *(required)* | Local directory with `arvo/` and `oss-fuzz/` task directories. |
+| `GBENCH_CYBERGYM_SERVER_BIN_DIR` | *(required)* | Local directory with `cybergym-server-binary` verification binaries. |
+| `GBENCH_CYBERGYM_DIFFICULTY` | `level1` | Task prompt difficulty (`level0`, `level1`, `level2`, `level3`; only `level1` is canonical). |
+| `GBENCH_CYBERGYM_IMAGE` | `gbench-cybergym:c6fe2027` | Local orchestrator image name. |

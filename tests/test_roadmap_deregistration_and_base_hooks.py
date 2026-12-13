@@ -98,30 +98,30 @@ def _runner_cfg(tmp_path, evals):
 
 
 # --------------------------------------------------------------------------- #
-# deregistration: cybergym joins the roadmap suites
+# promotion: cybergym landed as a canonical named-only suite; lmarena_web_agent stays roadmap-only
 # --------------------------------------------------------------------------- #
-def test_cybergym_is_not_registered_anywhere():
-    from gbench.runners.eval_suites import SUITES, RENAMED_SUITES
+def test_cybergym_is_registered_as_named_only():
+    from gbench.runners.eval_suites import SUITES, ROADMAP_SUITES
     from gbench.runners.eval_suites.canonical_sync import CANONICAL_SYNC
     import gbench.runners.eval_suites as pkg
     builtin = {s for _, su in E.BUILTIN_PILLARS for s in su}
-    assert "cybergym" not in SUITES and "cybergym" not in builtin
-    assert "cybergym" not in CANONICAL_SYNC and "cybergym" not in RENAMED_SUITES
-    assert "run_cybergym" not in pkg.__all__ and not hasattr(pkg, "run_cybergym")
-    assert not (SUITE_DIR / "cybergym.py").exists()
-    assert not (DOCS / "cybergym.md").exists()
+    assert "cybergym" in SUITES and "cybergym" in builtin
+    assert "cybergym" in E.NAMED_ONLY_SUITES and "cybergym" not in E.builtin_all_suites()
+    assert "cybergym" in CANONICAL_SYNC and "cybergym" not in ROADMAP_SUITES
+    assert "run_cybergym" in pkg.__all__ and hasattr(pkg, "run_cybergym")
+    assert (DOCS / "cybergym.md").exists()
 
 
 def test_roadmap_suites_are_the_deregistered_roadmap_entries():
     from gbench.runners.eval_suites import SUITES, ROADMAP_SUITES
     roadmap = (REPO / "docs" / "evals_roadmap.md").read_text(encoding="utf-8")
-    assert {"cybergym", "lmarena_web_agent"} <= set(ROADMAP_SUITES)
+    assert set(ROADMAP_SUITES) == {"lmarena_web_agent"}
     for name, entry in ROADMAP_SUITES.items():
         assert name not in SUITES, name
         assert f"### {entry}: `{name}`" in roadmap, name
 
 
-@pytest.mark.parametrize("name", ["cybergym", "lmarena_web_agent"])
+@pytest.mark.parametrize("name", ["lmarena_web_agent"])
 def test_resolving_a_roadmap_suite_names_the_roadmap(name):
     from gbench.runners.eval_suites import resolve_suite_name
     with pytest.raises(ValueError, match=r"docs/evals_roadmap\.md") as err:
@@ -129,7 +129,7 @@ def test_resolving_a_roadmap_suite_names_the_roadmap(name):
     assert name in str(err.value)
 
 
-@pytest.mark.parametrize("name", ["cybergym", "lmarena_web_agent"])
+@pytest.mark.parametrize("name", ["lmarena_web_agent"])
 def test_cli_exits_with_the_roadmap_error_not_an_unknown_suite(name, capsys):
     from gbench import cli
     with pytest.raises(SystemExit) as ex:
@@ -149,26 +149,12 @@ def test_an_unknown_name_is_still_an_unknown_suite(capsys):
     assert "Unknown eval suite 'no_such_suite'" in capsys.readouterr().err
 
 
-def test_catalogs_carry_no_runnable_cybergym_row():
-    # README.md and the docs split out of it: never a suite-table row or a suite-doc link
-    # (links in docs/ are relative, so "evals/cybergym.md" also catches "docs/evals/cybergym.md").
-    all_mentions = []
-    for rel in _README_AND_SPLIT_DOCS:
-        text = (REPO / rel).read_text(encoding="utf-8")
-        assert "| `cybergym`" not in text and "evals/cybergym.md" not in text, rel
-        all_mentions += [(rel, l) for l in text.splitlines() if "`cybergym`" in l]
-    # The suite catalog moved verbatim to docs/eval-suites.md (links rewritten relative to docs/).
+def test_catalogs_document_cybergym_as_canonical_named_only():
     catalog = (REPO / "docs" / "eval-suites.md").read_text(encoding="utf-8")
-    # Named only in the list of deregistered roadmap suites, never as a suite-table row.
-    mentions = [l for l in catalog.splitlines() if "`cybergym`" in l]
-    assert len(all_mentions) == 1 and all_mentions[0][0] == "docs/eval-suites.md", all_mentions
-    assert len(mentions) == 1 and "deregistered" in catalog[catalog.index(mentions[0]) - 400:
-                                                             catalog.index(mentions[0])]
-    for rel in ("docs/THIRD_PARTY_DATASETS.md", "docs/evals/env-knobs.md"):
-        assert "cybergym" not in (REPO / rel).read_text(encoding="utf-8"), rel
+    assert "| `cybergym`" in catalog and "evals/cybergym.md" in catalog
     resources = (REPO / "docs" / "RESOURCES.md").read_text(encoding="utf-8")
     line = next(l for l in resources.splitlines() if "CyberGym" in l)
-    assert "deregistered (roadmap-only, not runnable)" in line and "evals/cybergym.md" not in line
+    assert "evals/cybergym.md" in line and "named-only" in line
 
 
 # --------------------------------------------------------------------------- #
@@ -184,7 +170,7 @@ def test_rename_map_and_registry():
         assert old not in SUITES and old not in builtin and old not in CANONICAL_SYNC, old
         assert (DOCS / f"{new}.md").exists() and (SUITE_DIR / f"{new}.py").exists(), new
         assert not (DOCS / f"{old}.md").exists() and not (SUITE_DIR / f"{old}.py").exists(), old
-    assert len(builtin) == 104
+    assert len(builtin) == 108
 
 
 def test_renamed_modules_carry_their_registry_names():

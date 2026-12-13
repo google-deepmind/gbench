@@ -109,7 +109,8 @@ at its start and records it in its result as `eval_limit_plan`.
     requests without max_tokens), agent_dojo (AgentDojo's OpenAILLM sends none; gbench's client
     sets it), swe_bench_live (every tab), swe_bench_pro and multi_swe_bench (MSWE-agent) (a relay
     body field), copilot_bench_swe, swe_bench_multilingual, and programbench (mini-swe-agent's
-    `model_kwargs`).
+    `model_kwargs`), agents_last_exam (bundled terminus_2 via relay), biomysterybench, officeqa_pro,
+    and cybergym.
 - Token-limit policy (`resolve_token_budget` in `gbench/runners/eval_suites/base.py`;
   `OfficialSampling.max_tokens`, `send_max_tokens` and `reasoning`): official max-token caps come
   from harnesses written for non-reasoning generation. Without `--thinking` a suite sends its

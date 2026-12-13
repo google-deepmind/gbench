@@ -69,7 +69,7 @@ def _readme_with(*docs: str) -> str:
 # --------------------------------------------------------------------------- #
 def test_roadmap_suites_hold_only_suites_with_no_implementation():
     from gbench.runners.eval_suites import SUITES, ROADMAP_SUITES
-    assert set(ROADMAP_SUITES) == {"cybergym", "lmarena_web_agent"}
+    assert set(ROADMAP_SUITES) == {"lmarena_web_agent"}
     for name in ROADMAP_SUITES:
         assert name not in SUITES
         assert not (SUITE_DIR / f"{name}.py").exists(), name
@@ -80,7 +80,8 @@ def test_named_only_suites_are_registered_but_not_in_evals_all():
     from gbench.runners.eval_suites import SUITES, resolve_suite_name
     from gbench.runners.eval_suites.canonical_sync import CANONICAL_SYNC
     assert set(E.NAMED_ONLY_SUITES) == {
-        "chartography", "complex_constraints", "deepswe", "programbench",
+        "agents_last_exam", "biomysterybench", "chartography", "complex_constraints",
+        "cybergym", "deepswe", "officeqa_pro", "programbench",
         "swe_lancer", "ui_control_osworld",
     }
     in_pillars = {s for _, su in E.BUILTIN_PILLARS for s in su}
@@ -90,9 +91,13 @@ def test_named_only_suites_are_registered_but_not_in_evals_all():
         assert resolve_suite_name(name) == name
     pillar_of = {s: p for p, su in E.BUILTIN_PILLARS for s in su}
     assert pillar_of["ui_control_osworld"].startswith("5.")
+    assert pillar_of["agents_last_exam"].startswith("5.")
+    assert pillar_of["officeqa_pro"].startswith("5.")
     assert pillar_of["swe_lancer"].startswith("3.")
     assert pillar_of["deepswe"].startswith("3.")
     assert pillar_of["programbench"].startswith("3.")
+    assert pillar_of["biomysterybench"].startswith("1.")
+    assert pillar_of["cybergym"].startswith("1.")
     assert pillar_of["acebench"].startswith("5.")
     assert pillar_of["chartography"].startswith("6.")
     assert pillar_of["complex_constraints"].startswith("1.")
@@ -232,7 +237,7 @@ def test_docs_describe_the_named_only_suites():
     readme = _readme_with("docs/eval-suites.md", "docs/cli-reference.md")
     assert "| | `swe_lancer` |" in readme and "| | `ui_control_osworld` |" in readme
     assert "`all` runs every built-in suite except `swe_lancer` and `ui_control_osworld`" in readme
-    para = readme[readme.index("Two suites are **deregistered"):][:1200]
+    para = readme[readme.index("One suite is **deregistered"):][:1200]
     assert "`lmarena_web_agent`" in para and "`cybergym`" in para
     assert "`ui_control_osworld`" in para and "`swe_lancer`" in para
     for rel in ("docs/evals/swe_lancer.md", "docs/evals/ui_control_osworld.md"):

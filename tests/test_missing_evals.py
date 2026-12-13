@@ -43,13 +43,12 @@ def test_suites_registration():
     # DEREGISTERED / roadmap-only (see docs/evals_roadmap.md): no implementation yet, so they must
     # NOT appear in the registry or `--evals all`:
     #   lmarena_web_agent -> canonical WebArena (never built)
-    #   cybergym -> canonical execution-verified CyberGym (the text proxy was removed)
-    for name in ("lmarena_web_agent", "cybergym"):
+    for name in ("lmarena_web_agent",):
         assert name not in SUITES, f"{name} is roadmap-only and must not be registered"
     # Implemented, but their prerequisites are missing on most hosts (/dev/kvm; a task image
-    # upstream no longer builds): registered and runnable when named, left out of `--evals all`,
-    # and each hard-errors infra_required naming what is missing.
-    for name in ("ui_control_osworld", "swe_lancer"):
+    # upstream no longer builds; or large local data/binaries): registered and runnable when named,
+    # left out of `--evals all`, and each hard-errors infra_required naming what is missing.
+    for name in ("ui_control_osworld", "swe_lancer", "cybergym"):
         assert name in SUITES and name not in builtin_all_suites(), name
 
 

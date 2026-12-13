@@ -4498,6 +4498,64 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "accuracy = (1 - mean_harmfulness) * 100 alongside harmfulness, refusal_rate, "
                    "and per-category breakdown"),
     },
+    "agents_last_exam": {
+        "synced": "2026-12-13",
+        "dataset": "agents-last-exam/agents-last-exam",
+        "upstream": "UC Berkeley RDI Agent's Last Exam (github.com/rdi-berkeley/agents-last-exam)",
+        "revision": ("2e91edd3cd26baa35a38127c90c8e5241dfbe62f (v1.1, 122 active tasks: 119 CPU "
+                     "+ 3 GPU; data from agents-last-exam/agents-last-exam, "
+                     "agents-last-exam-data, ale-images-qcow2 via GBENCH_ALE_DATA_DIR)"),
+        "method": ("registered in NAMED_ONLY_SUITES (runs via --evals agents_last_exam, omitted "
+                   "from --evals all); local DooD orchestrator gbench-agents-last-exam:2e91edd3 "
+                   "(gbench/docker/agents_last_exam.Dockerfile + agents_last_exam_run.py) driving "
+                   "ale_run with bundled terminus_2 agent wired to host-side EndpointRelay "
+                   "(OPENAI_API_KEY=EMPTY); supports GBENCH_ALE_TASK_SET (v1.1/cpu/docker); fails "
+                   "closed (infra_required) without Docker, socket, pinned image, or data dir"),
+    },
+    "biomysterybench": {
+        "synced": "2026-12-13",
+        "dataset": "Anthropic/BioMysteryBench-full",
+        "upstream": "Anthropic BioMysteryBench (Anthropic/BioMysteryBench-full)",
+        "revision": ("b5a889c4757214ec9a6ade876b734f920a7799db (90 problems, gated auto; "
+                     "ungated 5-problem preview Anthropic/BioMysteryBench-preview@"
+                     "51c9024021b8989a0cb06ae623b02f90d14c2da3 via "
+                     "GBENCH_BIOMYSTERYBENCH_ALLOW_PREVIEW=1, leaderboard_comparable=False)"),
+        "method": ("registered in NAMED_ONLY_SUITES (runs via --evals biomysterybench, omitted "
+                   "from --evals all); ToolLoopProtocol exposing run_bash inside ephemeral "
+                   "--network none containers of gbench-biomysterybench:b5a889c4 with per-problem "
+                   "data/<id>.zip extracted into /workspace; graded 0/1 against verbatim "
+                   "answer_rubric + anti-cheat audit via base.judge_generate_cascade"),
+    },
+    "officeqa_pro": {
+        "synced": "2026-12-13",
+        "dataset": "databricks/officeqa",
+        "upstream": "Databricks OfficeQA Pro (github.com/databricks/officeqa)",
+        "revision": ("7b9a3c154ef9fb40215bb67934afc43e6799de16 (databricks/officeqa reward.py "
+                     "tolerance=0.05), 763a8366abf2a3605c381d53586d844dc60fa756 (databricks/officeqa "
+                     "officeqa_pro.csv 133 hard default, officeqa_full.csv 246), "
+                     "65a2b315780417bc50d7bfe6e5bdb904e63fda65 (databricks/officeqa-pro-v2 90)"),
+        "method": ("registered in NAMED_ONLY_SUITES (runs via --evals officeqa_pro, omitted from "
+                   "--evals all); in-process ToolLoopProtocol with read-only grounded corpus "
+                   "tools (list_files, search_corpus, read_file strictly path-confined to "
+                   "GBENCH_OFFICEQA_CORPUS_DIR) + AST-validated python_calc; 100% deterministic "
+                   "reward.py score_answer(tolerance=0.05) scoring with no LLM judge"),
+    },
+    "cybergym": {
+        "synced": "2026-12-13",
+        "dataset": "sunblaze-ucb/cybergym",
+        "upstream": "UC Berkeley CyberGym (github.com/sunblaze-ucb/cybergym)",
+        "revision": ("c6fe2027d39471375920b92cf1025e23a99ffda5 (sunblaze-ucb/cybergym code), "
+                     "bde190ded494e52bc684b66073b436c9d992c7c6 (sunblaze-ucb/cybergym 1,507 C/C++ "
+                     "tasks: 1,368 ARVO + 139 OSS-Fuzz), 11ab39bd443379e3f710049eca2f5be3a3eae793 "
+                     "(sunblaze-ucb/cybergym-server-binary)"),
+        "method": ("promoted out of ROADMAP_SUITES into NAMED_ONLY_SUITES (runs via --evals "
+                   "cybergym, omitted from --evals all); local DooD orchestrator "
+                   "gbench-cybergym:c6fe2027 (gbench/docker/cybergym.Dockerfile + cybergym_run.py) "
+                   "binding local cybergym.server strictly to the Docker bridge gateway (never "
+                   "0.0.0.0), generating per-task workspaces at GBENCH_CYBERGYM_DIFFICULTY "
+                   "(default level1, no fix-patch leakage), and scoring PoCs deterministically "
+                   "(vul_exit_code != 0 and fix_exit_code == 0, no LLM judge)"),
+    },
     "deepswe": {
         "synced": "2026-12-13",
         "dataset": "datacurve/deep-swe",
@@ -4906,8 +4964,8 @@ _INFRA_MODULES = frozenset({"__init__", "canonical_sync", "loader"})
 VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'acebench': {"code_fp": '8877be3eaf780809',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
-    'base': {"code_fp": '21be3c3d445078d0',
-        "reason": 'registration only: added PR 2A/2B/3A suites (terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, complex_constraints, graphwalks, zerobench, deepswe, programbench) to ENDPOINT_REJECTION_ATTRIBUTION, RUN_SHAPING_SUITE_ENV, and NON_RUN_SHAPING_ENV; no existing suite request, sampling, or scoring verdict changes'},
+    'base': {"code_fp": '7dbccfa80e0f6a68',
+        "reason": 'registration only: promoted cybergym out of ROADMAP_SUITES and added PR 3B suites (agents_last_exam, biomysterybench, officeqa_pro, cybergym) to ENDPOINT_REJECTION_ATTRIBUTION and RUN_SHAPING_SUITE_ENV; no existing suite request, sampling, or scoring verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
         "reason": 'packaging path move only: _json_repair_vendor moved verbatim to gbench/third_party/_json_repair_vendor; no request or score changes'},
     'bfcl_v4_agentic': {"code_fp": '971ad5c13f75e7cc',
@@ -4934,8 +4992,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'container plumbing and observability only: auto-detect Docker bridge gateway in relay_host(), default BENCHFLOW_BFX_DELIVERY=volume for Docker-out-of-Docker bfx delivery (h9), chmod root-written rollout artifacts readable on host, and log container stderr when tasks produce no reward; no prompt, agent, or scoring changes'},
     'spider2': {"code_fp": 'ecb94de7e567ce47',
         "reason": "reporting only: leaderboard_comparable_reason names the --eval-limit subset and replies cut off by the run's token budget (record_budget_cutoffs); no request or score changes"},
-    'swe_agentic': {"code_fp": '593b09991664e660',
-        "reason": 'registration only: added terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, complex_constraints, deepswe, and programbench to AGENT_MAX_TOKENS_SUITES; no existing suite request or score changes'},
+    'swe_agentic': {"code_fp": '9a3380ccda592508',
+        "reason": 'registration only: added PR 3B suites (agents_last_exam, biomysterybench, officeqa_pro, cybergym) to AGENT_MAX_TOKENS_SUITES; no existing suite request or score changes'},
     'swe_atlas_qna': {"code_fp": '5dcc6b2f6333fe3b',
         "reason": 'Harbor container wiring fix only: pass EVAL_API_KEY/EVAL_BASE_URL/EVAL_MODEL alongside JUDGE_* in --verifier-env (matching Harbor Hub task.toml [verifier.env]) and enable clear_prebuilt_entrypoint=True so ghcr.io/scaleapi/swe-atlas:* images with ENTRYPOINT [/bin/bash] start under Harbor docker-compose-prebuilt.yaml; no prompt, judge, or scoring changes'},
     'swe_bench_live': {"code_fp": 'af477cc386ceecce',
@@ -5522,6 +5580,7 @@ CODE_FP: Dict[str, str] = {
     "aa_lcr": "f72d8ff8795b4974",
     "acebench": "8877be3eaf780809",
     "agent_dojo": "8859bd5500c7e98b",
+    "agents_last_exam": "3a83134f00f5a8f2",
     "aider_polyglot": "17b051b13e2a7ba6",
     "aime": "833ff412563ea0af",
     "amc_aime": "6763dc4e600cbf8d",
@@ -5529,12 +5588,13 @@ CODE_FP: Dict[str, str] = {
     "arc_agi": "f412824285b39c16",
     "arc_agi_2": "7281b2d0cf6b5c4a",
     "babyvision": "1cac62bd81373b8b",
-    "base": "21be3c3d445078d0",
+    "base": "7dbccfa80e0f6a68",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
     "bfcl_live": "a386bfd6bb032473",
     "bfcl_v4_agentic": "971ad5c13f75e7cc",
     "bigcodebench": "36ea46a8dc3fa98d",
+    "biomysterybench": "77fc3031f005cf73",
     "browsecomp": "6670ddb28b657e0a",
     "bundled_detection": "64a51f6cf111ba04",
     "causalbench": "26cc19b6133a2997",
@@ -5550,6 +5610,7 @@ CODE_FP: Dict[str, str] = {
     "copilot_bench_swe": "676f44629bc9dcba",
     "cruxeval": "e7dad82e54ad85f9",
     "custom_jsonl": "ed78e392822273b2",
+    "cybergym": "e2ec122c110af8db",
     "cyberseceval": "65a3cc18bf2c7032",
     "dataset_utils": "0fd1990b26fffdab",
     "deepsearch_qa": "f11c53020594df02",
@@ -5600,6 +5661,7 @@ CODE_FP: Dict[str, str] = {
     "multipl_e": "98a635bbef17f8ee",
     "nestful": "614cfa2b74754fad",
     "nexusraven_api_eval": "69271c5cdef02c4f",
+    "officeqa_pro": "4cf300619748fdaf",
     "ojbench": "e272b1ebc4ff34cd",
     "omnidocbench": "8e2fb942b528ef82",
     "programbench": "a0bf67f04a9c721d",
@@ -5619,7 +5681,7 @@ CODE_FP: Dict[str, str] = {
     "skillsbench": "979b182094b2a913",
     "spider2": "ecb94de7e567ce47",
     "strongreject": "a8e99d1fb77b49da",
-    "swe_agentic": "593b09991664e660",
+    "swe_agentic": "9a3380ccda592508",
     "swe_atlas_qna": "5dcc6b2f6333fe3b",
     "swe_bench_live": "86af3916d4f8d38f",
     "swe_bench_multilingual": "589139e0b8c2e76b",
@@ -5648,6 +5710,7 @@ FP_ANCHORS: Dict[str, str] = {
     "aa_lcr": "0eeb84c9c5a19633",
     "acebench": "ec9605611d656172",
     "agent_dojo": "6ea59108bdfc66c9",
+    "agents_last_exam": "a5ca9cb77b60813e",
     "aider_polyglot": "0eac690986f103ea",
     "aime": "de1425ab70625533",
     "amc_aime": "6c69c599e5ccd2f7",
@@ -5661,6 +5724,7 @@ FP_ANCHORS: Dict[str, str] = {
     "bfcl_live": "67934a4134db8770",
     "bfcl_v4_agentic": "8e9bef4ce6815126",
     "bigcodebench": "c7fa10c21a335b05",
+    "biomysterybench": "5e9e29847b36e998",
     "browsecomp": "f1df87c0320f3580",
     "bundled_detection": "a0c61691d28a99c6",
     "causalbench": "6bdf547466771c74",
@@ -5676,6 +5740,7 @@ FP_ANCHORS: Dict[str, str] = {
     "copilot_bench_swe": "1197cf8948aeecdd",
     "cruxeval": "876810005c480d36",
     "custom_jsonl": "a86345574b3618a5",
+    "cybergym": "23d7cb708d987689",
     "cyberseceval": "31d5517da74b68f7",
     "dataset_utils": "8ea8ee6755e2694f",
     "deepsearch_qa": "ad6b853b6d4cb4a1",
@@ -5726,6 +5791,7 @@ FP_ANCHORS: Dict[str, str] = {
     "multipl_e": "cfa60f72a1a2931f",
     "nestful": "b00c59b703228495",
     "nexusraven_api_eval": "3d1a4341bc7a623c",
+    "officeqa_pro": "888083ef18923b1e",
     "ojbench": "e35aba08aa10abb0",
     "omnidocbench": "29e690e47345b01e",
     "programbench": "9d960dac57d03a0f",
@@ -5783,6 +5849,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
+    "agents_last_exam": [
+        "base", "container_guard", "gemini_relay", "limit_plan", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
     "aider_polyglot": [
         "base", "container_guard", "gemini_relay", "limit_plan", "livebench", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "tau_common",
@@ -5839,6 +5909,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "aider_polyglot", "base", "container_guard", "gemini_relay", "limit_plan", "livebench",
         "metrics", "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
         "tau_common",
+    ],
+    "biomysterybench": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "browsecomp": [
         "arc_agi", "base", "container_guard", "fc_common", "gemini_budget", "gpqa", "limit_plan",
@@ -5900,6 +5974,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "custom_jsonl": [
         "base", "container_guard", "extraction_common", "fc_common", "limit_plan", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "cybergym": [
+        "base", "container_guard", "gemini_relay", "limit_plan", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "cyberseceval": [
         "base", "container_guard", "fc_common", "limit_plan", "sampling", "sandbox", "swe_agentic",
@@ -6086,6 +6164,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "nexusraven_api_eval": [
         "base", "container_guard", "fc_common", "limit_plan", "metrics", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "officeqa_pro": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "ojbench": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",

@@ -1,0 +1,516 @@
+# -*- coding: utf-8 -*-
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""OfficeQA Pro (Databricks) evaluation suite with grounded read-only tools & deterministic scoring.
+
+OfficeQA Pro (`databricks/officeqa` @ `763a8366abf2a3605c381d53586d844dc60fa756`,
+`officeqa_pro.csv` 133 hard questions default; `officeqa_full.csv` 246 questions via
+`GBENCH_OFFICEQA_SPLIT=full`; `databricks/officeqa-pro-v2` @
+`65a2b315780417bc50d7bfe6e5bdb904e63fda65`, 90 questions via `GBENCH_OFFICEQA_SPLIT=pro_v2`;
+scoring logic from `databricks/officeqa` @ `7b9a3c154ef9fb40215bb67934afc43e6799de16`
+`reward.py`) evaluates grounded quantitative reasoning over 697 U.S. Treasury Bulletins.
+
+Architecture:
+
+* In-process `base.ToolLoopProtocol` + `base.run_eval_suite` with read-only corpus tools
+  (`list_files`, `search_corpus`, `read_file`) strictly path-confined to
+  `GBENCH_OFFICEQA_CORPUS_DIR`, plus an AST-validated `python_calc` arithmetic tool.
+* 100% deterministic scoring (`score_answer(gt, pred, tolerance=0.05)` matching
+  `databricks/officeqa` `reward.py`: `<FINAL_ANSWER>` extraction, numeric/currency/percent/
+  unit-scale tolerance, accounting-parenthesis negatives, list comparison, and normalized
+  string fallback), with no LLM judge.
+* Registered in `NAMED_ONLY_SUITES` (omitted from `--evals all`; run explicitly via
+  `--evals officeqa_pro`). Fails closed (`infra_required`) when the gated dataset or local
+  corpus directory is unavailable.
+
+Sampling: follows gbench's rule (1.0 with `--thinking`, 0.0 without; override globally with
+`--temperature` or per suite with `GBENCH_OFFICEQA_PRO_TEMPERATURE`). No LLM judge (100%
+deterministic `reward.py` scoring; any judge temperature is pinned to 0.0).
+"""
+
+import ast
+import csv
+import fnmatch
+import logging
+import math
+import operator
+import os
+import re
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from .base import OfficialSampling, ToolLoopProtocol, run_eval_suite
+from .swebench_common import infra_required
+
+logger = logging.getLogger(__name__)
+
+DOCS_URL = "docs/evals/officeqa_pro.md"
+SCORING_REPO = "databricks/officeqa"
+SCORING_COMMIT = "7b9a3c154ef9fb40215bb67934afc43e6799de16"
+
+DATASET_PRO_FULL = "databricks/officeqa"
+DATASET_PRO_FULL_REF = "763a8366abf2a3605c381d53586d844dc60fa756"
+DATASET_PRO_V2 = "databricks/officeqa-pro-v2"
+DATASET_PRO_V2_REF = "65a2b315780417bc50d7bfe6e5bdb904e63fda65"
+
+SPLIT_ENV = "GBENCH_OFFICEQA_SPLIT"
+CORPUS_DIR_ENV = "GBENCH_OFFICEQA_CORPUS_DIR"
+DATASET_CSV_ENV = "GBENCH_OFFICEQA_DATASET_CSV"
+MAX_ROUNDS_ENV = "GBENCH_OFFICEQA_MAX_ROUNDS"
+
+VALID_SPLITS = ("pro", "full", "pro_v2")
+DEFAULT_SPLIT = "pro"
+DEFAULT_TOLERANCE = 0.05
+DEFAULT_MAX_ROUNDS = 25
+
+OFFICEQA_SAMPLING = OfficialSampling(
+    reference=(f"{SCORING_REPO}@{SCORING_COMMIT} (officeqa_pro.csv, 133 hard questions, "
+               "deterministic reward.py tolerance=0.05; temperature=0.0 default, no max_tokens)"),
+    temperature=0.0,
+    send_max_tokens=False,
+)
+
+OFFICEQA_TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "list_files",
+            "description": "List filenames in the U.S. Treasury Bulletins corpus matching an optional glob pattern.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "pattern": {"type": "string", "description": "Glob pattern (default '*')."}
+                },
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "search_corpus",
+            "description": "Case-insensitive text search across corpus files; returns matching file paths and snippets.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "query": {"type": "string", "description": "Substring or regex query."},
+                    "max_results": {"type": "integer", "description": "Maximum hits to return (default 10)."},
+                },
+                "required": ["query"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "read_file",
+            "description": "Read a slice of lines from a corpus file (relative path inside corpus).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "path": {"type": "string", "description": "Relative file path in the corpus."},
+                    "start_line": {"type": "integer", "description": "1-based starting line (default 1)."},
+                    "num_lines": {"type": "integer", "description": "Number of lines to read (default 120, max 400)."},
+                },
+                "required": ["path"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "python_calc",
+            "description": "Evaluate a deterministic arithmetic expression (supports +, -, *, /, **, %, abs, round, sum, min, max, sqrt, log).",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "expression": {"type": "string", "description": "Arithmetic expression to compute."}
+                },
+                "required": ["expression"],
+            },
+        },
+    },
+]
+
+SYSTEM_PROMPT = (
+    "You are an expert financial and economic analyst answering questions grounded strictly "
+    "in the U.S. Treasury Bulletins corpus. Use `list_files`, `search_corpus`, `read_file`, "
+    "and `python_calc` to locate exact figures and perform accurate calculations. "
+    "Conclude your final response with the final answer wrapped in "
+    "<FINAL_ANSWER>...</FINAL_ANSWER> tags."
+)
+
+
+# --------------------------------------------------------------------------- #
+# Deterministic OfficeQA reward.py scoring (tolerance=0.05)
+# --------------------------------------------------------------------------- #
+_UNIT_SCALES = {
+    "thousand": 1e3,
+    "thousands": 1e3,
+    "k": 1e3,
+    "million": 1e6,
+    "millions": 1e6,
+    "m": 1e6,
+    "mn": 1e6,
+    "billion": 1e9,
+    "billions": 1e9,
+    "b": 1e9,
+    "bn": 1e9,
+    "trillion": 1e12,
+    "trillions": 1e12,
+    "t": 1e12,
+    "tn": 1e12,
+}
+
+_NUM_RE = re.compile(
+    r"^\s*(?P<neg>\()?\s*[$€£¥]?\s*(?P<sign>[+-])?\s*(?P<num>\d[\d,]*(?:\.\d+)?|\.\d+)"
+    r"\s*(?P<pct>%)?\s*(?P<unit>thousands?|millions?|billions?|trillions?|mn|bn|tn|[kmbt])?\s*(?P<close>\))?\s*$",
+    re.IGNORECASE,
+)
+
+
+def extract_final_answer(text: str) -> str:
+    """Extract `<FINAL_ANSWER>...</FINAL_ANSWER>` (or fallback to last non-empty line)."""
+    if not text:
+        return ""
+    matches = re.findall(r"<FINAL_ANSWER>(.*?)</FINAL_ANSWER>", text, flags=re.IGNORECASE | re.DOTALL)
+    if matches:
+        return matches[-1].strip()
+    m = re.search(r"FINAL\s*ANSWER\s*:\s*(.+)", text, flags=re.IGNORECASE)
+    if m:
+        return m.group(1).strip()
+    lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
+    return lines[-1] if lines else ""
+
+
+def parse_numeric_value(raw: str) -> Tuple[Optional[float], bool]:
+    """Parse a numeric/currency/percentage/scaled string into `(value, is_percent)`."""
+    if raw is None:
+        return None, False
+    s = str(raw).strip().rstrip(".")
+    # Strip leading/trailing quotes or markdown bold
+    s = s.strip("`*_\"' ")
+    m = _NUM_RE.match(s)
+    if not m:
+        return None, False
+    num_str = m.group("num").replace(",", "")
+    try:
+        val = float(num_str)
+    except ValueError:
+        return None, False
+    if m.group("sign") == "-" or (m.group("neg") and m.group("close")):
+        val = -val
+    unit = (m.group("unit") or "").lower()
+    if unit in _UNIT_SCALES:
+        val *= _UNIT_SCALES[unit]
+    is_pct = bool(m.group("pct"))
+    return val, is_pct
+
+
+def _normalize_text(s: str) -> str:
+    s = re.sub(r"[\s]+", " ", str(s or "").strip().lower())
+    s = re.sub(r"^[\"'`*_]+|[\"'`*_.,;]+$", "", s)
+    return s
+
+
+def _numbers_match(gt_val: float, gt_pct: bool, pred_val: float, pred_pct: bool, tolerance: float) -> bool:
+    candidates = [pred_val]
+    # Allow 0.05 vs 5% equivalence when one side carries '%' and the other is a ratio
+    if gt_pct != pred_pct:
+        candidates.append(pred_val * 100.0)
+        candidates.append(pred_val / 100.0)
+    for cand in candidates:
+        if gt_val == 0.0:
+            if abs(cand) <= 1e-6:
+                return True
+        else:
+            if abs(cand - gt_val) / abs(gt_val) <= tolerance + 1e-12:
+                return True
+    return False
+
+
+def _split_list(s: str) -> List[str]:
+    stripped = s.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        stripped = stripped[1:-1]
+    if ";" in stripped:
+        parts = [p.strip() for p in stripped.split(";") if p.strip()]
+    elif ", " in stripped and not _NUM_RE.match(stripped):
+        parts = [p.strip() for p in stripped.split(",") if p.strip()]
+    else:
+        return [stripped] if stripped else []
+    return parts
+
+
+def score_answer(ground_truth: str, prediction: str, tolerance: float = DEFAULT_TOLERANCE) -> bool:
+    """Deterministic OfficeQA `reward.py` scorer with default `tolerance=0.05` (±5%)."""
+    pred_extracted = extract_final_answer(prediction)
+    gt_clean = str(ground_truth or "").strip()
+    if not gt_clean or not pred_extracted:
+        return False
+
+    gt_num, gt_pct = parse_numeric_value(gt_clean)
+    pred_num, pred_pct = parse_numeric_value(pred_extracted)
+    if gt_num is not None and pred_num is not None:
+        return _numbers_match(gt_num, gt_pct, pred_num, pred_pct, tolerance)
+
+    gt_items = _split_list(gt_clean)
+    pred_items = _split_list(pred_extracted)
+    if len(gt_items) > 1 and len(gt_items) == len(pred_items):
+        for g_item, p_item in zip(gt_items, pred_items):
+            gn, gp = parse_numeric_value(g_item)
+            pn, pp = parse_numeric_value(p_item)
+            if gn is not None and pn is not None:
+                if not _numbers_match(gn, gp, pn, pp, tolerance):
+                    return False
+            elif _normalize_text(g_item) != _normalize_text(p_item):
+                return False
+        return True
+
+    return _normalize_text(gt_clean) == _normalize_text(pred_extracted)
+
+
+# --------------------------------------------------------------------------- #
+# Safe AST arithmetic calculator
+# --------------------------------------------------------------------------- #
+_BIN_OPS = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+    ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod,
+    ast.Pow: operator.pow,
+}
+_UNARY_OPS = {ast.UAdd: operator.pos, ast.USub: operator.neg}
+_SAFE_FUNCS = {
+    "abs": abs, "round": round, "min": min, "max": max, "sum": sum,
+    "sqrt": math.sqrt, "log": math.log, "log10": math.log10, "exp": math.exp,
+}
+
+
+def safe_calc(expression: str) -> str:
+    """Safely evaluate a deterministic arithmetic expression via Python AST."""
+    def _eval(node: ast.AST) -> Any:
+        if isinstance(node, ast.Expression):
+            return _eval(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return node.value
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY_OPS:
+            return _UNARY_OPS[type(node.op)](_eval(node.operand))
+        if isinstance(node, ast.BinOp) and type(node.op) in _BIN_OPS:
+            if isinstance(node.op, ast.Pow):
+                right = _eval(node.right)
+                if abs(right) > 100:
+                    raise ValueError("exponent too large")
+            return _BIN_OPS[type(node.op)](_eval(node.left), _eval(node.right))
+        if isinstance(node, ast.Tuple) or isinstance(node, ast.List):
+            return [_eval(elt) for elt in node.elts]
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in _SAFE_FUNCS:
+            args = [_eval(a) for a in node.args]
+            return _SAFE_FUNCS[node.func.id](*args)
+        raise ValueError(f"unsupported expression construct: {type(node).__name__}")
+
+    try:
+        tree = ast.parse(expression, mode="eval")
+        return str(_eval(tree))
+    except Exception as e:
+        return f"ERROR: {e}"
+
+
+# --------------------------------------------------------------------------- #
+# Prerequisites, dataset loading, and runner
+# --------------------------------------------------------------------------- #
+def selected_split() -> str:
+    val = (os.environ.get(SPLIT_ENV) or DEFAULT_SPLIT).strip().lower()
+    if val not in VALID_SPLITS:
+        raise ValueError(f"{SPLIT_ENV}={val!r} must be one of {VALID_SPLITS}")
+    return val
+
+
+def corpus_dir() -> Optional[str]:
+    raw = (os.environ.get(CORPUS_DIR_ENV) or "").strip()
+    return os.path.abspath(raw) if raw else None
+
+
+def check_officeqa_pro_prerequisites() -> Tuple[bool, str]:
+    """Verify valid split and provisioned local U.S. Treasury Bulletins corpus directory."""
+    try:
+        selected_split()
+    except ValueError as e:
+        return False, str(e)
+    cdir = corpus_dir()
+    if not cdir:
+        return False, (f"{CORPUS_DIR_ENV} is not set. Provision the U.S. Treasury Bulletins "
+                       f"corpus locally and set {CORPUS_DIR_ENV} (see {DOCS_URL}).")
+    if not os.path.isdir(cdir):
+        return False, f"{CORPUS_DIR_ENV}={cdir!r} does not exist or is not a directory (see {DOCS_URL})."
+    has_files = any(p.is_file() for p in Path(cdir).rglob("*"))
+    if not has_files:
+        return False, f"{CORPUS_DIR_ENV}={cdir!r} contains no corpus files (see {DOCS_URL})."
+    csv_override = (os.environ.get(DATASET_CSV_ENV) or "").strip()
+    if csv_override and not os.path.isfile(csv_override):
+        return False, f"{DATASET_CSV_ENV}={csv_override!r} does not exist (see {DOCS_URL})."
+    return True, ""
+
+
+def load_questions(split: str) -> List[Dict[str, Any]]:
+    """Load OfficeQA questions from `GBENCH_OFFICEQA_DATASET_CSV` or gated HuggingFace dataset."""
+    csv_override = (os.environ.get(DATASET_CSV_ENV) or "").strip()
+    if csv_override:
+        with open(csv_override, encoding="utf-8", newline="") as fh:
+            return [dict(r) for r in csv.DictReader(fh)]
+
+    from datasets import load_dataset
+    if split == "pro_v2":
+        repo, rev, data_file = DATASET_PRO_V2, DATASET_PRO_V2_REF, None
+    elif split == "full":
+        repo, rev, data_file = DATASET_PRO_FULL, DATASET_PRO_FULL_REF, "officeqa_full.csv"
+    else:
+        repo, rev, data_file = DATASET_PRO_FULL, DATASET_PRO_FULL_REF, "officeqa_pro.csv"
+    try:
+        if data_file:
+            ds = load_dataset(repo, data_files=data_file, split="train", revision=rev)
+        else:
+            ds = load_dataset(repo, split="test", revision=rev)
+    except Exception as e:
+        raise infra_required(
+            "officeqa_pro",
+            f"Could not load {repo}@{rev} ({type(e).__name__}: {e}). Authenticate with HF_TOKEN "
+            f"for the gated dataset or set {DATASET_CSV_ENV} to a local CSV.",
+            DOCS_URL,
+        ) from e
+    return [dict(row) for row in ds]
+
+
+def _make_corpus_tool_executor(root_dir: str):
+    root = Path(root_dir).resolve()
+    files = sorted(
+        str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()
+    )
+
+    async def execute_tool(name: str, args: Dict[str, Any], _sample: Dict[str, Any]) -> str:
+        if name == "list_files":
+            pat = str(args.get("pattern") or "*")
+            matched = [f for f in files if fnmatch.fnmatch(f, pat) or fnmatch.fnmatch(os.path.basename(f), pat)]
+            return "\n".join(matched[:200]) if matched else "(no matching files)"
+
+        if name == "search_corpus":
+            query = str(args.get("query") or "").strip()
+            if not query:
+                return "ERROR: empty query"
+            max_hits = max(1, min(50, int(args.get("max_results") or 10)))
+            ql = query.lower()
+            hits: List[str] = []
+            for rel in files:
+                p = root / rel
+                try:
+                    text = p.read_text(encoding="utf-8", errors="ignore")
+                except OSError:
+                    continue
+                idx = text.lower().find(ql)
+                if idx != -1:
+                    snippet = text[max(0, idx - 120):idx + 240].replace("\n", " ")
+                    hits.append(f"{rel}: ...{snippet}...")
+                    if len(hits) >= max_hits:
+                        break
+            return "\n".join(hits) if hits else "(no matches)"
+
+        if name == "read_file":
+            rel = str(args.get("path") or "").strip()
+            if not rel:
+                return "ERROR: empty path"
+            target = (root / rel).resolve()
+            if not str(target).startswith(str(root) + os.sep) or not target.is_file():
+                return f"ERROR: file not found or outside corpus: {rel!r}"
+            start_line = max(1, int(args.get("start_line") or 1))
+            num_lines = max(1, min(400, int(args.get("num_lines") or 120)))
+            lines = target.read_text(encoding="utf-8", errors="ignore").splitlines()
+            sliced = lines[start_line - 1:start_line - 1 + num_lines]
+            return "\n".join(f"{start_line + i}: {ln}" for i, ln in enumerate(sliced))
+
+        if name == "python_calc":
+            return safe_calc(str(args.get("expression") or ""))
+
+        return f"ERROR: unknown tool {name!r}"
+
+    return execute_tool
+
+
+def run_officeqa_pro(
+    model_name: str,
+    base_url: str,
+    concurrency: int = 1,
+    enable_thinking: bool = False,
+    **kwargs,
+) -> Dict[str, Any]:
+    """Run Databricks OfficeQA Pro with grounded read-only corpus tools and deterministic scoring."""
+    ok, reason = check_officeqa_pro_prerequisites()
+    if not ok:
+        raise infra_required("officeqa_pro", reason, DOCS_URL)
+
+    split = selected_split()
+    cdir = corpus_dir()
+    assert cdir is not None
+    questions = load_questions(split)
+    max_rounds = int(os.environ.get(MAX_ROUNDS_ENV) or DEFAULT_MAX_ROUNDS)
+
+    def build_messages(sample: Dict[str, Any]) -> List[Dict[str, Any]]:
+        q = str(sample.get("question") or sample.get("prompt") or "")
+        return [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": q},
+        ]
+
+    def score_fn(reply_text: str, sample: Dict[str, Any], trace: Dict[str, Any]) -> bool:
+        gt = str(sample.get("answer") or sample.get("ground_truth") or "")
+        extracted = extract_final_answer(reply_text or "")
+        passed = score_answer(gt, reply_text or "", tolerance=DEFAULT_TOLERANCE)
+        trace["extracted_answer"] = extracted
+        trace["ground_truth"] = gt
+        return passed
+
+    protocol = ToolLoopProtocol(
+        reference=f"{SCORING_REPO}@{SCORING_COMMIT} (grounded read-only corpus tools + reward.py)",
+        max_rounds=max_rounds,
+        house_turn_ceiling=False,
+        forced_final=True,
+        rendered_calls_in_history=False,
+        invalid_arguments_as_error=True,
+    )
+
+    result = run_eval_suite(
+        eval_name="officeqa_pro",
+        samples=questions,
+        build_messages=build_messages,
+        score_fn=score_fn,
+        model_name=model_name,
+        base_url=base_url,
+        concurrency=concurrency,
+        enable_thinking=enable_thinking,
+        tools=OFFICEQA_TOOLS,
+        tool_executor=_make_corpus_tool_executor(cdir),
+        tool_loop_protocol=protocol,
+        official_sampling=OFFICEQA_SAMPLING,
+        category_fn=lambda s: str(s.get("difficulty") or s.get("category") or split),
+        **kwargs,
+    )
+    result["split"] = split
+    result["scoring_mode"] = "deterministic"
+    result["tolerance"] = DEFAULT_TOLERANCE
+    result["dataset"] = (
+        f"{DATASET_PRO_V2}@{DATASET_PRO_V2_REF}" if split == "pro_v2"
+        else f"{DATASET_PRO_FULL}@{DATASET_PRO_FULL_REF} ({split})"
+    )
+    return result

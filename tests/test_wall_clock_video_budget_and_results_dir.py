@@ -327,8 +327,8 @@ def test_the_bfcl_eval_pin_is_the_release_the_suites_accept():
 def test_the_readme_lists_every_deregistered_suite():
     # The Tier 1 suite catalog moved from the README to docs/eval-suites.md.
     readme = _read("docs/eval-suites.md")
-    para = readme[readme.index("suites are **deregistered and"):][:900]
-    assert para.startswith("suites are") and "Two suites are **deregistered" in readme
+    para = readme[readme.index("One suite is **deregistered and"):][:900]
+    assert para.startswith("One suite is **deregistered")
     for name in base.ROADMAP_SUITES:
         assert f"`{name}`" in para, name
     assert "SWELANCER_RUN" not in readme

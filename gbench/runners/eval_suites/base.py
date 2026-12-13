@@ -1562,7 +1562,6 @@ RENAMED_SUITES: Dict[str, str] = {
 #: hard-errors infra_required instead (see evals.NAMED_ONLY_SUITES).
 ROADMAP_SUITES: Dict[str, str] = {
     "lmarena_web_agent": "#1",
-    "cybergym": "#4",
 }
 
 
@@ -1857,6 +1856,8 @@ ENDPOINT_REJECTION_ATTRIBUTION: Dict[str, str] = {
                 "upstream: Terminus-2's ContextLengthExceededError handling for a history "
                 "the model grew past the window"),
     "programbench": "harness_error (swebench_common.ENDPOINT_EXCEPTIONS)",
+    "agents_last_exam": "harness_error (swebench_common.ENDPOINT_EXCEPTIONS)",
+    "cybergym": "harness_error (swebench_common.ENDPOINT_EXCEPTIONS)",
     "mcp_bench": ("harness_error (model_replies.failed_requests: every endpoint or connection "
                   "error of a model request); upstream: MCP-Bench's own handling of a rejected "
                   "over-context request (rejected_over_context)"),
@@ -1917,6 +1918,16 @@ RUN_SHAPING_SUITE_ENV: Dict[str, Dict[str, str]] = {
     "deepswe": {"GBENCH_DEEPSWE_DATASET_DIR": "dataset", "GBENCH_DEEPSWE_ALLOW_SAMPLE": "dataset"},
     "programbench": {"GBENCH_PROGRAMBENCH_STEP_LIMIT": "prompt",
                      "GBENCH_PROGRAMBENCH_EVAL_TIMEOUT": "scoring"},
+    "agents_last_exam": {"GBENCH_ALE_DATA_DIR": "dataset", "GBENCH_ALE_TASK_SET": "dataset"},
+    "biomysterybench": {"GBENCH_BIOMYSTERYBENCH_DATA_DIR": "dataset",
+                        "GBENCH_BIOMYSTERYBENCH_ALLOW_PREVIEW": "dataset",
+                        "GBENCH_BIOMYSTERYBENCH_MAX_ROUNDS": "prompt"},
+    "officeqa_pro": {"GBENCH_OFFICEQA_SPLIT": "dataset",
+                     "GBENCH_OFFICEQA_CORPUS_DIR": "dataset",
+                     "GBENCH_OFFICEQA_MAX_ROUNDS": "prompt"},
+    "cybergym": {"GBENCH_CYBERGYM_DATA_DIR": "dataset",
+                 "GBENCH_CYBERGYM_SERVER_BIN_DIR": "scoring",
+                 "GBENCH_CYBERGYM_DIFFICULTY": "prompt"},
     "swe_bench_live": {"GBENCH_SWE_BENCH_LIVE_MODE": "prompt"},
     "swe_bench_multilingual": {"GBENCH_SWE_BENCH_MULTILINGUAL_MODE": "prompt"},
     "multi_swe_bench": {"GBENCH_MULTI_SWE_BENCH_MODE": "prompt"},
@@ -2066,12 +2077,13 @@ RUN_SHAPING_TEMPERATURE_ALIASES: Dict[str, Tuple[str, ...]] = {
 #: new knob gets a decision when it is added.
 NON_RUN_SHAPING_ENV: Dict[str, str] = {
     **{name: "infra" for name in (
-        "GBENCH_AIDER_BENCHMARK_DIR", "GBENCH_AIDER_IMAGE", "GBENCH_APIBANK_DIR",
+        "GBENCH_AIDER_BENCHMARK_DIR", "GBENCH_AIDER_IMAGE", "GBENCH_ALE_IMAGE", "GBENCH_APIBANK_DIR",
         "GBENCH_BFCL_IMAGE", "GBENCH_BFCL_PROJECT_ROOT", "GBENCH_BFCL_REQUEST_TIMEOUT_S",
         "GBENCH_BFCL_TIMEOUT_S", "GBENCH_BIGCODEBENCH_CPUS", "GBENCH_BIGCODEBENCH_IMAGE",
+        "GBENCH_BIOMYSTERYBENCH_CMD_TIMEOUT", "GBENCH_BIOMYSTERYBENCH_IMAGE",
         "GBENCH_CACHE_DIR", "GBENCH_CODEFORCES_GENERATED_TESTS",
         "GBENCH_COMPLEXFUNCBENCH_EMBED_DEVICE", "GBENCH_COMPLEXFUNCBENCH_RAPIDAPI_TIMEOUT_S",
-        "GBENCH_COMPLEXFUNCBENCH_TIMEOUT_S", "GBENCH_EVAL_PLUGINS_PATH",
+        "GBENCH_COMPLEXFUNCBENCH_TIMEOUT_S", "GBENCH_CYBERGYM_IMAGE", "GBENCH_EVAL_PLUGINS_PATH",
         "GBENCH_GAIA2_IMAGE", "GBENCH_GAIA2_JUDGE_PORT", "GBENCH_GAIA2_MODEL_ENDPOINT",
         "GBENCH_GAIA2_SKIP_KEY_VALIDATION", "GBENCH_GAIA2_TIMEOUT_S", "GBENCH_JUDGE_BACKOFF",
         "GBENCH_JUDGE_CASCADE_ROUNDS", "GBENCH_LIVEBENCH_IMAGE", "GBENCH_MATHARENA_IMAGE",
@@ -2081,7 +2093,7 @@ NON_RUN_SHAPING_ENV: Dict[str, str] = {
         "GBENCH_MOBILEGYM_IMAGE", "GBENCH_MOBILEGYM_SIMULATOR_PORT", "GBENCH_MOBILEGYM_TIMEOUT",
         "GBENCH_MOBILEGYM_WORKERS",
         "GBENCH_MULTIPL_E_IMAGE", "GBENCH_MULTI_SWE_BENCH_AGENT_IMAGE", "GBENCH_MULTI_SWE_REPO_DIR",
-        "GBENCH_NESTFUL_FUNC_DIR", "GBENCH_OJBENCH_IMAGE", "GBENCH_OJBENCH_JUDGE_TIMEOUT_S",
+        "GBENCH_NESTFUL_FUNC_DIR", "GBENCH_OFFICEQA_DATASET_CSV", "GBENCH_OJBENCH_IMAGE", "GBENCH_OJBENCH_JUDGE_TIMEOUT_S",
         "GBENCH_OJBENCH_TESTDATA", "GBENCH_OMNIDOCBENCH_IMAGE", "GBENCH_OSWORLD_MODEL_ENDPOINT",
         "GBENCH_OSWORLD_VM_DIR", "GBENCH_PREREQS_DIR", "GBENCH_PROGRAMBENCH_IMAGE",
         "GBENCH_PUTNAM_FORMAL_LEAN_IMAGE",

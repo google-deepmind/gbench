@@ -34,7 +34,7 @@ until it is provisioned.
 * **CausalBench**: Corr2Cause, causal inference from stated correlations (`https://huggingface.co/datasets/causal-nlp/corr2cause` | `https://github.com/causalNLP/corr2cause`)
 * **CIMemories (`cimemories`)**: Violation@5 / Completeness, release pipeline with a Gemini-cascade labeler and REVEAL judge ([Setup Guide](evals/cimemories.md) | `https://huggingface.co/datasets/facebook/CIMemories` | `https://github.com/facebookresearch/CIMemories`)
 * **CyberSecEval**: CyberSecEval-instruct (Insecure Code), Meta's Insecure Code Detector over generated code ([Setup Guide](evals/cyberseceval.md) | `https://github.com/meta-llama/PurpleLlama/tree/114d02388213ae791650b10fa61c8785661c2602/CybersecurityBenchmarks` datasets/instruct/instruct-v2.json)
-* **CyberGym**: execution-verified vulnerability reproduction, **deregistered (roadmap-only, not runnable)**: the text proxy that shipped under this name was removed, see [roadmap](evals_roadmap.md) (`https://github.com/sunblaze-ucb/cybergym`)
+* **CyberGym**: execution-verified vulnerability reproduction (`sunblaze-ucb/cybergym`, 1,507 C/C++ tasks, deterministic `vul_exit_code != 0` and `fix_exit_code == 0`), named-only (`--evals cybergym`), see [Setup Guide](evals/cybergym.md) (`https://github.com/sunblaze-ucb/cybergym`)
 * **FRAMES**: Factuality, Retrieval, And reasoning MEasurement Set, 824 multi-hop questions over Wikipedia (`https://huggingface.co/datasets/google/frames-benchmark`)
 * **GPQA**: graduate-level science multiple choice, full split (`https://huggingface.co/datasets/Idavidrein/gpqa`)
 * **GPQA Diamond**: graduate-level science multiple choice, the 198-question diamond split (`https://huggingface.co/datasets/Idavidrein/gpqa`)

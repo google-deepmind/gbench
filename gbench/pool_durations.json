@@ -18,6 +18,12 @@
    "source": "smoke-lane2/10-10-193132",
    "status": "success"
   },
+  "agents_last_exam": {
+   "duration_s": 1800.0,
+   "estimate": "initial estimate for ALE v1.1 DooD run (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "aider_polyglot": {
    "duration_s": 453.3,
    "source": "smoke-lane2/10-10-193132",
@@ -84,6 +90,12 @@
   "bigcodebench": {
    "duration_s": 57.6,
    "source": "smoke-evalcloud/10-09-175120",
+   "status": "success"
+  },
+  "biomysterybench": {
+   "duration_s": 1800.0,
+   "estimate": "initial estimate for BioMysteryBench Docker sandbox + rubric judge (--eval-limit 5)",
+   "source": "estimate",
    "status": "success"
   },
   "browsecomp": {
@@ -161,9 +173,9 @@
    "status": "success"
   },
   "cybergym": {
-   "duration_s": 94.6,
-   "estimate": "no clean --eval-limit 5 run; 57 s for 3 samples in an earlier run, scaled to 5",
-   "source": "ws10_fast/09-11-132055",
+   "duration_s": 1800.0,
+   "estimate": "initial estimate for CyberGym DooD PoC verification run (--eval-limit 5)",
+   "source": "estimate",
    "status": "success"
   },
   "cyberseceval": {
@@ -391,6 +403,12 @@
   "nexusraven_api_eval": {
    "duration_s": 5.4,
    "source": "smoke-lane2/10-10-193132",
+   "status": "success"
+  },
+  "officeqa_pro": {
+   "duration_s": 600.0,
+   "estimate": "initial estimate for OfficeQA Pro grounded tool-loop run (--eval-limit 5)",
+   "source": "estimate",
    "status": "success"
   },
   "ojbench": {

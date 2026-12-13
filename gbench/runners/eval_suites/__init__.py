@@ -28,6 +28,7 @@ from .loader import discover_and_register_plugins, CUSTOM_PILLARS
 from .aa_lcr import run_aa_lcr
 from .acebench import run_acebench
 from .agent_dojo import run_agent_dojo
+from .agents_last_exam import run_agents_last_exam
 from .aider_polyglot import run_aider_polyglot
 from .aime import run_aime
 from .api_bank import run_api_bank
@@ -39,6 +40,7 @@ from .bfcl import run_bfcl
 from .bfcl_live import run_bfcl_live
 from .bfcl_v4_agentic import run_bfcl_v4_agentic
 from .bigcodebench import run_bigcodebench
+from .biomysterybench import run_biomysterybench
 from .browsecomp import run_browsecomp
 from .bundled_detection import run_bundled_detection
 from .causalbench import run_causalbench
@@ -53,6 +55,7 @@ from .complexfuncbench import run_complexfuncbench
 from .copilot_bench_swe import run_copilot_bench_swe
 from .cruxeval import run_cruxeval
 from .custom_jsonl import run_custom_jsonl
+from .cybergym import run_cybergym
 from .cyberseceval import run_cyberseceval
 from .deepsearch_qa import run_deepsearch_qa
 from .deepswe import run_deepswe
@@ -97,6 +100,7 @@ from .nestful import run_nestful
 from .amc_aime import run_amc_aime
 from .nexusraven_api_eval import run_nexusraven_api_eval
 from .ojbench import run_ojbench
+from .officeqa_pro import run_officeqa_pro
 from .omnidocbench import run_omnidocbench
 from .programbench import run_programbench
 from .putnam import run_putnam
@@ -135,6 +139,7 @@ SUITES = {
     "aa_lcr": run_aa_lcr,
     "acebench": run_acebench,
     "agent_dojo": run_agent_dojo,
+    "agents_last_exam": run_agents_last_exam,
     "aider_polyglot": run_aider_polyglot,
     "aime": run_aime,
     "api_bank": run_api_bank,
@@ -146,6 +151,7 @@ SUITES = {
     "bfcl_live": run_bfcl_live,
     "bfcl_v4_agentic": run_bfcl_v4_agentic,
     "bigcodebench": run_bigcodebench,
+    "biomysterybench": run_biomysterybench,
     "browsecomp": run_browsecomp,
     "bundled_detection": run_bundled_detection,
     "causalbench": run_causalbench,
@@ -160,6 +166,7 @@ SUITES = {
     "copilot_bench_swe": run_copilot_bench_swe,
     "cruxeval": run_cruxeval,
     "custom_jsonl": run_custom_jsonl,
+    "cybergym": run_cybergym,
     "cyberseceval": run_cyberseceval,
     "deepsearch_qa": run_deepsearch_qa,
     "deepswe": run_deepswe,
@@ -204,6 +211,7 @@ SUITES = {
     "amc_aime": run_amc_aime,
     "nexusraven_api_eval": run_nexusraven_api_eval,
     "ojbench": run_ojbench,
+    "officeqa_pro": run_officeqa_pro,
     "omnidocbench": run_omnidocbench,
     "programbench": run_programbench,
     "putnam": run_putnam,
@@ -247,10 +255,10 @@ SUITES = {
 #: with a `requires_tool_calling = True` attribute on its runner function
 #: (suite_requires_tool_calling).
 TOOL_CALLING_SUITES = frozenset({
-    "agent_dojo", "bfcl", "bfcl_live", "bfcl_v4_agentic", "complexfuncbench", "copilot_bench_swe",
-    "deepsearch_qa", "gaia", "mcp_atlas", "mobilegym_pp", "nestful", "screenspot",
-    "swe_bench_live", "swe_bench_multilingual", "swe_bench_pro", "tau2", "tau3", "toolbench",
-    "wildclawbench",
+    "agent_dojo", "bfcl", "bfcl_live", "bfcl_v4_agentic", "biomysterybench", "complexfuncbench",
+    "copilot_bench_swe", "deepsearch_qa", "gaia", "mcp_atlas", "mobilegym_pp", "nestful",
+    "officeqa_pro", "screenspot", "swe_bench_live", "swe_bench_multilingual", "swe_bench_pro",
+    "tau2", "tau3", "toolbench", "wildclawbench",
 })
 
 #: Suites whose concurrency is the number of containers or sandboxes they run at once: --sandboxes
@@ -259,7 +267,8 @@ TOOL_CALLING_SUITES = frozenset({
 #: honor too); every other suite's --batch-sizes value is HTTP concurrency and is not guarded.
 SANDBOXED_SUITES = frozenset({
     "terminal_bench", "terminal_bench_4", "terminal_bench_science", "swe_atlas_qna",
-    "chartography", "complex_constraints", "deepswe", "programbench", "putnam_formal",
+    "chartography", "complex_constraints", "deepswe", "programbench", "agents_last_exam",
+    "biomysterybench", "cybergym", "putnam_formal",
     "swe_bench_live", "aider_polyglot", "copilot_bench_swe",
     "swe_bench_multilingual", "bigcodebench", "mobilegym", "mobilegym_pp", "multipl_e", "spider2",
     "multi_swe_bench", "ojbench", "swe_bench_pro", "swe_lancer", "tau2", "tau3", "skillsbench",
@@ -312,6 +321,7 @@ __all__ = [
     "run_aa_lcr",
     "run_acebench",
     "run_agent_dojo",
+    "run_agents_last_exam",
     "run_aider_polyglot",
     "run_aime",
     "run_api_bank",
@@ -321,6 +331,7 @@ __all__ = [
     "run_bfcl_live",
     "run_bfcl_v4_agentic",
     "run_bigcodebench",
+    "run_biomysterybench",
     "run_browsecomp",
     "run_bundled_detection",
     "run_causalbench",
@@ -334,6 +345,7 @@ __all__ = [
     "run_copilot_bench_swe",
     "run_cruxeval",
     "run_custom_jsonl",
+    "run_cybergym",
     "run_cyberseceval",
     "run_deepsearch_qa",
     "run_deepswe",
@@ -375,6 +387,7 @@ __all__ = [
     "run_amc_aime",
     "run_nexusraven_api_eval",
     "run_ojbench",
+    "run_officeqa_pro",
     "run_omnidocbench",
     "run_programbench",
     "run_putnam",

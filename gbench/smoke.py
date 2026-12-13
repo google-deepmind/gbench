@@ -81,7 +81,8 @@ logger = logging.getLogger("gbench.smoke")
 #: Suites that grade, search or simulate users with gbench's Gemini cascade (the modules that
 #: call gemini_required_skip / gemini_key_live_valid / gemini_api_keys).
 GEMINI_SUITES = frozenset({
-    "aa_lcr", "acebench", "babyvision", "beam_128k", "bfcl_v4_agentic", "browsecomp",
+    "aa_lcr", "acebench", "babyvision", "beam_128k", "bfcl_v4_agentic", "biomysterybench",
+    "browsecomp",
     "chartography", "charxiv", "cimemories", "complex_constraints", "complexfuncbench",
     "deepsearch_qa", "fortress", "frames", "gaia", "gaia2", "gdpval", "healthbench",
     "hle_diamond", "humanitys_last_exam", "imo_answer_bench", "mcp_atlas", "mcp_bench",
@@ -96,7 +97,8 @@ LOGPROB_SUITES = frozenset({"mmlu", "wmdp"})
 #: result going back to the model) is the evidence that the action ran.
 AGENT_SUITES = frozenset({
     "swe_bench_live", "swe_bench_pro", "swe_bench_multilingual", "multi_swe_bench",
-    "copilot_bench_swe", "deepswe", "programbench", "terminal_bench", "terminal_bench_4",
+    "copilot_bench_swe", "deepswe", "programbench", "agents_last_exam", "biomysterybench",
+    "officeqa_pro", "cybergym", "terminal_bench", "terminal_bench_4",
     "terminal_bench_science", "swe_atlas_qna", "chartography", "complex_constraints",
     "skillsbench", "wildclawbench", "gaia2", "tau2", "tau3",
     "mcp_bench", "mcp_atlas", "mobilegym", "mobilegym_pp", "toolbench", "agent_dojo", "swe_lancer",
@@ -282,8 +284,9 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
         return lambda _u: _call_tuple(getattr(_mod(suite), f"check_{suite}_prerequisites"))
 
     reg: Dict[str, Callable[[Optional[str]], Any]] = {}
-    for s in ("bigcodebench", "chartography", "complex_constraints", "deepswe", "multipl_e",
-              "ojbench", "programbench", "spider2", "coco_caption",
+    for s in ("agents_last_exam", "bigcodebench", "biomysterybench", "chartography",
+              "complex_constraints", "cybergym", "deepswe", "multipl_e",
+              "officeqa_pro", "ojbench", "programbench", "spider2", "coco_caption",
               "complexfuncbench", "gaia", "gaia2", "mcp_atlas", "mcp_bench", "mobilegym",
               "mobilegym_pp", "skillsbench", "swe_atlas_qna",
               "terminal_bench", "terminal_bench_4", "terminal_bench_science", "toolbench",

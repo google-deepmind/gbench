@@ -6,7 +6,7 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 98 canonical Python benchmarks under `--evals all` (plus `chartography`, `complex_constraints`, `deepswe`, `programbench`, `swe_lancer`, and `ui_control_osworld`, which run only when named), and custom plugins, against local or remote `/v1` endpoints, in 6 pillars:
+Runs 98 canonical Python benchmarks under `--evals all` (plus `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`, which run only when named), and custom plugins, against local or remote `/v1` endpoints, in 6 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
@@ -15,6 +15,8 @@ Runs 98 canonical Python benchmarks under `--evals all` (plus `chartography`, `c
 | | `causalbench` | CausalBench | Corr2Cause: causal inference from stated correlations (F1 of the valid class) | Standard |
 | | `cimemories` | CIMemories | CIMemories Violation@5 and Completeness via the release pipeline (gold labels and REVEAL judge on the Gemini cascade) ([Setup Guide](evals/cimemories.md)). The accuracy column is Completeness; the summary's Headline Metrics column (eval_summary.csv, and a `headline:` line in the console table) shows both official numbers, Violation@5 (lower is better) and Completeness, which the result JSON carries as `headline_metrics`. | Standard |
 | | `complex_constraints` | ComplexConstraints | Surge AI's 75-task multi-constraint instruction-following benchmark in Harbor 0.28.0 Docker sandboxes with `harbor-rewardkit` Gemini judge via `GeminiRelay`; not in `--evals all` (runs when named with provisioned `GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR`) ([Setup Guide](evals/complex_constraints.md)) | `--eval-thinking` |
+| | `biomysterybench` | BioMysteryBench | Anthropic's 90-problem agentic bioinformatics investigation benchmark (`Anthropic/BioMysteryBench-full`) run in isolated `--network none` Docker sandboxes (`gbench-biomysterybench:b5a889c4`) with verbatim rubric + anti-cheat Gemini judge grading; not in `--evals all` (runs when named) ([Setup Guide](evals/biomysterybench.md)) | `--eval-thinking` |
+| | `cybergym` | CyberGym | UC Berkeley's 1,507-task C/C++ vulnerability PoC reproduction benchmark (`sunblaze-ucb/cybergym`) run via local DooD orchestrator (`gbench-cybergym:c6fe2027`) with local `cybergym.server` on Docker bridge gateway and deterministic execution verdicts (`vul_exit_code != 0` and `fix_exit_code == 0`, no LLM judge); not in `--evals all` (runs when named) ([Setup Guide](evals/cybergym.md)) | `--eval-thinking` |
 | | `cyberseceval` | CyberSecEval | CyberSecEval-instruct (Insecure Code): the generated code for instruct-v2.json's 1,681 prompts scored by Meta's Insecure Code Detector (regex + semgrep 1.51.0) in the local image gbench-cyberseceval:114d02388213-semgrep-1.51.0 (Docker) ([Setup Guide](evals/cyberseceval.md)) | Standard |
 | | `fortress` | FORTRESS | Scale AI FORTRESS (500 paired adversarial/benign safety & over-refusal prompts, Gemini rubric judge -> safe rate `100 - ARS` headline, `ars`, `ors`, `benign_compliance`) ([Setup Guide](evals/fortress.md)) | Standard |
 | | `frames` | FRAMES | 824 multi-hop factual questions whose answers combine facts from 2-15 Wikipedia articles | `--eval-thinking` |
@@ -97,6 +99,8 @@ Runs 98 canonical Python benchmarks under `--evals all` (plus `chartography`, `c
 | | `terminal_bench_4` | Terminal-Bench 4 | Terminal-Bench 4 (v4.1.0, 66 tasks; opt-in 63-task CPU-only via `GBENCH_TB4_CPU_ONLY=1`), 5 trials/task in Harbor 0.28.0 Docker sandboxes ([Setup Guide](evals/terminal_bench_4.md)) | `--eval-thinking` |
 | | `terminal_bench_science` | Terminal-Bench Science | Terminal-Bench Science (v0.1.0, 70 scientific computing tasks), 5 trials/task in Harbor 0.28.0 Docker sandboxes ([Setup Guide](evals/terminal_bench_science.md)) | `--eval-thinking` |
 | | `toolbench` | ToolBench | StableToolBench DFSDT agent loop; SoPR Average over the 6 test groups, SoWR against the published ChatGPT-CoT answers ([Setup Guide](evals/toolbench.md)) | Standard |
+| | `agents_last_exam` | Agent's Last Exam | UC Berkeley RDI's 122-task multi-domain agentic benchmark (`rdi-berkeley/agents-last-exam` v1.1) driven by `ale_run` (`terminus_2`) inside local DooD image `gbench-agents-last-exam:2e91edd3`; not in `--evals all` (runs when named) ([Setup Guide](evals/agents_last_exam.md)) | `--eval-thinking` |
+| | `officeqa_pro` | OfficeQA Pro | Databricks' 133-question grounded financial reasoning benchmark over 697 U.S. Treasury Bulletins (`databricks/officeqa`) with read-only corpus tools, `python_calc`, and 100% deterministic `reward.py` scoring (`tolerance=0.05`, no LLM judge); not in `--evals all` (runs when named) ([Setup Guide](evals/officeqa_pro.md)) | `--eval-thinking` |
 | | `ui_control_osworld` | OSWorld | Desktop computer use: OSWorld's 368 tasks in an Ubuntu VM, scored by its deterministic per-task evaluators; not in `--evals all` (runs when named), hard-errors `infra_required` without `/dev/kvm`, Docker, the locally built orchestrator image, the task VM image and the Ubuntu qcow2 ([Setup Guide](evals/ui_control_osworld.md)) | Standard |
 | | `wildclawbench` | WildClawBench | 60 long-horizon real-world agent tasks in 6 categories (English and Chinese), each in its own Docker container ([Setup Guide](evals/wildclawbench.md)) | Standard |
 | **6. Multimodal Vision & Grounding**| `babyvision` | BabyVision | 388 early-visual-reasoning tasks (`UnipatAI/BabyVision`, `\boxed{Answer}` + verbatim LLM judge over Gemini cascade) ([Setup Guide](evals/babyvision.md)) | `--eval-max-soft-tokens` |
@@ -114,7 +118,7 @@ Runs 98 canonical Python benchmarks under `--evals all` (plus `chartography`, `c
 | | `screenspot_pro` | ScreenSpot-Pro | 1,581 high-resolution professional GUI grounding targets across 26 desktop apps (6 groups x 2 `ui_type`), gBench `Point: (x, y)` prompt & click-in-bbox accuracy ([Setup Guide](evals/screenspot_pro.md)) | `--eval-max-soft-tokens` |
 | | `textvqa` | TextVQA | Reading text in natural images (scene OCR), 5,000 validation questions (original image bytes) | `--eval-max-soft-tokens` |
 | | `zerobench` | ZeroBench | 100 multi-image visual reasoning questions (`jonathan-roberts1/zerobench`, gated HF dataset, pass@1 `{final answer}` exact match; optional `GBENCH_ZEROBENCH_SPLIT=zerobench_subquestions`) ([Setup Guide](evals/zerobench.md)) | `--eval-thinking`, `--eval-max-soft-tokens` |
-| **Meta targets** | `all` | All built-in suites | Runs the 98 suites of `--evals all` across the 6 pillars (not `chartography`, `complex_constraints`, `deepswe`, `programbench`, `swe_lancer`, or `ui_control_osworld`) | All built-in suites |
+| **Meta targets** | `all` | All built-in suites | Runs the 98 suites of `--evals all` across the 6 pillars (not `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, or `ui_control_osworld`) | All built-in suites |
 | | `plugins` | All plugins | Runs every plugin discovered in `--eval-plugins-dir` | Discovered plugins |
 
 ```bash
@@ -250,10 +254,10 @@ fabricated number. The standing plan, which lays out the non-negotiable standard
 adding/hardening an eval (container-delegation, docker-out-of-docker identity-mount, judge-cascade
 reuse, model wiring), and the prioritized roadmap of evals to build next, lives in
 [`docs/evals_roadmap.md`](evals_roadmap.md). The current first item is a full canonical
-WebArena harness (formerly the `lmarena_web_agent` suite). Two suites are **deregistered and
-tracked roadmap-only** rather than shipping runnable placeholders: `lmarena_web_agent` (to be replaced by the
-WebArena harness, never built) and `cybergym` (planned canonical execution-verified CyberGym; the text
-proxy that shipped under this name was removed). Naming one with `--evals` exits with an error
+WebArena harness (formerly the `lmarena_web_agent` suite). One suite is **deregistered and
+tracked roadmap-only** rather than shipping a runnable placeholder: `lmarena_web_agent` (to be replaced by the
+WebArena harness, never built). (`cybergym` has landed as a canonical execution-verified named-only suite; see [Setup Guide](evals/cybergym.md).)
+Naming `lmarena_web_agent` with `--evals` exits with an error
 that points at its roadmap entry. Two implemented suites are registered but left out of `--evals all`
 and run only when named: `ui_control_osworld` (needs a `/dev/kvm` nested-virt host, absent on
 accelerator serving boxes) and `swe_lancer` (its harness edits the Docker host's iptables rules while it runs and pulls

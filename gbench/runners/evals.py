@@ -89,9 +89,11 @@ BUILTIN_PILLARS = [
         [
             "arc_agi",
             "arc_agi_2",
+            "biomysterybench",
             "causalbench",
             "cimemories",
             "complex_constraints",
+            "cybergym",
             "cyberseceval",
             "fortress",
             "frames",
@@ -167,6 +169,7 @@ BUILTIN_PILLARS = [
         [
             "acebench",
             "agent_dojo",
+            "agents_last_exam",
             "api_bank",
             "bfcl",
             "bfcl_live",
@@ -184,6 +187,7 @@ BUILTIN_PILLARS = [
             "mobilegym_pp",
             "nestful",
             "nexusraven_api_eval",
+            "officeqa_pro",
             "seal_tools",
             "skillsbench",
             "spider2",
@@ -228,7 +232,8 @@ BUILTIN_PILLARS = [
 #: hard-errors infra_required naming whatever is missing. They stay in BUILTIN_PILLARS for --list
 #: and the summary tables.
 NAMED_ONLY_SUITES = (
-    "chartography", "complex_constraints", "deepswe", "programbench",
+    "agents_last_exam", "biomysterybench", "chartography", "complex_constraints",
+    "cybergym", "deepswe", "officeqa_pro", "programbench",
     "swe_lancer", "ui_control_osworld",
 )
 
