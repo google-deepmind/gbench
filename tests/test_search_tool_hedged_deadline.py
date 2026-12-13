@@ -112,7 +112,7 @@ def stub(monkeypatch):
     monkeypatch.setattr(ST, "_SEARCH_ATTEMPTS", 1)
     monkeypatch.setattr(ST, "_SEARCH_BACKOFF", 0.01)
     monkeypatch.setenv("GBENCH_SEARCH_CASCADE_ROUNDS", "1")
-    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "m1,m2,m3")
+    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-m1,gemini-m2,gemini-m3")
     monkeypatch.setenv("GBENCH_SEARCH_HEDGE_DELAY_S", "0.3")
     monkeypatch.setenv("GBENCH_SEARCH_INITIAL_WIDTH", "1")
     monkeypatch.setenv("GEMINI_API_KEY", KEY)
@@ -133,82 +133,82 @@ def _settle(seconds=0.5):
 
 
 def test_a_hanging_first_model_is_hedged_and_the_second_model_answers(stub):
-    stub["plan"] = {"m1": (60.0, 200), "m2": (0.1, 200)}
+    stub["plan"] = {"gemini-m1": (60.0, 200), "gemini-m2": (0.1, 200)}
     started = time.monotonic()
     results, backend = ST.search_with_fallback("q", deadline=started + 2.0)
     elapsed = time.monotonic() - started
-    assert backend == "gemini:m2"
-    assert results[0]["url"] == "https://m2.example/" and results[0]["snippet"] == ""
+    assert backend == "gemini:gemini-m2"
+    assert results[0]["url"] == "https://gemini-m2.example/" and results[0]["snippet"] == ""
     assert 0.3 <= elapsed < 1.0, elapsed               # the hedge delay, then m2's latency
-    assert stub["calls"] == ["m1", "m2"]               # m2 answered before m3's hedge was due
+    assert stub["calls"] == ["gemini-m1", "gemini-m2"]               # m2 answered before m3's hedge was due
     assert stub["limiter"].taken == 2                  # one token per request, hedges included
     _settle()
-    assert ST.backend_tally() == {"gemini:m2": 1}      # the abandoned m1 request is not tallied
+    assert ST.backend_tally() == {"gemini:gemini-m2": 1}      # the abandoned m1 request is not tallied
 
 
 def test_a_request_that_answers_before_the_hedge_delay_sends_no_hedge(stub):
-    stub["plan"] = {"m1": (0.05, 200)}
+    stub["plan"] = {"gemini-m1": (0.05, 200)}
     results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 2.0)
-    assert backend == "gemini:m1" and results[0]["url"] == "https://m1.example/"
+    assert backend == "gemini:gemini-m1" and results[0]["url"] == "https://gemini-m1.example/"
     _settle()
-    assert stub["calls"] == ["m1"] and stub["limiter"].taken == 1
-    assert ST.backend_tally() == {"gemini:m1": 1}
+    assert stub["calls"] == ["gemini-m1"] and stub["limiter"].taken == 1
+    assert ST.backend_tally() == {"gemini:gemini-m1": 1}
 
 
 def test_every_model_slow_is_a_deadline_failure_at_the_deadline(stub, monkeypatch):
-    """Hedges at 0 and 0.4 s; at 0.8 s only 0.2 s is left, less than the hedge delay, so m3 is
+    """Hedges at 0 and 0.4 s; at 0.8 s only 0.2 s is left, less than the hedge delay, so gemini-m3 is
     not asked. The lookup ends at the deadline, not after the hung requests."""
     monkeypatch.setenv("GBENCH_SEARCH_HEDGE_DELAY_S", "0.4")
-    stub["plan"] = {m: (60.0, 200) for m in ("m1", "m2", "m3")}
+    stub["plan"] = {m: (60.0, 200) for m in ("gemini-m1", "gemini-m2", "gemini-m3")}
     started = time.monotonic()
     results, backend = ST.search_with_fallback("q", deadline=started + 1.0)
     elapsed = time.monotonic() - started
     assert backend == "deadline-passed" and results[0]["title"] == "error"
     assert 1.0 <= elapsed < 1.25, elapsed
-    assert stub["calls"] == ["m1", "m2"]
+    assert stub["calls"] == ["gemini-m1", "gemini-m2"]
     assert ST.backend_tally() == {"deadline-passed": 1}
 
 
 def test_a_429_moves_to_the_next_model_at_once(stub, monkeypatch):
     monkeypatch.setenv("GBENCH_SEARCH_HEDGE_DELAY_S", "5")
-    stub["plan"] = {"m1": (0.0, 429), "m2": (0.05, 200)}
+    stub["plan"] = {"gemini-m1": (0.0, 429), "gemini-m2": (0.05, 200)}
     started = time.monotonic()
     _results, backend = ST.search_with_fallback("q", deadline=started + 3.0)
-    assert backend == "gemini:m2"
+    assert backend == "gemini:gemini-m2"
     assert time.monotonic() - started < 1.0            # no wait for the 5 s hedge delay
-    assert stub["calls"] == ["m1", "m2"]
-    assert ST.backend_tally() == {"gemini:m2": 1}
+    assert stub["calls"] == ["gemini-m1", "gemini-m2"]
+    assert ST.backend_tally() == {"gemini:gemini-m2": 1}
 
 
 def test_a_not_served_model_found_by_a_hedge_thread_is_not_asked_again(stub, monkeypatch):
     """The 404 is read from the hedge thread's _LAST_CALL and kept for the later rounds."""
     monkeypatch.setenv("GBENCH_SEARCH_CASCADE_ROUNDS", "2")
-    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "m1,m2")
-    stub["plan"] = {"m1": (0.0, 404), "m2": (0.0, 503)}
+    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-m1,gemini-m2")
+    stub["plan"] = {"gemini-m1": (0.0, 404), "gemini-m2": (0.0, 503)}
     results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert backend == "all-grounding-models-failed"
-    assert stub["calls"] == ["m1", "m2", "m2"]
+    assert stub["calls"] == ["gemini-m1", "gemini-m2", "gemini-m2"]
     assert "503" in results[0]["snippet"]
 
 
 def test_a_failed_hedged_lookup_masks_the_key(stub, monkeypatch):
-    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "m1")
-    stub["plan"] = {"m1": (0.0, 500)}
+    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-m1")
+    stub["plan"] = {"gemini-m1": (0.0, 500)}
     results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert backend == "all-grounding-models-failed"
     assert KEY not in json.dumps(results) and "[REDACTED]" in results[0]["snippet"]
 
 
 def test_an_abandoned_request_sends_no_retry(stub, monkeypatch):
-    """m1 fails with a transient 503 after m2 has answered: it would retry in place, but its
+    """gemini-m1 fails with a transient 503 after gemini-m2 has answered: it would retry in place, but its
     lookup is over, so it sends nothing more."""
     monkeypatch.setattr(ST, "_SEARCH_ATTEMPTS", 3)
-    stub["plan"] = {"m1": (0.5, 503), "m2": (0.05, 200)}
+    stub["plan"] = {"gemini-m1": (0.5, 503), "gemini-m2": (0.05, 200)}
     _results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
-    assert backend == "gemini:m2"
+    assert backend == "gemini:gemini-m2"
     _settle(1.0)
-    assert stub["calls"].count("m1") == 1
-    assert ST.backend_tally() == {"gemini:m2": 1}
+    assert stub["calls"].count("gemini-m1") == 1
+    assert ST.backend_tally() == {"gemini:gemini-m2": 1}
 
 
 class _TakeCountingLimiter(ST._RateLimiter):
@@ -227,36 +227,36 @@ class _TakeCountingLimiter(ST._RateLimiter):
 
 def test_a_hedge_still_waiting_for_a_token_when_the_lookup_is_answered_sends_nothing(
         stub, monkeypatch):
-    """Busy limiter (2 rps, burst 1): the m2 hedge launched at 0.2 s waits for a token until
-    0.5 s, and m1 answers at 0.35 s. The hedge stops waiting without a token and sends nothing
+    """Busy limiter (2 rps, burst 1): the gemini-m2 hedge launched at 0.2 s waits for a token until
+    0.5 s, and gemini-m1 answers at 0.35 s. The hedge stops waiting without a token and sends nothing
     (before the review it took the token and sent its request at 0.5 s)."""
     rl = _TakeCountingLimiter(2.0, 1.0)
     monkeypatch.setattr(ST, "_RATE_LIMITER", rl)
     monkeypatch.setenv("GBENCH_SEARCH_HEDGE_DELAY_S", "0.2")
-    stub["plan"] = {"m1": (0.35, 200), "m2": (0.0, 200)}
+    stub["plan"] = {"gemini-m1": (0.35, 200), "gemini-m2": (0.0, 200)}
     _results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
-    assert backend == "gemini:m1"
+    assert backend == "gemini:gemini-m1"
     _settle(1.0)
-    assert stub["calls"] == ["m1"]
+    assert stub["calls"] == ["gemini-m1"]
     assert rl.taken == 1
-    assert ST.backend_tally() == {"gemini:m1": 1}
+    assert ST.backend_tally() == {"gemini:gemini-m1": 1}
 
 
 def test_an_abandoned_retry_waiting_for_a_token_sends_nothing(stub, monkeypatch):
-    """Busy limiter (1 rps, burst 2): m1 fails with a transient 503 at 0.25 s and its in-place
-    retry waits for a token until about 1.0 s; the m2 hedge answers at 0.3 s. The retry is not
+    """Busy limiter (1 rps, burst 2): gemini-m1 fails with a transient 503 at 0.25 s and its in-place
+    retry waits for a token until about 1.0 s; the gemini-m2 hedge answers at 0.3 s. The retry is not
     sent (before the review it was, at about 1.0 s)."""
     rl = _TakeCountingLimiter(1.0, 2.0)
     monkeypatch.setattr(ST, "_RATE_LIMITER", rl)
     monkeypatch.setattr(ST, "_SEARCH_ATTEMPTS", 3)
     monkeypatch.setenv("GBENCH_SEARCH_HEDGE_DELAY_S", "0.2")
-    stub["plan"] = {"m1": (0.25, 503), "m2": (0.1, 200)}
+    stub["plan"] = {"gemini-m1": (0.25, 503), "gemini-m2": (0.1, 200)}
     _results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
-    assert backend == "gemini:m2"
+    assert backend == "gemini:gemini-m2"
     _settle(1.5)
-    assert stub["calls"] == ["m1", "m2"]
+    assert stub["calls"] == ["gemini-m1", "gemini-m2"]
     assert rl.taken == 2
-    assert ST.backend_tally() == {"gemini:m2": 1}
+    assert ST.backend_tally() == {"gemini:gemini-m2": 1}
 
 
 def test_the_rate_limiter_stops_waiting_without_a_token_once_cancelled():
@@ -277,18 +277,18 @@ def test_the_rate_limiter_stops_waiting_without_a_token_once_cancelled():
 def test_a_hedge_delay_of_zero_asks_the_models_one_after_another(stub, monkeypatch):
     monkeypatch.setenv("GBENCH_SEARCH_HEDGE_DELAY_S", "0")
     assert ST._hedge_delay() is None
-    stub["plan"] = {"m1": (60.0, 200), "m2": (0.0, 200)}
+    stub["plan"] = {"gemini-m1": (60.0, 200), "gemini-m2": (0.0, 200)}
     _results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 0.6)
-    assert backend == "deadline-passed" and stub["calls"] == ["m1"]
+    assert backend == "deadline-passed" and stub["calls"] == ["gemini-m1"]
 
 
 def test_a_lookup_without_a_deadline_never_hedges(stub):
     """gaia, deepsearch_qa and bfcl_v4_agentic: the models are asked in turn, on the caller's
     thread, as before."""
-    stub["plan"] = {"m1": (0.6, 200)}
+    stub["plan"] = {"gemini-m1": (0.6, 200)}
     results, backend = ST.search_with_fallback("q")
-    assert backend == "gemini:m1"
-    assert stub["calls"] == ["m1"]
+    assert backend == "gemini:gemini-m1"
+    assert stub["calls"] == ["gemini-m1"]
     assert stub["threads"] == [threading.current_thread().name]
 
 

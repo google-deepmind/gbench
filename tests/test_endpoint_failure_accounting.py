@@ -306,29 +306,29 @@ def _fake_judge(monkeypatch, replies, rounds=3):
 
 
 def test_a_prompt_every_model_refuses_is_reported_and_not_retried(monkeypatch):
-    calls = _fake_judge(monkeypatch, {"m1": _Resp(None, _Name("SAFETY")),
-                                      "m2": _Resp(None, None, block=_Name("PROHIBITED_CONTENT"))})
+    calls = _fake_judge(monkeypatch, {"gemini-m1": _Resp(None, _Name("SAFETY")),
+                                      "gemini-m2": _Resp(None, None, block=_Name("PROHIBITED_CONTENT"))})
     text, model, info = asyncio.run(base.judge_generate_cascade_detailed("q"))
     assert (text, model) == (None, "JUDGE_OUTAGE")
     assert info["refused"] is True
     assert info["block_reasons"] == ["finish_reason:SAFETY", "prompt_feedback:PROHIBITED_CONTENT"]
-    assert [m for m, _c in calls] == ["m1", "m2"]          # one round, no burst retries
+    assert [m for m, _c in calls] == ["gemini-m1", "gemini-m2"]          # one round, no burst retries
 
 
 def test_an_answer_after_a_refusal_is_returned_with_the_block_recorded(monkeypatch):
-    _fake_judge(monkeypatch, {"m1": _Resp(None, _Name("SAFETY")), "m2": _Resp("yes", "STOP")})
+    _fake_judge(monkeypatch, {"gemini-m1": _Resp(None, _Name("SAFETY")), "gemini-m2": _Resp("yes", "STOP")})
     text, model, info = asyncio.run(base.judge_generate_cascade_detailed("q"))
-    assert (text, model) == ("yes", "m2")
+    assert (text, model) == ("yes", "gemini-m2")
     assert info["refused"] is False and info["block_reasons"] == ["finish_reason:SAFETY"]
 
 
 def test_each_cascade_model_can_get_its_own_config(monkeypatch):
-    calls = _fake_judge(monkeypatch, {"m1": _Resp(None, _Name("MAX_TOKENS")),
-                                      "m2": _Resp("ok", "STOP")})
+    calls = _fake_judge(monkeypatch, {"gemini-m1": _Resp(None, _Name("MAX_TOKENS")),
+                                      "gemini-m2": _Resp("ok", "STOP")})
     text, model, _info = asyncio.run(base.judge_generate_cascade_detailed(
         "q", config=lambda m: {"for": m}))
-    assert (text, model) == ("ok", "m2")
-    assert calls == [("m1", {"for": "m1"}), ("m2", {"for": "m2"})]
+    assert (text, model) == ("ok", "gemini-m2")
+    assert calls == [("gemini-m1", {"for": "gemini-m1"}), ("gemini-m2", {"for": "gemini-m2"})]
 
 
 # --------------------------------------------------------------------------- #

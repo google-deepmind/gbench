@@ -145,7 +145,7 @@ def queue_growth(times: Sequence[float], values: Sequence[float],
     ``values`` is a queueing-sensitive latency (TTFT, ms) at each request's planned send
     ``times`` (s). The cohort is cut into ``batches`` equal consecutive groups and the
     slope of the batch medians over time is estimated by least squares on those medians
-    (batching makes the variance robust to the strong autocorrelation of queueing
+    (batching reduces variance distortion from the strong autocorrelation of queueing
     delays, which an i.i.d. test on single requests ignores; medians stop one very slow
     request from faking a trend):
 

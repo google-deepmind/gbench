@@ -391,8 +391,8 @@ def test_cascade_is_overridable_and_defaults_to_five_models(monkeypatch):
     assert ST._search_cascade() == list(base.GEMINI_CASCADE) == [
         "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash",
         "gemini-3.1-pro-preview"]
-    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "a, b ,c")
-    assert ST._search_cascade() == ["a", "b", "c"]
+    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-a, gemini-b ,gemini-c")
+    assert ST._search_cascade() == ["gemini-a", "gemini-b", "gemini-c"]
     monkeypatch.delenv("GBENCH_SEARCH_MODELS")
     monkeypatch.setenv("GBENCH_SEARCH_MODEL", "gemini-3.5-flash")
     assert ST._search_cascade() == ["gemini-3.5-flash"]

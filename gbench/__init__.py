@@ -15,8 +15,8 @@
 
 """gbench - Open Model Performance Benchmark Suite.
 
-A production-grade, modular benchmarking tool for comprehensive evaluation
-of open models served by vLLM or any OpenAI-compatible endpoint (text and multimodal).
+A modular benchmarking tool for evaluating open models served by vLLM or any
+OpenAI-compatible endpoint across text and multimodal workloads.
 """
 
 __version__ = "0.6.0"

@@ -150,20 +150,20 @@ class _FakeJudgeClient:
 
 def test_judge_cascade_falls_through_to_the_next_model(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "x")
-    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "m1,m2")
+    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "gemini-m1,gemini-m2")
     monkeypatch.setenv("GBENCH_JUDGE_CASCADE_ROUNDS", "1")
-    _fake = _FakeJudgeClient(fail_models={"m1"})
+    _fake = _FakeJudgeClient(fail_models={"gemini-m1"})
     monkeypatch.setattr(base, "_judge_clients", lambda: [_fake])   # non-empty: skip genai build
     monkeypatch.setattr(base, "_next_judge_client", lambda: _fake)  # rotation returns the fake
     text, used = asyncio.run(base.judge_generate_cascade("prompt"))
-    assert (text, used) == ("graded", "m2")     # first model 429'd, next served
+    assert (text, used) == ("graded", "gemini-m2")     # first model 429'd, next served
 
 
 def test_judge_cascade_exhausted_is_a_judge_outage(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "x")
-    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "m1,m2")
+    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "gemini-m1,gemini-m2")
     monkeypatch.setenv("GBENCH_JUDGE_CASCADE_ROUNDS", "1")
-    _fake = _FakeJudgeClient(fail_models={"m1", "m2"})
+    _fake = _FakeJudgeClient(fail_models={"gemini-m1", "gemini-m2"})
     monkeypatch.setattr(base, "_judge_clients", lambda: [_fake])   # non-empty: skip genai build
     monkeypatch.setattr(base, "_next_judge_client", lambda: _fake)  # rotation returns the fake
     text, used = asyncio.run(base.judge_generate_cascade("prompt"))

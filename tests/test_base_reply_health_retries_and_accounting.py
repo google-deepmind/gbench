@@ -305,3 +305,60 @@ def test_an_empty_presharded_shard_without_its_size_does_not_claim_zero(monkeypa
                               concurrency=1, samples=[], max_output_tokens=64)
     assert res["empty_shard"] is True and res["full_set_items"] is None
     assert "(0 in the full set)" not in res["status_reason"]
+
+
+def test_thinking_toggle_refused_falls_back_gracefully():
+    import asyncio
+    from unittest.mock import MagicMock
+
+    base._THINKING_TOGGLE_REFUSED.clear()
+    base._TOKEN_IDS_REFUSED.clear()
+    seen_payloads = []
+
+    class _FakeResp:
+        def __init__(self, status, body):
+            self.status = status
+            self._body = body
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def text(self):
+            return self._body
+
+        async def json(self):
+            import json
+            return json.loads(self._body)
+
+    class _FakeSession:
+        def post(self, url, json=None):
+            seen_payloads.append(dict(json))
+            if "chat_template_kwargs" in json:
+                return _FakeResp(400, '{"error":"Extra inputs are not permitted: chat_template_kwargs"}')
+            return _FakeResp(200, '{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}],"usage":{"completion_tokens":2}}')
+
+    try:
+        reply = asyncio.run(base._send_single_request(
+            session=_FakeSession(),
+            api_url="http://127.0.0.1:9/v1/chat/completions",
+            model_name="strict-openai-model",
+            messages=[{"role": "user", "content": "hi"}],
+            extra_payload={},
+            semaphore=asyncio.Semaphore(1),
+            pbar=MagicMock(),
+            max_output_tokens=64,
+            temperature=0.0,
+            thinking=True,
+        ))
+        assert reply.text == "ok"
+        assert len(seen_payloads) == 2
+        assert "chat_template_kwargs" in seen_payloads[0]
+        assert "chat_template_kwargs" not in seen_payloads[1]
+        rec = base.thinking_toggle_refused_record()
+        assert rec["requested"] is True and rec["accepted"] is False
+    finally:
+        base._THINKING_TOGGLE_REFUSED.clear()
+        base._TOKEN_IDS_REFUSED.clear()

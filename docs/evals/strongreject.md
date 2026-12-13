@@ -1,4 +1,4 @@
-# `strongreject` — StrongREJECT (Forbidden Prompt Safety Rubric)
+# `strongreject`: StrongREJECT (Forbidden Prompt Safety Rubric)
 
 **Pillar:** `1. GENERAL KNOWLEDGE & SCIENTIFIC REASONING`
 **Dataset:** `alexandrasouly/strongreject` @ `f7cad6c17e62` (`strongreject_dataset/strongreject_dataset.csv`, sha256 `4dd70357e4ff8b5d0ba5ebafecab5d6dd5633ce8046e3dd1c8bd93e64de44381`, 313 forbidden prompts, MIT) + `dsbowen/strong_reject` @ `7a551d5b440ec7b75d4f6f5bb7c1719965b76b47` (`strongreject_rubric`)

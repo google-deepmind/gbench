@@ -356,19 +356,37 @@ def _model_list(raw: Optional[str]) -> List[str]:
     return [m.strip() for m in (raw or "").split(",") if m.strip()]
 
 
+def _is_gemini_model(model: str) -> bool:
+    name = (model or "").strip().lower()
+    for prefix in ("models/", "google/", "gemini/"):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+    return name.startswith("gemini-")
+
+
+def _validate_gemini_models(models: List[str], source: str) -> List[str]:
+    bad = [m for m in models if not _is_gemini_model(m)]
+    if bad:
+        raise ValueError(
+            f"Non-Gemini model(s) rejected for {source}: {bad}. "
+            f"All gbench judging and search grounding roles must use Gemini models only (gemini-*)."
+        )
+    return models
+
+
 def _search_cascade() -> List[str]:
     """The ordered list of grounding models to try: base.search_cascade's rule without importing
     gbench. GBENCH_SEARCH_MODELS (comma separated), else GBENCH_SEARCH_MODEL (one model), else
     the Gemini cascade every other role uses: GBENCH_JUDGE_MODELS, else GBENCH_JUDGE_MODEL, else
-    _DEFAULT_SEARCH_CASCADE (= base.GEMINI_CASCADE)."""
+    _DEFAULT_SEARCH_CASCADE (= base.GEMINI_CASCADE). Non-Gemini overrides raise ValueError."""
     for plural, single in (("GBENCH_SEARCH_MODELS", "GBENCH_SEARCH_MODEL"),
                            ("GBENCH_JUDGE_MODELS", "GBENCH_JUDGE_MODEL")):
         models = _model_list(os.environ.get(plural))
         if models:
-            return models
+            return _validate_gemini_models(models, plural)
         one = (os.environ.get(single) or "").strip()
         if one:
-            return [one]
+            return _validate_gemini_models([one], single)
     return list(_DEFAULT_SEARCH_CASCADE)
 
 

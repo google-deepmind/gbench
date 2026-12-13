@@ -1,6 +1,6 @@
 # Preflight, smoke test and parallel suites
 
-Three flags for running a large sweep (all 84 built-in suites, or any `--evals` selection)
+Three flags for running a large sweep (all 98 `--evals all` suites, or any `--evals` selection)
 against one served model:
 
 | Flag | What it does | Calls the model | Typical wall time |
@@ -36,7 +36,7 @@ episodes early and has a hang rule and a deadline, so its results are never scor
   `--smoke` and `--parallel-suites` refuse to run without one (each suite's process would
   otherwise start its own vLLM server on the same GPUs). `--preflight` runs without it and then
   skips only the endpoint checks.
-- `--max-output-tokens` (required for every eval run).
+- `--max-output-tokens` (optional; defaults to `16384` for no-think mode and `32768` for `--thinking` mode, or pass an explicit value such as `65536`).
 - Docker, the local images, checkouts, datasets and keys each suite's own page in
   [docs/evals/](evals/) lists: `--preflight` tells you which are missing. The Gemini key
   (`GEMINI_API_KEY` or `GEMINI_API_KEYS`) is needed by the suites that grade, search or simulate

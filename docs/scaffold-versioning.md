@@ -190,7 +190,7 @@ Contract checks under `Pillar.GOLDEN` with `forbid_tool_calls`, `bool`-vs-`int`
 and `strict_types` tool-call argument matching, 1-to-1 parallel tool-call
 matching, pure-Python JSON schema validation, SSE streaming and raw HTTP status
 contract evaluators, and `by_track` summary breakdowns. Version 7: adds
-chat-template and long-agentic robustness (Layers 1–3) with `reasoning_content`
+chat-template and long-agentic robustness (Layers 1-3) with `reasoning_content`
 history passthrough, asymmetric `<|X>`/`<X|>` template delimiter detection,
 3-channel leak scanning (`content`, `reasoning_content`, `tool_calls`), static
 universal Jinja invariants (`contract_template_invariants`), closed-loop

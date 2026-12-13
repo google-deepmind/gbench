@@ -136,14 +136,28 @@ def test_rejects_personal_conflicts_shard_conflicts_and_duplicate_gpus():
         )
 
 
-def test_rejects_missing_max_output_tokens_on_evals():
-    with pytest.raises(ValidationError):
-        JobSpec(
-            mode="evals",
-            models=["google/gemma-4-E4B-it"],
-            num_gpus=1,
-            evals=["mmlu"],
-        )
+def test_defaults_max_output_tokens_by_thinking_mode_on_evals():
+    spec_no_think = JobSpec(
+        mode="evals",
+        models=["google/gemma-4-E4B-it"],
+        num_gpus=1,
+        evals=["mmlu"],
+    )
+    assert spec_no_think.max_output_tokens == 16384
+
+    spec_think = JobSpec(
+        mode="evals",
+        models=["google/gemma-4-E4B-it"],
+        num_gpus=1,
+        evals=["mmlu"],
+        eval_thinking=True,
+    )
+    assert spec_think.max_output_tokens == 32768
+
+    catalog = discover_catalog()
+    assert catalog["default_max_output_tokens"] == {"no_thinking": 16384, "thinking": 32768}
+    assert catalog["judge_cascade"]
+    assert all(m.startswith("gemini-") for m in catalog["judge_cascade"])
 
 
 def test_rejects_missing_num_gpus_on_local_runs():

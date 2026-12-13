@@ -125,14 +125,33 @@ def test_every_eval_runner_accepts_the_threaded_cli_kwargs():
     assert not offenders, f"runners that would crash on threaded kwargs: {offenders}"
 
 
-def test_max_output_tokens_required_for_eval_runs(capsys):
-    """Eval runs must set --max-output-tokens explicitly (it bounds generation and moves
-    scores); the command fails fast without it. Parser-level parsing is unaffected."""
-    with pytest.raises(SystemExit):
-        main(["--evals-only", "--evals", "scicode",
-              "--remote-endpoint", "http://127.0.0.1:8000/v1",
-              "--tokenizer", "google/gemma-4-E4B-it"])
-    assert "max-output-tokens is required" in capsys.readouterr().err
+def test_max_output_tokens_defaults_by_thinking_mode():
+    """Eval runs resolve predefined mode-specific max_output_tokens when omitted:
+    16384 for no-think (default or --no-thinking) and 32768 for --thinking."""
+    from gbench.cli import create_parser, get_config_from_args
+    from gbench.runners.eval_suites.base import DEFAULT_MIN_OUTPUT_TOKENS, THINKING_MIN_OUTPUT_TOKENS
+
+    parser = create_parser()
+    base_argv = ["--evals-only", "--evals", "scicode",
+                 "--remote-endpoint", "http://127.0.0.1:8000/v1",
+                 "--tokenizer", "google/gemma-4-E4B-it"]
+
+    cfg_default = get_config_from_args(parser.parse_args(base_argv))
+    assert cfg_default.eval_thinking is False
+    assert cfg_default.eval_max_output_tokens == DEFAULT_MIN_OUTPUT_TOKENS == 16384
+
+    cfg_no_think = get_config_from_args(parser.parse_args(base_argv + ["--no-thinking"]))
+    assert cfg_no_think.eval_thinking is False
+    assert cfg_no_think.eval_max_output_tokens == DEFAULT_MIN_OUTPUT_TOKENS == 16384
+
+    cfg_think = get_config_from_args(parser.parse_args(base_argv + ["--thinking"]))
+    assert cfg_think.eval_thinking is True
+    assert cfg_think.eval_max_output_tokens == THINKING_MIN_OUTPUT_TOKENS == 32768
+
+    cfg_override = get_config_from_args(
+        parser.parse_args(base_argv + ["--thinking", "--max-output-tokens", "65536"])
+    )
+    assert cfg_override.eval_max_output_tokens == 65536
 
 
 @pytest.mark.parametrize("valid,cv,verdict", [

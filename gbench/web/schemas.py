@@ -390,8 +390,9 @@ class JobSpec(BaseModel):
             )
         if self.evals or self.evals_only or self.mode == "evals":
             if self.max_output_tokens is None:
-                raise ValueError(
-                    "max_output_tokens is required for evaluation runs"
+                from gbench.runners.eval_suites.base import default_max_output_tokens
+                self.max_output_tokens = default_max_output_tokens(
+                    bool(self.eval_thinking)
                 )
             if (
                 not is_remote

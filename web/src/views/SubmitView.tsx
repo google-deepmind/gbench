@@ -27,7 +27,7 @@ import type {
 import { CliPreviewRail } from '../components/CliPreviewRail';
 import { FieldHelp } from '../components/FieldHelp';
 import { SuitePicker } from '../components/SuitePicker';
-import { buildAutoTags } from '../utils/cliPreview';
+import { buildAutoTags, defaultMaxOutputTokens } from '../utils/cliPreview';
 
 interface SubmitViewProps {
   spec: JobSpec;
@@ -199,7 +199,9 @@ export function SubmitView({
       golden_only: mode === 'golden',
       quality_only: mode === 'quality',
       max_output_tokens:
-        mode === 'evals' && !spec.max_output_tokens ? 4096 : spec.max_output_tokens,
+        mode === 'evals' && !spec.max_output_tokens
+          ? defaultMaxOutputTokens(spec.eval_thinking, catalog)
+          : spec.max_output_tokens,
     });
   }
 
@@ -1309,11 +1311,11 @@ export function SubmitView({
                   <div>
                     <div className="flex items-center gap-1 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
-                        --max-output-tokens *
+                        --max-output-tokens
                       </label>
                       <FieldHelp
                         title="--max-output-tokens"
-                        text="Required for eval runs. Maximum generation tokens per eval response; affects truncation comparability. Must leave >=256 tokens within --max-model-len."
+                        text="Maximum generation tokens per eval response. Defaults automatically by mode: 16384 for no-think and 32768 for --eval-thinking. Override explicitly if needed; must leave >=256 tokens within --max-model-len."
                       />
                     </div>
                     <input
@@ -1545,9 +1547,21 @@ export function SubmitView({
                         <input
                           type="checkbox"
                           checked={spec.eval_thinking}
-                          onChange={(e) =>
-                            onChange({ ...spec, eval_thinking: e.target.checked })
-                          }
+                          onChange={(e) => {
+                            const nextThinking = e.target.checked;
+                            const prevDefault = defaultMaxOutputTokens(spec.eval_thinking, catalog);
+                            const nextDefault = defaultMaxOutputTokens(nextThinking, catalog);
+                            const shouldUpdateBudget =
+                              spec.max_output_tokens == null ||
+                              spec.max_output_tokens === prevDefault;
+                            onChange({
+                              ...spec,
+                              eval_thinking: nextThinking,
+                              max_output_tokens: shouldUpdateBudget
+                                ? nextDefault
+                                : spec.max_output_tokens,
+                            });
+                          }}
                           className="accent-[var(--accent)]"
                         />
                         --eval-thinking

@@ -429,26 +429,26 @@ def _judge(monkeypatch, behaviour):
 
 
 def test_judge_timeout_is_retried_once_on_the_same_model(monkeypatch):
-    calls = _judge(monkeypatch, {"a": [asyncio.TimeoutError(), "verdict"], "b": ["unused"]})
+    calls = _judge(monkeypatch, {"gemini-a": [asyncio.TimeoutError(), "verdict"], "gemini-b": ["unused"]})
     text, model, info = asyncio.run(B.judge_generate_cascade_detailed("q"))
-    assert (text, model, calls) == ("verdict", "a", ["a", "a"])
-    assert B.judge_fallback_counts() == {"a: same-model retry after timeout": 1}
+    assert (text, model, calls) == ("verdict", "gemini-a", ["gemini-a", "gemini-a"])
+    assert B.judge_fallback_counts() == {"gemini-a: same-model retry after timeout": 1}
     assert set(info) == {"finish_reason", "max_tokens_without_text", "refused", "block_reasons"}
 
 
 def test_judge_falls_back_after_a_second_timeout_and_records_why(monkeypatch):
-    calls = _judge(monkeypatch, {"a": [asyncio.TimeoutError(), asyncio.TimeoutError()],
-                                 "b": ["verdict"]})
-    assert asyncio.run(B.judge_generate_cascade_detailed("q"))[:2] == ("verdict", "b")
-    assert calls == ["a", "a", "b"]
-    assert B.judge_fallback_counts() == {"a: same-model retry after timeout": 1,
-                                         "a: TimeoutError": 1}
+    calls = _judge(monkeypatch, {"gemini-a": [asyncio.TimeoutError(), asyncio.TimeoutError()],
+                                 "gemini-b": ["verdict"]})
+    assert asyncio.run(B.judge_generate_cascade_detailed("q"))[:2] == ("verdict", "gemini-b")
+    assert calls == ["gemini-a", "gemini-a", "gemini-b"]
+    assert B.judge_fallback_counts() == {"gemini-a: same-model retry after timeout": 1,
+                                         "gemini-a: TimeoutError": 1}
 
 
 def test_judge_other_errors_go_to_the_next_model_at_once(monkeypatch):
     err = RuntimeError("429")
     err.code = 429
-    calls = _judge(monkeypatch, {"a": [err], "b": ["verdict"]})
-    assert asyncio.run(B.judge_generate_cascade_detailed("q"))[:2] == ("verdict", "b")
-    assert calls == ["a", "b"]
-    assert B.judge_fallback_counts() == {"a: RuntimeError (HTTP 429)": 1}
+    calls = _judge(monkeypatch, {"gemini-a": [err], "gemini-b": ["verdict"]})
+    assert asyncio.run(B.judge_generate_cascade_detailed("q"))[:2] == ("verdict", "gemini-b")
+    assert calls == ["gemini-a", "gemini-b"]
+    assert B.judge_fallback_counts() == {"gemini-a: RuntimeError (HTTP 429)": 1}

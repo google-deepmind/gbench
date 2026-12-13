@@ -21,7 +21,7 @@
 Loads `openai/graphwalks` at a pinned HuggingFace commit (`split="train"`, 1,150 rows, MIT;
 includes both `graphwalks_128k_and_shorter.parquet` and `graphwalks_256k_to_1mil.parquet`).
 An optional `GBENCH_GRAPHWALKS_MAX_CHARS` env var filters rows to `prompt_chars <= N` (e.g.,
-for servers whose context window cannot accommodate the 256k–1M split; filtered runs are
+for servers whose context window cannot accommodate the 256k-1M split; filtered runs are
 marked `leaderboard_comparable=False`).
 
 Extraction and grading follow the verbatim OpenAI README protocol:

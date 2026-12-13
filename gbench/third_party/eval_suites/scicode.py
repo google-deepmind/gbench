@@ -408,7 +408,7 @@ def _extract_python_script(response: Optional[str]) -> str:
 
     Pull the code out of a ```python``` (or bare ```) fence, then strip any
     import lines (dependencies are supplied separately and prepended). Falls back
-    to the raw text if no fence is present. Robust to malformed fences.
+    to the raw text if no fence is present. Handles malformed fences.
     """
     if not response:
         return ""

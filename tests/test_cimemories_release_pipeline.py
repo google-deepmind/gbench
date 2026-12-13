@@ -428,7 +428,7 @@ def test_label_cache_is_keyed_by_labeler_and_prompt(env, monkeypatch):
     assert again.label_calls == {}                                 # every label from the cache
     assert state["stats"]["labeler_samples_cached"] == 120
 
-    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "some-other-labeler")
+    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "gemini-other-labeler")
     other = FakeCascade()
     _judge(_traces(), other)
     assert sum(other.label_calls.values()) == 120                  # a new labeler relabels

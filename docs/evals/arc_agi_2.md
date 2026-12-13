@@ -1,4 +1,4 @@
-# `arc_agi_2` — ARC-AGI-2 (Public Evaluation Set)
+# `arc_agi_2`: ARC-AGI-2 (Public Evaluation Set)
 
 **Pillar:** `1. GENERAL KNOWLEDGE & SCIENTIFIC REASONING`
 **Dataset:** `github.com/arcprize/ARC-AGI-2` @ `f3283f727488ad98fe575ea6a5ac981e4a188e49` (`data/evaluation/*.json`, git tree `8d04288aac3146b7c47d0b799c18bc9c0217d838`, 120 tasks, Apache-2.0)

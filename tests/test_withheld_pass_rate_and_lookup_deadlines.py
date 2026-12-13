@@ -255,7 +255,7 @@ def st(monkeypatch):
     monkeypatch.setattr(search_tool, "_KEY_CYCLE", None)
     monkeypatch.setattr(search_tool, "_SEARCH_ATTEMPTS", 1)
     monkeypatch.setenv("GBENCH_SEARCH_CASCADE_ROUNDS", "1")
-    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "m1")
+    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-m1")
     monkeypatch.delenv("GEMINI_API_KEYS", raising=False)
     # Split so that no source line matches the leak gate (scripts/check_no_leaks.sh).
     monkeypatch.setenv("GEMINI_API_KEY", "AIza" + "W2nSearchFakeKey00000000000000000001")

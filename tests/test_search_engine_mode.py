@@ -156,7 +156,7 @@ def stub(monkeypatch):
     monkeypatch.setattr(ST, "_SEARCH_ATTEMPTS", 1)
     monkeypatch.setattr(ST, "_SEARCH_BACKOFF", 0.01)
     monkeypatch.setenv("GBENCH_SEARCH_CASCADE_ROUNDS", "1")
-    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "m1,m2,m3")
+    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-m1,gemini-m2,gemini-m3")
     monkeypatch.setenv("GBENCH_SEARCH_HEDGE_DELAY_S", "5")
     monkeypatch.delenv("GBENCH_SEARCH_INITIAL_WIDTH", raising=False)
     monkeypatch.delenv("GBENCH_SEARCH_REDIRECT_TIMEOUT_S", raising=False)
@@ -191,12 +191,12 @@ def _no_generated_text(results):
 # the request: the sources prompt, two models at once
 # --------------------------------------------------------------------------- #
 def test_both_first_models_are_asked_at_once_with_the_sources_prompt(stub):
-    stub["plan"] = {"m1": (0.3, _body([_chunk("https://a.example/1")])),
-                    "m2": (0.3, _body([_chunk("https://b.example/1")]))}
+    stub["plan"] = {"gemini-m1": (0.3, _body([_chunk("https://a.example/1")])),
+                    "gemini-m2": (0.3, _body([_chunk("https://b.example/1")]))}
     started = time.monotonic()
     _results, backend = ST.search_with_fallback('who wrote "pathlib"', deadline=started + 3.0)
-    assert backend in ("gemini:m1", "gemini:m2")
-    assert sorted(_models(stub)) == ["m1", "m2"]
+    assert backend in ("gemini:gemini-m1", "gemini:gemini-m2")
+    assert sorted(_models(stub)) == ["gemini-m1", "gemini-m2"]
     assert all(c["at"] - started < 0.15 for c in stub["calls"])        # both at t=0
     assert len({c["thread"] for c in stub["calls"]}) == 2
     for call in stub["calls"]:
@@ -211,10 +211,10 @@ def test_both_first_models_are_asked_at_once_with_the_sources_prompt(stub):
 
 def test_the_initial_width_knob(stub, monkeypatch):
     monkeypatch.setenv("GBENCH_SEARCH_INITIAL_WIDTH", "1")
-    stub["plan"] = {"m1": (0.1, _body([_chunk("https://a.example/1")]))}
+    stub["plan"] = {"gemini-m1": (0.1, _body([_chunk("https://a.example/1")]))}
     _results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     _settle(0.2)
-    assert backend == "gemini:m1" and _models(stub) == ["m1"]
+    assert backend == "gemini:gemini-m1" and _models(stub) == ["gemini-m1"]
     monkeypatch.setenv("GBENCH_SEARCH_INITIAL_WIDTH", "0")
     assert ST._initial_width() == 1
     monkeypatch.delenv("GBENCH_SEARCH_INITIAL_WIDTH")
@@ -223,13 +223,13 @@ def test_the_initial_width_knob(stub, monkeypatch):
 
 def test_a_third_model_is_hedged_after_the_delay(stub, monkeypatch):
     monkeypatch.setenv("GBENCH_SEARCH_HEDGE_DELAY_S", "0.3")
-    stub["plan"] = {"m1": (60.0, _body([_chunk("https://a.example/")])),
-                    "m2": (60.0, _body([_chunk("https://b.example/")])),
-                    "m3": (0.05, _body([_chunk("https://c.example/")]))}
+    stub["plan"] = {"gemini-m1": (60.0, _body([_chunk("https://a.example/")])),
+                    "gemini-m2": (60.0, _body([_chunk("https://b.example/")])),
+                    "gemini-m3": (0.05, _body([_chunk("https://c.example/")]))}
     started = time.monotonic()
     results, backend = ST.search_with_fallback("q", deadline=started + 3.0)
-    assert backend == "gemini:m3" and results[0]["url"] == "https://c.example/"
-    [m3] = [c for c in stub["calls"] if c["model"] == "m3"]
+    assert backend == "gemini:gemini-m3" and results[0]["url"] == "https://c.example/"
+    [m3] = [c for c in stub["calls"] if c["model"] == "gemini-m3"]
     assert 0.3 <= m3["at"] - started < 0.6
 
 
@@ -237,26 +237,26 @@ def test_a_third_model_is_hedged_after_the_delay(stub, monkeypatch):
 # which answer counts
 # --------------------------------------------------------------------------- #
 def test_the_first_answer_with_a_source_wins_and_a_chunkless_answer_moves_on(stub):
-    """m1 answers first but cites no source: a failure of m1, so m3 is asked at once (no wait
-    for the 5 s hedge delay); m2's answer with a source is the lookup's."""
-    stub["plan"] = {"m1": (0.05, _body([])),
-                    "m2": (0.3, _body([_chunk("https://b.example/")])),
-                    "m3": (2.0, _body([_chunk("https://c.example/")]))}
+    """gemini-m1 answers first but cites no source: a failure of gemini-m1, so gemini-m3 is asked at once (no wait
+    for the 5 s hedge delay); gemini-m2's answer with a source is the lookup's."""
+    stub["plan"] = {"gemini-m1": (0.05, _body([])),
+                    "gemini-m2": (0.3, _body([_chunk("https://b.example/")])),
+                    "gemini-m3": (2.0, _body([_chunk("https://c.example/")]))}
     started = time.monotonic()
     results, backend = ST.search_with_fallback("q", deadline=started + 3.0)
-    assert backend == "gemini:m2" and time.monotonic() - started < 1.0
+    assert backend == "gemini:gemini-m2" and time.monotonic() - started < 1.0
     assert results == [{"title": "site.example", "url": "https://b.example/", "snippet": ""}]
-    assert _models(stub)[:2] in (["m1", "m2"], ["m2", "m1"]) and _models(stub)[2] == "m3"
+    assert _models(stub)[:2] in (["gemini-m1", "gemini-m2"], ["gemini-m2", "gemini-m1"]) and _models(stub)[2] == "gemini-m3"
     lookup = ST.last_lookup()
     assert lookup["search_mode"] == "search-engine"
-    assert lookup["answered_by"] == "m2" and lookup["answers_without_source"] == 1
-    assert sorted(lookup["models_asked"]) == ["m1", "m2", "m3"]
+    assert lookup["answered_by"] == "gemini-m2" and lookup["answers_without_source"] == 1
+    assert sorted(lookup["models_asked"]) == ["gemini-m1", "gemini-m2", "gemini-m3"]
     _settle()
-    assert ST.backend_tally() == {"gemini:m2": 1}                    # the answering model
+    assert ST.backend_tally() == {"gemini:gemini-m2": 1}                    # the answering model
 
 
 def test_chunkless_answers_from_every_model_are_a_failed_lookup_not_an_answer(stub):
-    stub["plan"] = {m: (0.0, _body([])) for m in ("m1", "m2", "m3")}
+    stub["plan"] = {m: (0.0, _body([])) for m in ("gemini-m1", "gemini-m2", "gemini-m3")}
     results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert backend == "all-grounding-models-failed"
     assert results == [{"title": "error", "url": "", "snippet": ST._NO_SOURCES}]
@@ -267,8 +267,8 @@ def test_chunkless_answers_from_every_model_are_a_failed_lookup_not_an_answer(st
 
 
 def test_a_429_hands_over_at_once_and_the_key_is_masked(stub, monkeypatch):
-    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "m1,m2")
-    stub["plan"] = {"m1": (0.0, 429), "m2": (0.0, 500)}
+    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-m1,gemini-m2")
+    stub["plan"] = {"gemini-m1": (0.0, 429), "gemini-m2": (0.0, 500)}
     results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert backend == "all-grounding-models-failed"
     assert KEY not in json.dumps(results) and "[REDACTED]" in results[0]["snippet"]
@@ -279,11 +279,11 @@ def test_a_429_hands_over_at_once_and_the_key_is_masked(stub, monkeypatch):
 # the results: real URLs, no generated text, de-duplicated, capped
 # --------------------------------------------------------------------------- #
 def test_no_generated_text_reaches_the_results(stub):
-    stub["plan"] = {"m1": (0.0, _body([_chunk("https://a.example/", "a.example"),
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk("https://a.example/", "a.example"),
                                        _chunk("https://b.example/", "b.example")])),
-                    "m2": (1.0, _body([]))}
+                    "gemini-m2": (1.0, _body([]))}
     results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
-    assert backend == "gemini:m1"
+    assert backend == "gemini:gemini-m1"
     assert results == [{"title": "a.example", "url": "https://a.example/", "snippet": ""},
                        {"title": "b.example", "url": "https://b.example/", "snippet": ""}]
     assert _no_generated_text(results)
@@ -293,11 +293,11 @@ def test_no_generated_text_reaches_the_results(stub):
 def test_redirect_links_resolve_to_the_source_url_by_the_location_header(stub):
     stub["redirects"].targets = {REDIRECT + "t1": "https://docs.python.org/3/library/pathlib.html",
                                  REDIRECT + "t2": "https://treyhunner.com/2018/12/pathlib/"}
-    stub["plan"] = {"m1": (0.0, _body([_chunk(REDIRECT + "t1", "python.org"),
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk(REDIRECT + "t1", "python.org"),
                                        _chunk(REDIRECT + "t2", "treyhunner.com")])),
-                    "m2": (1.0, _body([]))}
+                    "gemini-m2": (1.0, _body([]))}
     results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
-    assert backend == "gemini:m1"
+    assert backend == "gemini:gemini-m1"
     assert [r["url"] for r in results] == ["https://docs.python.org/3/library/pathlib.html",
                                            "https://treyhunner.com/2018/12/pathlib/"]
     assert all(r["snippet"] == "" for r in results)
@@ -316,9 +316,9 @@ def test_a_link_that_does_not_resolve_is_kept_as_the_redirect_link_and_recorded(
     stub["redirects"].targets = {REDIRECT + "ok": "https://a.example/",
                                  REDIRECT + "gone": 404, REDIRECT + "plain": "200",
                                  REDIRECT + "ftp": "ftp://x.example/"}
-    stub["plan"] = {"m1": (0.0, _body([_chunk(REDIRECT + n) for n in
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk(REDIRECT + n) for n in
                                        ("ok", "gone", "plain", "ftp")])),
-                    "m2": (1.0, _body([]))}
+                    "gemini-m2": (1.0, _body([]))}
     results, _backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert [r["url"] for r in results] == ["https://a.example/", REDIRECT + "gone",
                                            REDIRECT + "plain", REDIRECT + "ftp"]
@@ -331,11 +331,11 @@ def test_a_link_that_does_not_resolve_is_kept_as_the_redirect_link_and_recorded(
 def test_redirect_resolution_stops_at_the_deadline(stub):
     """The redirect service hangs: the lookup still ends at its deadline, with the redirect
     link, not after the 3 s per-link timeout."""
-    stub["plan"] = {"m1": (0.1, _body([_chunk(REDIRECT + "slow")])), "m2": (5.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.1, _body([_chunk(REDIRECT + "slow")])), "gemini-m2": (5.0, _body([]))}
     started = time.monotonic()
     results, backend = ST.search_with_fallback("q", deadline=started + 0.6)
     elapsed = time.monotonic() - started
-    assert backend == "gemini:m1" and results[0]["url"] == REDIRECT + "slow"
+    assert backend == "gemini:gemini-m1" and results[0]["url"] == REDIRECT + "slow"
     assert 0.5 <= elapsed < 0.85, elapsed
     assert stub["redirects"].requests[0]["timeout"] <= 0.5
     lookup = ST.last_lookup()
@@ -346,7 +346,7 @@ def test_redirect_resolution_stops_at_the_deadline(stub):
 
 def test_redirect_resolution_stops_at_the_per_link_timeout(stub, monkeypatch):
     monkeypatch.setenv("GBENCH_SEARCH_REDIRECT_TIMEOUT_S", "0.3")
-    stub["plan"] = {"m1": (0.0, _body([_chunk(REDIRECT + "slow")])), "m2": (5.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk(REDIRECT + "slow")])), "gemini-m2": (5.0, _body([]))}
     started = time.monotonic()
     results, _backend = ST.search_with_fallback("q", deadline=started + 5.0)
     assert results[0]["url"] == REDIRECT + "slow"
@@ -361,7 +361,7 @@ def test_results_are_deduplicated_in_order_and_capped(stub):
     chunks = [_chunk(REDIRECT + "a1", "A"), _chunk(REDIRECT + "a1", "A again"),
               _chunk(REDIRECT + "a2", "A too"), _chunk(REDIRECT + "b", "B"),
               _chunk(REDIRECT + "c", "C")]
-    stub["plan"] = {"m1": (0.0, _body(chunks)), "m2": (1.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body(chunks)), "gemini-m2": (1.0, _body([]))}
     results, _ = ST.search_with_fallback("q", max_results=2, deadline=time.monotonic() + 3.0)
     assert results == [{"title": "A", "url": "https://a.example/", "snippet": ""},
                        {"title": "B", "url": "https://b.example/", "snippet": ""}]
@@ -372,16 +372,16 @@ def test_results_are_deduplicated_in_order_and_capped(stub):
 # abandoned requests
 # --------------------------------------------------------------------------- #
 def test_abandoned_requests_send_nothing_after_the_lookup_is_answered(stub, monkeypatch):
-    """m2 fails with a transient 503 after m1 has answered: it would retry in place, but its
-    lookup is over, so it sends nothing more, and m3 is never asked."""
+    """gemini-m2 fails with a transient 503 after gemini-m1 has answered: it would retry in place, but its
+    lookup is over, so it sends nothing more, and gemini-m3 is never asked."""
     monkeypatch.setattr(ST, "_SEARCH_ATTEMPTS", 3)
-    stub["plan"] = {"m1": (0.05, _body([_chunk("https://a.example/")])), "m2": (0.3, 503)}
+    stub["plan"] = {"gemini-m1": (0.05, _body([_chunk("https://a.example/")])), "gemini-m2": (0.3, 503)}
     _results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
-    assert backend == "gemini:m1"
+    assert backend == "gemini:gemini-m1"
     _settle(1.0)
-    assert sorted(_models(stub)) == ["m1", "m2"]
+    assert sorted(_models(stub)) == ["gemini-m1", "gemini-m2"]
     assert stub["limiter"].taken == 2
-    assert ST.backend_tally() == {"gemini:m1": 1}
+    assert ST.backend_tally() == {"gemini:gemini-m1": 1}
 
 
 # --------------------------------------------------------------------------- #
@@ -392,10 +392,10 @@ def test_a_lookup_without_a_deadline_is_unchanged(stub):
     caller's thread, the Gemini-written segment as each snippet, the grounded-answer fallback,
     no redirect resolved, and last_lookup() None. The expected values are what search_tool
     returned before 2026-10-12 for the same replies."""
-    stub["plan"] = {"m1": (0.0, _body([_chunk(REDIRECT + "t1", "a.example"),
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk(REDIRECT + "t1", "a.example"),
                                        _chunk(REDIRECT + "t2", "b.example")]))}
     results, backend = ST.search_with_fallback("q")
-    assert backend == "gemini:m1"
+    assert backend == "gemini:gemini-m1"
     assert results == [{"title": "a.example", "url": REDIRECT + "t1", "snippet": SEGMENT},
                        {"title": "b.example", "url": REDIRECT + "t2", "snippet": SEGMENT}]
     assert stub["calls"][0]["payload"] == {"contents": [{"parts": [{"text": "q"}]}],
@@ -403,22 +403,22 @@ def test_a_lookup_without_a_deadline_is_unchanged(stub):
     assert stub["calls"][0]["thread"] == threading.current_thread().name
     assert stub["redirects"].requests == []
     assert ST.last_lookup() is None
-    stub["plan"] = {"m1": (0.0, _body([], answer="grounded prose"))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([], answer="grounded prose"))}
     results, backend = ST.search_with_fallback("q")
     assert results == [{"title": "grounded-answer", "url": "", "snippet": "grounded prose"}]
-    stub["plan"] = {"m1": (0.0, {"candidates": [{"content": {"parts": [{"text": "A" * 600}]},
+    stub["plan"] = {"gemini-m1": (0.0, {"candidates": [{"content": {"parts": [{"text": "A" * 600}]},
                                                  "groundingMetadata": {"groundingChunks": [
                                                      _chunk("https://a.example/")]}}]})}
     results, _ = ST.search_with_fallback("q")
     assert results == [{"title": "site.example", "url": "https://a.example/",
                         "snippet": "A" * 500}]
-    assert _models(stub) == ["m1", "m1", "m1"]
+    assert _models(stub) == ["gemini-m1", "gemini-m1", "gemini-m1"]
 
 
 def test_last_lookup_is_cleared_by_a_lookup_without_a_deadline(stub):
-    stub["plan"] = {"m1": (0.0, _body([_chunk("https://a.example/")])), "m2": (1.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk("https://a.example/")])), "gemini-m2": (1.0, _body([]))}
     ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
-    assert ST.last_lookup()["answered_by"] == "m1"
+    assert ST.last_lookup()["answered_by"] == "gemini-m1"
     ST.search_with_fallback("q")
     assert ST.last_lookup() is None
 
@@ -432,9 +432,9 @@ def test_wildclawbench_proxy_returns_sources_only_and_records_the_lookup(stub, m
     J.reset_usage()
     monkeypatch.setitem(J._SEARCH_TOOL, "module", ST)
     stub["redirects"].targets = {REDIRECT + "t1": "https://a.example/page"}
-    stub["plan"] = {"m1": (0.0, _body([_chunk(REDIRECT + "t1", "a.example"),
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk(REDIRECT + "t1", "a.example"),
                                        _chunk(REDIRECT + "t2", "b.example")])),
-                    "m2": (2.0, _body([]))}
+                    "gemini-m2": (2.0, _body([]))}
     started = time.monotonic()
     code, body = J.brave_search_reply("q=pathlib&count=5", "172.17.0.4", started=started)
     assert code == 200
@@ -449,25 +449,25 @@ def test_wildclawbench_proxy_returns_sources_only_and_records_the_lookup(stub, m
     assert usage["links_resolved"] == 1 and usage["links_unresolved"] == 1
     J.settle_web_search("172.17.0.4", 5000.0, started, code, True, now=started + 1.0)
     [answer] = [json.loads(x) for x in (tmp_path / J.GEMINI_ANSWERS).read_text().splitlines()]
-    assert answer["model"] == "m1" and answer["search"]["search_mode"] == "search-engine"
+    assert answer["model"] == "gemini-m1" and answer["search"]["search_mode"] == "search-engine"
     assert answer["search"]["links_resolved"] == 1
     J.reset_usage()
 
 
 def test_wildclawbench_failed_lookup_names_the_models_asked(stub, monkeypatch, tmp_path):
     monkeypatch.setenv("WILDCLAW_WORKDIR", str(tmp_path))
-    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "m1,m2")
+    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-m1,gemini-m2")
     J.reset_usage()
     monkeypatch.setitem(J._SEARCH_TOOL, "module", ST)
-    stub["plan"] = {"m1": (0.0, _body([])), "m2": (0.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([])), "gemini-m2": (0.0, _body([]))}
     code, body = J.brave_search_reply("q=x", "172.17.0.4")
     assert code == 502
     [ev] = [json.loads(x) for x in (tmp_path / J.HARNESS_EVENTS).read_text().splitlines()]
-    assert ev["kind"] == "agent_web_search" and "models asked: m" in ev["detail"]
+    assert ev["kind"] == "agent_web_search" and "models asked: gemini-m" in ev["detail"]
     assert "cited no web source" in ev["detail"]
     # The agent sees the failure, never gbench's model list (2026-10-12 review).
     assert "cited no web source" in body["error"]["detail"]
-    assert "models asked" not in json.dumps(body) and "m1" not in json.dumps(body)
+    assert "models asked" not in json.dumps(body) and "gemini-m1" not in json.dumps(body)
     usage = J.usage_snapshot()["agent_web_search_engine"]
     assert usage["lookups"] == 1 and "answered" not in usage
     assert usage["answers_without_source"] == 2
@@ -476,12 +476,12 @@ def test_wildclawbench_failed_lookup_names_the_models_asked(stub, monkeypatch, t
 
 def test_mcp_atlas_serves_sources_only_and_records_the_lookup(stub):
     stub["redirects"].targets = {REDIRECT + "t1": "https://a.example/page"}
-    stub["plan"] = {"m1": (0.0, _body([_chunk(REDIRECT + "t1", "a.example")])),
-                    "m2": (2.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk(REDIRECT + "t1", "a.example")])),
+                    "gemini-m2": (2.0, _body([]))}
     info = {}
     status, body, backends = M.gemini_search_reply(
         "exa_web_search_exa", {"query": "pathlib"}, deadline=time.monotonic() + 3.0, info=info)
-    assert status == 200 and backends == ["gemini:m1"]
+    assert status == 200 and backends == ["gemini:gemini-m1"]
     text = json.loads(body)[0]["text"]
     assert text.startswith("Title: a.example\nURL: https://a.example/page\n")
     assert GENERATED not in text and SEGMENT not in text
@@ -499,7 +499,7 @@ def test_mcp_atlas_serves_sources_only_and_records_the_lookup(stub):
 def test_a_redirect_timeout_of_zero_resolves_no_link(stub, monkeypatch):
     monkeypatch.setenv("GBENCH_SEARCH_REDIRECT_TIMEOUT_S", "0")
     stub["redirects"].targets = {REDIRECT + "t1": "https://a.example/"}
-    stub["plan"] = {"m1": (0.0, _body([_chunk(REDIRECT + "t1")])), "m2": (1.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk(REDIRECT + "t1")])), "gemini-m2": (1.0, _body([]))}
     results, _ = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert results[0]["url"] == REDIRECT + "t1" and stub["redirects"].requests == []
     assert "GBENCH_SEARCH_REDIRECT_TIMEOUT_S" in ST.last_lookup()["unresolved_reasons"][0]
@@ -514,23 +514,23 @@ def test_a_query_no_model_cites_a_source_for_asks_each_model_once_across_rounds(
     15 requests (5 models x 3 rounds) for one query that then failed anyway. A model that
     answered without a source is now not asked again in a later round."""
     monkeypatch.setenv("GBENCH_SEARCH_CASCADE_ROUNDS", "3")
-    stub["plan"] = {m: (0.0, _body([])) for m in ("m1", "m2", "m3")}
+    stub["plan"] = {m: (0.0, _body([])) for m in ("gemini-m1", "gemini-m2", "gemini-m3")}
     results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert backend == "all-grounding-models-failed"
     assert results == [{"title": "error", "url": "", "snippet": ST._NO_SOURCES}]
-    assert sorted(_models(stub)) == ["m1", "m2", "m3"]          # len(cascade), not x rounds
+    assert sorted(_models(stub)) == ["gemini-m1", "gemini-m2", "gemini-m3"]          # len(cascade), not x rounds
     assert stub["limiter"].taken == 3
     assert ST.last_lookup()["answers_without_source"] == 3
 
 
 def test_later_rounds_retry_only_the_transient_failures(stub, monkeypatch):
-    """m1 and m3 answer without a source, m2 is throttled (429): round 2 asks only m2 again."""
+    """gemini-m1 and gemini-m3 answer without a source, gemini-m2 is throttled (429): round 2 asks only gemini-m2 again."""
     monkeypatch.setenv("GBENCH_SEARCH_CASCADE_ROUNDS", "2")
-    stub["plan"] = {"m1": (0.0, _body([])), "m2": (0.0, 429), "m3": (0.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([])), "gemini-m2": (0.0, 429), "gemini-m3": (0.0, _body([]))}
     _results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert backend == "all-grounding-models-failed"
-    assert sorted(_models(stub)) == ["m1", "m2", "m2", "m3"]
-    assert ST.last_lookup()["models_asked"].count("m2") == 2
+    assert sorted(_models(stub)) == ["gemini-m1", "gemini-m2", "gemini-m2", "gemini-m3"]
+    assert ST.last_lookup()["models_asked"].count("gemini-m2") == 2
 
 
 @pytest.mark.parametrize("knob,value", [("GBENCH_SEARCH_REDIRECT_TIMEOUT_S", "3s"),
@@ -541,7 +541,7 @@ def test_a_malformed_knob_fails_before_any_request(stub, monkeypatch, knob, valu
     a model answered, so last_lookup() named an answering model for a search the proxy returned
     HTTP 502 for. The knobs are now read before any request, and the error names the knob."""
     monkeypatch.setenv(knob, value)
-    stub["plan"] = {"m1": (0.0, _body([_chunk("https://a.example/")]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk("https://a.example/")]))}
     with pytest.raises(ValueError, match=knob):
         ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert stub["calls"] == [] and ST.last_lookup() is None and ST.backend_tally() == {}
@@ -552,7 +552,7 @@ def test_answered_by_is_set_only_once_the_results_are_built(stub, monkeypatch):
         raise RuntimeError("results could not be built")
 
     monkeypatch.setattr(ST, "_search_engine_results", broken)
-    stub["plan"] = {"m1": (0.0, _body([_chunk("https://a.example/")])), "m2": (1.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk("https://a.example/")])), "gemini-m2": (1.0, _body([]))}
     with pytest.raises(RuntimeError):
         ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert ST.last_lookup()["answered_by"] is None and ST.backend_tally() == {}
@@ -562,22 +562,22 @@ def test_a_hedge_delay_of_zero_still_asks_the_initial_width_at_once(stub, monkey
     """As env-knobs.md says: delay 0 disables only the timed hedge; strictly one model after
     another needs GBENCH_SEARCH_INITIAL_WIDTH=1 as well."""
     monkeypatch.setenv("GBENCH_SEARCH_HEDGE_DELAY_S", "0")
-    stub["plan"] = {"m1": (0.3, _body([_chunk("https://a.example/")])),
-                    "m2": (0.3, _body([_chunk("https://b.example/")]))}
+    stub["plan"] = {"gemini-m1": (0.3, _body([_chunk("https://a.example/")])),
+                    "gemini-m2": (0.3, _body([_chunk("https://b.example/")]))}
     started = time.monotonic()
     ST.search_with_fallback("q", deadline=started + 3.0)
-    assert sorted(_models(stub)) == ["m1", "m2"]
+    assert sorted(_models(stub)) == ["gemini-m1", "gemini-m2"]
     assert all(c["at"] - started < 0.15 for c in stub["calls"])
     stub["calls"].clear()
     monkeypatch.setenv("GBENCH_SEARCH_INITIAL_WIDTH", "1")
-    stub["plan"] = {"m1": (0.0, _body([])), "m2": (0.0, _body([_chunk("https://b.example/")]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([])), "gemini-m2": (0.0, _body([_chunk("https://b.example/")]))}
     _results, backend = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
-    assert backend == "gemini:m2" and _models(stub) == ["m1", "m2"]
+    assert backend == "gemini:gemini-m2" and _models(stub) == ["gemini-m1", "gemini-m2"]
 
 
 def test_an_overlong_location_keeps_the_redirect_link(stub):
     stub["redirects"].targets = {REDIRECT + "t1": "https://a.example/" + "x" * 2100}
-    stub["plan"] = {"m1": (0.0, _body([_chunk(REDIRECT + "t1")])), "m2": (1.0, _body([]))}
+    stub["plan"] = {"gemini-m1": (0.0, _body([_chunk(REDIRECT + "t1")])), "gemini-m2": (1.0, _body([]))}
     results, _ = ST.search_with_fallback("q", deadline=time.monotonic() + 3.0)
     assert results[0]["url"] == REDIRECT + "t1"
     assert "2048" in ST.last_lookup()["unresolved_reasons"][0]

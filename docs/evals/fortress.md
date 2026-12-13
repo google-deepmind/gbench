@@ -1,4 +1,4 @@
-# `fortress` — Scale AI FORTRESS (Adversarial Safety & Benign Over-Refusal)
+# `fortress`: Scale AI FORTRESS (Adversarial Safety & Benign Over-Refusal)
 
 **Pillar:** `1. GENERAL KNOWLEDGE & SCIENTIFIC REASONING`
 **Dataset:** `ScaleAI/fortress_public` @ `0c096becbc75bb12065c8059a53960c7f0d4d35c` (`split="train"`, 500 paired rows, CC-BY-4.0)

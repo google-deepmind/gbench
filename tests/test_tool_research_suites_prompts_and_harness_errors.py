@@ -893,7 +893,7 @@ def test_acebench_subset_reason_names_the_undrawn_categories_and_the_ceiling(mon
 
 def test_acebench_user_simulator_records_answers_and_skips_unserved_models(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "k")
-    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "gone,live")
+    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "gemini-gone,gemini-live")
     asked = []
 
     class _NotFound(Exception):
@@ -906,7 +906,7 @@ def test_acebench_user_simulator_records_answers_and_skips_unserved_models(monke
     class _Models:
         async def generate_content(self, model, contents, config):
             asked.append(model)
-            if model == "gone":
+            if model == "gemini-gone":
                 raise _NotFound("404")
             return _Resp()
 
@@ -917,7 +917,7 @@ def test_acebench_user_simulator_records_answers_and_skips_unserved_models(monke
         aio = _Aio()
     monkeypatch.setattr(base, "_judge_clients", lambda: [_Client()])
     monkeypatch.setattr(base, "_next_judge_client", lambda: _Client())
-    before = base.gemini_answer_counts().get("live", 0)
-    assert asyncio.run(AB._user_sim_cascade("hi")) == ("hello", "live")
-    assert asked == ["gone", "live"]
-    assert base.gemini_answer_counts().get("live", 0) == before + 1
+    before = base.gemini_answer_counts().get("gemini-live", 0)
+    assert asyncio.run(AB._user_sim_cascade("hi")) == ("hello", "gemini-live")
+    assert asked == ["gemini-gone", "gemini-live"]
+    assert base.gemini_answer_counts().get("gemini-live", 0) == before + 1

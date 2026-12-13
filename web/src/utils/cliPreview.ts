@@ -1,5 +1,18 @@
 import type { CatalogResponse, HardwareInfo, JobSpec } from '../types/gbench';
 
+export const DEFAULT_NO_THINKING_MAX_TOKENS = 16384;
+export const DEFAULT_THINKING_MAX_TOKENS = 32768;
+
+export function defaultMaxOutputTokens(
+  thinking: boolean,
+  catalog?: CatalogResponse | null,
+): number {
+  if (thinking) {
+    return catalog?.default_max_output_tokens?.thinking ?? DEFAULT_THINKING_MAX_TOKENS;
+  }
+  return catalog?.default_max_output_tokens?.no_thinking ?? DEFAULT_NO_THINKING_MAX_TOKENS;
+}
+
 export function createDefaultJobSpec(
   mode: JobSpec['mode'] = 'performance',
   recommendedGpus: number | null = 1,
@@ -53,7 +66,7 @@ export function createDefaultJobSpec(
 
     evals: [],
     evals_only: mode === 'evals',
-    max_output_tokens: mode === 'evals' ? 4096 : null,
+    max_output_tokens: mode === 'evals' ? DEFAULT_NO_THINKING_MAX_TOKENS : null,
     eval_limit: null,
     eval_concurrency: null,
     sandboxes: null,
@@ -522,13 +535,17 @@ export function clientSideSpecWarnings(
   }
 
   if (spec.mode === 'evals') {
-    if (!spec.max_output_tokens || spec.max_output_tokens < 1) {
-      issues.push('--max-output-tokens is required for evaluation runs.');
+    const effectiveMaxTokens =
+      spec.max_output_tokens != null
+        ? spec.max_output_tokens
+        : defaultMaxOutputTokens(spec.eval_thinking, catalog);
+    if (effectiveMaxTokens < 1) {
+      issues.push('--max-output-tokens must be a positive integer.');
     } else if (
       !isRemote &&
       spec.max_model_len != null &&
       spec.max_model_len > 0 &&
-      spec.max_output_tokens > spec.max_model_len - 256
+      effectiveMaxTokens > spec.max_model_len - 256
     ) {
       issues.push('--max-output-tokens must leave at least 256 tokens within --max-model-len.');
     }

@@ -818,6 +818,11 @@ DEFAULT_MIN_OUTPUT_TOKENS = 16384
 THINKING_MIN_OUTPUT_TOKENS = 32768
 SUITE_MIN_OUTPUT_TOKENS: Dict[str, int] = {}
 
+
+def default_max_output_tokens(thinking: bool = False) -> int:
+    """Predefined default max output tokens for no-think (16384) and think (32768) modes."""
+    return THINKING_MIN_OUTPUT_TOKENS if thinking else DEFAULT_MIN_OUTPUT_TOKENS
+
 #: Ceiling on the per-turn budget for suites that run a TOOL LOOP - the mirror image of the
 #: floors above, and the only place a floor is not what a suite needs.
 #:
@@ -1075,16 +1080,37 @@ def _model_list(raw: Optional[str]) -> List[str]:
     return [m.strip() for m in (raw or "").split(",") if m.strip()]
 
 
+def is_gemini_model(model: str) -> bool:
+    """Return True iff `model` names a Gemini model (gemini-* with optional google/, models/, or gemini/ prefix)."""
+    name = (model or "").strip().lower()
+    for prefix in ("models/", "google/", "gemini/"):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+    return name.startswith("gemini-")
+
+
+def validate_gemini_models(models: Iterable[str], source: str = "judge") -> List[str]:
+    """Reject any non-Gemini model name. All gbench judging and Gemini helper roles use Gemini only."""
+    cleaned = [m.strip() for m in models if (m or "").strip()]
+    bad = [m for m in cleaned if not is_gemini_model(m)]
+    if bad:
+        raise ValueError(
+            f"Non-Gemini model(s) rejected for {source}: {bad}. "
+            f"All gbench judging and Gemini helper roles must use Gemini models only (gemini-*)."
+        )
+    return cleaned
+
+
 def judge_cascade() -> List[str]:
     """The ordered Gemini models every Gemini text role tries: GBENCH_JUDGE_MODELS (comma
     separated) when it names a model, else GBENCH_JUDGE_MODEL (one model), else GEMINI_CASCADE.
-    Read at call time."""
+    Read at call time. Non-Gemini overrides raise ValueError."""
     models = _model_list(os.environ.get(JUDGE_MODELS_ENV))
     if models:
-        return models
+        return validate_gemini_models(models, source=JUDGE_MODELS_ENV)
     single = (os.environ.get(JUDGE_MODEL_ENV) or "").strip()
     if single:
-        return [single]
+        return validate_gemini_models([single], source=JUDGE_MODEL_ENV)
     return list(GEMINI_CASCADE)
 
 
@@ -1101,13 +1127,14 @@ def judge_cascade_source() -> str:
 def search_cascade() -> List[str]:
     """The ordered Gemini models web search / grounding tries: GBENCH_SEARCH_MODELS (comma
     separated) when it names a model, else GBENCH_SEARCH_MODEL (one model), else judge_cascade().
-    search_tool._search_cascade applies the same rule in code that cannot import gbench."""
+    search_tool._search_cascade applies the same rule in code that cannot import gbench.
+    Non-Gemini overrides raise ValueError."""
     models = _model_list(os.environ.get(SEARCH_MODELS_ENV))
     if models:
-        return models
+        return validate_gemini_models(models, source=SEARCH_MODELS_ENV)
     single = (os.environ.get(SEARCH_MODEL_ENV) or "").strip()
     if single:
-        return [single]
+        return validate_gemini_models([single], source=SEARCH_MODEL_ENV)
     return judge_cascade()
 
 
@@ -3671,6 +3698,7 @@ def prefill_fields(payload: Optional[Dict[str, Any]]) -> Dict[str, Any]:
 #: the run sends requests without it, and every result records the refusal
 #: (server_parser_token_ids).
 _TOKEN_IDS_REFUSED: Dict[str, Any] = {}
+_THINKING_TOGGLE_REFUSED: Dict[str, Any] = {}
 
 
 def _refuse_token_ids(error_text: str) -> None:
@@ -3680,6 +3708,23 @@ def _refuse_token_ids(error_text: str) -> None:
                        "from the reasoning field (or named a harness error).",
                        redact_text(str(error_text))[:200])
         _TOKEN_IDS_REFUSED.update(refused=True, error=redact_text(str(error_text))[:300])
+
+
+def _refuse_thinking_toggle(error_text: str) -> None:
+    if not _THINKING_TOGGLE_REFUSED:
+        logger.warning("The endpoint refused chat_template_kwargs (%s); requests are sent "
+                       "without chat_template_kwargs for the rest of the run.",
+                       redact_text(str(error_text))[:200])
+        _THINKING_TOGGLE_REFUSED.update(refused=True, error=redact_text(str(error_text))[:300])
+
+
+def thinking_toggle_refused_record() -> Dict[str, Any]:
+    """Whether the endpoint refused chat_template_kwargs on chat completion requests."""
+    if _THINKING_TOGGLE_REFUSED:
+        return {"requested": True, "accepted": False,
+                "reason": "the endpoint refused chat_template_kwargs: "
+                          + str(_THINKING_TOGGLE_REFUSED.get("error") or "")}
+    return {"requested": True, "accepted": None}
 
 
 def server_parser_token_ids_record() -> Dict[str, Any]:
@@ -3731,8 +3776,14 @@ async def _send_single_request(
     # Only inject when a suite hasn't already set enable_thinking explicitly (e.g. via a
     # sample's extra_payload), so per-suite intent still wins. The same helper sizes the
     # prompt (clamp_to_context), so the count and the request agree.
-    payload["chat_template_kwargs"] = effective_chat_template_kwargs(
-        payload.get("chat_template_kwargs"), thinking)
+    # If the endpoint previously rejected chat_template_kwargs (HTTP 400/422), omit it
+    # so strict OpenAI-compatible endpoints continue working in both modes.
+    ctk = effective_chat_template_kwargs(payload.get("chat_template_kwargs"), thinking)
+    request_thinking = bool(ctk.get("enable_thinking"))
+    if not _THINKING_TOGGLE_REFUSED:
+        payload["chat_template_kwargs"] = ctk
+    else:
+        payload.pop("chat_template_kwargs", None)
     # The generated token ids, so text a server parser moved or deleted can be recovered (the
     # server-parser policy, recover_server_parser_text). Metadata only: vLLM returns them per
     # choice as `token_ids`; it changes nothing in the generation. An endpoint that refuses the
@@ -3740,7 +3791,6 @@ async def _send_single_request(
     # (_TOKEN_IDS_REFUSED); recovery then falls back to the reasoning field.
     if not _TOKEN_IDS_REFUSED:
         payload["return_token_ids"] = True
-    request_thinking = bool(payload["chat_template_kwargs"].get("enable_thinking"))
 
     last_error: Optional[str] = None
     async with semaphore:
@@ -3833,6 +3883,13 @@ async def _send_single_request(
                             # leave it out of the run's later requests.
                             _refuse_token_ids(err)
                             payload.pop("return_token_ids", None)
+                            continue
+                        if (resp.status in (400, 422) and "chat_template_kwargs" in payload
+                                and "chat_template_kwargs" in err):
+                            # The endpoint refuses chat_template_kwargs: resend without it, and
+                            # leave it out of the run's later requests.
+                            _refuse_thinking_toggle(err)
+                            payload.pop("chat_template_kwargs", None)
                             continue
                         if resp.status == 400 and ("maximum context length" in err or "input tokens" in err):
                             # vLLM: "... contains [at least ]N input tokens" (N exact without
@@ -5272,6 +5329,8 @@ async def _run_suite_async(
            if request_harness_errors else {}),
         **({"server_parser_token_ids": server_parser_token_ids_record()}
            if _TOKEN_IDS_REFUSED else {}),
+        **({"thinking_toggle_refused": thinking_toggle_refused_record()}
+           if _THINKING_TOGGLE_REFUSED else {}),
         # the server-parser policy's events (see recover_server_parser_text): counts, the samples,
         # and a note naming them
         **({"server_parser_events": {k: len(v) for k, v in sorted(parser_samples.items())},

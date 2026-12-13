@@ -16,8 +16,7 @@ suites' recovery of text a server parser removed uses vLLM's `return_token_ids` 
 
 ## 3. Academic and domain evaluation suites
 
-86 suites run in `--evals all`; `swe_lancer` and `ui_control_osworld` are registered but run only
-when named, and the two deregistered suites are listed as roadmap entries.
+98 suites run in `--evals all`; 10 additional suites (`agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`) are registered and run when named explicitly (108 built-in suites plus `custom_jsonl`), and deregistered suites remain listed as roadmap entries. Every suite's pinned dataset revision, upstream source, and setup instructions live in [docs/eval-suites.md](eval-suites.md) and [docs/evals/](evals/).
 
 > **Dataset licenses, gated access, and redistribution:** see
 > [THIRD_PARTY_DATASETS.md](THIRD_PARTY_DATASETS.md). gbench pulls each dataset at runtime from its

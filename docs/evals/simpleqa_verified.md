@@ -1,4 +1,4 @@
-# `simpleqa_verified` — Google DeepMind SimpleQA Verified
+# `simpleqa_verified`: Google DeepMind SimpleQA Verified
 
 **Pillar:** `1. GENERAL KNOWLEDGE & SCIENTIFIC REASONING`
 **Dataset:** `google/simpleqa-verified` @ `0dc97e0d28d8233463e005cdc4475cc2a13ba2dc` (`config="simpleqa_verified"`, `split="eval"`, 1,000 rows, MIT)

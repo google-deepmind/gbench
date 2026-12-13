@@ -132,10 +132,45 @@ def test_the_import_default_alias_and_the_warning_name_the_cascade():
 def test_the_container_env_carries_the_cascade(monkeypatch):
     assert base.gemini_cascade_env() == {"GBENCH_JUDGE_MODELS": ",".join(CASCADE),
                                          "GBENCH_SEARCH_MODELS": ",".join(CASCADE)}
-    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "a,b")
-    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "c")
-    assert base.gemini_cascade_env() == {"GBENCH_JUDGE_MODELS": "a,b",
-                                         "GBENCH_SEARCH_MODELS": "c"}
+    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "gemini-3.7-flash,gemini-3.6-flash")
+    monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-3.5-flash")
+    assert base.gemini_cascade_env() == {"GBENCH_JUDGE_MODELS": "gemini-3.7-flash,gemini-3.6-flash",
+                                         "GBENCH_SEARCH_MODELS": "gemini-3.5-flash"}
+
+
+def test_non_gemini_judge_and_search_overrides_rejected(monkeypatch):
+    assert base.is_gemini_model("gemini-3.8-flash")
+    assert base.is_gemini_model("google/gemini-3.1-pro-preview")
+    assert base.is_gemini_model("models/gemini-3.5-flash")
+    assert not base.is_gemini_model("gpt-4o")
+    assert not base.is_gemini_model("claude-sonnet-4")
+
+    for var in ("GBENCH_JUDGE_MODELS", "GBENCH_JUDGE_MODEL"):
+        monkeypatch.delenv("GBENCH_JUDGE_MODELS", raising=False)
+        monkeypatch.delenv("GBENCH_JUDGE_MODEL", raising=False)
+        monkeypatch.setenv(var, "gpt-4o")
+        with pytest.raises(ValueError, match="Non-Gemini"):
+            base.judge_cascade()
+
+    monkeypatch.delenv("GBENCH_JUDGE_MODELS", raising=False)
+    monkeypatch.delenv("GBENCH_JUDGE_MODEL", raising=False)
+    for var in ("GBENCH_SEARCH_MODELS", "GBENCH_SEARCH_MODEL"):
+        monkeypatch.delenv("GBENCH_SEARCH_MODELS", raising=False)
+        monkeypatch.delenv("GBENCH_SEARCH_MODEL", raising=False)
+        monkeypatch.setenv(var, "claude-3-5-sonnet")
+        with pytest.raises(ValueError, match="Non-Gemini"):
+            base.search_cascade()
+        with pytest.raises(ValueError, match="Non-Gemini"):
+            ST._search_cascade()
+
+
+def test_gemini_relay_rejects_non_gemini_native_models(monkeypatch):
+    from gbench.runners.eval_suites.gemini_relay import GeminiRelay
+    monkeypatch.setenv("GEMINI_API_KEY", KEY)
+    relay = GeminiRelay("test", "127.0.0.1")
+    assert relay._route("POST", "/v1beta/models/gemini-3.8-flash:generateContent") is not None
+    assert relay._route("POST", "/v1beta/models/gpt-4o:generateContent") is None
+    assert relay._route("POST", "/v1beta/models/claude-sonnet-4:generateContent") is None
 
 
 # --------------------------------------------------------------------------- #
@@ -364,10 +399,10 @@ def test_a_missing_default_model_is_infra_required_naming_it_and_the_knob(gemini
 
 
 def test_a_mistyped_knob_model_is_named_with_its_knob(gemini_api, monkeypatch):
-    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "gemini-3.7-flash,gemni-3.6-flash")
-    gemini_api["models"]["gemni-3.6-flash"] = 404
+    monkeypatch.setenv("GBENCH_JUDGE_MODELS", "gemini-3.7-flash,gemini-3.6-flsh")
+    gemini_api["models"]["gemini-3.6-flsh"] = 404
     ok, why = base.gemini_key_live_valid(KEY)
-    assert ok is False and "'gemni-3.6-flash' from GBENCH_JUDGE_MODELS" in why
+    assert ok is False and "'gemini-3.6-flsh' from GBENCH_JUDGE_MODELS" in why
     monkeypatch.setenv("GBENCH_SEARCH_MODELS", "gemini-3.7-flash,gemini-9-flash")
     gemini_api["models"]["gemini-9-flash"] = 403
     ok, why = base.gemini_key_live_valid(KEY)

@@ -48,6 +48,11 @@ from gbench.runners.eval_suites import (
     resolve_suite_name,
     suite_requires_tool_calling,
 )
+from gbench.runners.eval_suites.base import (
+    DEFAULT_MIN_OUTPUT_TOKENS,
+    GEMINI_CASCADE,
+    THINKING_MIN_OUTPUT_TOKENS,
+)
 from gbench.runners.eval_suites.canonical_sync import canonical_sync_for
 from gbench.runners.eval_suites.sampling import parse_shard
 from gbench.runners.evals import (
@@ -173,6 +178,11 @@ def discover_catalog() -> Dict[str, Any]:
         },
         "golden_tasks": _golden_tasks_catalog(),
         "default_gemmaclaw_commit": DEFAULT_GEMMACLAW_COMMIT,
+        "default_max_output_tokens": {
+            "no_thinking": DEFAULT_MIN_OUTPUT_TOKENS,
+            "thinking": THINKING_MIN_OUTPUT_TOKENS,
+        },
+        "judge_cascade": list(GEMINI_CASCADE),
         "presets": ["quick", "default"],
         "datasets": ["random", "custom", "hf"],
         "stress_certify_modes": ["auto", "always", "off"],

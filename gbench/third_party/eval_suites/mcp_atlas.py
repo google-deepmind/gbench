@@ -2913,8 +2913,8 @@ async def _async_judge_mcp_atlas(
     * claims come from `extract_claims`; a task with none is excluded (upstream's coverage
       is None and drops out of every statistic);
     * an empty or failed response, or one starting with `ERROR:` (how run_eval.py records a
-      failed or timed-out task), is kept and scored 0.0 without a judge call ("All rows are
-      kept (including errors) for a holistic picture");
+      failed or timed-out task), is kept and scored 0.0 without a judge call (matching
+      upstream, which keeps error rows in the denominator);
     * **one judge call per claim**, verbatim prompt, structured output, ternary outcome; the
       model that answered each is recorded (`claim_judge_models`, in claim order);
     * `coverage_score = round(total_score / len(claims), 3)`; `is_correct` is the leaderboard

@@ -775,23 +775,23 @@ def _fake_judge(monkeypatch, replies):
 def test_the_judge_cascade_reports_replies_its_token_limit_cut(monkeypatch):
     import asyncio
     from gbench.runners.eval_suites import base
-    _fake_judge(monkeypatch, {"m1": _Resp(None, _Reason("MAX_TOKENS")),
-                              "m2": _Resp('{"a": 1', "MAX_TOKENS")})
+    _fake_judge(monkeypatch, {"gemini-m1": _Resp(None, _Reason("MAX_TOKENS")),
+                              "gemini-m2": _Resp('{"a": 1', "MAX_TOKENS")})
     text, model, info = asyncio.run(base.judge_generate_cascade_detailed("q"))
-    assert (text, model) == ('{"a": 1', "m2")
+    assert (text, model) == ('{"a": 1', "gemini-m2")
     assert info == {"finish_reason": "MAX_TOKENS", "max_tokens_without_text": 1,
                     "refused": False, "block_reasons": []}
-    assert asyncio.run(base.judge_generate_cascade("q")) == ('{"a": 1', "m2")
+    assert asyncio.run(base.judge_generate_cascade("q")) == ('{"a": 1', "gemini-m2")
 
 
 def test_the_judge_cascade_counts_cut_replies_when_it_ends_in_an_outage(monkeypatch):
     import asyncio
     from gbench.runners.eval_suites import base
-    _fake_judge(monkeypatch, {"m1": _Resp(None, _Reason("MAX_TOKENS")),
-                              "m2": RuntimeError("429"), "m3": _Resp(None, _Reason("SAFETY"))})
+    _fake_judge(monkeypatch, {"gemini-m1": _Resp(None, _Reason("MAX_TOKENS")),
+                              "gemini-m2": RuntimeError("429"), "gemini-m3": _Resp(None, _Reason("SAFETY"))})
     text, model, info = asyncio.run(base.judge_generate_cascade_detailed("q"))
     assert (text, model) == (None, "JUDGE_OUTAGE")
-    # m3 blocked the prompt, but m1 and m2 did not: not a refusal of every model
+    # gemini-m3 blocked the prompt, but gemini-m1 and gemini-m2 did not: not a refusal of every model
     assert info == {"finish_reason": None, "max_tokens_without_text": 1,
                     "refused": False, "block_reasons": ["finish_reason:SAFETY"]}
 

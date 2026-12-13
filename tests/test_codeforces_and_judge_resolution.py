@@ -58,10 +58,10 @@ def test_resolve_judge_model_default_env_and_self_judge(monkeypatch):
     m, src, selfj = base.resolve_judge_model(UT)
     assert (m, src, selfj) == ("gemini-3.5-flash", "env:GBENCH_JUDGE_MODEL", False)
 
-    # judge == model under test -> flagged as self-judge
-    monkeypatch.setenv("GBENCH_JUDGE_MODEL", "gemma-4-26b")
+    # judge == model under test -> flagged as self-judge (still a Gemini judge)
+    monkeypatch.setenv("GBENCH_JUDGE_MODEL", "gemini-3.5-flash")
     base._JUDGE_RESOLVE_LOGGED.clear()
-    m, src, selfj = base.resolve_judge_model(UT)
+    m, src, selfj = base.resolve_judge_model("google/gemini-3.5-flash")
     assert selfj is True
 
     # family matcher: catches the gemini-hosted gemma vs the local hf id, and provider prefixes

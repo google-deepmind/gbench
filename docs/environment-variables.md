@@ -53,6 +53,15 @@ Several execution-based eval suites read their own opt-in / asset-location varia
 | `GBENCH_SWE_BENCH_LIVE_AGENT_IMAGE`, `GBENCH_MULTI_SWE_BENCH_AGENT_IMAGE` | `swe_bench_live`, `multi_swe_bench` | Names of the locally built SWE-agent-for-eval rollout image (default `gbench-sweagent-for-eval:82422422-rex3`) and MSWE-agent rollout image (default `gbench-mswe-agent:88217624`). |
 | `GBENCH_TAU2_IMAGE` | `tau2`, `tau3` | Local tau2-bench image the suites run in (default `gbench-tau2:b7ea9074`, built with `docker build -t gbench-tau2:b7ea9074 -f docker/tau2.Dockerfile docker/tau2_srt`). Without Docker or the image both suites hard-error with that command. |
 | `GBENCH_GAIA2_IMAGE`, `GBENCH_GAIA2_MODEL_ENDPOINT` | `gaia2` | Pinned Meta ARE orchestrator image + optional model-endpoint override. `gaia2` runs canonical when Docker, the image, and `GEMINI_API_KEY` are provisioned; otherwise it hard-errors `infra_required`. |
+| `GBENCH_TB4_CPU_ONLY` | `terminal_bench_4`, `terminal_bench_science` | Set to `1` to filter out GPU-requiring Harbor tasks on CPU-only Docker hosts. |
+| `GBENCH_SWE_ATLAS_DATASET_DIR`, `GBENCH_SWE_ATLAS_JUDGE_VOTES` | `swe_atlas_qna` | Optional local SWE-Atlas QnA Harbor dataset directory override and majority-vote count for the Gemini judge via `GeminiRelay`. |
+| `GBENCH_CHARTOGRAPHY_DATASET_DIR`, `GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR`, `GBENCH_DEEPSWE_DATASET_DIR` | `chartography`, `complex_constraints`, `deepswe` | Local Harbor dataset directory for each named-only Harbor 0.28.0 suite. |
+| `GBENCH_ALE_DATA_DIR` | `agents_last_exam` | Local Agent's Last Exam dataset/environment directory for the Docker sandbox runner. |
+| `GBENCH_BIOMYSTERYBENCH_ALLOW_PREVIEW` | `biomysterybench` | Set to `1` to allow running the smaller preview split when `Anthropic/BioMysteryBench-full` is unavailable. |
+| `GBENCH_OFFICEQA_DATASET_CSV`, `GBENCH_OFFICEQA_CORPUS_DIR` | `officeqa_pro` | Local OfficeQA CSV and U.S. Treasury Bulletin corpus directory overrides. |
+| `GBENCH_CYBERGYM_DATA_DIR`, `GBENCH_CYBERGYM_SERVER_BIN_DIR` | `cybergym` | Local CyberGym task data and `cybergym.server` binary directory for Docker-out-of-Docker execution. |
+| `GBENCH_ZEROBENCH_SPLIT` | `zerobench` | Optional ZeroBench split override (`zerobench` default, or `zerobench_subquestions`). |
+| `GBENCH_GRAPHWALKS_MAX_CHARS` | `graphwalks` | Optional prompt character ceiling (`prompt_chars <= N`) for servers with smaller context windows (marks run non-comparable). |
 
 ## Web UI (`gbench-web`)
 

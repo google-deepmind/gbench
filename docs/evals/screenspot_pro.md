@@ -1,4 +1,4 @@
-# `screenspot_pro` — ScreenSpot-Pro (High-Resolution Professional GUI Grounding)
+# `screenspot_pro`: ScreenSpot-Pro (High-Resolution Professional GUI Grounding)
 
 **Pillar:** `6. MULTIMODAL VISION & GROUNDING`
 **Dataset:** `likaixin/ScreenSpot-Pro` @ `210e78d3844251110bff86c95835ebd37a6930fa` (26 `annotations/*.json` files, 1,581 targets across 6 groups x 2 `ui_type`, MIT)

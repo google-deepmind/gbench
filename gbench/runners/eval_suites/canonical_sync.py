@@ -4168,6 +4168,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
 
     # Cross-pillar: economic knowledge work + sandboxed terminal.
     "gdpval": {
+        "upstream": "openai/gdpval",
         "synced": "2026-10-11",
         "revision": "11e7900cdcac61bc4daf59e65feb238acda98fbf",
         "dataset": ("openai/gdpval@11e7900cdcac61bc4daf59e65feb238acda98fbf (train + "
@@ -4964,8 +4965,12 @@ _INFRA_MODULES = frozenset({"__init__", "canonical_sync", "loader"})
 VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'acebench': {"code_fp": '8877be3eaf780809',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
-    'base': {"code_fp": '7dbccfa80e0f6a68',
-        "reason": 'registration only: promoted cybergym out of ROADMAP_SUITES and added PR 3B suites (agents_last_exam, biomysterybench, officeqa_pro, cybergym) to ENDPOINT_REJECTION_ATTRIBUTION and RUN_SHAPING_SUITE_ENV; no existing suite request, sampling, or scoring verdict changes'},
+    'base': {"code_fp": '5eb8182430261478',
+        "reason": 'policy enforcement and portability only: enforce Gemini-only model names in judge_cascade and search_cascade, expose default_max_output_tokens(thinking), and fall back cleanly on HTTP 400/422 refusal of chat_template_kwargs; no prompt, sampling, or scoring verdict changes'},
+    'gemini_relay': {"code_fp": '0385a4617d19c148',
+        "reason": 'policy enforcement only: require gemini-* model prefix on native /v1beta/models/<model> relay routes; no Gemini request or verdict changes'},
+    'search_tool': {"code_fp": '965649ec379f3ff2',
+        "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
         "reason": 'packaging path move only: _json_repair_vendor moved verbatim to gbench/third_party/_json_repair_vendor; no request or score changes'},
     'bfcl_v4_agentic': {"code_fp": '971ad5c13f75e7cc',
@@ -5588,7 +5593,7 @@ CODE_FP: Dict[str, str] = {
     "arc_agi": "f412824285b39c16",
     "arc_agi_2": "7281b2d0cf6b5c4a",
     "babyvision": "1cac62bd81373b8b",
-    "base": "7dbccfa80e0f6a68",
+    "base": "5eb8182430261478",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
     "bfcl_live": "a386bfd6bb032473",
@@ -5624,7 +5629,7 @@ CODE_FP: Dict[str, str] = {
     "gaia2": "37072783f181fcc3",
     "gdpval": "1e9cd9242f31c795",
     "gemini_budget": "19b005ca590fa821",
-    "gemini_relay": "148f07cfd1e88a8e",
+    "gemini_relay": "0385a4617d19c148",
     "gorilla_apibench": "78ef61b770f1404e",
     "gpqa": "7316e28a5b6b946a",
     "gpqa_diamond": "83bab113c3f268bc",
@@ -5675,7 +5680,7 @@ CODE_FP: Dict[str, str] = {
     "screenspot_pointing": "244c6c64749a177f",
     "screenspot_pro": "7d33b7512522c5bb",
     "seal_tools": "63af4bd5e1da8260",
-    "search_tool": "3b98cf8635520d6e",
+    "search_tool": "965649ec379f3ff2",
     "simpleqa": "7d614960a82d45b2",
     "simpleqa_verified": "d9dc92bb72f1c5a1",
     "skillsbench": "979b182094b2a913",

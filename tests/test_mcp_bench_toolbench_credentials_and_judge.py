@@ -232,7 +232,7 @@ def test_mcp_bench_gap_is_a_hard_error_whatever_the_environment(mb_env, monkeypa
 
 
 def test_mcp_bench_forwards_every_judge_cascade_knob(mb_env, monkeypatch):
-    knobs = {"GBENCH_JUDGE_MODELS": "g1,g2", "GBENCH_JUDGE_CASCADE_ROUNDS": "4",
+    knobs = {"GBENCH_JUDGE_MODELS": "gemini-g1,gemini-g2", "GBENCH_JUDGE_CASCADE_ROUNDS": "4",
              "GBENCH_JUDGE_BACKOFF": "0.5"}
     for k, v in knobs.items():
         monkeypatch.setenv(k, v)

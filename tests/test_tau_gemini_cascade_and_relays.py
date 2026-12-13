@@ -103,8 +103,8 @@ def test_gbench_judge_models_orders_both_roles_and_search_models_never_do(monkey
     monkeypatch.setenv("GBENCH_JUDGE_MODEL", "gemini-3.7-flash")
     assert TC._role_cascade(TC._USER_ROLE) == ["gemini/gemini-3.7-flash"], "a one-model cascade"
     # the same rule over an explicit mapping (the host's check before the container)
-    assert TC._role_cascade(TC._JUDGE_ROLE, {"GBENCH_JUDGE_MODELS": "a,b"}) == \
-        ["gemini/a", "gemini/b"]
+    assert TC._role_cascade(TC._JUDGE_ROLE, {"GBENCH_JUDGE_MODELS": "gemini-a,gemini-b"}) == \
+        ["gemini/gemini-a", "gemini/gemini-b"]
 
 
 def test_a_role_knob_names_one_model_without_fallback(monkeypatch):

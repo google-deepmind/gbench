@@ -436,6 +436,7 @@ class GeminiRelay:
             return None
         m = _NATIVE_PATH.match(path)
         if (m and method == "POST" and m.group(2) in self._native_methods
+                and m.group(1).lower().startswith("gemini-")
                 and (self._native_models is None or m.group(1) in self._native_models)):
             return self._origin + path, f"native {m.group(1)}:{m.group(2)}", "x-goog-api-key"
         return None

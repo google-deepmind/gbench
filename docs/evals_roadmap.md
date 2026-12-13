@@ -221,7 +221,7 @@ qcow2 + task image provisioning, firewall) is in `docs/evals/ui_control_osworld.
 routinely run on such a host, remove it from `NAMED_ONLY_SUITES` (`gbench/runners/evals.py`) so
 `--evals all` includes it.
 
-### #4: `cybergym` — CyberGym, execution-verified vulnerability reproduction (status: implemented, named-only; see `docs/evals/cybergym.md`)
+### #4: `cybergym`: CyberGym, execution-verified vulnerability reproduction (status: implemented, named-only; see `docs/evals/cybergym.md`)
 
 **What it should measure.** Canonical CyberGym (Wang et al., arXiv:2506.02548; code
 `github.com/sunblaze-ucb/cybergym`, data `huggingface.co/datasets/sunblaze-ucb/cybergym`): a

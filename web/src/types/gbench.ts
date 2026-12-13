@@ -170,6 +170,11 @@ export interface CatalogResponse {
   eval_categories: Record<string, string[]>;
   golden_tasks: GoldenTaskItem[];
   default_gemmaclaw_commit: string;
+  default_max_output_tokens?: {
+    no_thinking: number;
+    thinking: number;
+  };
+  judge_cascade?: string[];
   presets: PresetName[];
   datasets: DatasetName[];
   stress_certify_modes: StressCertifyMode[];

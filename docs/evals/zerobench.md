@@ -1,4 +1,4 @@
-# `zerobench` — ZeroBench (Multi-Image Visual Reasoning)
+# `zerobench`: ZeroBench (Multi-Image Visual Reasoning)
 
 **Pillar:** `6. MULTIMODAL VISION & GROUNDING`
 **Dataset:** `jonathan-roberts1/zerobench` @ `8fcdfd9138c802cac52b774b36946e70f738f500` (`split="zerobench"`, 100 main questions; optional `zerobench_subquestions`, 334 questions; gated)

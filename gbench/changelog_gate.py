@@ -23,7 +23,7 @@ have no idea why, which is most of the way to no information at all.
 So a change to a case must come with two things: a bump to
 ``meta.version``, and an appended ``meta.changelog`` entry saying why.
 This module decides whether a diff satisfies that, and it is separate
-from the CLI in ``scripts/check_golden_changelog.py`` so the rules can
+from the CLI gate entrypoint so the rules can
 be unit tested without a git repository.
 
 Three properties are worth stating up front, because each one exists to

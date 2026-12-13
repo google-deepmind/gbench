@@ -15,9 +15,8 @@
 
 """Command-line interface for the gbench benchmark suite.
 
-This module provides a rich CLI with comprehensive options for running
-benchmarks on open models (any HuggingFace id, local checkpoint directory or
-OpenAI-compatible endpoint).
+This module defines the CLI options for running benchmarks on open models
+(any HuggingFace id, local checkpoint directory, or OpenAI-compatible endpoint).
 """
 
 import argparse
@@ -746,23 +745,30 @@ raised, an unreachable endpoint): not a verdict on the model.
         "--thinking",
         dest="eval_thinking",
         action="store_true",
-        help="Let the model think/reason (default OFF everywhere). For SERVING, "
-             "gbench otherwise sends a no-think system prompt so a reasoning model "
-             "(e.g. gemma-4 on Ollama) measures pure answer generation, not an "
-             "accidental chain-of-thought workload (which inflates TTFT and causes "
-             "0-content 'empty' replies). For EVALS, enables the model's reasoning mode: "
-             "native suites send chat_template_kwargs.enable_thinking on every request, "
-             "and delegated harnesses that take the toggle forward it (e.g. livebench, "
-             "aider_polyglot). Some suites also change their prompt with it (e.g. "
-             "cruxeval, screenspot_pointing).",
+        default=False,
+        help="Enable reasoning / thinking mode (default OFF; use --no-thinking to disable explicitly). "
+             "When --max-output-tokens is omitted, eval runs use predefined mode defaults: "
+             "32768 tokens with --thinking and 16384 tokens with --no-thinking. "
+             "For SERVING, no-think sends a no-think system prompt so reasoning models "
+             "measure pure answer generation. For EVALS, native suites send "
+             "chat_template_kwargs.enable_thinking on every request (falling back cleanly if an "
+             "endpoint rejects that field), and delegated harnesses forward the toggle.",
+    )
+    eval_group.add_argument(
+        "--no-thinking",
+        "--no-eval-thinking",
+        dest="eval_thinking",
+        action="store_false",
+        help="Explicitly disable reasoning / thinking mode (default). Uses the predefined "
+             "16384-token eval output budget unless --max-output-tokens is set.",
     )
     eval_group.add_argument(
         "--max-output-tokens",
         type=int,
         default=None,
-        help="Maximum generation tokens per eval response. REQUIRED for eval runs: it bounds "
-             "generation and materially affects scores (truncation reads as a failure), so it "
-             "must be explicit for runs to be comparable. e.g. --max-output-tokens 65536.",
+        help="Maximum generation tokens per eval response. When omitted, defaults by mode: "
+             "16384 for no-think mode and 32768 for --thinking mode. Pass an explicit integer "
+             "(e.g. --max-output-tokens 65536) to override the predefined mode budget.",
     )
     eval_group.add_argument(
         "--eval-max-soft-tokens",
@@ -1503,6 +1509,9 @@ def get_config_from_args(args: argparse.Namespace) -> BenchmarkConfig:
             config.evals = ["plugins"] if getattr(args, "eval_plugins_dir", None) else ["all"]
     config.eval_thinking = getattr(args, "eval_thinking", False)
     config.eval_max_output_tokens = getattr(args, "max_output_tokens", None)
+    if config.evals and config.eval_max_output_tokens is None:
+        from .runners.eval_suites.base import default_max_output_tokens
+        config.eval_max_output_tokens = default_max_output_tokens(bool(config.eval_thinking))
     # None = the model's own processor setting (nothing is overridden).
     config.eval_max_soft_tokens = getattr(args, "eval_max_soft_tokens", None)
     config.eval_n_shot = getattr(args, "eval_n_shot", 0)
@@ -2271,15 +2280,14 @@ def main(argv: Optional[list[str]] = None):
         if not evals_selected or any(e not in {"mmlu", "mmlu_pro", "gsm8k", "all"} for e in evals_selected):
             parser.error("--eval-n-shot is only supported by 'mmlu', 'mmlu_pro' and 'gsm8k'.")
 
-    # --max-output-tokens is required for eval runs: it bounds generation and materially
-    # affects scores (truncation reads as a failure), so it must be explicit rather than
-    # silently taking a per-suite default - otherwise two runs are quietly incomparable.
+    # Resolve predefined mode-specific max output tokens when omitted on eval runs:
+    # 32768 for --thinking, 16384 for --no-thinking (explicit --max-output-tokens always wins).
     if (evals_selected or getattr(args, "evals_only", False)) \
             and getattr(args, "max_output_tokens", None) is None:
-        parser.error(
-            "--max-output-tokens is required for eval runs: it bounds generation and "
-            "materially affects scores (truncation reads as a failure), so it must be "
-            "explicit for runs to be comparable. Set it, e.g. --max-output-tokens 65536.")
+        from .runners.eval_suites.base import default_max_output_tokens
+        args.max_output_tokens = default_max_output_tokens(
+            bool(getattr(args, "eval_thinking", False))
+        )
 
     # --max-model-len: a positive window, or -1 (vLLM fits the window to GPU memory). When gbench
     # launches the eval server, the answer budget must fit it; refuse here, before any pillar
@@ -3298,7 +3306,7 @@ def _redact_run_results(config) -> None:
 
 
 def print_results_summary(results: list[dict], config: BenchmarkConfig):
-    """Print comprehensive summary of all benchmark results."""
+    """Print summary table of all benchmark results."""
     if not results:
         logger.warning("No benchmark results to summarize")
         return

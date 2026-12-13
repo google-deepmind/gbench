@@ -1,4 +1,4 @@
-# `hle_diamond` — HLE-Diamond (CAIS Verified Humanity's Last Exam)
+# `hle_diamond`: HLE-Diamond (CAIS Verified Humanity's Last Exam)
 
 **Pillar:** `1. GENERAL KNOWLEDGE & SCIENTIFIC REASONING`
 **Dataset:** `cais/hle-diamond` @ `04eeb7efa7e3e4f83a00cbd5ce436a38fd5dda23` (`split="test"`, MIT, gated)

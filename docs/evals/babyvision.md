@@ -1,4 +1,4 @@
-# `babyvision` — BabyVision (Early Visual Reasoning)
+# `babyvision`: BabyVision (Early Visual Reasoning)
 
 **Pillar:** `6. MULTIMODAL VISION & GROUNDING`
 **Dataset:** `UnipatAI/BabyVision` @ `849cbeea2b1d00ad334e9e1e2b49a1960c9ff3f3` (`split="train"`, 388 tasks, MIT)
