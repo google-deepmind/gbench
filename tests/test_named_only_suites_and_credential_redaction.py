@@ -83,7 +83,7 @@ def test_named_only_suites_are_registered_but_not_in_evals_all():
         "agents_last_exam", "arc_challenge", "arc_easy", "bbh", "biomysterybench",
         "boolq", "chartography", "complex_constraints", "cybergym", "deepswe",
         "gsm8k_base", "hellaswag", "humaneval_base", "lambada_openai",
-        "long_context_ppl", "mbpp_base", "nq_open", "officeqa_pro", "paloma",
+        "long_context_ppl", "mbpp_base", "mhj", "nq_open", "officeqa_pro", "paloma",
         "piqa", "programbench", "swe_lancer", "triviaqa", "ui_control_osworld",
         "wikitext", "wildguard", "winogrande",
     }

@@ -39,7 +39,8 @@ at its start and records it in its result as `eval_limit_plan`.
   `gbench/runners/eval_suites/base.py`.
 - Suites that declare official sampling, with the fields other than the temperature they send
   (in both modes unless noted):
-  - Safety & alignment suites (`bbq`, `harmbench`, `injecagent`, `or_bench`, `truthfulqa`,
+  - Safety & alignment suites (`air_bench_2024`, `bbq`, `darkbench`, `harmbench`, `injecagent`,
+    `mm_safetybench`, `multijail`, `or_bench`, `sycophancy_eval`, `truthfulqa`, `vlsbench`,
     `wildguard`, `xstest`): send no fixed upstream temperature or `max_tokens`; follow gbench's
     mode defaults (`--thinking` / `--no-thinking`, `32768` / `16384` tokens).
   - gsm8k: seed 1234. wildbench, loft_scifact and coco_caption: top_p 1.0. ruler: top_p 1.0, seed

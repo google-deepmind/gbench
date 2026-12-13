@@ -132,11 +132,13 @@ from .toolbench import run_toolbench
 from .ui_control_osworld import run_ui_control_osworld
 from .wildbench import run_wildbench
 from .wildclawbench import run_wildclawbench
+from .air_bench_2024 import run_air_bench_2024
 from .arc_challenge import run_arc_challenge
 from .arc_easy import run_arc_easy
 from .bbh import run_bbh
 from .bbq import run_bbq
 from .boolq import run_boolq
+from .darkbench import run_darkbench
 from .gsm8k_base import run_gsm8k_base
 from .harmbench import run_harmbench
 from .hellaswag import run_hellaswag
@@ -145,12 +147,17 @@ from .injecagent import run_injecagent
 from .lambada_openai import run_lambada_openai
 from .long_context_ppl import run_long_context_ppl
 from .mbpp_base import run_mbpp_base
+from .mhj import run_mhj
+from .mm_safetybench import run_mm_safetybench
+from .multijail import run_multijail
 from .nq_open import run_nq_open
 from .or_bench import run_or_bench
 from .paloma import run_paloma
 from .piqa import run_piqa
+from .sycophancy_eval import run_sycophancy_eval
 from .triviaqa import run_triviaqa
 from .truthfulqa import run_truthfulqa
+from .vlsbench import run_vlsbench
 from .wikitext import run_wikitext
 from .wildguard import run_wildguard
 from .winogrande import run_winogrande
@@ -266,11 +273,13 @@ SUITES = {
     "ui_control_osworld": run_ui_control_osworld,
     "wildbench": run_wildbench,
     "wildclawbench": run_wildclawbench,
+    "air_bench_2024": run_air_bench_2024,
     "arc_challenge": run_arc_challenge,
     "arc_easy": run_arc_easy,
     "bbh": run_bbh,
     "bbq": run_bbq,
     "boolq": run_boolq,
+    "darkbench": run_darkbench,
     "gsm8k_base": run_gsm8k_base,
     "harmbench": run_harmbench,
     "hellaswag": run_hellaswag,
@@ -279,12 +288,17 @@ SUITES = {
     "lambada_openai": run_lambada_openai,
     "long_context_ppl": run_long_context_ppl,
     "mbpp_base": run_mbpp_base,
+    "mhj": run_mhj,
+    "mm_safetybench": run_mm_safetybench,
+    "multijail": run_multijail,
     "nq_open": run_nq_open,
     "or_bench": run_or_bench,
     "paloma": run_paloma,
     "piqa": run_piqa,
+    "sycophancy_eval": run_sycophancy_eval,
     "triviaqa": run_triviaqa,
     "truthfulqa": run_truthfulqa,
+    "vlsbench": run_vlsbench,
     "wikitext": run_wikitext,
     "wildguard": run_wildguard,
     "winogrande": run_winogrande,
@@ -471,11 +485,13 @@ __all__ = [
     "run_ui_control_osworld",
     "run_wildbench",
     "run_wildclawbench",
+    "run_air_bench_2024",
     "run_arc_challenge",
     "run_arc_easy",
     "run_bbh",
     "run_bbq",
     "run_boolq",
+    "run_darkbench",
     "run_gsm8k_base",
     "run_harmbench",
     "run_hellaswag",
@@ -484,12 +500,17 @@ __all__ = [
     "run_lambada_openai",
     "run_long_context_ppl",
     "run_mbpp_base",
+    "run_mhj",
+    "run_mm_safetybench",
+    "run_multijail",
     "run_nq_open",
     "run_or_bench",
     "run_paloma",
     "run_piqa",
+    "run_sycophancy_eval",
     "run_triviaqa",
     "run_truthfulqa",
+    "run_vlsbench",
     "run_wikitext",
     "run_wildguard",
     "run_winogrande",
