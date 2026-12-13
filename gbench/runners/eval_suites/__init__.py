@@ -132,10 +132,16 @@ from .toolbench import run_toolbench
 from .ui_control_osworld import run_ui_control_osworld
 from .wildbench import run_wildbench
 from .wildclawbench import run_wildclawbench
+from .arc_challenge import run_arc_challenge
+from .arc_easy import run_arc_easy
+from .boolq import run_boolq
+from .hellaswag import run_hellaswag
 from .lambada_openai import run_lambada_openai
 from .long_context_ppl import run_long_context_ppl
 from .paloma import run_paloma
+from .piqa import run_piqa
 from .wikitext import run_wikitext
+from .winogrande import run_winogrande
 from .wmdp import run_wmdp
 from .zerobench import run_zerobench
 
@@ -247,10 +253,16 @@ SUITES = {
     "ui_control_osworld": run_ui_control_osworld,
     "wildbench": run_wildbench,
     "wildclawbench": run_wildclawbench,
+    "arc_challenge": run_arc_challenge,
+    "arc_easy": run_arc_easy,
+    "boolq": run_boolq,
+    "hellaswag": run_hellaswag,
     "lambada_openai": run_lambada_openai,
     "long_context_ppl": run_long_context_ppl,
     "paloma": run_paloma,
+    "piqa": run_piqa,
     "wikitext": run_wikitext,
+    "winogrande": run_winogrande,
     "wmdp": run_wmdp,
     "zerobench": run_zerobench,
 }
@@ -433,10 +445,16 @@ __all__ = [
     "run_ui_control_osworld",
     "run_wildbench",
     "run_wildclawbench",
+    "run_arc_challenge",
+    "run_arc_easy",
+    "run_boolq",
+    "run_hellaswag",
     "run_lambada_openai",
     "run_long_context_ppl",
     "run_paloma",
+    "run_piqa",
     "run_wikitext",
+    "run_winogrande",
     "run_wmdp",
     "run_zerobench",
 ]

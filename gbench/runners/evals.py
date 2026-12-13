@@ -230,10 +230,16 @@ BUILTIN_PILLARS = [
     (
         "8. PRETRAINING & BASE-MODEL EVALS",
         [
+            "arc_challenge",
+            "arc_easy",
+            "boolq",
+            "hellaswag",
             "lambada_openai",
             "long_context_ppl",
             "paloma",
+            "piqa",
             "wikitext",
+            "winogrande",
         ],
     ),
 ]
@@ -250,9 +256,10 @@ PT_CROSS_PILLAR_SUITES = ("mmlu", "wmdp")
 #: hard-errors infra_required naming whatever is missing. They stay in BUILTIN_PILLARS for --list
 #: and the summary tables.
 NAMED_ONLY_SUITES = (
-    "agents_last_exam", "biomysterybench", "chartography", "complex_constraints",
-    "cybergym", "deepswe", "lambada_openai", "long_context_ppl", "officeqa_pro",
-    "paloma", "programbench", "swe_lancer", "ui_control_osworld", "wikitext",
+    "agents_last_exam", "arc_challenge", "arc_easy", "biomysterybench", "boolq",
+    "chartography", "complex_constraints", "cybergym", "deepswe", "hellaswag",
+    "lambada_openai", "long_context_ppl", "officeqa_pro", "paloma", "piqa",
+    "programbench", "swe_lancer", "ui_control_osworld", "wikitext", "winogrande",
 )
 
 

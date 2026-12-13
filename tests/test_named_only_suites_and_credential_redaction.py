@@ -80,9 +80,10 @@ def test_named_only_suites_are_registered_but_not_in_evals_all():
     from gbench.runners.eval_suites import SUITES, resolve_suite_name
     from gbench.runners.eval_suites.canonical_sync import CANONICAL_SYNC
     assert set(E.NAMED_ONLY_SUITES) == {
-        "agents_last_exam", "biomysterybench", "chartography", "complex_constraints",
-        "cybergym", "deepswe", "lambada_openai", "long_context_ppl", "officeqa_pro",
-        "paloma", "programbench", "swe_lancer", "ui_control_osworld", "wikitext",
+        "agents_last_exam", "arc_challenge", "arc_easy", "biomysterybench", "boolq",
+        "chartography", "complex_constraints", "cybergym", "deepswe", "hellaswag",
+        "lambada_openai", "long_context_ppl", "officeqa_pro", "paloma", "piqa",
+        "programbench", "swe_lancer", "ui_control_osworld", "wikitext", "winogrande",
     }
     in_pillars = {s for _, su in E.BUILTIN_PILLARS for s in su}
     for name in E.NAMED_ONLY_SUITES:

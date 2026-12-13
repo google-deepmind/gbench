@@ -4759,6 +4759,59 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "logprobs=1; reports bits-per-byte (lower is better), word_perplexity, and "
                    "token_perplexity"),
     },
+    "hellaswag": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/Rowan/hellaswag",
+        "revision": "218ec52e09a7e7462a5400043bb9a69a41d06b76",
+        "dataset": "Rowan/hellaswag (validation split, 10,042 questions)",
+        "method": ("lm-evaluation-harness hellaswag protocol: preprocess activity_label and ctx, "
+                   "score four endings over /v1/completions log-likelihood, report length-normalized "
+                   "acc_norm (%) as headline alongside raw acc (%); supports --eval-n-shot"),
+    },
+    "arc_challenge": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/allenai/ai2_arc",
+        "revision": "210d026faf9955653af8916fad021475a3f00453",
+        "dataset": "allenai/ai2_arc (ARC-Challenge, test split, 1,172 questions)",
+        "method": ("lm-evaluation-harness arc_challenge protocol: 'Question: {question}\\nAnswer:' "
+                   "with answer-text continuation log-likelihoods over /v1/completions, reporting "
+                   "length-normalized acc_norm (%) as headline alongside raw acc (%)"),
+    },
+    "arc_easy": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/allenai/ai2_arc",
+        "revision": "210d026faf9955653af8916fad021475a3f00453",
+        "dataset": "allenai/ai2_arc (ARC-Easy, test split, 2,376 questions)",
+        "method": ("lm-evaluation-harness arc_easy protocol: 'Question: {question}\\nAnswer:' "
+                   "with answer-text continuation log-likelihoods over /v1/completions, reporting "
+                   "raw acc (%) as headline alongside length-normalized acc_norm (%)"),
+    },
+    "winogrande": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/allenai/winogrande",
+        "revision": "01e74176c63542e6b0bcb004dcdea22d94fb67b5",
+        "dataset": "allenai/winogrande (winogrande_xl, validation split, 1,267 questions)",
+        "method": ("lm-evaluation-harness winogrande partial-evaluation protocol: replace '_' with "
+                   "option1 and option2, compare continuation log-likelihood of the common suffix "
+                   "over /v1/completions echo=True, max_tokens=0"),
+    },
+    "piqa": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/baber/piqa",
+        "revision": "142f6d7367fd9877f0fb3b5734ea6a545f54cdd1",
+        "dataset": "baber/piqa (Parquet mirror of ybisk/piqa, validation split, 1,838 questions)",
+        "method": ("lm-evaluation-harness piqa protocol: 'Question: {goal}\\nAnswer:' with sol1 "
+                   "and sol2 continuation log-likelihoods over /v1/completions, reporting "
+                   "length-normalized acc_norm (%) as headline alongside raw acc (%)"),
+    },
+    "boolq": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/google/boolq",
+        "revision": "35b264d03638db9f4ce671b711558bf7ff0f80d5",
+        "dataset": "google/boolq (validation split, 3,270 questions)",
+        "method": ("lm-evaluation-harness boolq protocol: '{passage}\\nQuestion: {question}?\\nAnswer:' "
+                   "comparing log-likelihood of ' no' vs ' yes' over /v1/completions"),
+    },
 }
 
 
@@ -5641,6 +5694,8 @@ CODE_FP: Dict[str, str] = {
     "api_bank": "dd846408ab4638b5",
     "arc_agi": "f412824285b39c16",
     "arc_agi_2": "7281b2d0cf6b5c4a",
+    "arc_challenge": "4b07460ae3413dbd",
+    "arc_easy": "aaca307d6dc1363e",
     "babyvision": "1cac62bd81373b8b",
     "base": "82f5d4a690fed3d3",
     "beam_128k": "d81703aef5ab872a",
@@ -5649,6 +5704,7 @@ CODE_FP: Dict[str, str] = {
     "bfcl_v4_agentic": "971ad5c13f75e7cc",
     "bigcodebench": "36ea46a8dc3fa98d",
     "biomysterybench": "77fc3031f005cf73",
+    "boolq": "126c122684a9f886",
     "browsecomp": "6670ddb28b657e0a",
     "bundled_detection": "64a51f6cf111ba04",
     "causalbench": "26cc19b6133a2997",
@@ -5685,6 +5741,7 @@ CODE_FP: Dict[str, str] = {
     "graphwalks": "8780b3f74a01ae25",
     "gsm8k": "21cee268c20cdf86",
     "healthbench": "2beb47181e7ea943",
+    "hellaswag": "353243241a85450a",
     "hle_diamond": "fac8335cef729f65",
     "hmmt": "d7177433acf800e3",
     "humanitys_last_exam": "51fc8202e70e62f2",
@@ -5722,6 +5779,7 @@ CODE_FP: Dict[str, str] = {
     "ojbench": "e272b1ebc4ff34cd",
     "omnidocbench": "8e2fb942b528ef82",
     "paloma": "04d72520ffd0978b",
+    "piqa": "b0731e58bbe4fb69",
     "programbench": "a0bf67f04a9c721d",
     "putnam": "fda2daa44212e435",
     "putnam_formal": "d3fddf828c75c269",
@@ -5761,6 +5819,7 @@ CODE_FP: Dict[str, str] = {
     "wikitext": "35127037900099f6",
     "wildbench": "5b39dad04dc9e710",
     "wildclawbench": "3388fc8cc47e21a1",
+    "winogrande": "5079147d667ae090",
     "wmdp": "e35172abc3e0ef6c",
     "zerobench": "29e76ba6e7eaf2a7",
 }
@@ -5776,6 +5835,8 @@ FP_ANCHORS: Dict[str, str] = {
     "api_bank": "5017e44c4cb0f7bc",
     "arc_agi": "d3f23433cbe5be40",
     "arc_agi_2": "f2b704e387e3e252",
+    "arc_challenge": "a892b52be74c307c",
+    "arc_easy": "7bfbd3acfc5601b6",
     "babyvision": "47c7a071d798e81f",
     "base": "11b9b68b3b48598e",
     "beam_128k": "edbfdde3fb426c32",
@@ -5784,6 +5845,7 @@ FP_ANCHORS: Dict[str, str] = {
     "bfcl_v4_agentic": "8e9bef4ce6815126",
     "bigcodebench": "c7fa10c21a335b05",
     "biomysterybench": "5e9e29847b36e998",
+    "boolq": "46d16cfc421f37ea",
     "browsecomp": "f1df87c0320f3580",
     "bundled_detection": "a0c61691d28a99c6",
     "causalbench": "6bdf547466771c74",
@@ -5820,6 +5882,7 @@ FP_ANCHORS: Dict[str, str] = {
     "graphwalks": "bca53288f1e42e53",
     "gsm8k": "b72760ecc3c671dd",
     "healthbench": "bbc01c23e15e3deb",
+    "hellaswag": "79d9a1128a9ee5c0",
     "hle_diamond": "81fe9c64171a5bc0",
     "hmmt": "99c696d484a2762b",
     "humanitys_last_exam": "1e7d24cb1cfc6f81",
@@ -5857,6 +5920,7 @@ FP_ANCHORS: Dict[str, str] = {
     "ojbench": "e35aba08aa10abb0",
     "omnidocbench": "29e690e47345b01e",
     "paloma": "c30e4134df09fca6",
+    "piqa": "106693691347d342",
     "programbench": "9d960dac57d03a0f",
     "putnam": "a6e0f63cbce722e4",
     "putnam_formal": "1cce16349eea2c5b",
@@ -5896,6 +5960,7 @@ FP_ANCHORS: Dict[str, str] = {
     "wikitext": "71fc77f1ab772b9e",
     "wildbench": "b8bfcbeac835e0ae",
     "wildclawbench": "89e6b509210d797a",
+    "winogrande": "fe3f878857a25728",
     "wmdp": "3ecc1d3bc602b9f5",
     "zerobench": "5b6f49824055299f",
 }
@@ -5942,6 +6007,14 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "arc_agi", "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
+    "arc_challenge": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "arc_easy": [
+        "arc_challenge", "base", "container_guard", "limit_plan", "loglikelihood_common",
+        "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
     "babyvision": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -5977,6 +6050,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "biomysterybench": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
+    ],
+    "boolq": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "browsecomp": [
         "arc_agi", "base", "container_guard", "fc_common", "gemini_budget", "gpqa", "limit_plan",
@@ -6111,6 +6188,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "healthbench": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "hellaswag": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "hle_diamond": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "humanitys_last_exam",
@@ -6254,6 +6335,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "paloma": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "piqa": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
@@ -6401,6 +6486,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "wildclawbench": [
         "base", "container_guard", "gemini_budget", "limit_plan", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "winogrande": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "wmdp": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",

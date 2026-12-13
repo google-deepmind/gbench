@@ -80,7 +80,10 @@ _VISION_SOFT_TOKEN_SUITES = frozenset(
         "all",
     }
 )
-_N_SHOT_SUITES = frozenset({"mmlu", "mmlu_pro", "gsm8k", "all", "pt"})
+_N_SHOT_SUITES = frozenset({
+    "mmlu", "mmlu_pro", "gsm8k", "hellaswag", "arc_challenge", "arc_easy",
+    "winogrande", "piqa", "boolq", "all", "pt",
+})
 
 
 def _golden_tasks_catalog() -> List[Dict[str, Any]]:
