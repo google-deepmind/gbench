@@ -136,10 +136,12 @@ BUILTIN_PILLARS = [
             "codeforces",
             "copilot_bench_swe",
             "cruxeval",
+            "deepswe",
             "lcb",
             "multi_swe_bench",
             "multipl_e",
             "ojbench",
+            "programbench",
             "scicode",
             "swe_atlas_qna",
             "swe_bench_live",
@@ -225,7 +227,10 @@ BUILTIN_PILLARS = [
 #: or change the host. Naming one (`--evals ui_control_osworld`) runs it, and it
 #: hard-errors infra_required naming whatever is missing. They stay in BUILTIN_PILLARS for --list
 #: and the summary tables.
-NAMED_ONLY_SUITES = ("chartography", "complex_constraints", "swe_lancer", "ui_control_osworld")
+NAMED_ONLY_SUITES = (
+    "chartography", "complex_constraints", "deepswe", "programbench",
+    "swe_lancer", "ui_control_osworld",
+)
 
 
 def builtin_all_suites() -> List[str]:

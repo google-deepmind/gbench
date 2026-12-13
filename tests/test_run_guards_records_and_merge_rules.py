@@ -400,7 +400,7 @@ def test_calibration_names_the_network_capped_sandbox_count():
           "gpu_total_vram_gb": 0, "gpu_free_vram_gb": 0}
     rec = CAL.recommend(hw)
     assert rec["sandboxes"] > 3 and rec["sandboxes_network_suites"] == 3
-    assert "--sandboxes 3   (for chartography, complex_constraints, swe_atlas_qna, swe_bench_pro, swe_lancer, terminal_bench" in \
+    assert "--sandboxes 3   (for chartography, complex_constraints, deepswe, swe_atlas_qna, swe_bench_pro, swe_lancer, terminal_bench" in \
         CAL.format_report(hw, rec)
 
 

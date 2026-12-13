@@ -6,7 +6,7 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 98 canonical Python benchmarks under `--evals all` (plus `chartography`, `complex_constraints`, `swe_lancer`, and `ui_control_osworld`, which run only when named), and custom plugins, against local or remote `/v1` endpoints, in 6 pillars:
+Runs 98 canonical Python benchmarks under `--evals all` (plus `chartography`, `complex_constraints`, `deepswe`, `programbench`, `swe_lancer`, and `ui_control_osworld`, which run only when named), and custom plugins, against local or remote `/v1` endpoints, in 6 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
@@ -58,6 +58,8 @@ Runs 98 canonical Python benchmarks under `--evals all` (plus `chartography`, `c
 | | `swe_bench_live` | SWE-bench Live | Live GitHub issue resolution: every leaderboard tab, Lite (300), Full (1,319), Verified (500), C/C++ (253), C# (136), Java (160), TS/JS (219), Go (138), Rust (171) and Windows (66; needs a Windows Docker host and a passing Windows metadata server check, reported `infra_required` in its own entry otherwise), each with its own resolved-rate headline (`headline_metrics`) ([Setup Guide](evals/swe_bench_live.md)) | `--eval-thinking`, `--eval-categories` |
 | | `swe_bench_multilingual` | SWE-bench Multilingual | 300 GitHub issues from 41 repositories in 9 languages, resolved by an agent ([Setup Guide](evals/swe_bench_multilingual.md)) | `--eval-thinking` |
 | | `swe_bench_pro` | SWE-bench Pro V2 | Scale AI's public set of 642 long-horizon software engineering tasks (Go, Python, JavaScript, TypeScript) ([Setup Guide](evals/swe_bench_pro.md)) | `--eval-thinking` |
+| | `deepswe` | DeepSWE | Datacurve's 113-task Harbor-format agentic SWE benchmark (`datacurve/deep-swe`) run via Harbor 0.28.0 Docker sandboxes with deterministic `tests/test.sh` verification (pass@1, no LLM judge); not in `--evals all` (runs when named with provisioned `GBENCH_DEEPSWE_DATASET_DIR`) ([Setup Guide](evals/deepswe.md)) | `--eval-thinking` |
+| | `programbench` | ProgramBench | Meta's 200-task cleanroom agentic programming benchmark (`facebookresearch/ProgramBench` + `mini-swe-agent`) run in a local DooD orchestrator (`gbench-programbench:895f6591`) with `--network none` task containers and deterministic `programbench eval` scoring; not in `--evals all` (runs when named) ([Setup Guide](evals/programbench.md)) | `--eval-thinking` |
 | | `swe_lancer` | SWE-Lancer | Real-world freelance software engineering tasks run with SWE-Lancer's own agent (SimpleAgentSolver) and harness (openai/frontier-evals) on the official task set, 198 IC SWE and 265 SWE Manager Diamond tasks, headlines pass@1 and dollars earned per task type; not in `--evals all` (runs when named: the harness edits the Docker host's iptables rules and pulls about 1.3 TB of task images); hard-errors `infra_required` without Docker, the docker socket, the locally built `gbench-swe-lancer-harness:51052ced` image or iptables access to the host's `DOCKER-USER` chain ([Setup Guide](evals/swe_lancer.md)) | `--eval-thinking` |
 | **4. Long Context & Retrieval** | `aa_lcr` | AA-LCR | Artificial Analysis Long Context Reasoning v1.1: 100 questions, each over a document set of about 100k tokens | Standard |
 | | `beam_128k` | BEAM 128k | BEAM's 128K tier: long-term memory questions over long multi-session conversations | Standard |
@@ -112,7 +114,7 @@ Runs 98 canonical Python benchmarks under `--evals all` (plus `chartography`, `c
 | | `screenspot_pro` | ScreenSpot-Pro | 1,581 high-resolution professional GUI grounding targets across 26 desktop apps (6 groups x 2 `ui_type`), gBench `Point: (x, y)` prompt & click-in-bbox accuracy ([Setup Guide](evals/screenspot_pro.md)) | `--eval-max-soft-tokens` |
 | | `textvqa` | TextVQA | Reading text in natural images (scene OCR), 5,000 validation questions (original image bytes) | `--eval-max-soft-tokens` |
 | | `zerobench` | ZeroBench | 100 multi-image visual reasoning questions (`jonathan-roberts1/zerobench`, gated HF dataset, pass@1 `{final answer}` exact match; optional `GBENCH_ZEROBENCH_SPLIT=zerobench_subquestions`) ([Setup Guide](evals/zerobench.md)) | `--eval-thinking`, `--eval-max-soft-tokens` |
-| **Meta targets** | `all` | All built-in suites | Runs the 98 suites of `--evals all` across the 6 pillars (not `chartography`, `complex_constraints`, `swe_lancer`, or `ui_control_osworld`) | All built-in suites |
+| **Meta targets** | `all` | All built-in suites | Runs the 98 suites of `--evals all` across the 6 pillars (not `chartography`, `complex_constraints`, `deepswe`, `programbench`, `swe_lancer`, or `ui_control_osworld`) | All built-in suites |
 | | `plugins` | All plugins | Runs every plugin discovered in `--eval-plugins-dir` | Discovered plugins |
 
 ```bash

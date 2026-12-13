@@ -55,6 +55,7 @@ from .cruxeval import run_cruxeval
 from .custom_jsonl import run_custom_jsonl
 from .cyberseceval import run_cyberseceval
 from .deepsearch_qa import run_deepsearch_qa
+from .deepswe import run_deepswe
 from .docvqa import run_docvqa
 from .fortress import run_fortress
 from .frames import run_frames
@@ -97,6 +98,7 @@ from .amc_aime import run_amc_aime
 from .nexusraven_api_eval import run_nexusraven_api_eval
 from .ojbench import run_ojbench
 from .omnidocbench import run_omnidocbench
+from .programbench import run_programbench
 from .putnam import run_putnam
 from .putnam_formal import run_putnam_formal
 from .ruler import run_ruler
@@ -160,6 +162,7 @@ SUITES = {
     "custom_jsonl": run_custom_jsonl,
     "cyberseceval": run_cyberseceval,
     "deepsearch_qa": run_deepsearch_qa,
+    "deepswe": run_deepswe,
     "docvqa": run_docvqa,
     "fortress": run_fortress,
     "frames": run_frames,
@@ -202,6 +205,7 @@ SUITES = {
     "nexusraven_api_eval": run_nexusraven_api_eval,
     "ojbench": run_ojbench,
     "omnidocbench": run_omnidocbench,
+    "programbench": run_programbench,
     "putnam": run_putnam,
     "putnam_formal": run_putnam_formal,
     "ruler": run_ruler,
@@ -255,7 +259,8 @@ TOOL_CALLING_SUITES = frozenset({
 #: honor too); every other suite's --batch-sizes value is HTTP concurrency and is not guarded.
 SANDBOXED_SUITES = frozenset({
     "terminal_bench", "terminal_bench_4", "terminal_bench_science", "swe_atlas_qna",
-    "chartography", "complex_constraints", "putnam_formal", "swe_bench_live", "aider_polyglot", "copilot_bench_swe",
+    "chartography", "complex_constraints", "deepswe", "programbench", "putnam_formal",
+    "swe_bench_live", "aider_polyglot", "copilot_bench_swe",
     "swe_bench_multilingual", "bigcodebench", "mobilegym", "mobilegym_pp", "multipl_e", "spider2",
     "multi_swe_bench", "ojbench", "swe_bench_pro", "swe_lancer", "tau2", "tau3", "skillsbench",
     "wildclawbench", "codeforces", "lcb", "scicode",
@@ -331,6 +336,7 @@ __all__ = [
     "run_custom_jsonl",
     "run_cyberseceval",
     "run_deepsearch_qa",
+    "run_deepswe",
     "run_docvqa",
     "run_frames",
     "run_gaia",
@@ -370,6 +376,7 @@ __all__ = [
     "run_nexusraven_api_eval",
     "run_ojbench",
     "run_omnidocbench",
+    "run_programbench",
     "run_putnam",
     "run_putnam_formal",
     "run_ruler",

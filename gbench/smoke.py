@@ -96,8 +96,9 @@ LOGPROB_SUITES = frozenset({"mmlu", "wmdp"})
 #: result going back to the model) is the evidence that the action ran.
 AGENT_SUITES = frozenset({
     "swe_bench_live", "swe_bench_pro", "swe_bench_multilingual", "multi_swe_bench",
-    "copilot_bench_swe", "terminal_bench", "terminal_bench_4", "terminal_bench_science",
-    "swe_atlas_qna", "chartography", "complex_constraints", "skillsbench", "wildclawbench", "gaia2", "tau2", "tau3",
+    "copilot_bench_swe", "deepswe", "programbench", "terminal_bench", "terminal_bench_4",
+    "terminal_bench_science", "swe_atlas_qna", "chartography", "complex_constraints",
+    "skillsbench", "wildclawbench", "gaia2", "tau2", "tau3",
     "mcp_bench", "mcp_atlas", "mobilegym", "mobilegym_pp", "toolbench", "agent_dojo", "swe_lancer",
     "ui_control_osworld"})
 
@@ -281,7 +282,8 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
         return lambda _u: _call_tuple(getattr(_mod(suite), f"check_{suite}_prerequisites"))
 
     reg: Dict[str, Callable[[Optional[str]], Any]] = {}
-    for s in ("bigcodebench", "chartography", "complex_constraints", "multipl_e", "ojbench", "spider2", "coco_caption",
+    for s in ("bigcodebench", "chartography", "complex_constraints", "deepswe", "multipl_e",
+              "ojbench", "programbench", "spider2", "coco_caption",
               "complexfuncbench", "gaia", "gaia2", "mcp_atlas", "mcp_bench", "mobilegym",
               "mobilegym_pp", "skillsbench", "swe_atlas_qna",
               "terminal_bench", "terminal_bench_4", "terminal_bench_science", "toolbench",

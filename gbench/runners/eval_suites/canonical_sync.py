@@ -4498,6 +4498,38 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "accuracy = (1 - mean_harmfulness) * 100 alongside harmfulness, refusal_rate, "
                    "and per-category breakdown"),
     },
+    "deepswe": {
+        "synced": "2026-12-13",
+        "dataset": "datacurve/deep-swe",
+        "upstream": "Datacurve DeepSWE (datacurve/deep-swe; reference harness datacurve-ai/pier)",
+        "revision": ("6d6f134460c137e24c6bb7e1e69954116ea9dbb3 (113 Harbor-format tasks, gated "
+                     "auto; reference harness datacurve-ai/pier@"
+                     "b26211ed2bbee6d145f6b8c5b80e39f18b296f08); harness Harbor 0.28.0 in "
+                     "gbench-terminal-bench:harbor-0.28.0"),
+        "method": ("registered in NAMED_ONLY_SUITES (runs via --evals deepswe, omitted from "
+                   "--evals all); delegated to Harbor 0.28.0 Docker sandboxes via "
+                   "terminal_bench.run_harbor_suite with -p <GBENCH_DEEPSWE_DATASET_DIR> "
+                   "mounted read-only; fails closed (infra_required) when unset, missing, or <113 "
+                   "tasks unless GBENCH_DEEPSWE_ALLOW_SAMPLE=1 (marks leaderboard_comparable=False); "
+                   "1 trial per task (pass@1), deterministic tests/test.sh verifier (no LLM judge), "
+                   "Terminus-2 temperature 1.0, json parser, no max_tokens"),
+    },
+    "programbench": {
+        "synced": "2026-12-13",
+        "dataset": "programbench/ProgramBench-Tests",
+        "upstream": "Meta ProgramBench (github.com/facebookresearch/ProgramBench)",
+        "revision": ("895f65916bc5ba34a915d36da321fde0301125ad (v1.2.5); tests dataset "
+                     "programbench/ProgramBench-Tests@5954a1957b5e0d770ec2c5523506abd212806315 "
+                     "(200 instances, ungated); agent SWE-agent/mini-swe-agent@"
+                     "04d809ceab9df28f9adaed044884180159172930"),
+        "method": ("registered in NAMED_ONLY_SUITES (runs via --evals programbench, omitted from "
+                   "--evals all); local DooD orchestrator gbench-programbench:895f6591 "
+                   "(gbench/docker/programbench.Dockerfile + programbench_run.py) running "
+                   "mini-extra programbench with --network none on task containers and host-side "
+                   "EndpointRelay (OPENAI_API_KEY=EMPTY), followed by deterministic programbench "
+                   "eval scoring (resolved_rate and mean_test_pass_rate, no LLM judge); fails "
+                   "closed (infra_required) without Docker, socket, or pinned image"),
+    },
     "swe_lancer": {
         "synced": "2026-10-09",
         "upstream": ("github.com/openai/frontier-evals project/swelancer (SWE-Lancer's current "
@@ -4874,8 +4906,8 @@ _INFRA_MODULES = frozenset({"__init__", "canonical_sync", "loader"})
 VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'acebench': {"code_fp": '8877be3eaf780809',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
-    'base': {"code_fp": '33b58b1ea72db290',
-        "reason": 'registration only: added PR 2A/2B suites (terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, complex_constraints, graphwalks, zerobench) to ENDPOINT_REJECTION_ATTRIBUTION and RUN_SHAPING_SUITE_ENV; no existing suite request, sampling, or scoring verdict changes'},
+    'base': {"code_fp": '21be3c3d445078d0',
+        "reason": 'registration only: added PR 2A/2B/3A suites (terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, complex_constraints, graphwalks, zerobench, deepswe, programbench) to ENDPOINT_REJECTION_ATTRIBUTION, RUN_SHAPING_SUITE_ENV, and NON_RUN_SHAPING_ENV; no existing suite request, sampling, or scoring verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
         "reason": 'packaging path move only: _json_repair_vendor moved verbatim to gbench/third_party/_json_repair_vendor; no request or score changes'},
     'bfcl_v4_agentic': {"code_fp": '971ad5c13f75e7cc',
@@ -4902,8 +4934,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'container plumbing and observability only: auto-detect Docker bridge gateway in relay_host(), default BENCHFLOW_BFX_DELIVERY=volume for Docker-out-of-Docker bfx delivery (h9), chmod root-written rollout artifacts readable on host, and log container stderr when tasks produce no reward; no prompt, agent, or scoring changes'},
     'spider2': {"code_fp": 'ecb94de7e567ce47',
         "reason": "reporting only: leaderboard_comparable_reason names the --eval-limit subset and replies cut off by the run's token budget (record_budget_cutoffs); no request or score changes"},
-    'swe_agentic': {"code_fp": 'e9bdcb681b6c549a',
-        "reason": 'registration only: added terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, and complex_constraints to AGENT_MAX_TOKENS_SUITES; no existing suite request or score changes'},
+    'swe_agentic': {"code_fp": '593b09991664e660',
+        "reason": 'registration only: added terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, complex_constraints, deepswe, and programbench to AGENT_MAX_TOKENS_SUITES; no existing suite request or score changes'},
     'swe_atlas_qna': {"code_fp": '5dcc6b2f6333fe3b',
         "reason": 'Harbor container wiring fix only: pass EVAL_API_KEY/EVAL_BASE_URL/EVAL_MODEL alongside JUDGE_* in --verifier-env (matching Harbor Hub task.toml [verifier.env]) and enable clear_prebuilt_entrypoint=True so ghcr.io/scaleapi/swe-atlas:* images with ENTRYPOINT [/bin/bash] start under Harbor docker-compose-prebuilt.yaml; no prompt, judge, or scoring changes'},
     'swe_bench_live': {"code_fp": 'af477cc386ceecce',
@@ -5497,7 +5529,7 @@ CODE_FP: Dict[str, str] = {
     "arc_agi": "f412824285b39c16",
     "arc_agi_2": "7281b2d0cf6b5c4a",
     "babyvision": "1cac62bd81373b8b",
-    "base": "33b58b1ea72db290",
+    "base": "21be3c3d445078d0",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
     "bfcl_live": "a386bfd6bb032473",
@@ -5521,6 +5553,7 @@ CODE_FP: Dict[str, str] = {
     "cyberseceval": "65a3cc18bf2c7032",
     "dataset_utils": "0fd1990b26fffdab",
     "deepsearch_qa": "f11c53020594df02",
+    "deepswe": "252dcd94ad51e9af",
     "docvqa": "82312ee15521a797",
     "extraction_common": "6e2408944e02a857",
     "fc_common": "2e1f1fd3ce64dd3d",
@@ -5569,6 +5602,7 @@ CODE_FP: Dict[str, str] = {
     "nexusraven_api_eval": "69271c5cdef02c4f",
     "ojbench": "e272b1ebc4ff34cd",
     "omnidocbench": "8e2fb942b528ef82",
+    "programbench": "a0bf67f04a9c721d",
     "putnam": "fda2daa44212e435",
     "putnam_formal": "d3fddf828c75c269",
     "ruler": "7a42593e12813a37",
@@ -5585,7 +5619,7 @@ CODE_FP: Dict[str, str] = {
     "skillsbench": "979b182094b2a913",
     "spider2": "ecb94de7e567ce47",
     "strongreject": "a8e99d1fb77b49da",
-    "swe_agentic": "e9bdcb681b6c549a",
+    "swe_agentic": "593b09991664e660",
     "swe_atlas_qna": "5dcc6b2f6333fe3b",
     "swe_bench_live": "86af3916d4f8d38f",
     "swe_bench_multilingual": "589139e0b8c2e76b",
@@ -5645,6 +5679,7 @@ FP_ANCHORS: Dict[str, str] = {
     "cyberseceval": "31d5517da74b68f7",
     "dataset_utils": "8ea8ee6755e2694f",
     "deepsearch_qa": "ad6b853b6d4cb4a1",
+    "deepswe": "6fb882cc1f4b1f25",
     "docvqa": "802ab231ae3971f2",
     "extraction_common": "8ea8ee6755e2694f",
     "fc_common": "618fb6f9d8e2172d",
@@ -5693,6 +5728,7 @@ FP_ANCHORS: Dict[str, str] = {
     "nexusraven_api_eval": "3d1a4341bc7a623c",
     "ojbench": "e35aba08aa10abb0",
     "omnidocbench": "29e690e47345b01e",
+    "programbench": "9d960dac57d03a0f",
     "putnam": "a6e0f63cbce722e4",
     "putnam_formal": "1cce16349eea2c5b",
     "ruler": "c7a742d8bf6b7e3a",
@@ -5872,6 +5908,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "deepsearch_qa": [
         "base", "container_guard", "fc_common", "gaia", "limit_plan", "metrics", "sampling",
         "sandbox", "search_tool", "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "deepswe": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common", "terminal_bench",
     ],
     "docvqa": [
         "base", "charxiv", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling",
@@ -6054,6 +6094,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "omnidocbench": [
         "base", "charxiv", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "programbench": [
+        "base", "container_guard", "gemini_relay", "limit_plan", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "putnam": [
         "base", "container_guard", "fc_common", "imo_answer_bench", "limit_plan", "metrics",

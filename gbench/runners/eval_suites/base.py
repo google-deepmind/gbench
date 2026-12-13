@@ -1853,6 +1853,10 @@ ENDPOINT_REJECTION_ATTRIBUTION: Dict[str, str] = {
     "complex_constraints": ("harness_error for a 400/422 (swebench_common.ENDPOINT_EXCEPTIONS); "
                             "upstream: Terminus-2's ContextLengthExceededError handling for a "
                             "history the model grew past the window"),
+    "deepswe": ("harness_error for a 400/422 (swebench_common.ENDPOINT_EXCEPTIONS); "
+                "upstream: Terminus-2's ContextLengthExceededError handling for a history "
+                "the model grew past the window"),
+    "programbench": "harness_error (swebench_common.ENDPOINT_EXCEPTIONS)",
     "mcp_bench": ("harness_error (model_replies.failed_requests: every endpoint or connection "
                   "error of a model request); upstream: MCP-Bench's own handling of a rejected "
                   "over-context request (rejected_over_context)"),
@@ -1910,6 +1914,9 @@ RUN_SHAPING_GLOBAL_ENV: Dict[str, str] = {
 #: pattern for every suite (temperature_env_var) and needs no entry.
 RUN_SHAPING_SUITE_ENV: Dict[str, Dict[str, str]] = {
     "copilot_bench_swe": {"GBENCH_COPILOT_BENCH_SWE_MODE": "prompt"},
+    "deepswe": {"GBENCH_DEEPSWE_DATASET_DIR": "dataset", "GBENCH_DEEPSWE_ALLOW_SAMPLE": "dataset"},
+    "programbench": {"GBENCH_PROGRAMBENCH_STEP_LIMIT": "prompt",
+                     "GBENCH_PROGRAMBENCH_EVAL_TIMEOUT": "scoring"},
     "swe_bench_live": {"GBENCH_SWE_BENCH_LIVE_MODE": "prompt"},
     "swe_bench_multilingual": {"GBENCH_SWE_BENCH_MULTILINGUAL_MODE": "prompt"},
     "multi_swe_bench": {"GBENCH_MULTI_SWE_BENCH_MODE": "prompt"},
@@ -2076,7 +2083,8 @@ NON_RUN_SHAPING_ENV: Dict[str, str] = {
         "GBENCH_MULTIPL_E_IMAGE", "GBENCH_MULTI_SWE_BENCH_AGENT_IMAGE", "GBENCH_MULTI_SWE_REPO_DIR",
         "GBENCH_NESTFUL_FUNC_DIR", "GBENCH_OJBENCH_IMAGE", "GBENCH_OJBENCH_JUDGE_TIMEOUT_S",
         "GBENCH_OJBENCH_TESTDATA", "GBENCH_OMNIDOCBENCH_IMAGE", "GBENCH_OSWORLD_MODEL_ENDPOINT",
-        "GBENCH_OSWORLD_VM_DIR", "GBENCH_PREREQS_DIR", "GBENCH_PUTNAM_FORMAL_LEAN_IMAGE",
+        "GBENCH_OSWORLD_VM_DIR", "GBENCH_PREREQS_DIR", "GBENCH_PROGRAMBENCH_IMAGE",
+        "GBENCH_PUTNAM_FORMAL_LEAN_IMAGE",
         "GBENCH_PUTNAM_FORMAL_LEAN_PROJECT", "GBENCH_REQUEST_TIMEOUT_S", "GBENCH_RULER_DIR",
         "GBENCH_SANDBOX", "GBENCH_SCICODE_HTTP_TIMEOUT_S", "GBENCH_SCICODE_TEST_DATA",
         "GBENCH_SCICODE_TEST_DATA_REPO", "GBENCH_SCICODE_THREADS", "GBENCH_SEARCH_ATTEMPTS",

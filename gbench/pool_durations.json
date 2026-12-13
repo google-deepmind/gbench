@@ -176,6 +176,12 @@
    "source": "smoke-lane2/10-10-193132",
    "status": "success"
   },
+  "deepswe": {
+   "duration_s": 3600.0,
+   "estimate": "initial estimate for Harbor 0.28.0 1-trial DeepSWE run (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "docvqa": {
    "duration_s": 5.4,
    "source": "smoke-evalcloud/10-09-175120",
@@ -395,6 +401,12 @@
   "omnidocbench": {
    "duration_s": 96.9,
    "source": "smoke-evalcloud/10-09-175120",
+   "status": "success"
+  },
+  "programbench": {
+   "duration_s": 3600.0,
+   "estimate": "initial estimate for ProgramBench DooD mini-swe-agent + eval run (--eval-limit 5)",
+   "source": "estimate",
    "status": "success"
   },
   "putnam": {

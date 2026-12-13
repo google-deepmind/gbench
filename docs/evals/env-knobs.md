@@ -78,7 +78,8 @@ at its start and records it in its result as `eval_limit_plan`.
     file is infra_required).
   - multi_swe_bench: top_p 0.95 (MSWE-agent's run.py / multirun.py get_args defaults); the
     temperature is passed as MSWE-agent's own --temperature.
-  - terminal_bench, terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography, complex_constraints:
+  - terminal_bench, terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography,
+    complex_constraints, deepswe:
     Terminus-2 settings (temperature 1.0 under `--thinking`, json parser, agent-timeout
     multiplier 1.0, no thread-cap env). Terminus-2 itself
     sends no max_tokens; gbench's relay sends the run's `--max-output-tokens` on every turn that
@@ -107,7 +108,8 @@ at its start and records it in its result as `eval_limit_plan`.
     none), skillsbench, swe_lancer, tau2, tau3 and bfcl_v4_agentic (gbench's relay fills it into
     requests without max_tokens), agent_dojo (AgentDojo's OpenAILLM sends none; gbench's client
     sets it), swe_bench_live (every tab), swe_bench_pro and multi_swe_bench (MSWE-agent) (a relay
-    body field), copilot_bench_swe and swe_bench_multilingual (mini-swe-agent's `model_kwargs`).
+    body field), copilot_bench_swe, swe_bench_multilingual, and programbench (mini-swe-agent's
+    `model_kwargs`).
 - Token-limit policy (`resolve_token_budget` in `gbench/runners/eval_suites/base.py`;
   `OfficialSampling.max_tokens`, `send_max_tokens` and `reasoning`): official max-token caps come
   from harnesses written for non-reasoning generation. Without `--thinking` a suite sends its
