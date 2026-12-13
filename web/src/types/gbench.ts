@@ -336,6 +336,8 @@ export interface SummaryRecord {
 
   // Eval metrics
   accuracy?: number | null;
+  higher_is_better?: boolean;
+  metric?: string | null;
   accuracy_withheld_reason?: string | null;
   total_questions?: number;
   correct_answers?: number | null;

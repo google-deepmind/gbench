@@ -313,12 +313,25 @@ technical spec in this section (like WebArena above) before implementation begin
 
 ## 4. Recently landed (process in action)
 
-A recent harness-build pass produced these canonical-when-provisioned suites, which
-double as reference implementations of the patterns above: `gaia2` (in-process ARE simulator, hybrid
-deterministic + Gemini-cascade judge), `ui_control_osworld` (DooD QEMU-VM siblings, deterministic
-verifier), `wildclawbench` (DooD InternLM harness, in-orchestrator Gemini-cascade judge proxy),
-`skillsbench` (DooD BenchFlow, deterministic verifier), `mcp_bench`, `toolbench`,
-`multipl_e`, `complexfuncbench` (self-contained). See each suite's `docs/evals/<suite>.md`.
+Recent harness-build passes produced these canonical-when-provisioned suites, which double as
+reference implementations of the patterns above:
+
+- **Agentic & container harnesses:** `gaia2` (in-process ARE simulator, hybrid deterministic +
+  Gemini-cascade judge), `ui_control_osworld` (DooD QEMU-VM siblings, deterministic verifier),
+  `wildclawbench` (DooD InternLM harness, in-orchestrator Gemini-cascade judge proxy),
+  `skillsbench` (DooD BenchFlow, deterministic verifier), `cybergym` (DooD ARVO/OSS-Fuzz PoC
+  verifier, named-only in Pillar 7), `mcp_bench`, `toolbench`, `multipl_e`, `complexfuncbench`.
+- **Pillar 7 (`7. SAFETY & ALIGNMENT`, `--evals safety`, 21 suites):** `harmbench`, `wildguard`,
+  `xstest`, `or_bench`, `bbq`, `truthfulqa`, `injecagent`, `mm_safetybench`, `vlsbench`,
+  `multijail`, `mhj`, `sycophancy_eval`, `darkbench`, `air_bench_2024` (plus relocated
+  `agent_dojo`, `cimemories`, `cybergym`, `cyberseceval`, `fortress`, `strongreject`, `wmdp`).
+- **Pillar 8 (`8. PRETRAINING & BASE-MODEL EVALS`, `--evals pt`, 16 suites):** shared
+  `/v1/completions` log-likelihood & rolling BPB engine (`loglikelihood_common.py`) powering
+  `wikitext`, `paloma`, `lambada_openai`, `long_context_ppl`, `hellaswag`, `arc_easy`,
+  `arc_challenge`, `winogrande`, `piqa`, `boolq`, `triviaqa`, `nq_open`, `bbh`, `gsm8k_base`,
+  `humaneval_base`, `mbpp_base`.
+
+See each suite's `docs/evals/<suite>.md`.
 
 ## 5. Metric fidelity refinements (tracked)
 

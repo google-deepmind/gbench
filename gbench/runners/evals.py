@@ -47,7 +47,31 @@ def _fmt_accuracy_pct(v) -> str:
     `{v:.2f}` raises "unsupported format string passed to NoneType.__format__". Because the per-eval
     result print runs at the MODEL level, an unguarded format would abort the whole model run and
     lose every suite after it."""
-    return f"{v:.2f}%" if isinstance(v, (int, float)) else "-"
+    return f"{v:.2f}%" if isinstance(v, (int, float)) and not isinstance(v, bool) else "-"
+
+
+def _is_bpb_result(res: Optional[dict]) -> bool:
+    """Return True when an eval result reports a lower-is-better bits-per-byte (BPB) headline."""
+    if not isinstance(res, dict) or res.get("higher_is_better") is not False:
+        return False
+    metric = str(res.get("metric") or "").lower()
+    if "bpb" in metric or "bits_per_byte" in metric:
+        return True
+    hm = res.get("headline_metrics")
+    if isinstance(hm, dict):
+        return any("bpb" in str(k).lower() for k in hm)
+    return False
+
+
+def _fmt_eval_score(v, res: Optional[dict] = None) -> str:
+    """Format an eval score for logging: `NN.NN%` for accuracy suites, `N.NNNN bpb` for
+    lower-is-better bits-per-byte suites, `N.NNNN` for other lower-is-better scalar metrics,
+    and `-` for None/non-numeric values."""
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return "-"
+    if isinstance(res, dict) and res.get("higher_is_better") is False:
+        return f"{v:.4f} bpb" if _is_bpb_result(res) else f"{v:.4f}"
+    return f"{v:.2f}%"
 
 
 def eval_category_names() -> Dict[str, set]:
@@ -1230,9 +1254,14 @@ class EvalsBenchmarkRunner:
                         cat_lines = ("\n--- By Category (all attempts) ---\n" if split
                                      else "\n--- By Category ---\n") + "\n".join(
                             f"  {c:<22} {_category_cells(s)[0]}/{s.get('total', 0)} "
-                            f"({_fmt_accuracy_pct(s.get('accuracy'))})"
+                            f"({_fmt_eval_score(s.get('accuracy'), res)})"
                             for c, s in sorted(cat_acc.items())
                         )
+                    score_label = (
+                        "Score (BPB):            " if _is_bpb_result(res)
+                        else "Score (lower=better):   " if res.get("higher_is_better") is False
+                        else "Accuracy:               "
+                    )
                     logger.info(
                         f"\n============ {eval_name.upper()} Eval Result ============\n"
                         f"Model:                   {model.short_name} ({format.value})\n"
@@ -1243,7 +1272,7 @@ class EvalsBenchmarkRunner:
                         f"Total questions:         {questions_line}\n"
                         f"Correct answers:         {corr}"
                         f"{f' (of {tot} generations)' if split and corr != '-' else ''}\n"
-                        f"Accuracy:                {_fmt_accuracy_pct(acc)}"
+                        f"{score_label} {_fmt_eval_score(acc, res)}"
                         f"{cat_lines}\n"
                         f"=================================================="
                     )

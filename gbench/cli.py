@@ -177,6 +177,23 @@ def _pct_cell(value) -> str:
     return f"{'-':>9} "
 
 
+def _score_cell(value, result: Optional[dict] = None) -> str:
+    """Format a summary table score cell: BPB (`N.NNNN bpb`) or scalar (`N.NNNN`) when
+    `higher_is_better` is False, otherwise standard percentage via `_pct_cell`."""
+    if isinstance(result, dict) and result.get("higher_is_better") is False:
+        if isinstance(value, numbers.Real) and not isinstance(value, bool):
+            metric = str(result.get("metric") or "").lower()
+            hm = result.get("headline_metrics")
+            is_bpb = (
+                "bpb" in metric
+                or "bits_per_byte" in metric
+                or (isinstance(hm, dict) and any("bpb" in str(k).lower() for k in hm))
+            )
+            return f"{float(value):>6.4f} bpb" if is_bpb else f"{float(value):>10.4f}"
+        return f"{'-':>9} "
+    return _pct_cell(value)
+
+
 def _evals_only(args) -> bool:
     """True for a run that measures evals only (--evals-only, or --evals without a performance
     campaign or explicit input/output lengths)."""
@@ -235,6 +252,8 @@ def _reconciles(correct, denominators, accuracy) -> bool:
 def _correct_cell(result: dict, total_q):
     """The Correct cell of a suite row: `correct_answers` when the headline is correct over the
     questions or the scored items (_reconciles), else '-'."""
+    if result.get("higher_is_better") is False:
+        return "-"
     correct = result.get("correct_answers")
     if _reconciles(correct, (_effective_n(result, total_q), total_q), result.get("accuracy")):
         return correct if correct is not None else "-"
@@ -794,7 +813,13 @@ raised, an unreachable endpoint): not a verdict on the model.
         "--eval-n-shot",
         type=int,
         default=None,
-        help="Few-shot exemplar count for MMLU (dev split), MMLU-Pro (validation split), and GSM8K (the fixed Wei et al. 8-shot CoT exemplars, not train rows). Default: canonical 5-shot for mmlu/mmlu_pro and 8-shot for gsm8k; pass 0 for 0-shot. mmlu/mmlu_pro accept 0-5 and gsm8k 0-8; a larger value is an error.",
+        help="Few-shot exemplar count for few-shot suites: MMLU (dev split, 0-5), MMLU-Pro "
+             "(validation split, 0-5), GSM8K / gsm8k_base (Wei et al. CoT exemplars, gsm8k 0-8), "
+             "and pretraining --evals pt suites (hellaswag, arc_easy, arc_challenge up to 25-shot, "
+             "winogrande, piqa, boolq, triviaqa, nq_open, bbh). Default: each suite's canonical "
+             "n-shot (e.g., 5-shot for mmlu/mmlu_pro, 8-shot for gsm8k, 10-shot for hellaswag, "
+             "25-shot for arc_easy/arc_challenge); pass 0 for 0-shot. Values above a suite's "
+             "supported range are an error.",
     )
     eval_group.add_argument(
         "--eval-categories",
@@ -3826,7 +3851,7 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                     if correct != "-":
                         p_tot += total_q
                         p_corr += correct
-                    print(f"{model:<18} {fmt:<16} {suite:<36} {thinking:<10} {_questions_cell(r, total_q):>9} {correct:>9} {_pct_cell(acc)}")
+                    print(f"{model:<18} {fmt:<16} {suite:<36} {thinking:<10} {_questions_cell(r, total_q):>9} {correct:>9} {_score_cell(acc, r)}")
                     if _headline_metrics_text(r):
                         print(f"  - headline: {_headline_metrics_text(r)}")
 
@@ -3840,7 +3865,7 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                             cat_label = f"  - {cat}"[:label_width]
                             ctot = cstats.get("total", 0)
                             ccorr, cacc = _category_cells(cstats)
-                            print(f"{cat_label:<{label_width}} {ctot:>9} {ccorr:>9} {_pct_cell(cacc)}")
+                            print(f"{cat_label:<{label_width}} {ctot:>9} {ccorr:>9} {_score_cell(cacc, r)}")
 
                 for r in p_fails:
                     model = r.get('model_short', r.get('model_name', 'N/A'))[:18]
@@ -3919,7 +3944,7 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                     if correct != "-":
                         cp_tot += total_q
                         cp_corr += correct
-                    print(f"{model:<18} {fmt:<16} {suite:<36} {thinking:<10} {_questions_cell(r, total_q):>9} {correct:>9} {_pct_cell(acc)}")
+                    print(f"{model:<18} {fmt:<16} {suite:<36} {thinking:<10} {_questions_cell(r, total_q):>9} {correct:>9} {_score_cell(acc, r)}")
                     if _headline_metrics_text(r):
                         print(f"  - headline: {_headline_metrics_text(r)}")
 
@@ -3933,7 +3958,7 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                             cat_label = f"  - {cat}"[:label_width]
                             ctot = cstats.get("total", 0)
                             ccorr, cacc = _category_cells(cstats)
-                            print(f"{cat_label:<{label_width}} {ctot:>9} {ccorr:>9} {_pct_cell(cacc)}")
+                            print(f"{cat_label:<{label_width}} {ctot:>9} {ccorr:>9} {_score_cell(cacc, r)}")
 
                 for r in cp_fails:
                     model = r.get('model_short', r.get('model_name', 'N/A'))[:18]
@@ -3965,7 +3990,7 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                     if correct != "-":
                         uncat_tot += total_q
                         uncat_corr += correct
-                    print(f"{model:<18} {fmt:<16} {suite:<36} {thinking:<10} {_questions_cell(r, total_q):>9} {correct:>9} {_pct_cell(acc)}")
+                    print(f"{model:<18} {fmt:<16} {suite:<36} {thinking:<10} {_questions_cell(r, total_q):>9} {correct:>9} {_score_cell(acc, r)}")
 
                     if r.get("low_diversity"):
                         eff_n = r.get("effective_n", total_q)

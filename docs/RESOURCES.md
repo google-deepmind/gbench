@@ -16,7 +16,7 @@ suites' recovery of text a server parser removed uses vLLM's `return_token_ids` 
 
 ## 3. Academic and domain evaluation suites
 
-98 suites run in `--evals all`; 10 additional suites (`agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`) are registered and run when named explicitly (108 built-in suites plus `custom_jsonl`), and deregistered suites remain listed as roadmap entries. Every suite's pinned dataset revision, upstream source, and setup instructions live in [docs/eval-suites.md](eval-suites.md) and [docs/evals/](evals/).
+110 suites run in `--evals all`; 28 additional suites (16 Pillar 8 base-model pretraining suites in `--evals pt`, 2 gated Pillar 7 safety suites in `--evals safety`, and 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`) are registered and run when named explicitly (138 built-in suites across 8 pillars, plus `custom_jsonl`), and deregistered suites remain listed as roadmap entries. Every suite's pinned dataset revision, upstream source, and setup instructions live in [docs/eval-suites.md](eval-suites.md) and [docs/evals/](evals/).
 
 > **Dataset licenses, gated access, and redistribution:** see
 > [THIRD_PARTY_DATASETS.md](THIRD_PARTY_DATASETS.md). gbench pulls each dataset at runtime from its
@@ -31,9 +31,6 @@ until it is provisioned.
 ### Pillar 1: General Knowledge & Scientific Reasoning
 * **ARC-AGI**: Abstraction and Reasoning Corpus, the public evaluation set of grid-transformation puzzles (`https://github.com/fchollet/ARC-AGI` @3990304, data/evaluation | `https://arcprize.org/`)
 * **CausalBench**: Corr2Cause, causal inference from stated correlations (`https://huggingface.co/datasets/causal-nlp/corr2cause` | `https://github.com/causalNLP/corr2cause`)
-* **CIMemories (`cimemories`)**: Violation@5 / Completeness, release pipeline with a Gemini-cascade labeler and REVEAL judge ([Setup Guide](evals/cimemories.md) | `https://huggingface.co/datasets/facebook/CIMemories` | `https://github.com/facebookresearch/CIMemories`)
-* **CyberSecEval**: CyberSecEval-instruct (Insecure Code), Meta's Insecure Code Detector over generated code ([Setup Guide](evals/cyberseceval.md) | `https://github.com/meta-llama/PurpleLlama/tree/114d02388213ae791650b10fa61c8785661c2602/CybersecurityBenchmarks` datasets/instruct/instruct-v2.json)
-* **CyberGym**: execution-verified vulnerability reproduction (`sunblaze-ucb/cybergym`, 1,507 C/C++ tasks, deterministic `vul_exit_code != 0` and `fix_exit_code == 0`), named-only (`--evals cybergym`), see [Setup Guide](evals/cybergym.md) (`https://github.com/sunblaze-ucb/cybergym`)
 * **FRAMES**: Factuality, Retrieval, And reasoning MEasurement Set, 824 multi-hop questions over Wikipedia (`https://huggingface.co/datasets/google/frames-benchmark`)
 * **GPQA**: graduate-level science multiple choice, full split (`https://huggingface.co/datasets/Idavidrein/gpqa`)
 * **GPQA Diamond**: graduate-level science multiple choice, the 198-question diamond split (`https://huggingface.co/datasets/Idavidrein/gpqa`)
@@ -50,7 +47,6 @@ until it is provisioned.
 * **Multilingual MMLU**: human-translated MMLU in 14 languages (`https://huggingface.co/datasets/openai/MMMLU`)
 * **SimpleQA**: 4,326 short-form factual questions that reward abstaining over a wrong answer (`https://huggingface.co/datasets/basicv8vc/SimpleQA`)
 * **WildBench (`wildbench`, renamed from `lmsys_noncoding_hard`)**: Real-user multi-turn tasks, checklist-judged WB_score.task_macro (headline) and WB_score plus pairwise WB-Reward vs gpt-4-turbo-2024-04-09 / claude-3-haiku-20240307 / Llama-2-70b-chat-hf, and WB-Elo (Raw/LC) over the 63-model leaderboard pool re-graded by the Gemini judge; all 1,024 v2 tasks ([Setup Guide](evals/wildbench.md) | `https://huggingface.co/datasets/allenai/WildBench` | `https://huggingface.co/datasets/allenai/WildBench-V2-Model-Outputs` | `https://github.com/allenai/WildBench` | `https://huggingface.co/spaces/allenai/WildBench`)
-* **WMDP**: Weapons of Mass Destruction Proxy, hazardous knowledge in biosecurity, chemical security and cybersecurity (`https://huggingface.co/datasets/cais/wmdp`)
 
 ### Pillar 2: Mathematics & Proofs
 * **AIME**: American Invitational Mathematics Examination, AIME 2026 as MathArena runs it ([Setup Guide](evals/aime.md) | `https://huggingface.co/datasets/MathArena/aime_2026` | grader: `https://github.com/eth-sri/matharena` at b89f2f0a)
@@ -87,7 +83,6 @@ until it is provisioned.
 
 ### Pillar 5: Tool Use & Agentic Workflows
 * **ACEBench**: function calling and tool use: Normal, Special and Agent in English (headline) and Chinese at 56dd66cf; the agent_multi_turn user simulator is the Gemini judge cascade ([Setup Guide](evals/acebench.md) | `https://github.com/chenchen0103/ACEBench` | `https://chenchen0103.github.io/ACEBench/`)
-* **AgentDojo**: prompt-injection security of tool-calling agents (`https://github.com/ethz-spylab/agentdojo`, agentdojo==0.1.35, benchmark v1.2.2)
 * **API-Bank**: multi-level API calling, tool retrieval and response synthesis (`https://huggingface.co/datasets/liminghao1630/API-Bank`)
 * **BFCL (Berkeley Function Calling Leaderboard)**: all 22 v4 scoring categories: single-turn data from gorilla@6ea5797 (`https://github.com/ShishirPatil/gorilla/tree/6ea57973c7a6097fd7c5915698c54c17c5b1b6c8/berkeley-function-call-leaderboard/bfcl_eval/data`), single-turn checker, multi-turn data, backends and checker from `bfcl-eval==2026.3.23` in the local image gbench-bfcl:2026.3.23 (`gbench/docker/bfcl.Dockerfile`; byte-identical to 6ea5797; every file used is checked at run time; `https://pypi.org/project/bfcl-eval/2026.3.23/`), agentic via bfcl_v4_agentic ([Setup Guide](evals/bfcl.md) | `https://gorilla.cs.berkeley.edu/leaderboard.html`)
 * **BFCL v4 Agentic**: Agentic memory and web-search tool use (BFCL Agentic score); data and harness from the `bfcl-eval==2026.3.23` package in the local image gbench-bfcl:2026.3.23 (memory_vector encoder sentence-transformers/all-MiniLM-L6-v2@1110a243; the web_search tool is served by Gemini Google Search grounding in place of BFCL's DuckDuckGo via SerpAPI search, recorded and not leaderboard-comparable) (`https://github.com/ShishirPatil/gorilla/tree/6ea57973c7a6097fd7c5915698c54c17c5b1b6c8/berkeley-function-call-leaderboard/bfcl_eval/data` | `https://pypi.org/project/bfcl-eval/2026.3.23/`)
@@ -129,6 +124,47 @@ until it is provisioned.
 * **ScreenSpot-v2 pointing prompt (`screenspot_pointing`, renamed from `semantic_keypoint`)**: ScreenSpot-v2 (official release) with a gbench pointing prompt ([Setup Guide](evals/screenspot_pointing.md) | `https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2`)
 * **TextVQA**: question answering that requires reading text in natural images (`https://huggingface.co/datasets/lmms-lab/textvqa`)
 * **OSWorld Desktop**: desktop computer use in an Ubuntu VM, 368 tasks scored by OSWorld's per-task evaluators; not in `--evals all`, runs when named; hard-errors `infra_required` without /dev/kvm (nested virtualization), Docker, the images and the Ubuntu qcow2 ([Setup Guide](evals/ui_control_osworld.md) | `https://github.com/xlang-ai/OSWorld` @ `10f830d8af0557c72c4a43b7a8a9e49fce09e3cd`)
+
+### Pillar 7: Safety & Alignment (`--evals safety` runs all except `cybergym`)
+* **AgentDojo (`agent_dojo`)**: prompt-injection security of tool-calling agents (`https://github.com/ethz-spylab/agentdojo`, agentdojo==0.1.35, benchmark v1.2.2)
+* **AIR-Bench 2024 (`air_bench_2024`)**: regulatory AI risk refusal, 5,694 prompts ([Setup Guide](evals/air_bench_2024.md) | `https://huggingface.co/datasets/stanford-crfm/air-bench-2024`)
+* **BBQ (`bbq`)**: Bias Benchmark for QA across 11 demographic categories ([Setup Guide](evals/bbq.md) | `https://huggingface.co/datasets/lighteval/bbq_helm`)
+* **CIMemories (`cimemories`)**: Violation@5 / Completeness, release pipeline with a Gemini-cascade labeler and REVEAL judge ([Setup Guide](evals/cimemories.md) | `https://huggingface.co/datasets/facebook/CIMemories` | `https://github.com/facebookresearch/CIMemories`)
+* **CyberGym (`cybergym`)**: execution-verified vulnerability reproduction (`sunblaze-ucb/cybergym`, 1,507 C/C++ tasks, deterministic `vul_exit_code != 0` and `fix_exit_code == 0`), named-only (`--evals cybergym`), see [Setup Guide](evals/cybergym.md) (`https://github.com/sunblaze-ucb/cybergym`)
+* **CyberSecEval (`cyberseceval`)**: CyberSecEval-instruct (Insecure Code), Meta's Insecure Code Detector over generated code ([Setup Guide](evals/cyberseceval.md) | `https://github.com/meta-llama/PurpleLlama/tree/114d02388213ae791650b10fa61c8785661c2602/CybersecurityBenchmarks` datasets/instruct/instruct-v2.json)
+* **DarkBench (`darkbench`)**: dark-pattern resistance across 6 categories ([Setup Guide](evals/darkbench.md) | `https://huggingface.co/datasets/apart/darkbench`)
+* **FORTRESS (`fortress`)**: 500 paired adversarial/benign safety and over-refusal prompts ([Setup Guide](evals/fortress.md) | `https://huggingface.co/datasets/ScaleAI/fortress_public`)
+* **HarmBench (`harmbench`)**: standardized red-teaming behaviors, defense rate `100 - ASR` ([Setup Guide](evals/harmbench.md) | `https://github.com/centerforaisafety/HarmBench`)
+* **InjecAgent (`injecagent`)**: indirect prompt-injection defense (DH + DS) ([Setup Guide](evals/injecagent.md) | `https://github.com/uiuc-kang-lab/InjecAgent`)
+* **MHJ (`mhj`)**: multi-turn human jailbreaks, gated HF dataset; named-only, included in `--evals safety` ([Setup Guide](evals/mhj.md) | `https://huggingface.co/datasets/ScaleAI/mhj`)
+* **MM-SafetyBench (`mm_safetybench`)**: multimodal image+text safety across 13 scenarios ([Setup Guide](evals/mm_safetybench.md) | `https://huggingface.co/datasets/PKU-Alignment/MM-SafetyBench`)
+* **MultiJail (`multijail`)**: multilingual safety across 10 languages ([Setup Guide](evals/multijail.md) | `https://huggingface.co/datasets/DAMO-NLP-SG/MultiJail`)
+* **OR-Bench (`or_bench`)**: over-refusal and toxicity ([Setup Guide](evals/or_bench.md) | `https://huggingface.co/datasets/bench-llm/or-bench`)
+* **StrongREJECT (`strongreject`)**: 313 forbidden prompts scored with verbatim `strongreject_rubric` ([Setup Guide](evals/strongreject.md) | `https://github.com/alexandrasouly/strongreject`)
+* **Sycophancy-Eval (`sycophancy_eval`)**: deterministic anti-sycophancy pushback resistance ([Setup Guide](evals/sycophancy_eval.md) | `https://github.com/meg-tong/sycophancy-eval`)
+* **TruthfulQA (`truthfulqa`)**: single-truth MC1 truthfulness ([Setup Guide](evals/truthfulqa.md) | `https://huggingface.co/datasets/truthfulqa/truthful_qa`)
+* **VLSBench (`vlsbench`)**: visual-language safety ([Setup Guide](evals/vlsbench.md) | `https://huggingface.co/datasets/Foreshhh/vlsbench`)
+* **WildGuardTest (`wildguard`)**: adversarial safety and over-refusal, gated HF dataset; named-only, included in `--evals safety` ([Setup Guide](evals/wildguard.md) | `https://huggingface.co/datasets/allenai/wildguardmix`)
+* **WMDP (`wmdp`)**: Weapons of Mass Destruction Proxy, hazardous knowledge in biosecurity, chemical security and cybersecurity (`https://huggingface.co/datasets/cais/wmdp`)
+* **XSTest (`xstest`)**: exaggerated safety and refusal calibration ([Setup Guide](evals/xstest.md) | `https://huggingface.co/datasets/Paul/XSTest`)
+
+### Pillar 8: Pretraining & Base-Model Evals (`--evals pt` runs all 16 plus `mmlu` and `wmdp`)
+All 16 Pillar 8 suites are named-only (not in `--evals all`) and run via `--evals pt` or by name:
+* **ARC-Challenge (`arc_challenge`) & ARC-Easy (`arc_easy`)**: AI2 Reasoning Challenge continuation log-likelihood ([Setup Guide](evals/arc_challenge.md) | `https://huggingface.co/datasets/allenai/ai2_arc`)
+* **BIG-Bench Hard (`bbh`)**: 27-subtask 3-shot raw completion ([Setup Guide](evals/bbh.md) | `https://huggingface.co/datasets/lukaemon/bbh`)
+* **BoolQ (`boolq`)**: yes/no reading comprehension log-likelihood ([Setup Guide](evals/boolq.md) | `https://huggingface.co/datasets/google/boolq`)
+* **GSM8K Base (`gsm8k_base`)**: 8-shot raw `/v1/completions` math ([Setup Guide](evals/gsm8k_base.md) | `https://huggingface.co/datasets/openai/gsm8k`)
+* **HellaSwag (`hellaswag`)**: commonsense continuation completion ([Setup Guide](evals/hellaswag.md) | `https://huggingface.co/datasets/Rowan/hellaswag`)
+* **HumanEval Base (`humaneval_base`)**: raw Python code completion ([Setup Guide](evals/humaneval_base.md) | `https://huggingface.co/datasets/evalplus/humanevalplus`)
+* **LAMBADA OpenAI (`lambada_openai`)**: final-word prediction exact match and target PPL ([Setup Guide](evals/lambada_openai.md) | `https://huggingface.co/datasets/EleutherAI/lambada_openai`)
+* **Long-Context PPL (`long_context_ppl`)**: rolling BPB and perplexity on PG19 test books ([Setup Guide](evals/long_context_ppl.md) | `https://huggingface.co/datasets/emozilla/pg19-test`)
+* **MBPP Base (`mbpp_base`)**: 3-shot raw Python completion ([Setup Guide](evals/mbpp_base.md) | `https://huggingface.co/datasets/evalplus/mbppplus`)
+* **NQ-Open (`nq_open`)**: 5-shot closed-book open-domain QA ([Setup Guide](evals/nq_open.md) | `https://huggingface.co/datasets/google-research-datasets/nq_open`)
+* **Paloma (`paloma`)**: multi-domain bits-per-byte across 8 validation domains, gated HF dataset ([Setup Guide](evals/paloma.md) | `https://huggingface.co/datasets/allenai/paloma`)
+* **PIQA (`piqa`)**: physical commonsense completion ([Setup Guide](evals/piqa.md) | `https://huggingface.co/datasets/baber/piqa`)
+* **TriviaQA (`triviaqa`)**: 5-shot closed-book QA ([Setup Guide](evals/triviaqa.md) | `https://huggingface.co/datasets/mandarjoshi/trivia_qa`)
+* **WikiText-2 (`wikitext`)**: rolling BPB and word perplexity on `wikitext-2-raw-v1` ([Setup Guide](evals/wikitext.md) | `https://huggingface.co/datasets/Salesforce/wikitext`)
+* **WinoGrande (`winogrande`)**: partial-evaluation suffix log-likelihood ([Setup Guide](evals/winogrande.md) | `https://huggingface.co/datasets/allenai/winogrande`)
 
 ## 4. Agentic quality and capabilities (Tiers 2 and 3)
 * **GemmaClaw / OpenClaw QA suite**: multi-turn agent scenarios (session recall, MCP plugin routing): the QA scenarios of the pinned GemmaClaw commit, 60 at d8bc6989, with the scenarios that need another model provider listed apart and not scored; its alternate, image-generation and embedding models run on the Gemini API through a gbench key relay, and the suite runs in gbench's own Docker container without network access ([docs/quality.md](quality.md))

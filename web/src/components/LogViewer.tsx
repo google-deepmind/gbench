@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { fetchRunDetail, streamJobLogs } from '../api/client';
 import type { JobSummary, RunDetail, SummaryRecord } from '../types/gbench';
+import { formatEvalScore } from '../utils/scoreFormat';
 import {
   parseTelemetryLines,
   type TelemetryLevel,
@@ -1049,7 +1050,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
                           typeof rec.accuracy === 'number' &&
                           Number.isFinite(rec.accuracy);
                         const accStr = hasAcc
-                          ? `${(rec.accuracy as number).toFixed(2)}%`
+                          ? formatEvalScore(rec)
                           : '— (withheld)';
                         const withheldReason =
                           rec.accuracy_withheld_reason ||

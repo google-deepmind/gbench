@@ -28,6 +28,7 @@ import {
 } from '../api/client';
 import { PerfCharts } from '../components/PerfCharts';
 import { TraceInspector } from '../components/TraceInspector';
+import { formatEvalScore } from '../utils/scoreFormat';
 import type {
   CatalogResponse,
   GcsStatus,
@@ -143,6 +144,7 @@ function reconciles(
 }
 
 function formatCorrectCell(rec: SummaryRecord): string {
+  if (rec.higher_is_better === false) return '—';
   if (rec.accuracy === null || rec.accuracy === undefined) return '—';
   const correct = rec.correct_answers;
   if (typeof correct !== 'number' || Number.isNaN(correct)) return '—';
@@ -1178,10 +1180,7 @@ export function RunDetailView({
                 {evalRecords.map((rec, idx) => {
                   const suiteName = String(rec.eval_name ?? `suite_${idx}`);
                   const withheld = rec.accuracy === null || rec.accuracy === undefined;
-                  const accStr =
-                    typeof rec.accuracy === 'number'
-                      ? `${rec.accuracy.toFixed(2)}%`
-                      : '— (withheld)';
+                  const accStr = formatEvalScore(rec);
                   const effN =
                     rec.effective_n !== undefined && rec.effective_n !== null
                       ? rec.effective_n

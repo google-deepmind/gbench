@@ -10,6 +10,11 @@ import {
   X,
 } from 'lucide-react';
 import { compareRuns } from '../api/client';
+import {
+  evalDeltaColorClass,
+  formatEvalDelta,
+  formatEvalScore,
+} from '../utils/scoreFormat';
 import type {
   CompareResponse,
   RunDetail,
@@ -609,19 +614,12 @@ export function CompareView({
                               idx > 0 && baseAcc !== null ? rec.accuracy - baseAcc : null;
                             return (
                               <td key={r.run_id} className="py-2 px-3 text-right">
-                                <span>{rec.accuracy.toFixed(2)}%</span>
+                                <span>{formatEvalScore(rec)}</span>
                                 {delta !== null && (
                                   <span
-                                    className={`ml-1.5 text-[10px] ${
-                                      delta > 0
-                                        ? 'text-[var(--emerald)]'
-                                        : delta < 0
-                                          ? 'text-[var(--rose)]'
-                                          : 'text-[var(--ink-secondary)]'
-                                    }`}
+                                    className={`ml-1.5 text-[10px] ${evalDeltaColorClass(delta, rec)}`}
                                   >
-                                    ({delta >= 0 ? '+' : ''}
-                                    {delta.toFixed(2)})
+                                    ({formatEvalDelta(delta, rec)})
                                   </span>
                                 )}
                               </td>

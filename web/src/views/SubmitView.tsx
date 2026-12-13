@@ -1444,13 +1444,13 @@ export function SubmitView({
                       </label>
                       <FieldHelp
                         title="--eval-n-shot"
-                        text="Few-shot exemplar count for mmlu (0-5), mmlu_pro (0-5), and gsm8k (0-8). Only valid when those suites (or 'all') are selected."
+                        text="Few-shot exemplar count for mmlu (0-5), mmlu_pro (0-5), gsm8k / gsm8k_base (0-8), and pretraining suites (hellaswag, arc_easy, arc_challenge up to 25-shot, winogrande, piqa, boolq, triviaqa, nq_open, bbh). Valid when those suites, 'all', or 'pt' are selected."
                       />
                     </div>
                     <input
                       type="number"
                       min={0}
-                      max={8}
+                      max={25}
                       placeholder="0"
                       value={spec.eval_n_shot ?? ''}
                       onChange={(e) =>

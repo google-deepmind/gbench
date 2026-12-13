@@ -530,8 +530,9 @@ def _validate_eval_options(args: Any, errors: List[str]) -> List[str]:
             e not in _N_SHOT_SUITES for e in evals_selected
         ):
             errors.append(
-                "--eval-n-shot is only supported by 'mmlu', 'mmlu_pro', "
-                "and 'gsm8k'."
+                "--eval-n-shot is only supported by 'mmlu', 'mmlu_pro', 'gsm8k', "
+                "'gsm8k_base', 'hellaswag', 'arc_challenge', 'arc_easy', 'winogrande', "
+                "'piqa', 'boolq', 'triviaqa', 'nq_open', 'bbh', 'all', or 'pt'."
             )
 
     default_evals = ["all"] if getattr(args, "evals_only", False) else []

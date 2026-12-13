@@ -140,7 +140,7 @@ class JobSpec(BaseModel):
     sandboxes: Optional[int] = Field(default=None, ge=1)
     parallel_suites: Optional[int] = Field(default=None, ge=1)
     temperature: Optional[float] = Field(default=None, ge=0.0, le=2.0)
-    eval_n_shot: Optional[int] = Field(default=None, ge=0, le=8)
+    eval_n_shot: Optional[int] = Field(default=None, ge=0, le=25)
     eval_categories: Optional[str] = None
     attempt_count: Optional[int] = Field(default=None, ge=1, le=64)
     suite_timeout: Optional[int] = Field(default=None, ge=1)

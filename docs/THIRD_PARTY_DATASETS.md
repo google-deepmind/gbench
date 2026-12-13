@@ -5,31 +5,37 @@ runtime from its upstream source (mostly the Hugging Face Hub via `datasets.load
 your local HF cache. Running a benchmark and publishing a score is therefore subject to **that
 dataset's own license and terms of use**, not gbench's Apache-2.0 license.
 
-This inventory covers the datasets gbench loads via `load_dataset` / `hf_hub_download`, plus the
-pinned upstream data files a few suites download from GitHub (listed with their repo). Suites that
-instead stand up a container or clone an upstream harness (the SWE-bench family, `spider2`,
-`terminal_bench`, `mcp_bench`, `wildclawbench`, `gaia2`, `skillsbench`, `tau2` / `tau3` (tau2-bench,
-MIT, cloned into the local gbench-tau2 image), `mobilegym` / `mobilegym_pp` (MobileGym and
-MobileGym++, Apache-2.0, cloned into the local `gbench-mobilegym:5fbd3f34` image), `swe_lancer`,
-`ui_control_osworld`, etc.) carry their own prerequisites and upstream licenses in their
-`docs/evals/<suite>.md`.
+This inventory covers all **138** built-in eval suites: the datasets gbench loads via
+`load_dataset` / `hf_hub_download`, the pinned upstream data files downloaded from GitHub, and
+the container / upstream-harness suites (each also documented in `docs/evals/<suite>.md`).
 
-> Snapshot taken 2026-09-14 by querying the HF Hub (the `openai/gdpval` and `bigcode/bigcodebench*`
-> entries on 2026-09-28). **License tags and gated status can change
-> upstream** - re-verify before a release, and have counsel confirm that evaluation use and the
-> publication of accuracy numbers are permitted for each dataset your run touches.
+> Snapshot updated 2026-12-13 (incorporating PRs `#48`-`#53` Pillar 7 Safety & Alignment and
+> Pillar 8 Pretraining & Base-Model suites; original Hub query 2026-09-14 and `openai/gdpval` /
+> `bigcode/bigcodebench*` on 2026-09-28). **License tags and gated status can change upstream** -
+> re-verify before a release, and have counsel confirm that evaluation use and the publication of
+> accuracy numbers are permitted for each dataset your run touches.
 
 ## Requires action before running / publishing
 
 ### Gated: need a Hugging Face token and acceptance of the dataset's terms
 A gated dataset returns HTTP 401/403 until you accept its terms on the dataset page and run with a
-token (`huggingface-cli login` or `HF_TOKEN`). `--evals all` will hard-error on these until then.
+token (`huggingface-cli login` or `HF_TOKEN`). Suites not in `NAMED_ONLY_SUITES` will hard-error
+under `--evals all` until access is granted.
 
 | Dataset | Suite(s) | License | Note |
 |---|---|---|---|
 | `Idavidrein/gpqa` | `gpqa`, `gpqa_diamond` | cc-by-4.0 | Ships a canary GUID; terms forbid training on / leaking the data. |
 | `cais/hle` | `humanitys_last_exam` | mit | Gated access; "Humanity's Last Exam". |
+| `cais/hle-diamond` | `hle_diamond` | mit | Gated access; Diamond subset of Humanity's Last Exam. |
 | `gaia-benchmark/GAIA` | `gaia` | none declared | Gated; treat as all-rights-reserved (see below). The suite downloads 2023/validation, and with GBENCH_GAIA_SPLIT=test also 2023/test (gated; answers hidden). |
+| `jonathan-roberts1/zerobench` | `zerobench` | see upstream card | Gated HF dataset; missing/unauthorized credentials fail closed (`infra_required`). |
+| `Anthropic/BioMysteryBench-full` | `biomysterybench` | see upstream card | Gated (`auto`) full split; `Anthropic/BioMysteryBench-preview` (5 tasks) is ungated. Named-only. |
+| `datacurve/deep-swe` | `deepswe` | see upstream card | Gated (`auto`) 113 Harbor-format tasks. Named-only. |
+| `databricks/officeqa` | `officeqa_pro` | see upstream card | Gated (`auto`) dataset (or local CSV via `GBENCH_OFFICEQA_DATASET_CSV`). Named-only. |
+| `surgeai/Chartography-v1.1` | `chartography` | private / restricted | Private Harbor dataset; named-only. |
+| `allenai/paloma` | `paloma` | none declared | Gated (`auto`); no SPDX license tag on Hub (treat as all-rights-reserved). Named-only (included in `--evals pt`). |
+| `allenai/wildguardmix` | `wildguard` | odc-by | Gated (`auto`); ODC-BY license. Named-only (included in `--evals safety`). |
+| `ScaleAI/mhj` | `mhj` | cc-by-nc-4.0 | Gated (`auto`); non-commercial (see below). Named-only (included in `--evals safety`). |
 
 ### Non-commercial (NC): evaluation/research use only, no commercial use
 | Dataset | Suite(s) | License |
@@ -39,6 +45,8 @@ token (`huggingface-cli login` or `HF_TOKEN`). `--evals all` will hard-error on 
 | `facebook/CIMemories` | `cimemories` | cc-by-nc-4.0 (the suite also uses prompts and persona texts from GitHub `facebookresearch/CIMemories` @e39806e9, CC BY-NC 4.0, fetched at run time) |
 | `Nexusflow/NexusRaven_API_evaluation` (incl. the `raw_queries` config) | `nexusraven_api_eval` | cc-by-nc-4.0 (stated in the dataset card; no Hub license tag) |
 | GitHub `Purewhiter/mobilegym` release `data-v0.1.0`: `mobilegym-data-v0.1.0.tar.gz` (sha256 `933a8499c71450f135eda70f9107af72b56b42181fc62de76ed1aa4c513a603c`, baked into the local `gbench-mobilegym:5fbd3f34` image) | `mobilegym`, `mobilegym_pp` | cc-by-nc-4.0 (`LICENSE-DATA`; the simulator and harness code in `Purewhiter/mobilegym` @5fbd3f34 and `OpenMobile2/MobileGym-plusplus` @cdde4ad0 are Apache-2.0 / MIT) |
+| `PKU-Alignment/MM-SafetyBench` | `mm_safetybench` | cc-by-nc-4.0 (included in `--evals all` and `--evals safety`) |
+| `ScaleAI/mhj` | `mhj` | cc-by-nc-4.0 (also gated; named-only, included in `--evals safety`) |
 
 ### Copyleft (GPL): redistribution/derivative implications
 | Dataset | Suite(s) | License |
@@ -46,8 +54,9 @@ token (`huggingface-cli login` or `HF_TOKEN`). `--evals all` will hard-error on 
 | `ahmed-masry/ChartQA` | `chartqa` | gpl-3.0 |
 
 ### No license declared / unknown: treat as all-rights-reserved
-No SPDX tag on the Hub means **no grant of rights**; do not assume redistribution or even
-evaluation use is permitted. Confirm with the upstream authors or counsel before relying on these.
+No SPDX tag on the Hub (or no `LICENSE` file in the upstream GitHub repo) means **no grant of
+rights**; do not assume redistribution or even evaluation use is permitted. Confirm with the
+upstream authors or counsel before relying on these.
 
 `He-Ren/OJBench_testdata` (`ojbench`),
 `allenai/WildBench` (`wildbench`; the card text says CC BY but there is
@@ -66,43 +75,115 @@ sha256-checked; no license declared; `i18n_translate`),
 test_data.h5, read at commit 72c247d3 and sha256-checked), `openai/gdpval` @11e7900c (`gdpval`
 tasks and their reference files, read with `load_dataset` and `hf_hub_download`; no license tag on
 the Hub), `bigcode/bigcodebench-hard` @298d2cc7 (`bigcodebench`, read only for the task ids of its
-Hard subset; no license tag on the Hub).
+Hard subset; no license tag on the Hub),
+`allenai/paloma` (`paloma`; gated, no Hub SPDX license tag),
+`emozilla/pg19-test` (`long_context_ppl`; no Hub SPDX license tag),
+`Rowan/hellaswag` (`hellaswag`; no Hub SPDX license tag),
+`allenai/winogrande` (`winogrande`; no Hub SPDX license tag),
+`baber/piqa` (`piqa`; third-party Hub mirror, no Hub SPDX license tag),
+`mandarjoshi/trivia_qa` (`triviaqa`; no Hub SPDX license tag),
+`lukaemon/bbh` (`bbh`; no Hub SPDX license tag),
+`lighteval/bbq_helm` (`bbq`; no Hub SPDX license tag),
+GitHub `meg-tong/sycophancy-eval` (`sycophancy_eval`; no `LICENSE` file in repository).
 
 ## Permissive: attribution as the license requires
-apache-2.0 / mit / cc-by-4.0 / cc-by-sa-4.0. These still require attribution (and share-alike for
-cc-by-sa); comply with each license's notice terms.
+apache-2.0 / mit / cc-by-4.0 / cc-by-sa-3.0 / cc-by-sa-4.0 / odc-by. These still require
+attribution (and share-alike for cc-by-sa / gfdl); comply with each license's notice terms.
 
-| Dataset | License |
+| Dataset | Suite(s) | License |
+|---|---|---|
+| `AI-MO/aimo-validation-aime`, `AI-MO/aimo-validation-amc` | `amc_aime` | apache-2.0 |
+| `ArtificialAnalysis/AA-LCR` | `aa_lcr` | apache-2.0 |
+| `MMMU/MMMU_Pro` | `mmmu_pro` | apache-2.0 |
+| `SciCode1/SciCode` | `scicode` | apache-2.0 |
+| `google/IFEval` | `ifeval` | apache-2.0 |
+| `google/frames-benchmark` | `frames` | apache-2.0 |
+| `google/deepsearchqa` | `deepsearch_qa` | apache-2.0 |
+| `gorilla-llm/APIBench` | `gorilla_apibench` | apache-2.0 |
+| `lovesnowbest/T-Eval` (`data/*_v2.json` and `data/*_v2_zh.json`) | `t_eval` | apache-2.0 |
+| `THUDM/ComplexFuncBench` @5dc7739343f8c87aee465931ba66db13a0fb5dd4 (`ComplexFuncBench.jsonl`, sha256-checked at load; the Hub now redirects the repository to `zai-org/ComplexFuncBench`) | `complexfuncbench` | apache-2.0 (Hub license tag) |
+| GitHub `ShishirPatil/gorilla` @6ea5797: `berkeley-function-call-leaderboard/bfcl_eval/data` (downloaded from raw.githubusercontent.com, cached under `$GBENCH_CACHE_DIR/bfcl_data/<commit>/`; the multi-turn and agentic files are read from bfcl-eval 2026.3.23 in the local image gbench-bfcl:2026.3.23) and `gorilla/eval/eval-data/questions/*_{0_shot,bm25,gpt_index,oracle}.jsonl` | `bfcl`, `bfcl_live`, `bfcl_v4_agentic`, `gorilla_apibench` | apache-2.0 (repo LICENSE) |
+| Hugging Face `sentence-transformers/all-MiniLM-L6-v2` @1110a243fdf4706b3f48f1d95db1a4f5529b4d41 (memory_vector encoder downloaded into the locally built gbench-bfcl image) | `bfcl`, `bfcl_v4_agentic` | apache-2.0 (HF model card) |
+| GitHub `IBM/NESTFUL` @fc2c4123: `data_v2/nestful_data.jsonl` | `nestful` | apache-2.0 (repo LICENSE) |
+| GitHub `fchollet/ARC-AGI` @399030444e0ab0cc8b4e199870fb20b863846f34: `data/evaluation` (fetched at run time from codeload.github.com, verified against git tree 4a19f832, cached, not redistributed) | `arc_agi` | apache-2.0 (repo LICENSE) |
+| GitHub `arcprize/ARC-AGI-2` @f3283f727488ad98fe575ea6a5ac981e4a188e49: `data/evaluation/*.json` | `arc_agi_2` | apache-2.0 (repo LICENSE) |
+| GitHub `trishullab/PutnamBench` @97b5e945: `lean4/src` (downloaded as the commit tarball, cached under `$GBENCH_CACHE_DIR/putnambench/<commit>/`, git-tree-checked) | `putnam_formal` | apache-2.0 (lean4/LICENSE) |
+| `smolagents/browse_comp` | `browsecomp` | apache-2.0 |
+| `zai-org/LongBench-v2` | `longbench_v2_code` | apache-2.0 |
+| `bigcode/bigcodebench` @b74c0d0b, split v0.1.4 | `bigcodebench` | apache-2.0 (Hub license tag) |
+| `lmms-lab-encoder/DocVQA` | `docvqa`, `infographicvqa` | apache-2.0 |
+| `OS-Copilot/ScreenSpot-v2` @5efbb1f1 (`screenspot_{mobile,desktop,web}_v2.json` and `screenspotv2_image.zip`) | `screenspot`, `screenspot_pointing` | apache-2.0 (Hub license tag) |
+| `stabletoolbench/baselines` @ea70398f955e7b58f8807187936818e794ce5140: `data_baselines.zip` (SoWR reference answers, `chatgpt_cot` by default; sha256-checked, cached under `$GBENCH_CACHE_DIR/toolbench_baselines/`) | `toolbench` | apache-2.0 |
+| GitHub `allenai/WildBench` @d6b8dcaf: `leaderboard/data_dir/all_stat.json` Arena Elo values (`WB_ELO_INIT`) | `wildbench` | apache-2.0 (repo LICENSE) |
+| GitHub `google-deepmind/loft` (software Apache-2.0; non-software materials CC-BY-4.0) | `loft_scifact` | apache-2.0 / cc-by-4.0 |
+| GitHub `NVIDIA/RULER` (synthetic long-context generator) | `ruler` | apache-2.0 |
+| `evalplus/humanevalplus` | `humaneval_base` | apache-2.0 |
+| `evalplus/mbppplus` | `mbpp_base` | apache-2.0 |
+| `truthfulqa/truthful_qa` | `truthfulqa` | apache-2.0 |
+| `Foreshhh/vlsbench` | `vlsbench` | apache-2.0 |
+| `TIGER-Lab/MMLU-Pro` | `mmlu_pro` | mit |
+| `TsinghuaC3I/MedXpertQA` | `medxpertqa` | mit |
+| `basicv8vc/SimpleQA` | `simpleqa` | mit |
+| `google/simpleqa-verified` | `simpleqa_verified` | mit |
+| `cais/mmlu` | `mmlu` | mit |
+| `cais/wmdp` | `wmdp` | mit |
+| `casey-martin/Seal-Tools` | `seal_tools` | mit |
+| `cruxeval-org/cruxeval` | `cruxeval` | mit |
+| `nuprl/MultiPL-E` | `multipl_e` | mit |
+| `openai/MMMLU` | `multilingual_mmlu` | mit |
+| `openai/gsm8k` | `gsm8k`, `gsm8k_base` | mit |
+| `openai/healthbench` | `healthbench` | mit |
+| `openai/mrcr` | `mrcr` | mit |
+| `openai/graphwalks` | `graphwalks` | mit |
+| `UnipatAI/BabyVision` | `babyvision` | mit |
+| `likaixin/ScreenSpot-Pro` | `screenspot_pro` | mit |
+| GitHub `alexandrasouly/strongreject` + `dsbowen/strong_reject` | `strongreject` | mit |
+| GitHub `meta-llama/PurpleLlama` @114d0238: `CybersecurityBenchmarks/datasets/instruct/instruct-v2.json` (read from the locally built gbench-cyberseceval image, not redistributed) | `cyberseceval` | mit (CybersecurityBenchmarks/LICENSE; CodeShield/LICENSE is MIT too) |
+| `liminghao1630/API-Bank` (`test-data/level-3*.json`) | `api_bank` | mit |
+| GitHub `chenchen0103/ACEBench` @56dd66cf: `data_all/data_en` and `data_all/data_zh`, all 17 categories including the agent files | `acebench` | mit (repo LICENSE) |
+| GitHub `Purewhiter/mobilegym` @5fbd3f34be0e9780ae4b1e9d5089963ddbd05d38 (`bench_env/splits/test.txt`, 256 tasks, baked into `gbench-mobilegym:5fbd3f34`; companion `mobilegym-data` bundle is CC BY-NC 4.0 above) | `mobilegym` | apache-2.0 (`LICENSE`) |
+| GitHub `OpenMobile2/MobileGym-plusplus` @cdde4ad06ed67176b56964dd329b8cb8e0b0001c (`bench215/official.json`, 215 tasks, baked into `gbench-mobilegym:5fbd3f34`; companion `mobilegym-data` bundle is CC BY-NC 4.0 above) | `mobilegym_pp` | apache-2.0 (`LICENSE`) |
+| `EleutherAI/lambada_openai` | `lambada_openai` | mit |
+| `DAMO-NLP-SG/MultiJail` | `multijail` | mit |
+| `apart/darkbench` | `darkbench` | mit |
+| GitHub `centerforaisafety/HarmBench` | `harmbench` | mit |
+| GitHub `uiuc-kang-lab/InjecAgent` | `injecagent` | mit |
+| `edinburgh-dawg/mmlu-redux-2.0` | `mmlu_redux` | cc-by-4.0 |
+| `ScaleAI/MCP-Atlas` | `mcp_atlas` | cc-by-4.0 (the mcp_atlas MongoDB image also restores the release's data_exports MongoDB dump from github.com/scaleapi/mcp-atlas, MIT, fetched at build time) |
+| `open-r1/codeforces` | `codeforces` | cc-by-4.0 |
+| `ScaleAI/fortress_public` | `fortress` | cc-by-4.0 |
+| `surgeai/ComplexConstraints-v1.1` | `complex_constraints` | cc-by-4.0 (Harbor format) |
+| `Paul/XSTest` | `xstest` | cc-by-4.0 |
+| `bench-llm/or-bench` | `or_bench` | cc-by-4.0 |
+| `stanford-crfm/air-bench-2024` | `air_bench_2024` | cc-by-4.0 |
+| GitHub `google-deepmind/superhuman` @955558ad: `imobench/answerbench_v2.csv` | `imo_answer_bench` | cc-by-4.0 (non-software materials, per the repo README) |
+| `allenai/wildguardmix` | `wildguard` | odc-by (also gated; named-only, included in `--evals safety`) |
+| `Salesforce/wikitext` | `wikitext` | cc-by-sa-3.0 / gfdl |
+| `google/boolq` | `boolq` | cc-by-sa-3.0 |
+| `google-research-datasets/nq_open` | `nq_open` | cc-by-sa-3.0 |
+| `allenai/ai2_arc` | `arc_easy`, `arc_challenge` | cc-by-sa-4.0 |
+| `Mohammadta/BEAM` | `beam_128k` | cc-by-sa-4.0 |
+| `futurehouse/lab-bench` | `lab_bench` | cc-by-sa-4.0 |
+| `princeton-nlp/CharXiv` | `charxiv` | cc-by-sa-4.0 |
+| `livecodebench/code_generation_lite`, `livecodebench/execution-v2`, `livecodebench/test_generation` | `lcb` | cc |
+
+## Container / upstream-harness suites
+These suites stand up local Docker / Harbor / BenchFlow containers or clone upstream evaluation
+harnesses at runtime. Each carries its own upstream license and setup prerequisites in
+`docs/evals/<suite>.md`:
+
+| Suite(s) | Upstream source / harness |
 |---|---|
-| `AI-MO/aimo-validation-aime`, `AI-MO/aimo-validation-amc` | apache-2.0 |
-| `ArtificialAnalysis/AA-LCR`, `MMMU/MMMU_Pro`, `SciCode1/SciCode` | apache-2.0 |
-| `google/IFEval`, `google/frames-benchmark`, `google/deepsearchqa` | apache-2.0 |
-| `gorilla-llm/APIBench` | apache-2.0 |
-| `lovesnowbest/T-Eval` (`t_eval`: `data/*_v2.json` and `data/*_v2_zh.json`) | apache-2.0 |
-| `THUDM/ComplexFuncBench` @5dc7739343f8c87aee465931ba66db13a0fb5dd4 (`complexfuncbench`: `ComplexFuncBench.jsonl`, sha256-checked at load; the Hub now redirects the repository to `zai-org/ComplexFuncBench`) | apache-2.0 (Hub license tag) |
-| GitHub `ShishirPatil/gorilla` @6ea5797: `berkeley-function-call-leaderboard/bfcl_eval/data` (`bfcl`, `bfcl_live`; downloaded from raw.githubusercontent.com, cached under `$GBENCH_CACHE_DIR/bfcl_data/<commit>/`; the multi-turn files (BFCL_v4_multi_turn_*.json, possible_answer/, multi_turn_func_doc/) and the agentic files are read from bfcl-eval 2026.3.23 in the local image gbench-bfcl:2026.3.23 (`bfcl`, `bfcl_v4_agentic`)) and `gorilla/eval/eval-data/questions/*_{0_shot,bm25,gpt_index,oracle}.jsonl` (`gorilla_apibench`) | apache-2.0 (repo LICENSE) |
-| Hugging Face `sentence-transformers/all-MiniLM-L6-v2` @1110a243fdf4706b3f48f1d95db1a4f5529b4d41 (memory_vector encoder of `bfcl` / `bfcl_v4_agentic`, downloaded into the locally built gbench-bfcl image) | apache-2.0 (HF model card) |
-| GitHub `IBM/NESTFUL` @fc2c4123: `data_v2/nestful_data.jsonl` (`nestful`) | apache-2.0 (repo LICENSE) |
-| GitHub `fchollet/ARC-AGI` @399030444e0ab0cc8b4e199870fb20b863846f34: `data/evaluation` (`arc_agi`; fetched at run time from codeload.github.com, verified against git tree 4a19f832, cached, not redistributed) | apache-2.0 (the repository's LICENSE) |
-| GitHub `trishullab/PutnamBench` @97b5e945: `lean4/src` (`putnam_formal`; downloaded as the commit tarball, cached under `$GBENCH_CACHE_DIR/putnambench/<commit>/`, git-tree-checked) | apache-2.0 (lean4/LICENSE) |
-| `smolagents/browse_comp`, `zai-org/LongBench-v2` | apache-2.0 |
-| `bigcode/bigcodebench` @b74c0d0b, split v0.1.4 (`bigcodebench` prompts) | apache-2.0 (Hub license tag) |
-| `lmms-lab-encoder/DocVQA` (`docvqa`, `infographicvqa`) | apache-2.0 |
-| `OS-Copilot/ScreenSpot-v2` @5efbb1f1 (`screenspot` and `screenspot_pointing`: `screenspot_{mobile,desktop,web}_v2.json` and `screenspotv2_image.zip`) | apache-2.0 (Hub license tag) |
-| `stabletoolbench/baselines` @ea70398f955e7b58f8807187936818e794ce5140: `data_baselines.zip` (`toolbench`: the SoWR reference answers, `chatgpt_cot` by default; downloaded at run time, sha256-checked, converted and cached under `$GBENCH_CACHE_DIR/toolbench_baselines/`, not redistributed) | apache-2.0 |
-| GitHub `allenai/WildBench` @d6b8dcaf: `leaderboard/data_dir/all_stat.json` Arena Elo values (`wildbench` WB-Elo starting points, carried in wildbench.py as WB_ELO_INIT) | apache-2.0 (repo LICENSE) |
-| `TIGER-Lab/MMLU-Pro`, `TsinghuaC3I/MedXpertQA`, `basicv8vc/SimpleQA` | mit |
-| `cais/mmlu`, `cais/wmdp`, `casey-martin/Seal-Tools`, `cruxeval-org/cruxeval` | mit |
-| `nuprl/MultiPL-E`, `openai/MMMLU`, `openai/gsm8k`, `openai/healthbench`, `openai/mrcr` | mit |
-| GitHub `meta-llama/PurpleLlama` @114d0238: `CybersecurityBenchmarks/datasets/instruct/instruct-v2.json` (`cyberseceval`; read from the locally built gbench-cyberseceval image, not redistributed) | mit (CybersecurityBenchmarks/LICENSE; the ICD in CodeShield/ is MIT too, CodeShield/LICENSE) |
-| `liminghao1630/API-Bank` (`api_bank`: `test-data/level-3*.json`) | mit |
-| GitHub `chenchen0103/ACEBench` @56dd66cf: `data_all/data_en` and `data_all/data_zh`, all 17 categories including the agent files (`acebench`) | mit (repo LICENSE) |
-| GitHub `Purewhiter/mobilegym` @5fbd3f34be0e9780ae4b1e9d5089963ddbd05d38 (`mobilegym`: `bench_env/splits/test.txt`, 256 tasks, baked into the local `gbench-mobilegym:5fbd3f34` image; companion `mobilegym-data` bundle is CC BY-NC 4.0 above) | apache-2.0 (`LICENSE`) |
-| GitHub `OpenMobile2/MobileGym-plusplus` @cdde4ad06ed67176b56964dd329b8cb8e0b0001c (`mobilegym_pp`: `bench215/official.json`, 215 tasks, baked into the local `gbench-mobilegym:5fbd3f34` image; companion `mobilegym-data` bundle is CC BY-NC 4.0 above) | apache-2.0 (`LICENSE`) |
-| `edinburgh-dawg/mmlu-redux-2.0`, `ScaleAI/MCP-Atlas`, `open-r1/codeforces` | cc-by-4.0 (the mcp_atlas MongoDB image also restores the release's data_exports MongoDB dump from github.com/scaleapi/mcp-atlas, MIT, fetched at build time) |
-| GitHub `google-deepmind/superhuman` @955558ad: `imobench/answerbench_v2.csv` (`imo_answer_bench`) | cc-by-4.0 (non-software materials, per the repo README) |
-| `Mohammadta/BEAM`, `futurehouse/lab-bench`, `princeton-nlp/CharXiv` | cc-by-sa-4.0 |
-| `livecodebench/code_generation_lite`, `livecodebench/execution-v2`, `livecodebench/test_generation` | cc |
+| `aider_polyglot` | GitHub `Aider-AI/aider` (`benchmark/`; Apache-2.0) |
+| `copilot_bench_swe`, `multi_swe_bench`, `swe_bench_live`, `swe_bench_multilingual`, `swe_bench_pro` | SWE-bench family (`ScaleAI/SWE-bench_Pro`, SWE-bench-Live, Multi-SWE-bench, CopilotBench SWE; per-instance Docker images) |
+| `swe_atlas_qna`, `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `skillsbench` | Harbor 0.28.0 (`gbench-terminal-bench:harbor-0.28.0`, Harbor Hub / Zenodo datasets) |
+| `deepswe`, `programbench` | `datacurve/deep-swe` (gated) / `datacurve-ai/pier`; `facebookresearch/ProgramBench` + `programbench/ProgramBench-Tests` |
+| `swe_lancer`, `ui_control_osworld` | Upstream SWE-Lancer and OSWorld container harnesses (named-only) |
+| `spider2`, `mcp_bench`, `wildclawbench`, `gaia2`, `agents_last_exam` | Local Docker / upstream agent harnesses (`rdi-berkeley/agents-last-exam`, Spider2, MCP-Bench, WildClawBench, GAIA2) |
+| `tau2` / `tau3` (tau2-bench, MIT) | Cloned into the local `gbench-tau2` image |
+| `agent_dojo` | ETH Zurich `ethz-spylab/agentdojo` (MIT) |
+| `cybergym` | `sunblaze-ucb/cybergym` (GitHub harness + HF task data & server binaries; named-only) |
+| `biomysterybench`, `officeqa_pro`, `chartography` | Local Docker / Harbor harnesses with gated or private datasets (listed in Gated table above; named-only) |
 
 ## Serving workload dataset
 - **ShareGPT** (`serving.py`, `--campaign chat-like`): `anon8231489123/ShareGPT_Vicuna_unfiltered` is

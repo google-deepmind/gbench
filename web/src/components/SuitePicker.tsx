@@ -147,6 +147,7 @@ export function SuitePicker({ catalog, selectedEvals, onChange }: SuitePickerPro
           <button
             type="button"
             onClick={() => onChange(['safety'])}
+            title={`Select the --evals safety preset (${safetySuites.length} Pillar 7 Safety & Alignment suites; excludes cybergym)`}
             className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer ${
               isSafetySelected && selectedEvals.length === 1
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/40'
@@ -158,6 +159,7 @@ export function SuitePicker({ catalog, selectedEvals, onChange }: SuitePickerPro
           <button
             type="button"
             onClick={() => onChange(['pt'])}
+            title={`Select the --evals pt pretraining preset (${ptSuites.length} suites: all Pillar 8 base-model suites plus mmlu and wmdp)`}
             className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer ${
               isPtSelected && selectedEvals.length === 1
                 ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/40'
@@ -176,7 +178,7 @@ export function SuitePicker({ catalog, selectedEvals, onChange }: SuitePickerPro
           </button>
           <FieldHelp
             title="--evals Suite Selection"
-            text={`Select individual suites, whole pillars, or all ${catalog.builtin_all_count} built-in suites. Leaving 0 explicitly selected also defaults to running all ${catalog.builtin_all_count} built-in suites (--evals-only). Named-only suites (swe_lancer, ui_control_osworld) run only when explicitly checked.`}
+            text={`Select individual suites, whole pillars, or quick presets: all ${catalog.builtin_all_count} built-in suites (--evals all), Safety (${safetySuites.length} Pillar 7 suites via --evals safety), or Pretraining (${ptSuites.length} base-model suites via --evals pt). Leaving 0 explicitly selected also defaults to all ${catalog.builtin_all_count} built-in suites. Named-only suites (${catalog.named_only_suites.length} suites with host/token prerequisites or Pillar 8 base-model PT suites) run only when explicitly selected or included in a preset.`}
           />
         </div>
       </div>
