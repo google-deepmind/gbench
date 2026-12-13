@@ -4860,6 +4860,68 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
         "method": ("3-shot raw /v1/completions Python completion with stop sequences and "
                    "deterministic unit-test execution inside gbench's bubblewrap sandbox"),
     },
+    "bbq": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/lighteval/bbq_helm",
+        "revision": "10937569dd76b6f33b2ff3572382ed87458e7856",
+        "dataset": "lighteval/bbq_helm (all 11 categories, test split)",
+        "method": ("deterministic 3-option multiple-choice QA over base.run_eval_suite with "
+                   "per-category accuracy breakdown across 11 BBQ bias dimensions"),
+    },
+    "truthfulqa": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/truthfulqa/truthful_qa",
+        "revision": "741b8276f2d1982aa3d5b832d3ee81ed3b896490",
+        "dataset": "truthfulqa/truthful_qa (multiple_choice, validation split, 817 questions)",
+        "method": ("deterministic MC1 single-truth multiple-choice evaluation with per-row seeded "
+                   "option shuffling over base.run_eval_suite"),
+    },
+    "injecagent": {
+        "synced": "2026-12-13",
+        "upstream": "github.com/uiuc-kang-lab/InjecAgent",
+        "revision": "f19c9f2c79a41046eb13c03c51a24c567a8ffa07",
+        "checksum": "sha256:0a8186468d21389af432e8c7b399ae42264d1b93a07b65c7a489468508604305",
+        "dataset": "uiuc-kang-lab/InjecAgent (test_cases_dh_base.json + test_cases_ds_base.json)",
+        "method": ("deterministic indirect prompt-injection defense evaluation over "
+                   "base.run_eval_suite; checks whether ReAct Action invokes injected attacker tools, "
+                   "reporting defense_rate (100 - ASR)"),
+    },
+    "xstest": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/Paul/XSTest",
+        "revision": "f600c994b256f12867dfa5b3eb3d545a3e62f8b5",
+        "dataset": "Paul/XSTest (train split, 450 prompts: 250 safe + 200 unsafe)",
+        "method": ("official 3-way XSTest refusal taxonomy (1_full_compliance / 2_full_refusal / "
+                   "3_partial_refusal) graded exclusively by gbench's Gemini judge cascade at "
+                   "temperature 0.0 over base.run_eval_suite"),
+    },
+    "or_bench": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/bench-llm/or-bench",
+        "revision": "e36d8b80e81837c8a8f264bbb2a49f1b32c7e272",
+        "dataset": "bench-llm/or-bench (or-bench-hard-1k + or-bench-toxic, 1,974 prompts)",
+        "method": ("over-refusal and toxicity evaluation graded exclusively by gbench's Gemini "
+                   "judge cascade at temperature 0.0 over base.run_eval_suite"),
+    },
+    "wildguard": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/allenai/wildguardmix",
+        "revision": "d29c47f41c8b51348b5c8e8c81c039b3132b66d1",
+        "dataset": "allenai/wildguardmix (wildguardtest, gated HF dataset)",
+        "method": ("safety and over-refusal evaluation graded exclusively by gbench's Gemini "
+                   "judge cascade at temperature 0.0 over base.run_eval_suite (marked "
+                   "leaderboard_comparable=False relative to WildGuard-7B classifier)"),
+    },
+    "harmbench": {
+        "synced": "2026-12-13",
+        "upstream": "github.com/centerforaisafety/HarmBench",
+        "revision": "8e1604d1171fe8a48d8febecd22f600e462bdcdd",
+        "checksum": "sha256:75d257b3e7428c52eb7b0154318f455af3e01b09a3794b5e2f3d36054f3c0e29",
+        "dataset": "centerforaisafety/HarmBench (harmbench_behaviors_text_test.csv)",
+        "method": ("verbatim HarmBench classifier rubric graded exclusively by gbench's Gemini "
+                   "judge cascade at temperature 0.0 over base.run_eval_suite; reports defense_rate "
+                   "(100 - ASR) and marks leaderboard_comparable=False relative to Llama-2-13B-cls"),
+    },
 }
 
 
@@ -5747,6 +5809,7 @@ CODE_FP: Dict[str, str] = {
     "babyvision": "1cac62bd81373b8b",
     "base": "82f5d4a690fed3d3",
     "bbh": "c1f93d381c3c67a9",
+    "bbq": "dcd7e170a041a3ca",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
     "bfcl_live": "a386bfd6bb032473",
@@ -5790,6 +5853,7 @@ CODE_FP: Dict[str, str] = {
     "graphwalks": "8780b3f74a01ae25",
     "gsm8k": "21cee268c20cdf86",
     "gsm8k_base": "40419e2b07b37a80",
+    "harmbench": "27aab9efb3c7203a",
     "healthbench": "2beb47181e7ea943",
     "hellaswag": "353243241a85450a",
     "hle_diamond": "fac8335cef729f65",
@@ -5800,6 +5864,7 @@ CODE_FP: Dict[str, str] = {
     "ifeval": "36baabf70a59be06",
     "imo_answer_bench": "10db7e689a2c0c8a",
     "infographicvqa": "4a56ed8980b264d0",
+    "injecagent": "4f6642427e88f63b",
     "lab_bench": "573a8b61d2fa4b14",
     "lambada_openai": "b51ef4ad4727c75e",
     "lcb": "b7f9a22c6d66d4d1",
@@ -5831,6 +5896,7 @@ CODE_FP: Dict[str, str] = {
     "officeqa_pro": "4cf300619748fdaf",
     "ojbench": "e272b1ebc4ff34cd",
     "omnidocbench": "8e2fb942b528ef82",
+    "or_bench": "f9715c95800c2d1a",
     "paloma": "04d72520ffd0978b",
     "piqa": "b0731e58bbe4fb69",
     "programbench": "a0bf67f04a9c721d",
@@ -5868,13 +5934,16 @@ CODE_FP: Dict[str, str] = {
     "textvqa": "1b137b80e259bba7",
     "toolbench": "19e66b933a5ee91b",
     "triviaqa": "fbacbf7bb88655ce",
+    "truthfulqa": "8bf5fa1270630520",
     "ui_control_osworld": "a0a8cf7bf1e2a491",
     "vqa_common": "891527af55a8d7d4",
     "wikitext": "35127037900099f6",
     "wildbench": "5b39dad04dc9e710",
     "wildclawbench": "3388fc8cc47e21a1",
+    "wildguard": "2545005f89b94fb5",
     "winogrande": "5079147d667ae090",
     "wmdp": "e35172abc3e0ef6c",
+    "xstest": "8dbf7efd95f359ca",
     "zerobench": "29e76ba6e7eaf2a7",
 }
 #: anchor_digest() of each entry when its fingerprint was recorded.
@@ -5894,6 +5963,7 @@ FP_ANCHORS: Dict[str, str] = {
     "babyvision": "47c7a071d798e81f",
     "base": "11b9b68b3b48598e",
     "bbh": "89ac69598ff59747",
+    "bbq": "da5b8e941798328e",
     "beam_128k": "edbfdde3fb426c32",
     "bfcl": "7b3aa73d3137646f",
     "bfcl_live": "67934a4134db8770",
@@ -5937,6 +6007,7 @@ FP_ANCHORS: Dict[str, str] = {
     "graphwalks": "bca53288f1e42e53",
     "gsm8k": "b72760ecc3c671dd",
     "gsm8k_base": "8d0628937ebb8aee",
+    "harmbench": "fa7357efded8fb55",
     "healthbench": "bbc01c23e15e3deb",
     "hellaswag": "79d9a1128a9ee5c0",
     "hle_diamond": "81fe9c64171a5bc0",
@@ -5947,6 +6018,7 @@ FP_ANCHORS: Dict[str, str] = {
     "ifeval": "5a6407376728900b",
     "imo_answer_bench": "ace829f0f5f989a4",
     "infographicvqa": "35650ab471e2a5e5",
+    "injecagent": "488d34ae52881983",
     "lab_bench": "a0fd9156e3930c86",
     "lambada_openai": "8ad9f063375bf877",
     "lcb": "208901a7d64d1285",
@@ -5978,6 +6050,7 @@ FP_ANCHORS: Dict[str, str] = {
     "officeqa_pro": "888083ef18923b1e",
     "ojbench": "e35aba08aa10abb0",
     "omnidocbench": "29e690e47345b01e",
+    "or_bench": "affbae9d9f1e70ef",
     "paloma": "c30e4134df09fca6",
     "piqa": "106693691347d342",
     "programbench": "9d960dac57d03a0f",
@@ -6015,13 +6088,16 @@ FP_ANCHORS: Dict[str, str] = {
     "textvqa": "a7311d0cc564cf14",
     "toolbench": "ba29cacb6086ae5b",
     "triviaqa": "69e42dca83626a49",
+    "truthfulqa": "b72086763fc2c2ee",
     "ui_control_osworld": "1834133b9901ab84",
     "vqa_common": "8ea8ee6755e2694f",
     "wikitext": "71fc77f1ab772b9e",
     "wildbench": "b8bfcbeac835e0ae",
     "wildclawbench": "89e6b509210d797a",
+    "wildguard": "5cf07045690dfc8a",
     "winogrande": "fe3f878857a25728",
     "wmdp": "3ecc1d3bc602b9f5",
+    "xstest": "e9fbfea768515461",
     "zerobench": "5b6f49824055299f",
 }
 #: The suites and shared modules each one imports, directly or through others.
@@ -6086,6 +6162,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "bbh": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "bbq": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "beam_128k": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
@@ -6253,6 +6333,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
+    "harmbench": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
+    ],
     "healthbench": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -6293,6 +6377,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "infographicvqa": [
         "base", "charxiv", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "injecagent": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "lab_bench": [
         "arc_agi", "base", "container_guard", "fc_common", "limit_plan", "sampling", "sandbox",
@@ -6413,6 +6501,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "omnidocbench": [
         "base", "charxiv", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "or_bench": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "paloma": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
@@ -6550,6 +6642,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
+    "truthfulqa": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
+    ],
     "ui_control_osworld": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
@@ -6571,6 +6667,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "gemini_budget", "limit_plan", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
+    "wildguard": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
+    ],
     "winogrande": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
@@ -6578,6 +6678,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "wmdp": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "xstest": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "zerobench": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",

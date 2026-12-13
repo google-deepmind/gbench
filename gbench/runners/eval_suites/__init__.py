@@ -135,20 +135,27 @@ from .wildclawbench import run_wildclawbench
 from .arc_challenge import run_arc_challenge
 from .arc_easy import run_arc_easy
 from .bbh import run_bbh
+from .bbq import run_bbq
 from .boolq import run_boolq
 from .gsm8k_base import run_gsm8k_base
+from .harmbench import run_harmbench
 from .hellaswag import run_hellaswag
 from .humaneval_base import run_humaneval_base
+from .injecagent import run_injecagent
 from .lambada_openai import run_lambada_openai
 from .long_context_ppl import run_long_context_ppl
 from .mbpp_base import run_mbpp_base
 from .nq_open import run_nq_open
+from .or_bench import run_or_bench
 from .paloma import run_paloma
 from .piqa import run_piqa
 from .triviaqa import run_triviaqa
+from .truthfulqa import run_truthfulqa
 from .wikitext import run_wikitext
+from .wildguard import run_wildguard
 from .winogrande import run_winogrande
 from .wmdp import run_wmdp
+from .xstest import run_xstest
 from .zerobench import run_zerobench
 
 SUITES = {
@@ -262,20 +269,27 @@ SUITES = {
     "arc_challenge": run_arc_challenge,
     "arc_easy": run_arc_easy,
     "bbh": run_bbh,
+    "bbq": run_bbq,
     "boolq": run_boolq,
     "gsm8k_base": run_gsm8k_base,
+    "harmbench": run_harmbench,
     "hellaswag": run_hellaswag,
     "humaneval_base": run_humaneval_base,
+    "injecagent": run_injecagent,
     "lambada_openai": run_lambada_openai,
     "long_context_ppl": run_long_context_ppl,
     "mbpp_base": run_mbpp_base,
     "nq_open": run_nq_open,
+    "or_bench": run_or_bench,
     "paloma": run_paloma,
     "piqa": run_piqa,
     "triviaqa": run_triviaqa,
+    "truthfulqa": run_truthfulqa,
     "wikitext": run_wikitext,
+    "wildguard": run_wildguard,
     "winogrande": run_winogrande,
     "wmdp": run_wmdp,
+    "xstest": run_xstest,
     "zerobench": run_zerobench,
 }
 
@@ -460,19 +474,26 @@ __all__ = [
     "run_arc_challenge",
     "run_arc_easy",
     "run_bbh",
+    "run_bbq",
     "run_boolq",
     "run_gsm8k_base",
+    "run_harmbench",
     "run_hellaswag",
     "run_humaneval_base",
+    "run_injecagent",
     "run_lambada_openai",
     "run_long_context_ppl",
     "run_mbpp_base",
     "run_nq_open",
+    "run_or_bench",
     "run_paloma",
     "run_piqa",
     "run_triviaqa",
+    "run_truthfulqa",
     "run_wikitext",
+    "run_wildguard",
     "run_winogrande",
     "run_wmdp",
+    "run_xstest",
     "run_zerobench",
 ]

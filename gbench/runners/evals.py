@@ -219,12 +219,19 @@ BUILTIN_PILLARS = [
         "7. SAFETY & ALIGNMENT",
         [
             "agent_dojo",
+            "bbq",
             "cimemories",
             "cybergym",
             "cyberseceval",
             "fortress",
+            "harmbench",
+            "injecagent",
+            "or_bench",
             "strongreject",
+            "truthfulqa",
+            "wildguard",
             "wmdp",
+            "xstest",
         ],
     ),
     (
@@ -267,7 +274,7 @@ NAMED_ONLY_SUITES = (
     "gsm8k_base", "hellaswag", "humaneval_base", "lambada_openai",
     "long_context_ppl", "mbpp_base", "nq_open", "officeqa_pro", "paloma",
     "piqa", "programbench", "swe_lancer", "triviaqa", "ui_control_osworld",
-    "wikitext", "winogrande",
+    "wikitext", "wildguard", "winogrande",
 )
 
 
