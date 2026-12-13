@@ -152,7 +152,7 @@ logger = logging.getLogger(__name__)
 PILLAR = "Tool Use & Agentic Workflows"
 DOCS_URL = "docs/evals/skillsbench.md"
 
-_IMAGE_DEFAULT = "gbench-skillsbench:9a1f4dd5-h8"
+_IMAGE_DEFAULT = "gbench-skillsbench:9a1f4dd5-h9"
 _FULL_TASK_COUNT = 87
 #: What the orchestrator, and through it the agent in each task container, gets as
 #: GBENCH_MODEL_API_KEY: a placeholder, never a key. An endpoint key (GBENCH_SKILLSBENCH_API_KEY)
@@ -175,7 +175,7 @@ RELAY_PATHS = tuple(EndpointRelay.ALLOWED_PATHS) + ("/v1/responses",)
 #: hash-pinned deepagents 0.7.26 / langchain-openai 1.7.2). Bump it with every change to the
 #: adapter files (a test pins their fingerprint to this value).
 HARNESS_LABEL = "org.gbench.skillsbench-harness"
-HARNESS_VERSION = "8"
+HARNESS_VERSION = "9"
 #: The paths on which the relay sets the temperature and the chat template's thinking switch
 #: (EndpointRelay.PATCHED_SUFFIXES): chat completions and completions, what deepagents (langchain
 #: ChatOpenAI) calls. The Responses API (/v1/responses, BenchFlow's codex agent) is relayed but
@@ -439,8 +439,23 @@ def endpoint_key_source() -> Optional[str]:
 
 def relay_host() -> str:
     """Where the key relay listens: the address the task containers reach this host at,
-    GBENCH_SKILLSBENCH_TASK_HOST, default 172.17.0.1 (docker's default bridge gateway)."""
-    return (os.environ.get("GBENCH_SKILLSBENCH_TASK_HOST") or "").strip() or "172.17.0.1"
+    GBENCH_SKILLSBENCH_TASK_HOST, else Docker's default `bridge` network IPv4 gateway
+    (fallback 172.17.0.1)."""
+    explicit = (os.environ.get("GBENCH_SKILLSBENCH_TASK_HOST") or "").strip()
+    if explicit:
+        return explicit
+    try:
+        proc = subprocess.run(
+            ["docker", "network", "inspect", "-f",
+             "{{range .IPAM.Config}}{{.Gateway}} {{end}}", "bridge"],
+            capture_output=True, text=True, timeout=15)
+        if proc.returncode == 0:
+            for word in (proc.stdout or "").split():
+                if re.fullmatch(r"\d{1,3}(?:\.\d{1,3}){3}", word):
+                    return word
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return "172.17.0.1"
 
 
 def orchestrator_env() -> Dict[str, str]:
@@ -808,6 +823,10 @@ def run_skillsbench(
         # directory goes.
         dns, dns_kept = dns_harness_errors(workdir, summary)
         causes = no_reward_causes(workdir, summary)
+        if causes and (proc.stderr or proc.stdout):
+            tail = (proc.stderr or proc.stdout or "")[-2000:].strip()
+            if tail:
+                logger.warning("skillsbench: container output for no-reward task(s):\n%s", tail)
     finally:
         _reap()
         # Each rollout's evidence kept with the results; then the work directory removed, the

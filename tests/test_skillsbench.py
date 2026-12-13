@@ -231,3 +231,36 @@ def test_no_think_run_operator_temperature_wins(monkeypatch):
         monkeypatch, thinking=False, env={"GBENCH_SKILLSBENCH_TEMPERATURE": "0.6"})
     assert [b["temperature"] for b in bodies] == [0.6]
     assert res["temperature_source"] == "env:GBENCH_SKILLSBENCH_TEMPERATURE"
+
+
+def test_relay_host_detects_docker_bridge_gateway(monkeypatch):
+    monkeypatch.delenv("GBENCH_SKILLSBENCH_TASK_HOST", raising=False)
+    monkeypatch.setattr(
+        S.subprocess, "run",
+        lambda cmd, **kw: S.subprocess.CompletedProcess(cmd, 0, "172.28.0.1 \n", ""),
+    )
+    assert S.relay_host() == "172.28.0.1"
+    # Explicit env override wins over docker network inspect.
+    monkeypatch.setenv("GBENCH_SKILLSBENCH_TASK_HOST", "10.0.0.1")
+    assert S.relay_host() == "10.0.0.1"
+
+
+def test_skillsbench_run_defaults_bfx_delivery_volume_and_makes_jobs_readable(monkeypatch, tmp_path):
+    seen_env = {}
+    jobs = tmp_path / "jobs"
+    rollout = jobs / "2026-12-12" / "task__1"
+    rollout.mkdir(parents=True)
+    result_file = rollout / "result.json"
+    result_file.write_text('{"rewards": {"reward": 1.0}}', encoding="utf-8")
+    os.chmod(result_file, 0o600)
+
+    def fake_run(cmd, **kw):
+        seen_env.update(kw.get("env") or {})
+        return S.subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.delenv("BENCHFLOW_BFX_DELIVERY", raising=False)
+    monkeypatch.setattr(RUN.subprocess, "run", fake_run)
+    reward = RUN._run_one("t1", "without-skills", "deepagents", str(jobs))
+    assert reward == 1.0
+    assert seen_env.get("BENCHFLOW_BFX_DELIVERY") == "volume"
+    assert (os.stat(result_file).st_mode & 0o444) == 0o444

@@ -372,7 +372,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
         "revision": "9a1f4dd5f7659f75707435da3ce854b6e48321d1",
         "method": ("delegated to BenchFlow 0.10.5 (deterministic verifier); oracle pipeline "
                    "verified; the orchestrator image must carry label "
-                   "org.gbench.skillsbench-harness=8 (its launcher applies GBENCH_SHARD, exits "
+                   "org.gbench.skillsbench-harness=9 (its launcher applies GBENCH_SHARD, exits "
                    "on a malformed one, records n_tasks_full and tasks_selected, and runs the "
                    "with-skills condition with --skill-mode with-skill; gbench validates the "
                    "shard and forwards the normalized I/N), else infra_required naming the "
@@ -4788,10 +4788,14 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'container hygiene and crash prevention only: adds --init, --ulimit nofile=65536:65536, --shm-size 2g (container_resource_args), gbench-omnidocbench-* container naming, 13-worker cap matching upstream DEFAULT_MATCH_WORKERS, both stderr/stdout failure tails, and a /tmp/gbench_site/sitecustomize.py safe-join guard when process._popen is None; no prompt, evaluator code, or score changes'},
     'scicode': {"code_fp": '273f15c37bf7b32d',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
+    'skillsbench': {"code_fp": '979b182094b2a913',
+        "reason": 'container plumbing and observability only: auto-detect Docker bridge gateway in relay_host(), default BENCHFLOW_BFX_DELIVERY=volume for Docker-out-of-Docker bfx delivery (h9), chmod root-written rollout artifacts readable on host, and log container stderr when tasks produce no reward; no prompt, agent, or scoring changes'},
     'spider2': {"code_fp": 'ecb94de7e567ce47',
         "reason": "reporting only: leaderboard_comparable_reason names the --eval-limit subset and replies cut off by the run's token budget (record_budget_cutoffs); no request or score changes"},
     'swe_agentic': {"code_fp": 'af093d6bf419f1db',
         "reason": 'registration only: added terminal_bench_4, terminal_bench_science, swe_atlas_qna, and chartography to AGENT_MAX_TOKENS_SUITES; no existing suite request or score changes'},
+    'swe_atlas_qna': {"code_fp": '5dcc6b2f6333fe3b',
+        "reason": 'Harbor container wiring fix only: pass EVAL_API_KEY/EVAL_BASE_URL/EVAL_MODEL alongside JUDGE_* in --verifier-env (matching Harbor Hub task.toml [verifier.env]) and enable clear_prebuilt_entrypoint=True so ghcr.io/scaleapi/swe-atlas:* images with ENTRYPOINT [/bin/bash] start under Harbor docker-compose-prebuilt.yaml; no prompt, judge, or scoring changes'},
     'swe_bench_live': {"code_fp": 'af477cc386ceecce',
         "reason": 'run_tab_schedule submits the tab lanes inside its stop handling (a signal arriving during submission ends in TabScheduleStopped naming the tabs, not a bare SystemExit); a stopped suite has no score either way, no request, grading or score changes'},
     'swebench_common': {"code_fp": 'c1f99e628860711b',
@@ -4804,8 +4808,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": "base image pin only: docker/tau2.Dockerfile's FROM python:3.12-slim is pinned by digest (sha256:78387bc3881b), the base the built gbench-tau2:b7ea9074 image already sits on (its layers start with that base's); nothing else in the build, and no request, harness step or score, changes"},
     'tau_common': {"code_fp": '84398b7dfe65ade8',
         "reason": 'docker/tau2_srt/package-lock.json in build context; no request, harness step or score changes'},
-    'terminal_bench': {"code_fp": '48528ace89c70a03',
-        "reason": 'parameterized HarborSuiteSpec / run_harbor_suite / merge_harbor_shards for new Harbor 0.28.0 suites (terminal_bench_4, terminal_bench_science, swe_atlas_qna, chartography) with local -p dataset mount and --verifier-env forwarding; terminal_bench (TB2.1) behavior, command, dataset, and scoring are unchanged'},
+    'terminal_bench': {"code_fp": '405123a62ddcbd67',
+        "reason": 'additive HarborSuiteSpec.clear_prebuilt_entrypoint option (default False) mounting an entrypoint: [] docker-compose-prebuilt.yaml override for prebuilt task images with ENTRYPOINT [/bin/bash] (used by swe_atlas_qna); terminal_bench (TB2.1) behavior, command, dataset, and scoring are unchanged'},
     'wildclawbench': {"code_fp": '4d52c606065d1020',
         "reason": 'record workdir JSONL files before flushing final HTTP response bytes in proxy handler, and packaging path move to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
 }
@@ -5460,10 +5464,10 @@ CODE_FP: Dict[str, str] = {
     "seal_tools": "63af4bd5e1da8260",
     "search_tool": "3b98cf8635520d6e",
     "simpleqa": "7d614960a82d45b2",
-    "skillsbench": "a9f3a9de9165d5a2",
+    "skillsbench": "979b182094b2a913",
     "spider2": "ecb94de7e567ce47",
     "swe_agentic": "af093d6bf419f1db",
-    "swe_atlas_qna": "1cf04d6ec0622725",
+    "swe_atlas_qna": "5dcc6b2f6333fe3b",
     "swe_bench_live": "86af3916d4f8d38f",
     "swe_bench_multilingual": "589139e0b8c2e76b",
     "swe_bench_pro": "518dbd859d94ef0f",
@@ -5474,7 +5478,7 @@ CODE_FP: Dict[str, str] = {
     "tau2": "4882d354d4342707",
     "tau3": "0f5c202d0cecd0f3",
     "tau_common": "84398b7dfe65ade8",
-    "terminal_bench": "48528ace89c70a03",
+    "terminal_bench": "405123a62ddcbd67",
     "terminal_bench_4": "5f8e36af69e42ee4",
     "terminal_bench_science": "a3a38809e9c7729c",
     "textvqa": "1b137b80e259bba7",

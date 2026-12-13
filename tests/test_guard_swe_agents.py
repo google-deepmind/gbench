@@ -587,7 +587,8 @@ def test_skillsbench_relay_that_cannot_listen_is_infra_required(monkeypatch, tmp
             raise OSError("Cannot assign requested address")
     monkeypatch.setattr(SB, "EndpointRelay", _Refuses)
     monkeypatch.setattr(SB.subprocess, "run", lambda cmd, **kw: (
-        subprocess.CompletedProcess(cmd, 0, "", "") if cmd[:3] == ["docker", "rm", "-f"]
+        subprocess.CompletedProcess(cmd, 0, "172.17.0.1\n" if cmd[:3] == ["docker", "network", "inspect"] else "", "")
+        if cmd[:3] in (["docker", "rm", "-f"], ["docker", "network", "inspect"])
         else pytest.fail(f"started {cmd[:2]}")))
     with pytest.raises(RuntimeError) as err:
         SB.run_skillsbench("m", "http://127.0.0.1:8000/v1", 1)

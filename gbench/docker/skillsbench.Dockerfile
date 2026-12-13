@@ -10,7 +10,7 @@
 # provider; the deterministic verifier produces the reward. No judge, no GEMINI key.
 #
 # Build (context = gbench/docker):
-#   docker build -t gbench-skillsbench:9a1f4dd5-h8 -f gbench/docker/skillsbench.Dockerfile gbench/docker
+#   docker build -t gbench-skillsbench:9a1f4dd5-h9 -f gbench/docker/skillsbench.Dockerfile gbench/docker
 #
 # A graded run needs: a reachable Docker daemon (socket mounted), network egress (the ~28 tasks
 # that fetch public toolchains/data at build + the OpenCode agent install), and a served model at
@@ -137,10 +137,12 @@ RUN chmod +x /app/adapter/skillsbench_entrypoint.sh
 # SKILLSBENCH_AGENT_IDLE_TIMEOUT_S as --agent-idle-timeout and GBENCH_MODEL_REQUEST_TIMEOUT_S to
 # the agent (with the BenchFlow patch above); since 7 it records the environment builds BenchFlow
 # re-ran (sandbox_build_retries; with the build-retry patch above); since 8 it runs BenchFlow
-# 0.10.5 (`uv run --no-sync bench`, upstream hash-pinned deepagents 0.7.26 / langchain-openai 1.7.2).
+# 0.10.5 (`uv run --no-sync bench`, upstream hash-pinned deepagents 0.7.26 / langchain-openai 1.7.2);
+# since 9 it defaults BENCHFLOW_BFX_DELIVERY=volume (for Docker-out-of-Docker bfx delivery) and
+# chmods rollout files readable by the host process.
 # The gbench runner refuses an image without this label at this value (skillsbench.HARNESS_VERSION),
 # so a stale image is rebuilt instead of silently ignoring a shard or taking the head of the task list.
-LABEL org.gbench.skillsbench-harness="8"
+LABEL org.gbench.skillsbench-harness="9"
 
 ENV SKILLSBENCH_DIR=/app/skillsbench
 ENV ADAPTER_DIR=/app/adapter

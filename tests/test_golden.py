@@ -2005,3 +2005,51 @@ def test_print_results_summary_shows_by_track(mock_config, capsys):
     out = capsys.readouterr().out
     assert "[track: capability]" in out
     assert "[track: api_contract]" in out
+
+
+def test_count_template_tokens_normalizes_string_tool_arguments():
+    """_count_template_tokens decodes JSON-string tool arguments without mutating input."""
+    seen = []
+
+    class StrictGemma4Tokenizer:
+        def apply_chat_template(self, messages, **kwargs):
+            seen.append(messages)
+            for msg in messages:
+                for tc in msg.get("tool_calls") or []:
+                    args = tc["function"]["arguments"]
+                    if not isinstance(args, dict):
+                        raise ValueError(
+                            "tool_calls[].function.arguments must be a JSON object"
+                        )
+            return [1, 2, 3, 4, 5]
+
+    messages = [
+        {"role": "user", "content": "What is the weather in Zurich?"},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {
+                        "name": "get_weather",
+                        "arguments": '{"location": "Zurich"}',
+                    },
+                }
+            ],
+        },
+        {"role": "tool", "tool_call_id": "call_1", "content": '{"temp_c": 14}'},
+    ]
+
+    count = GoldenBenchmarkRunner._count_template_tokens(
+        StrictGemma4Tokenizer(), messages
+    )
+    assert count == 5
+    # Tokenizer saw a dict, while caller's OpenAI wire-format string is untouched.
+    assert seen[0][1]["tool_calls"][0]["function"]["arguments"] == {
+        "location": "Zurich"
+    }
+    assert messages[1]["tool_calls"][0]["function"]["arguments"] == (
+        '{"location": "Zurich"}'
+    )

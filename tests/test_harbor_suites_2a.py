@@ -279,10 +279,19 @@ def test_swe_atlas_qna_wires_gemini_relay_and_marks_non_comparable(monkeypatch, 
     assert len(relays) == 1 and relays[0].started and relays[0].stopped
     cmd = seen["cmd"]
     assert SAQ.DATASET_SPEC in cmd
+    assert f"EVAL_API_KEY={relays[0].placeholder}" in cmd
+    assert f"EVAL_BASE_URL={relays[0].openai_base_url}" in cmd
+    assert "EVAL_MODEL=gemini-3.5-flash" in cmd
     assert f"JUDGE_API_KEY={relays[0].placeholder}" in cmd
     assert f"JUDGE_BASE_URL={relays[0].openai_base_url}" in cmd
     assert "JUDGE_MODEL=gemini-3.5-flash" in cmd
     assert "JUDGE_VOTES=3" in cmd
+    assert any(
+        arg.endswith(
+            "/harbor/environments/docker/docker-compose-prebuilt.yaml:ro"
+        )
+        for arg in cmd
+    )
     assert "AIza" not in " ".join(cmd)
     assert res["eval_name"] == "swe_atlas_qna"
     assert res["attempts"]["attempts_per_sample"] == 3

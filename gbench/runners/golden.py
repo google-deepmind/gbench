@@ -1926,6 +1926,44 @@ class GoldenBenchmarkRunner:
         return tok, None
 
     @staticmethod
+    def _normalize_messages_for_chat_template(
+        messages: List[Dict[str, Any]],
+    ) -> List[Dict[str, Any]]:
+        """Return a non-mutating copy of ``messages`` with JSON-string
+        ``tool_calls[].function.arguments`` parsed into dicts.
+
+        OpenAI wire format sends ``function.arguments`` as a JSON-encoded
+        string, while HuggingFace chat templates (e.g. Gemma 4) expect a
+        mapping when invoked directly via ``tokenizer.apply_chat_template``.
+        """
+        normalized: List[Dict[str, Any]] = []
+        for msg in messages:
+            tool_calls = msg.get("tool_calls") if isinstance(msg, dict) else None
+            if not isinstance(tool_calls, list):
+                normalized.append(msg)
+                continue
+            new_tcs = []
+            changed = False
+            for tc in tool_calls:
+                if isinstance(tc, dict) and isinstance(tc.get("function"), dict):
+                    fn_obj = tc["function"]
+                    raw_args = fn_obj.get("arguments")
+                    if isinstance(raw_args, str):
+                        try:
+                            parsed = json.loads(raw_args)
+                        except (ValueError, TypeError):
+                            parsed = None
+                        if isinstance(parsed, dict):
+                            tc = dict(tc)
+                            tc["function"] = {**fn_obj, "arguments": parsed}
+                            changed = True
+                new_tcs.append(tc)
+            if changed:
+                msg = {**msg, "tool_calls": new_tcs}
+            normalized.append(msg)
+        return normalized
+
+    @staticmethod
     def _count_template_tokens(
         tokenizer: Any,
         messages: List[Dict[str, Any]],
@@ -1935,6 +1973,9 @@ class GoldenBenchmarkRunner:
         fn = getattr(tokenizer, "apply_chat_template", None)
         if not callable(fn):
             return None
+        template_messages = GoldenBenchmarkRunner._normalize_messages_for_chat_template(
+            messages
+        )
         kwargs: Dict[str, Any] = {
             "add_generation_prompt": True,
             "tokenize": True,
@@ -1942,10 +1983,10 @@ class GoldenBenchmarkRunner:
         if tools:
             kwargs["tools"] = tools
         try:
-            out = fn(messages, **kwargs)
+            out = fn(template_messages, **kwargs)
         except TypeError:
             kwargs.pop("tools", None)
-            out = fn(messages, **kwargs)
+            out = fn(template_messages, **kwargs)
         if isinstance(out, dict) and "input_ids" in out:
             out = out["input_ids"]
         elif hasattr(out, "input_ids"):

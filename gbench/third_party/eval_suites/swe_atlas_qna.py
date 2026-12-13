@@ -173,6 +173,13 @@ def run_swe_atlas_qna(
             leaderboard_temp_note="SWE-Atlas QnA runs terminus-2 at temperature 1",
             dataset_path_override=local_dir,
             verifier_env=(
+                # Harbor Hub v1.0.0 task.toml declares EVAL_API_KEY/EVAL_BASE_URL/EVAL_MODEL
+                # (defaulting to ${OPENAI_API_KEY}/${OPENAI_API_BASE}); overriding them here
+                # satisfies Harbor's env-var validation and routes evaluate_answer.py through
+                # GeminiRelay. Keep JUDGE_* alongside for local v1.1 (scaleapi/SWE-Atlas) tasks.
+                ("EVAL_API_KEY", relay.placeholder),
+                ("EVAL_BASE_URL", relay.openai_base_url),
+                ("EVAL_MODEL", judge_model),
                 ("JUDGE_API_KEY", relay.placeholder),
                 ("JUDGE_BASE_URL", relay.openai_base_url),
                 ("JUDGE_MODEL", judge_model),
@@ -186,6 +193,7 @@ def run_swe_atlas_qna(
             ),
             seed_name="swe_atlas_qna",
             progress_label="SWE_ATLAS_QNA",
+            clear_prebuilt_entrypoint=True,
         )
         result = _tb.run_harbor_suite(
             spec, model_name, base_url,

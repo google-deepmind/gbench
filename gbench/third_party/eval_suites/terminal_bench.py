@@ -1597,6 +1597,7 @@ class HarborSuiteSpec:
     extra_result_fields: Tuple[Tuple[str, Any], ...] = ()
     seed_name: Optional[str] = None
     progress_label: Optional[str] = None
+    clear_prebuilt_entrypoint: bool = False
 
     @property
     def dataset_spec(self) -> str:
@@ -1898,7 +1899,28 @@ def run_terminal_bench(
 
         container = f"gbench-{suite.replace('_', '-')}-{uuid.uuid4().hex[:12]}"
         _prepare_harbor_cache()
-        extra_mounts = (f"{local_dir}:{local_dir}:ro",) if local_dir else ()
+        extra_mounts_list: List[str] = []
+        if local_dir:
+            extra_mounts_list.append(f"{local_dir}:{local_dir}:ro")
+        if spec.clear_prebuilt_entrypoint:
+            # Harbor 0.28.0's docker-compose-prebuilt.yaml sets command: ["sh", "-c", "sleep infinity"]
+            # without clearing entrypoint; prebuilt images with ENTRYPOINT ["/bin/bash"] (e.g.
+            # ghcr.io/scaleapi/swe-atlas:*) then run `/bin/bash sh -c ...` and exit 126.
+            prebuilt_override = os.path.join(tmp_dir, "_gbench_docker_compose_prebuilt.yaml")
+            with open(prebuilt_override, "w", encoding="utf-8") as fh:
+                fh.write(
+                    "services:\n"
+                    "  main:\n"
+                    "    image: ${PREBUILT_IMAGE_NAME}\n"
+                    "    entrypoint: []\n"
+                    '    command: [ "sh", "-c", "sleep infinity" ]\n'
+                )
+            extra_mounts_list.append(
+                f"{prebuilt_override}:"
+                "/usr/local/lib/python3.12/site-packages/harbor/environments/docker/"
+                "docker-compose-prebuilt.yaml:ro"
+            )
+        extra_mounts = tuple(extra_mounts_list)
         if extra_mounts:
             cmd = harbor_command(cmd[1:], jobs_dir=tmp_dir, name=container,
                                  env_names=container_env_names(env),

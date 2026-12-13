@@ -299,6 +299,8 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
             lambda: _mod("omnidocbench")._check_prereqs(_mod("omnidocbench")._scorer_image())),
         "gorilla_apibench": lambda _u: _call_raises(_mod("gorilla_apibench").check_prereqs),
         "api_bank": lambda _u: _call_raises(_mod("api_bank")._checkout_dir),
+        "ruler": lambda _u: _call_raises(
+            lambda: _mod("ruler")._verify_revision(_mod("ruler")._ruler_dir())),
         "codeforces": lambda _u: _sandbox(),
         "cruxeval": lambda _u: _sandbox(),
         "scicode": lambda _u: _sandbox(),

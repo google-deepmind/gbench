@@ -267,6 +267,23 @@ def build_retries(text):
     return len(_BUILD_RETRY.findall(text or ""))
 
 
+def _make_tree_readable(root_dir):
+    """Ensure BenchFlow's root-written rollout files (e.g. 0600 result.json/config.json)
+    are readable by the non-root host gbench process."""
+    for root, _, files in os.walk(root_dir):
+        try:
+            os.chmod(root, os.stat(root).st_mode | 0o555)
+        except OSError:
+            pass
+        for name in files:
+            path = os.path.join(root, name)
+            try:
+                if not os.path.islink(path):
+                    os.chmod(path, os.stat(path).st_mode | 0o444)
+            except OSError:
+                pass
+
+
 def _run_one(task, condition, agent, jobs_dir, retries=None):
     """The task's reward (None when the rollout wrote none); with a dict `retries`, the number of
     environment builds BenchFlow re-ran is stored there under the task when it is not 0."""
@@ -300,7 +317,13 @@ def _run_one(task, condition, agent, jobs_dir, retries=None):
             cmd += ["--skills-dir", skills_dir, "--skill-mode", "with-skill"]
     env = dict(os.environ)
     env["TMPDIR"] = WORKDIR
+    # Docker-out-of-Docker: BenchFlow 0.10.5's default `auto` bfx delivery assumes the
+    # orchestrator's ~/.cache/benchflow is visible on the host daemon and bind-mounts it into
+    # sibling task containers, leaving /.bfx/bfx missing (HeldStartRefused). `volume` populates
+    # a named Docker volume on the host daemon instead, keeping the full `any-agent` guarantee.
+    env.setdefault("BENCHFLOW_BFX_DELIVERY", "volume")
     proc = subprocess.run(cmd, cwd=SKILLSBENCH_DIR, env=env, capture_output=True, text=True)
+    _make_tree_readable(jobs_dir)
     n_retries = build_retries((proc.stderr or "") + "\n" + (proc.stdout or ""))
     if n_retries and retries is not None:
         retries[task] = n_retries
