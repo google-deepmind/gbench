@@ -4812,6 +4812,54 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
         "method": ("lm-evaluation-harness boolq protocol: '{passage}\\nQuestion: {question}?\\nAnswer:' "
                    "comparing log-likelihood of ' no' vs ' yes' over /v1/completions"),
     },
+    "triviaqa": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/mandarjoshi/trivia_qa",
+        "revision": "0f7faf33a3908546c6fd5b73a660e0f8ff173c2f",
+        "dataset": "mandarjoshi/trivia_qa (rc.nocontext, validation split)",
+        "method": ("5-shot raw /v1/completions generation ('Question: ...\\nAnswer:', greedy, "
+                   "stop=['\\n', '.', ',']) with SQuAD-style normalized exact match over gold aliases"),
+    },
+    "nq_open": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/google-research-datasets/nq_open",
+        "revision": "5dd9790a83002ad084ddeb7c420dc716852c6f28",
+        "dataset": "google-research-datasets/nq_open (validation split, 3,610 questions)",
+        "method": ("5-shot raw /v1/completions generation ('Q: ...?\\nA:', greedy, stop=['\\n']) "
+                   "with SQuAD-style normalized exact match over reference answers"),
+    },
+    "bbh": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/lukaemon/bbh",
+        "revision": "982bb89fd79532a8ac676a61fc42eb1aeec63f99",
+        "dataset": "lukaemon/bbh (all 27 subtasks, test split)",
+        "method": ("3-shot raw /v1/completions generation per subtask with exact-match scoring; "
+                   "macro accuracy averaged across all 27 subtasks as headline alongside pooled accuracy"),
+    },
+    "gsm8k_base": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/openai/gsm8k",
+        "revision": "740312add88f781978c0658806c59bc2815b9866",
+        "dataset": "openai/gsm8k (main, test split, 1,319 questions)",
+        "method": ("8-shot raw /v1/completions generation ('Question: ...\\nAnswer:', greedy, "
+                   "stop=['\\nQuestion:', 'Question:']) with canonical #### numeric extraction"),
+    },
+    "humaneval_base": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/evalplus/humanevalplus",
+        "revision": "d32357cf319e50e9c8d8dab5ea876c72b0fd321b",
+        "dataset": "evalplus/humanevalplus (test split, 164 tasks)",
+        "method": ("0-shot raw /v1/completions function completion with stop sequences and "
+                   "deterministic unit-test execution inside gbench's bubblewrap sandbox"),
+    },
+    "mbpp_base": {
+        "synced": "2026-12-13",
+        "upstream": "huggingface.co/datasets/evalplus/mbppplus",
+        "revision": "b2d74c91837c3f2a20c1299ae98133cbe7cfa077",
+        "dataset": "evalplus/mbppplus (test split, 378 tasks)",
+        "method": ("3-shot raw /v1/completions Python completion with stop sequences and "
+                   "deterministic unit-test execution inside gbench's bubblewrap sandbox"),
+    },
 }
 
 
@@ -5698,6 +5746,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "aaca307d6dc1363e",
     "babyvision": "1cac62bd81373b8b",
     "base": "82f5d4a690fed3d3",
+    "bbh": "c1f93d381c3c67a9",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
     "bfcl_live": "a386bfd6bb032473",
@@ -5740,10 +5789,12 @@ CODE_FP: Dict[str, str] = {
     "gpqa_diamond": "83bab113c3f268bc",
     "graphwalks": "8780b3f74a01ae25",
     "gsm8k": "21cee268c20cdf86",
+    "gsm8k_base": "40419e2b07b37a80",
     "healthbench": "2beb47181e7ea943",
     "hellaswag": "353243241a85450a",
     "hle_diamond": "fac8335cef729f65",
     "hmmt": "d7177433acf800e3",
+    "humaneval_base": "85ca3b92ee8b9773",
     "humanitys_last_exam": "51fc8202e70e62f2",
     "i18n_translate": "a1f73f36cd860ee0",
     "ifeval": "36baabf70a59be06",
@@ -5759,6 +5810,7 @@ CODE_FP: Dict[str, str] = {
     "long_context_ppl": "cef8f04849e961aa",
     "longbench_v2_code": "e36a445ffb7f3091",
     "matharena_common": "7f2cc975019e7777",
+    "mbpp_base": "d4271048c587daf5",
     "mcp_atlas": "5c93fd8d8d98c0c7",
     "mcp_bench": "5be3cf7fa714d93b",
     "medxpertqa": "f68d200324fbb27e",
@@ -5775,6 +5827,7 @@ CODE_FP: Dict[str, str] = {
     "multipl_e": "98a635bbef17f8ee",
     "nestful": "614cfa2b74754fad",
     "nexusraven_api_eval": "69271c5cdef02c4f",
+    "nq_open": "32b3cac4a25309f6",
     "officeqa_pro": "4cf300619748fdaf",
     "ojbench": "e272b1ebc4ff34cd",
     "omnidocbench": "8e2fb942b528ef82",
@@ -5814,6 +5867,7 @@ CODE_FP: Dict[str, str] = {
     "terminal_bench_science": "a3a38809e9c7729c",
     "textvqa": "1b137b80e259bba7",
     "toolbench": "19e66b933a5ee91b",
+    "triviaqa": "fbacbf7bb88655ce",
     "ui_control_osworld": "a0a8cf7bf1e2a491",
     "vqa_common": "891527af55a8d7d4",
     "wikitext": "35127037900099f6",
@@ -5839,6 +5893,7 @@ FP_ANCHORS: Dict[str, str] = {
     "arc_easy": "7bfbd3acfc5601b6",
     "babyvision": "47c7a071d798e81f",
     "base": "11b9b68b3b48598e",
+    "bbh": "89ac69598ff59747",
     "beam_128k": "edbfdde3fb426c32",
     "bfcl": "7b3aa73d3137646f",
     "bfcl_live": "67934a4134db8770",
@@ -5881,10 +5936,12 @@ FP_ANCHORS: Dict[str, str] = {
     "gpqa_diamond": "c9f73fbc769fdcb1",
     "graphwalks": "bca53288f1e42e53",
     "gsm8k": "b72760ecc3c671dd",
+    "gsm8k_base": "8d0628937ebb8aee",
     "healthbench": "bbc01c23e15e3deb",
     "hellaswag": "79d9a1128a9ee5c0",
     "hle_diamond": "81fe9c64171a5bc0",
     "hmmt": "99c696d484a2762b",
+    "humaneval_base": "2003ba5f7cbc32ed",
     "humanitys_last_exam": "1e7d24cb1cfc6f81",
     "i18n_translate": "c6cd3d78d74c9c0c",
     "ifeval": "5a6407376728900b",
@@ -5900,6 +5957,7 @@ FP_ANCHORS: Dict[str, str] = {
     "long_context_ppl": "4e634de34e309fbc",
     "longbench_v2_code": "51b4b98de194a821",
     "matharena_common": "9a3cb0fbc83f5fe2",
+    "mbpp_base": "b8353d75309bd69d",
     "mcp_atlas": "ac68fb2c9f0d4518",
     "mcp_bench": "4ac832afd9c40aa0",
     "medxpertqa": "79264394fed00cec",
@@ -5916,6 +5974,7 @@ FP_ANCHORS: Dict[str, str] = {
     "multipl_e": "cfa60f72a1a2931f",
     "nestful": "b00c59b703228495",
     "nexusraven_api_eval": "3d1a4341bc7a623c",
+    "nq_open": "f2bf68f1fa4beff1",
     "officeqa_pro": "888083ef18923b1e",
     "ojbench": "e35aba08aa10abb0",
     "omnidocbench": "29e690e47345b01e",
@@ -5955,6 +6014,7 @@ FP_ANCHORS: Dict[str, str] = {
     "terminal_bench_science": "e4764cabd07484b5",
     "textvqa": "a7311d0cc564cf14",
     "toolbench": "ba29cacb6086ae5b",
+    "triviaqa": "69e42dca83626a49",
     "ui_control_osworld": "1834133b9901ab84",
     "vqa_common": "8ea8ee6755e2694f",
     "wikitext": "71fc77f1ab772b9e",
@@ -6022,6 +6082,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "base": [
         "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic", "swe_thread_cap",
         "swebench_common",
+    ],
+    "bbh": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "beam_128k": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
@@ -6185,6 +6249,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
+    "gsm8k_base": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
     "healthbench": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -6201,6 +6269,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "hmmt": [
         "base", "container_guard", "limit_plan", "matharena_common", "metrics", "ojbench",
         "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "humaneval_base": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "humanitys_last_exam": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
@@ -6262,6 +6334,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
+    "mbpp_base": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
     "mcp_atlas": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "search_tool",
         "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -6321,6 +6397,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "nexusraven_api_eval": [
         "base", "container_guard", "fc_common", "limit_plan", "metrics", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "nq_open": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "triviaqa", "vqa_common",
     ],
     "officeqa_pro": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
@@ -6465,6 +6545,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "toolbench": [
         "base", "container_guard", "gemini_budget", "gemini_relay", "limit_plan", "mcp_bench",
         "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "triviaqa": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "ui_control_osworld": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",

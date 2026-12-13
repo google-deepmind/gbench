@@ -134,12 +134,18 @@ from .wildbench import run_wildbench
 from .wildclawbench import run_wildclawbench
 from .arc_challenge import run_arc_challenge
 from .arc_easy import run_arc_easy
+from .bbh import run_bbh
 from .boolq import run_boolq
+from .gsm8k_base import run_gsm8k_base
 from .hellaswag import run_hellaswag
+from .humaneval_base import run_humaneval_base
 from .lambada_openai import run_lambada_openai
 from .long_context_ppl import run_long_context_ppl
+from .mbpp_base import run_mbpp_base
+from .nq_open import run_nq_open
 from .paloma import run_paloma
 from .piqa import run_piqa
+from .triviaqa import run_triviaqa
 from .wikitext import run_wikitext
 from .winogrande import run_winogrande
 from .wmdp import run_wmdp
@@ -255,12 +261,18 @@ SUITES = {
     "wildclawbench": run_wildclawbench,
     "arc_challenge": run_arc_challenge,
     "arc_easy": run_arc_easy,
+    "bbh": run_bbh,
     "boolq": run_boolq,
+    "gsm8k_base": run_gsm8k_base,
     "hellaswag": run_hellaswag,
+    "humaneval_base": run_humaneval_base,
     "lambada_openai": run_lambada_openai,
     "long_context_ppl": run_long_context_ppl,
+    "mbpp_base": run_mbpp_base,
+    "nq_open": run_nq_open,
     "paloma": run_paloma,
     "piqa": run_piqa,
+    "triviaqa": run_triviaqa,
     "wikitext": run_wikitext,
     "winogrande": run_winogrande,
     "wmdp": run_wmdp,
@@ -447,12 +459,18 @@ __all__ = [
     "run_wildclawbench",
     "run_arc_challenge",
     "run_arc_easy",
+    "run_bbh",
     "run_boolq",
+    "run_gsm8k_base",
     "run_hellaswag",
+    "run_humaneval_base",
     "run_lambada_openai",
     "run_long_context_ppl",
+    "run_mbpp_base",
+    "run_nq_open",
     "run_paloma",
     "run_piqa",
+    "run_triviaqa",
     "run_wikitext",
     "run_winogrande",
     "run_wmdp",

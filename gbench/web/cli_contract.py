@@ -81,8 +81,8 @@ _VISION_SOFT_TOKEN_SUITES = frozenset(
     }
 )
 _N_SHOT_SUITES = frozenset({
-    "mmlu", "mmlu_pro", "gsm8k", "hellaswag", "arc_challenge", "arc_easy",
-    "winogrande", "piqa", "boolq", "all", "pt",
+    "mmlu", "mmlu_pro", "gsm8k", "gsm8k_base", "hellaswag", "arc_challenge", "arc_easy",
+    "winogrande", "piqa", "boolq", "triviaqa", "nq_open", "bbh", "all", "pt",
 })
 
 

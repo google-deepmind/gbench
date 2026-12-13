@@ -2285,13 +2285,15 @@ def main(argv: Optional[list[str]] = None):
             parser.error("--eval-max-soft-tokens is only supported by vision evals ('mmmu_pro', 'screenspot', 'screenspot_pointing', 'textvqa', 'infographicvqa', 'bundled_detection').")
     if getattr(args, "eval_n_shot", None) is not None:
         if not evals_selected or any(
-            e not in {"mmlu", "mmlu_pro", "gsm8k", "hellaswag", "arc_challenge", "arc_easy",
-                      "winogrande", "piqa", "boolq", "all", "pt"}
+            e not in {"mmlu", "mmlu_pro", "gsm8k", "gsm8k_base", "hellaswag", "arc_challenge",
+                      "arc_easy", "winogrande", "piqa", "boolq", "triviaqa", "nq_open", "bbh",
+                      "all", "pt"}
             for e in evals_selected
         ):
             parser.error(
-                "--eval-n-shot is only supported by 'mmlu', 'mmlu_pro', 'gsm8k', "
-                "'hellaswag', 'arc_challenge', 'arc_easy', 'winogrande', 'piqa', 'boolq', 'all', or 'pt'."
+                "--eval-n-shot is only supported by 'mmlu', 'mmlu_pro', 'gsm8k', 'gsm8k_base', "
+                "'hellaswag', 'arc_challenge', 'arc_easy', 'winogrande', 'piqa', 'boolq', "
+                "'triviaqa', 'nq_open', 'bbh', 'all', or 'pt'."
             )
 
     # Resolve predefined mode-specific max output tokens when omitted on eval runs:
