@@ -57,8 +57,11 @@ from gbench.runners.eval_suites.canonical_sync import canonical_sync_for
 from gbench.runners.eval_suites.sampling import parse_shard
 from gbench.runners.evals import (
     BUILTIN_PILLARS,
+    EVAL_META_TARGETS,
     NAMED_ONLY_SUITES,
     builtin_all_suites,
+    builtin_pt_suites,
+    builtin_safety_suites,
     eval_category_names,
 )
 from gbench.utils import calibrate as gbench_calibrate
@@ -77,7 +80,7 @@ _VISION_SOFT_TOKEN_SUITES = frozenset(
         "all",
     }
 )
-_N_SHOT_SUITES = frozenset({"mmlu", "mmlu_pro", "gsm8k", "all"})
+_N_SHOT_SUITES = frozenset({"mmlu", "mmlu_pro", "gsm8k", "all", "pt"})
 
 
 def _golden_tasks_catalog() -> List[Dict[str, Any]]:
@@ -166,10 +169,14 @@ def discover_catalog() -> Dict[str, Any]:
             )
 
     all_builtin = builtin_all_suites()
+    pt_builtin = builtin_pt_suites()
+    safety_builtin = builtin_safety_suites()
     return {
         "pillars": pillars,
         "suites": suites,
         "builtin_all_count": len(all_builtin),
+        "pt_suites": pt_builtin,
+        "safety_suites": safety_builtin,
         "total_suites_count": len(suites),
         "named_only_suites": list(NAMED_ONLY_SUITES),
         "campaigns": CAMPAIGN_SLOS,
@@ -475,7 +482,7 @@ def _validate_eval_options(args: Any, errors: List[str]) -> List[str]:
                 "--evals plugins is disabled in the Web UI "
                 "(custom plugin directories are disallowed)"
             )
-        elif name != "all" and name not in SUITES:
+        elif name not in EVAL_META_TARGETS and name not in SUITES:
             errors.append(f"Unknown eval suite '{name}'.")
 
     if getattr(args, "eval_categories", None):
@@ -628,7 +635,7 @@ def planned_per_task_network_suites(spec: JobSpec) -> List[str]:
         raw = ["all"]
     normalized: List[str] = []
     for name in raw:
-        if name == "all":
+        if name in EVAL_META_TARGETS:
             normalized.append(name)
             continue
         try:

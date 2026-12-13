@@ -4949,6 +4949,13 @@ SHARED_SYNC: Dict[str, Dict[str, str]] = {
                                  "8192, replies still cut there counted, summed by a "
                                  "sharded run's merge (merge_with_cutoff_reason) and named "
                                  "once over the union; added 2026-10-10")},
+    "loglikelihood_common": {"synced": "2026-12-13",
+                             "method": ("shared OpenAI /v1/completions primitives for "
+                                        "log-likelihood, rolling perplexity/BPB, and raw "
+                                        "base-model completion suites: TokenEncoder, "
+                                        "single-token next-token logprobs, echoed continuation "
+                                        "loglikelihood with acc and length-normalized acc_norm, "
+                                        "strided rolling windows, and raw text completion")},
 }
 
 #: Modules the fingerprint never reads or follows: maintainer-owned plugin code in this package.
@@ -4989,6 +4996,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'the grading driver removes its temporary directory when it ends, and matharena_src moved verbatim to gbench/third_party/matharena_src; no request, grading or score changes'},
     'metrics': {"code_fp": '4a278892c8f9978f',
         "reason": 'finalize_mean_metric gains the opt-in category_scores (default off) and the replace_category_headline helper; the suites that opt in change their category rows and counts only, and no headline changes'},
+    'mmlu': {"code_fp": '4d2cf61318a340c1',
+        "reason": 'shared helper extraction only: import TokenEncoder, load_tokenizer, post_json, and shard_label from loglikelihood_common instead of wmdp; no prompt, request, or score changes'},
     'omnidocbench': {"code_fp": '8e2fb942b528ef82',
         "reason": 'container hygiene and crash prevention only: adds --init, --ulimit nofile=65536:65536, --shm-size 2g (container_resource_args), gbench-omnidocbench-* container naming, 13-worker cap matching upstream DEFAULT_MATCH_WORKERS, both stderr/stdout failure tails, and a /tmp/gbench_site/sitecustomize.py safe-join guard when process._popen is None; no prompt, evaluator code, or score changes'},
     'scicode': {"code_fp": '273f15c37bf7b32d',
@@ -5017,6 +5026,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'additive HarborSuiteSpec.clear_prebuilt_entrypoint option (default False) mounting an entrypoint: [] docker-compose-prebuilt.yaml override for prebuilt task images with ENTRYPOINT [/bin/bash] (used by swe_atlas_qna); terminal_bench (TB2.1) behavior, command, dataset, and scoring are unchanged'},
     'wildclawbench': {"code_fp": '4d52c606065d1020',
         "reason": 'record workdir JSONL files before flushing final HTTP response bytes in proxy handler, and packaging path move to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
+    'wmdp': {"code_fp": 'e35172abc3e0ef6c',
+        "reason": 'shared helper extraction only: delegate shared /v1/completions primitives to loglikelihood_common and update PILLAR metadata; no prompt, request, or score changes'},
 }
 
 
@@ -5648,13 +5659,14 @@ CODE_FP: Dict[str, str] = {
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "d4b94cbc654fe120",
+    "loglikelihood_common": "7976ce1081edf9db",
     "longbench_v2_code": "e36a445ffb7f3091",
     "matharena_common": "7f2cc975019e7777",
     "mcp_atlas": "5c93fd8d8d98c0c7",
     "mcp_bench": "5be3cf7fa714d93b",
     "medxpertqa": "f68d200324fbb27e",
     "metrics": "4a278892c8f9978f",
-    "mmlu": "7715bf80f7058e3f",
+    "mmlu": "4d2cf61318a340c1",
     "mmlu_pro": "8a2a41edb38925cc",
     "mmlu_redux": "22640bf43bf32ba4",
     "mmmu_pro": "390f12fe4aee8ea4",
@@ -5707,7 +5719,7 @@ CODE_FP: Dict[str, str] = {
     "vqa_common": "891527af55a8d7d4",
     "wildbench": "5b39dad04dc9e710",
     "wildclawbench": "3388fc8cc47e21a1",
-    "wmdp": "064e102e8ed419cb",
+    "wmdp": "e35172abc3e0ef6c",
     "zerobench": "29e76ba6e7eaf2a7",
 }
 #: anchor_digest() of each entry when its fingerprint was recorded.
@@ -5778,6 +5790,7 @@ FP_ANCHORS: Dict[str, str] = {
     "limit_plan": "618fb6f9d8e2172d",
     "livebench": "f692951bddecf72a",
     "loft_scifact": "9a34be18b4813f91",
+    "loglikelihood_common": "81086eacbe95bbb9",
     "longbench_v2_code": "51b4b98de194a821",
     "matharena_common": "9a3cb0fbc83f5fe2",
     "mcp_atlas": "ac68fb2c9f0d4518",
@@ -6102,6 +6115,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common", "vqa_common",
     ],
+    "loglikelihood_common": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
+    ],
     "longbench_v2_code": [
         "arc_agi", "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
@@ -6123,8 +6140,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "mmlu": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common", "vqa_common", "wmdp",
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "mmlu_pro": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
@@ -6324,8 +6341,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "wmdp": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common", "vqa_common",
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "zerobench": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",

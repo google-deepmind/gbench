@@ -557,7 +557,7 @@ def test_validate_job_spec_catches_cli_contract_violations():
 
 def test_discover_catalog_is_dynamic_and_complete():
     cat = discover_catalog()
-    assert len(cat["pillars"]) == len(BUILTIN_PILLARS) == 6
+    assert len(cat["pillars"]) == len(BUILTIN_PILLARS) == 8
     all_suites = builtin_all_suites()
     assert cat["builtin_all_count"] == len(all_suites) == 98
     assert cat["total_suites_count"] == 108

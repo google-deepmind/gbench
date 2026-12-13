@@ -33,16 +33,29 @@ export function SuitePicker({ catalog, selectedEvals, onChange }: SuitePickerPro
   }, [catalog.suites]);
 
   const isAllSelected = selectedEvals.includes('all');
+  const isPtSelected = selectedEvals.includes('pt');
+  const isSafetySelected = selectedEvals.includes('safety');
   const selectedSet = useMemo(() => new Set(selectedEvals), [selectedEvals]);
+  const ptSuites = useMemo(() => catalog.pt_suites ?? [], [catalog.pt_suites]);
+  const safetySuites = useMemo(() => catalog.safety_suites ?? [], [catalog.safety_suites]);
 
   const effectiveSelectedNames = useMemo(() => {
-    if (isAllSelected) {
-      return new Set(
-        catalog.suites.filter((s) => !s.named_only).map((s) => s.name),
-      );
+    const out = new Set<string>();
+    for (const token of selectedEvals) {
+      if (token === 'all') {
+        for (const s of catalog.suites) {
+          if (!s.named_only) out.add(s.name);
+        }
+      } else if (token === 'pt') {
+        for (const n of ptSuites) out.add(n);
+      } else if (token === 'safety') {
+        for (const n of safetySuites) out.add(n);
+      } else {
+        out.add(token);
+      }
     }
-    return selectedSet;
-  }, [isAllSelected, catalog.suites, selectedSet]);
+    return out;
+  }, [selectedEvals, catalog.suites, ptSuites, safetySuites]);
 
   const matchingSuites = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -64,15 +77,14 @@ export function SuitePicker({ catalog, selectedEvals, onChange }: SuitePickerPro
   }, [catalog.suites, filter, query]);
 
   function toggleSuite(name: string) {
-    if (isAllSelected) {
-      // Materialize built-in suite list minus/plus clicked suite
-      const next = catalog.suites
-        .filter((s) => !s.named_only && s.name !== name)
-        .map((s) => s.name);
-      if (suiteByName.get(name)?.named_only) {
-        next.push(name);
+    if (isAllSelected || isPtSelected || isSafetySelected) {
+      const next = new Set(effectiveSelectedNames);
+      if (next.has(name)) {
+        next.delete(name);
+      } else {
+        next.add(name);
       }
-      onChange(next);
+      onChange(Array.from(next));
       return;
     }
     if (selectedSet.has(name)) {
@@ -83,17 +95,14 @@ export function SuitePicker({ catalog, selectedEvals, onChange }: SuitePickerPro
   }
 
   function togglePillar(suitesInPillar: string[], select: boolean) {
-    const selectable = suitesInPillar.filter(
-      (n) => !suiteByName.get(n)?.named_only || selectedSet.has(n),
-    );
-    if (isAllSelected) {
-      const base = new Set(
-        catalog.suites.filter((s) => !s.named_only).map((s) => s.name),
-      );
+    if (isAllSelected || isPtSelected || isSafetySelected) {
+      const base = new Set(effectiveSelectedNames);
       if (select) {
-        selectable.forEach((n) => base.add(n));
+        for (const n of suitesInPillar) {
+          if (!suiteByName.get(n)?.named_only || base.has(n)) base.add(n);
+        }
       } else {
-        suitesInPillar.forEach((n) => base.delete(n));
+        for (const n of suitesInPillar) base.delete(n);
       }
       onChange(Array.from(base));
       return;
@@ -134,6 +143,28 @@ export function SuitePicker({ catalog, selectedEvals, onChange }: SuitePickerPro
             }`}
           >
             Select All Built-In ({catalog.builtin_all_count})
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange(['safety'])}
+            className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer ${
+              isSafetySelected && selectedEvals.length === 1
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/40'
+                : 'panel-elevated hover:border-[var(--border-strong)]'
+            }`}
+          >
+            Safety ({safetySuites.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => onChange(['pt'])}
+            className={`px-2.5 py-1 rounded text-[11px] font-mono border cursor-pointer ${
+              isPtSelected && selectedEvals.length === 1
+                ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/40'
+                : 'panel-elevated hover:border-[var(--border-strong)]'
+            }`}
+          >
+            Pretraining ({ptSuites.length})
           </button>
           <button
             type="button"

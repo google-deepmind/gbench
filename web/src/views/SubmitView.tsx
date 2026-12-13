@@ -55,7 +55,7 @@ const MODE_CARDS: Array<{
   {
     id: 'evals',
     title: 'Public Evals',
-    subtitle: '6-pillar standard accuracy, coding & agentic suites',
+    subtitle: '8-pillar accuracy, coding, agentic, safety & pretraining suites',
     icon: FlaskConical,
   },
   {

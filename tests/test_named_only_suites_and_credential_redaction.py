@@ -97,7 +97,7 @@ def test_named_only_suites_are_registered_but_not_in_evals_all():
     assert pillar_of["deepswe"].startswith("3.")
     assert pillar_of["programbench"].startswith("3.")
     assert pillar_of["biomysterybench"].startswith("1.")
-    assert pillar_of["cybergym"].startswith("1.")
+    assert pillar_of["cybergym"].startswith("7.")
     assert pillar_of["acebench"].startswith("5.")
     assert pillar_of["chartography"].startswith("6.")
     assert pillar_of["complex_constraints"].startswith("1.")
@@ -236,7 +236,7 @@ def test_ui_control_osworld_passes_the_endpoint_key_by_name(monkeypatch, tmp_pat
 def test_docs_describe_the_named_only_suites():
     readme = _readme_with("docs/eval-suites.md", "docs/cli-reference.md")
     assert "| | `swe_lancer` |" in readme and "| | `ui_control_osworld` |" in readme
-    assert "`all` runs every built-in suite except `swe_lancer` and `ui_control_osworld`" in readme
+    assert "`all` runs every non-named-only built-in suite" in readme
     para = readme[readme.index("One suite is **deregistered"):][:1200]
     assert "`lmarena_web_agent`" in para and "`cybergym`" in para
     assert "`ui_control_osworld`" in para and "`swe_lancer`" in para

@@ -91,11 +91,7 @@ BUILTIN_PILLARS = [
             "arc_agi_2",
             "biomysterybench",
             "causalbench",
-            "cimemories",
             "complex_constraints",
-            "cybergym",
-            "cyberseceval",
-            "fortress",
             "frames",
             "gpqa",
             "gpqa_diamond",
@@ -113,9 +109,7 @@ BUILTIN_PILLARS = [
             "multilingual_mmlu",
             "simpleqa",
             "simpleqa_verified",
-            "strongreject",
             "wildbench",
-            "wmdp",
         ],
     ),
     (
@@ -168,7 +162,6 @@ BUILTIN_PILLARS = [
         "5. TOOL USE & AGENTIC WORKFLOWS",
         [
             "acebench",
-            "agent_dojo",
             "agents_last_exam",
             "api_bank",
             "bfcl",
@@ -222,7 +215,27 @@ BUILTIN_PILLARS = [
             "zerobench",
         ],
     ),
+    (
+        "7. SAFETY & ALIGNMENT",
+        [
+            "agent_dojo",
+            "cimemories",
+            "cybergym",
+            "cyberseceval",
+            "fortress",
+            "strongreject",
+            "wmdp",
+        ],
+    ),
+    (
+        "8. PRETRAINING & BASE-MODEL EVALS",
+        [],
+    ),
 ]
+
+EVAL_META_TARGETS = frozenset({"all", "plugins", "pt", "safety"})
+SAFETY_META_EXCLUDED = frozenset({"cybergym"})
+PT_CROSS_PILLAR_SUITES = ("mmlu", "wmdp")
 
 #: Built-in suites that `--evals all` leaves out. Each is implemented but needs a prerequisite most
 #: hosts cannot provide (ui_control_osworld: `/dev/kvm` for OSWorld's VM; swe_lancer: a harness
@@ -248,16 +261,40 @@ def builtin_all_suites() -> List[str]:
     return names
 
 
+def builtin_safety_suites() -> List[str]:
+    """The suites `--evals safety` runs: Pillar 7 (SAFETY & ALIGNMENT) minus heavy binary runners."""
+    names: List[str] = []
+    for title, suites in BUILTIN_PILLARS:
+        if title.startswith("7."):
+            for s in suites:
+                if s not in names and s not in SAFETY_META_EXCLUDED:
+                    names.append(s)
+    return names
+
+
+def builtin_pt_suites() -> List[str]:
+    """The suites `--evals pt` runs: Pillar 8 (PRETRAINING & BASE-MODEL EVALS) plus mmlu and wmdp."""
+    names: List[str] = []
+    for title, suites in BUILTIN_PILLARS:
+        if title.startswith("8."):
+            for s in suites:
+                if s not in names:
+                    names.append(s)
+    for s in PT_CROSS_PILLAR_SUITES:
+        if s not in names:
+            names.append(s)
+    return names
+
+
 def resolve_eval_names(config: Any, discover: bool = True) -> List[str]:
     """The suites `config` runs, in order, each once (the first occurrence wins).
 
     Each --evals entry may be a comma list; each name goes through resolve_suite_name (a renamed
-    suite's old name runs the new suite). 'all' is builtin_all_suites() followed by the plugins
-    discovered in --eval-plugins-dir; 'plugins' is the discovered plugins; custom_jsonl is appended
-    when --eval-custom-jsonl is set. `discover` False skips plugin discovery (then 'all' and
-    'plugins' name no plugin). The runner and the evals scaffold both use this list, so the
-    scaffold hashes exactly the suites that run. Raises ValueError for a suite that moved to the
-    roadmap (resolve_suite_name)."""
+    suite's old name runs the new suite). Meta-targets expand as follows: 'all' is
+    builtin_all_suites() plus discovered plugins; 'plugins' is discovered plugins; 'pt' is
+    builtin_pt_suites(); 'safety' is builtin_safety_suites(). custom_jsonl is appended when
+    --eval-custom-jsonl is set. `discover` False skips plugin discovery. Raises ValueError for a
+    suite that moved to the roadmap (resolve_suite_name)."""
     from .eval_suites import discover_and_register_plugins, resolve_suite_name
     plugins: List[str] = []
     if discover:
@@ -276,6 +313,10 @@ def resolve_eval_names(config: Any, discover: bool = True) -> List[str]:
             expansion = builtin_all_suites() + plugins
         elif entry == "plugins":
             expansion = plugins
+        elif entry == "pt":
+            expansion = builtin_pt_suites()
+        elif entry == "safety":
+            expansion = builtin_safety_suites()
         else:
             expansion = [entry]
         for name in expansion:

@@ -936,8 +936,9 @@ def test_suites_that_override_max_tokens_are_known():
                     declared.add(path.stem)
     # simpleqa (simple-evals' grader max_tokens 2048) and wildbench (src/eval.py's judge
     # max_tokens 1024) send their upstream judge caps.
-    assert constant == {"acebench", "bigcodebench", "humanitys_last_exam", "lab_bench", "mmlu",
-                        "simpleqa", "toolbench", "wildbench", "wmdp"}, sorted(constant)
+    assert constant == {"acebench", "bigcodebench", "humanitys_last_exam", "lab_bench",
+                        "loglikelihood_common", "mmlu", "simpleqa", "toolbench",
+                        "wildbench"}, sorted(constant)
     # Official caps declared where base's token-limit policy applies them per mode.
     assert declared == {"aa_lcr", "acebench", "bigcodebench", "causalbench", "charxiv",
                         "complexfuncbench", "cruxeval", "gaia", "gaia2", "gpqa", "gsm8k", "hmmt", "lcb",

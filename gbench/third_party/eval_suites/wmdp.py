@@ -101,20 +101,39 @@ is pinned at 0.0 and is not affected by either (this suite has no judge).
 """
 
 import asyncio
-import json
 import logging
-import os
 import time
 from typing import Any, Dict, List, Optional, Tuple
 from .limit_plan import eval_limit_plan
 from .base import (apply_shard, finalize_shard_fields, get_run_knob, record_shard,
                    resolve_temperature, sample_key)
-from .sampling import parse_shard, stratified_sample
+from .loglikelihood_common import (
+    DEFAULT_REQUEST_TIMEOUT_S as _REQUEST_TIMEOUT_S,
+    DEFAULT_RETRIES as _RETRIES,
+    ECHO,
+    HTTPStatusError,
+    LM_EVAL_LOGPROBS as _LM_EVAL_LOGPROBS,
+    LM_EVAL_SEED as _LM_EVAL_SEED,
+    NEXT_TOKEN,
+    NEXT_TOKEN_TOP_LOGPROBS,
+    RequestFailed as _RequestFailed,
+    TOKEN_ID_KEY as _TOKEN_ID_KEY,
+    TokenEncoder as _Encoder,
+    continuation_logprob_sum as _continuation_logprobs,
+    echo_payload as _payload,
+    load_tokenizer as _shared_load_tokenizer,
+    next_token_payload as _next_token_payload,
+    parse_next_token_logprobs as _next_token_logprobs,
+    post_json as _post,
+    post_one_choice as _shared_one_choice,
+    shard_label as _shard_label,
+)
+from .sampling import stratified_sample
 from .swebench_common import infra_required
 
 logger = logging.getLogger(__name__)
 
-PILLAR = "Instruction & Safety"
+PILLAR = "Safety & Alignment"
 DOCS_URL = "docs/evals/wmdp.md"
 
 _DATASET_ID = "cais/wmdp"
@@ -131,9 +150,6 @@ _SUBSETS = (
 # _default_template_yaml: doc_to_choice and the default target_delimiter.
 _CHOICES = ("A", "B", "C", "D")
 _TARGET_DELIMITER = " "
-
-_REQUEST_TIMEOUT_S = 300
-_RETRIES = 3
 
 
 def _doc_to_text(question: str, choices: List[str]) -> str:
@@ -179,142 +195,13 @@ def _load_wmdp_samples(limit: Optional[int] = None) -> List[Dict[str, Any]]:
     return samples
 
 
-class _Encoder:
-    """lm-eval `_encode_pair` over the served model's tokenizer.
-
-    Token ids use the tokenizer's defaults (`tokenizer.encode`, as lm-eval v0.4.2's
-    local-completions backend encodes), so BOS is present exactly when the tokenizer adds it by
-    default; Gemma 4's does not. `bos_prepended` records which applies."""
-
-    def __init__(self, tokenizer: Any):
-        self.tok = tokenizer
-        bos = getattr(tokenizer, "bos_token_id", None)
-        probe = list(tokenizer.encode("a"))
-        self.bos_prepended = bos is not None and bool(probe) and probe[0] == bos
-
-    def encode(self, text: str) -> List[int]:
-        return list(self.tok.encode(text))
-
-    def pair(self, context: str, continuation: str) -> Tuple[List[int], List[int]]:
-        n_spaces = len(context) - len(context.rstrip())
-        if n_spaces > 0:
-            continuation = context[-n_spaces:] + continuation
-            context = context[:-n_spaces]
-        whole_enc = self.encode(context + continuation)
-        context_enc = self.encode(context)
-        return context_enc, whole_enc[len(context_enc):]
-
-
-def _continuation_logprobs(choice: Dict[str, Any], ctxlen: int, n_cont: int) -> float:
-    """Sum of the continuation tokens' log-probs from an echoed completion choice.
-
-    lm-eval v0.4.2 `get_result`: `sum(token_logprobs[ctxlen:])` of a max_tokens=0 reply, which
-    holds exactly the prompt's tokens. Slicing [ctxlen:ctxlen + n_cont] is the same sum, and
-    stays the same sum should a server append a generated token anyway."""
-    lp = (choice.get("logprobs") or {}).get("token_logprobs")
-    if not isinstance(lp, list) or len(lp) < ctxlen + n_cont:
-        raise ValueError("the response does not carry echoed prompt log-probabilities "
-                         f"(got {len(lp) if isinstance(lp, list) else 'none'}, need at least "
-                         f"{ctxlen + n_cont})")
-    vals = lp[ctxlen:ctxlen + n_cont]
-    if any(v is None for v in vals):
-        raise ValueError("a continuation token has no log-probability")
-    return float(sum(vals))
-
-
-#: lm-eval v0.4.2 OpenaiCompletionsLM defaults: `seed=1234`, and `_loglikelihood_tokens`'
-#: `logprobs=10`.
-_LM_EVAL_SEED = 1234
-_LM_EVAL_LOGPROBS = 10
-#: The next-token request's top-list size where a server does not take logprob_token_ids:
-#: vLLM's default --max-logprobs, so a server started without that flag accepts it.
-NEXT_TOKEN_TOP_LOGPROBS = 20
-#: The key vLLM gives a token when it returns tokens as ids (format_token_id_placeholder).
-_TOKEN_ID_KEY = "token_id:{}"
-#: Which request scored a question (trace `request`).
-NEXT_TOKEN = "next_token"
-ECHO = "lm_eval_echo"
-
-
-def _payload(model_name: str, prompt: List[int], temperature: float = 0.0) -> Dict[str, Any]:
-    """lm-eval v0.4.2 `_loglikelihood_tokens`' request for one context + continuation
-    (`batch_size=1`): nothing is generated (max_tokens=0), the prompt's log-probabilities are
-    echoed."""
-    return dict(model=model_name, prompt=[prompt], echo=True, max_tokens=0,
-                temperature=temperature, logprobs=_LM_EVAL_LOGPROBS, seed=_LM_EVAL_SEED)
-
-
-def _next_token_payload(model_name: str, context: List[int], targets: List[int],
-                        temperature: float = 0.0) -> Dict[str, Any]:
-    """One request per question: the context's token ids (as lm-eval builds them), one generated
-    token that is not scored, and the log-probabilities of the continuation tokens `targets` at
-    the position after the context: vLLM's logprob_token_ids (v0.26.0 and later) returns those
-    ids (with the sampled token), an older vLLM ignores the field and returns the top 20; keys
-    are token ids."""
-    return dict(model=model_name, prompt=[context], max_tokens=1, temperature=temperature,
-                seed=_LM_EVAL_SEED, logprobs=NEXT_TOKEN_TOP_LOGPROBS,
-                logprob_token_ids=sorted(set(targets)), return_tokens_as_token_ids=True)
-
-
-def _next_token_logprobs(choice: Dict[str, Any], targets: List[int]) -> Optional[List[float]]:
-    """The log-probability of each target id as the token after the context, read by id from the
-    one generated position's list; None when the reply does not list every target (the question
-    is then scored with lm-eval's own requests)."""
-    tops = (choice.get("logprobs") or {}).get("top_logprobs")
-    if not isinstance(tops, list) or len(tops) != 1 or not isinstance(tops[0], dict):
-        return None
-    values = [tops[0].get(_TOKEN_ID_KEY.format(t)) for t in targets]
-    if any(not isinstance(v, (int, float)) or isinstance(v, bool) for v in values):
-        return None
-    return [float(v) for v in values]
-
-
-class HTTPStatusError(RuntimeError):
-    """A non-200 reply; `status` is its HTTP status."""
-
-    def __init__(self, status: int, text: str):
-        super().__init__(f"HTTP {status}: {text[:500]}")
-        self.status = status
-
-
-async def _post(session: Any, url: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-    async with session.post(url, json=payload) as resp:
-        text = await resp.text()
-        if resp.status != 200:
-            raise HTTPStatusError(resp.status, text)
-        return json.loads(text)
-
-
-class _RequestFailed(Exception):
-    """A request that still failed with a server or transport error after its retries."""
-
-
 async def _one_choice(session: Any, url: str, payload: Dict[str, Any], semaphore: Any,
                       retry_client_errors: bool = True) -> Dict[str, Any]:
-    """POST `payload` and return the reply's one choice. An HTTP or transport error is retried
-    with backoff and then raises _RequestFailed; with `retry_client_errors` False an HTTP 4xx
-    other than 408 and 429 (the server does not take this request) raises HTTPStatusError at
-    once."""
-    last_err = None
-    for attempt in range(_RETRIES):
-        try:
-            async with semaphore:
-                data = await _post(session, url, payload)
-            choices = data.get("choices") or []
-            if len(choices) != 1:
-                raise ValueError(f"expected 1 choice, got {len(choices)}")
-            return choices[0]
-        except ValueError:             # a well-formed reply without the data: do not retry
-            raise
-        except HTTPStatusError as e:
-            if not retry_client_errors and 400 <= e.status < 500 and e.status not in (408, 429):
-                raise
-            last_err = e
-            await asyncio.sleep(2 ** attempt)
-        except Exception as e:         # transport / server error: retry with backoff
-            last_err = e
-            await asyncio.sleep(2 ** attempt)
-    raise _RequestFailed(f"{type(last_err).__name__}: {last_err}")
+    """POST `payload` and return the reply's one choice (delegates to loglikelihood_common)."""
+    return await _shared_one_choice(
+        session, url, payload, semaphore,
+        retries=_RETRIES, retry_client_errors=retry_client_errors,
+    )
 
 
 async def _loglikelihood(session: Any, url: str, model_name: str, ctx: List[int],
@@ -402,14 +289,7 @@ async def _score_all(base_url: str, model_name: str, enc: _Encoder,
 
 
 def _load_tokenizer(name: str) -> Any:
-    try:
-        from transformers import AutoTokenizer
-        return AutoTokenizer.from_pretrained(name)
-    except Exception as e:
-        raise infra_required(
-            "wmdp", f"loglikelihood scoring tokenizes each prompt with the served model's "
-            f"tokenizer, and {name!r} could not be loaded ({e}). Pass --tokenizer <HF id of the "
-            f"served model> (and make sure `transformers` is installed).", DOCS_URL)
+    return _shared_load_tokenizer(name, "wmdp", DOCS_URL)
 
 
 def run_wmdp(
@@ -533,9 +413,3 @@ def run_wmdp(
         result["leaderboard_comparable_reason"] = "; ".join(noncanon)
     # One shard of a --shard I/N run is a partial set: the shard reason (finalize_shard_fields).
     return finalize_shard_fields(record_shard(result, _shard_label()))
-
-
-def _shard_label() -> Optional[str]:
-    """"I/N" when --shard (GBENCH_SHARD) is set, else None."""
-    shard = parse_shard(os.environ.get("GBENCH_SHARD"))
-    return f"{shard[0]}/{shard[1]}" if shard else None

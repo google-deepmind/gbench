@@ -118,7 +118,9 @@ Runs 98 canonical Python benchmarks under `--evals all` (plus `agents_last_exam`
 | | `screenspot_pro` | ScreenSpot-Pro | 1,581 high-resolution professional GUI grounding targets across 26 desktop apps (6 groups x 2 `ui_type`), gBench `Point: (x, y)` prompt & click-in-bbox accuracy ([Setup Guide](evals/screenspot_pro.md)) | `--eval-max-soft-tokens` |
 | | `textvqa` | TextVQA | Reading text in natural images (scene OCR), 5,000 validation questions (original image bytes) | `--eval-max-soft-tokens` |
 | | `zerobench` | ZeroBench | 100 multi-image visual reasoning questions (`jonathan-roberts1/zerobench`, gated HF dataset, pass@1 `{final answer}` exact match; optional `GBENCH_ZEROBENCH_SPLIT=zerobench_subquestions`) ([Setup Guide](evals/zerobench.md)) | `--eval-thinking`, `--eval-max-soft-tokens` |
-| **Meta targets** | `all` | All built-in suites | Runs the 98 suites of `--evals all` across the 6 pillars (not `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, or `ui_control_osworld`) | All built-in suites |
+| **Meta targets** | `all` | All built-in suites | Runs the 98 suites of `--evals all` across the 8 pillars (not `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, or `ui_control_osworld`) | All built-in suites |
+| | `safety` | Safety & Alignment | Runs Pillar 7 (`7. SAFETY & ALIGNMENT`) suites excluding heavy binary runners (`cybergym`) | Safety & Alignment |
+| | `pt` | Pretraining & Base-Model | Runs Pillar 8 (`8. PRETRAINING & BASE-MODEL EVALS`) suites plus `mmlu` and `wmdp` | Pretraining / Base |
 | | `plugins` | All plugins | Runs every plugin discovered in `--eval-plugins-dir` | Discovered plugins |
 
 ```bash

@@ -737,7 +737,7 @@ raised, an unreachable endpoint): not a verdict on the model.
     eval_group.add_argument(
         "--evals",
         nargs="+",
-        help="Select evaluation benchmark suites to run (space or comma-separated, or 'all', 'plugins')",
+        help="Select evaluation benchmark suites to run (space or comma-separated, or 'all', 'plugins', 'pt', 'safety')",
     )
     eval_group.add_argument(
         "--eval-thinking",
@@ -1706,8 +1706,11 @@ def _handle_list(args) -> int:
                 count = (f"{len(evs)}; {len(evs) - len(named)} in --evals all" if named
                          else f"{len(evs)}")
                 print(f"  {pillar}  ({count})")
-                print("      " + "  ".join(e + ("*" if e in NAMED_ONLY_SUITES else "")
-                                           for e in sorted(evs)))
+                if evs:
+                    print("      " + "  ".join(e + ("*" if e in NAMED_ONLY_SUITES else "")
+                                               for e in sorted(evs)))
+                else:
+                    print("      (empty)")
             if any(e in NAMED_ONLY_SUITES for _, evs in BUILTIN_PILLARS for e in evs):
                 print("\n  * runs only when named; not in --evals all")
         if show("evals"):
@@ -1831,17 +1834,20 @@ def _flag_range_errors(args) -> List[str]:
 
 
 def _expand_selected_suites(evals_selected, plugin_dirs=None) -> List[str]:
-    """The suite names a selection runs: 'all' expanded to the built-in suites (plus discovered
-    plugins), 'plugins' to the discovered plugins."""
+    """Expand meta-targets ('all', 'plugins', 'pt', 'safety') to deduplicated suite names."""
     from .runners.eval_suites import discover_and_register_plugins
+    from .runners.evals import builtin_all_suites, builtin_pt_suites, builtin_safety_suites
     names: List[str] = []
     for e in evals_selected or []:
         if e == "all":
-            from .runners.evals import builtin_all_suites
             names += builtin_all_suites()
             names += list(discover_and_register_plugins(plugin_dirs).keys())
         elif e == "plugins":
             names += list(discover_and_register_plugins(plugin_dirs).keys())
+        elif e == "pt":
+            names += builtin_pt_suites()
+        elif e == "safety":
+            names += builtin_safety_suites()
         else:
             names.append(e)
     return list(dict.fromkeys(names))
@@ -2243,9 +2249,10 @@ def main(argv: Optional[list[str]] = None):
         parser.error(str(e))
     args.evals = flat_evals
     evals_selected = set(flat_evals)
+    from .runners.evals import EVAL_META_TARGETS
     if evals_selected:
         for e in evals_selected:
-            if e not in {"all", "plugins"} and e not in SUITES:
+            if e not in EVAL_META_TARGETS and e not in SUITES:
                 parser.error(f"Unknown eval suite '{e}'. Available: {', '.join(sorted(SUITES.keys()))}")
 
     if getattr(args, "eval_categories", None):
@@ -2277,8 +2284,8 @@ def main(argv: Optional[list[str]] = None):
         if not evals_selected or any(e not in {"mmmu_pro", "screenspot", "screenspot_pointing", "textvqa", "infographicvqa", "bundled_detection", "all"} for e in evals_selected):
             parser.error("--eval-max-soft-tokens is only supported by vision evals ('mmmu_pro', 'screenspot', 'screenspot_pointing', 'textvqa', 'infographicvqa', 'bundled_detection').")
     if getattr(args, "eval_n_shot", None) is not None:
-        if not evals_selected or any(e not in {"mmlu", "mmlu_pro", "gsm8k", "all"} for e in evals_selected):
-            parser.error("--eval-n-shot is only supported by 'mmlu', 'mmlu_pro' and 'gsm8k'.")
+        if not evals_selected or any(e not in {"mmlu", "mmlu_pro", "gsm8k", "all", "pt"} for e in evals_selected):
+            parser.error("--eval-n-shot is only supported by 'mmlu', 'mmlu_pro', 'gsm8k', 'all', or 'pt'.")
 
     # Resolve predefined mode-specific max output tokens when omitted on eval runs:
     # 32768 for --thinking, 16384 for --no-thinking (explicit --max-output-tokens always wins).

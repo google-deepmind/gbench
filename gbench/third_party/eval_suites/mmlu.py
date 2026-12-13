@@ -93,7 +93,12 @@ from .base import (apply_shard, finalize_shard_fields, get_run_knob, record_shar
                    resolve_temperature, sample_key)
 from .sampling import limit_dataset
 from .swebench_common import infra_required
-from .wmdp import _Encoder, _post, _shard_label
+from .loglikelihood_common import (
+    TokenEncoder as _Encoder,
+    load_tokenizer as _shared_load_tokenizer,
+    post_json as _post,
+    shard_label as _shard_label,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -398,14 +403,7 @@ async def _score_all(base_url: str, model_name: str, enc: _Encoder,
 
 
 def _load_tokenizer(name: str) -> Any:
-    try:
-        from transformers import AutoTokenizer
-        return AutoTokenizer.from_pretrained(name)
-    except Exception as e:
-        raise infra_required(
-            "mmlu", f"log-likelihood scoring tokenizes each prompt with the served model's "
-            f"tokenizer, and {name!r} could not be loaded ({e}). Pass --tokenizer <HF id of the "
-            f"served model> (and make sure `transformers` is installed).", DOCS_URL)
+    return _shared_load_tokenizer(name, "mmlu", DOCS_URL)
 
 
 def _noncanon_reasons(n_shot: int, limit: Optional[int], total: int, failed: int,

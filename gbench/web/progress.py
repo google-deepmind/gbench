@@ -23,7 +23,11 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from gbench.runners.eval_suites import resolve_suite_name
-from gbench.runners.evals import builtin_all_suites
+from gbench.runners.evals import (
+    builtin_all_suites,
+    builtin_pt_suites,
+    builtin_safety_suites,
+)
 from gbench.web.schemas import JobProgress, JobSpec
 
 _UNIT_BY_MODE: Dict[str, str] = {
@@ -112,6 +116,10 @@ def _resolve_eval_suites(spec: JobSpec) -> List[str]:
     for token in raw:
         if token == "all":
             expanded = builtin_all_suites()
+        elif token == "pt":
+            expanded = builtin_pt_suites()
+        elif token == "safety":
+            expanded = builtin_safety_suites()
         else:
             try:
                 expanded = [resolve_suite_name(token)]
