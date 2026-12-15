@@ -60,8 +60,16 @@ const STRESS_TYPES = new Set(['stress_test', 'stress_test_multimodal']);
 function getRunRecords(run: RunDetail): SummaryRecord[] {
   const models = run.summary?.models ?? [];
   const failures = run.summary?.failures ?? [];
-  const base = models.length > 0 ? models : run.results;
+  const base = run.summary ? models : run.results;
   return [...base, ...failures];
+}
+
+function isFailedSummaryRecord(run: RunDetail, rec: SummaryRecord): boolean {
+  if ((run.summary?.failures ?? []).includes(rec) || rec.failed === true) {
+    return true;
+  }
+  const st = String(rec.status ?? '').toLowerCase();
+  return st === 'error' || st === 'timeout' || st === 'skipped';
 }
 
 function recordModelShort(rec: SummaryRecord): string {
@@ -194,12 +202,17 @@ export function CompareView({
   const scaffoldDiffs = Array.isArray(data?.scaffold_diffs)
     ? data.scaffold_diffs
     : [];
+  const failureDiffs = Array.isArray(data?.failure_diffs)
+    ? data.failure_diffs
+    : [];
 
   const isLikeForLike = Boolean(data?.comparable);
   const hasDivergence = Boolean(
     data &&
       !data.comparable &&
-      (data.divergences.length > 0 || scaffoldDiffs.length > 0),
+      (data.divergences.length > 0 ||
+        scaffoldDiffs.length > 0 ||
+        failureDiffs.length > 0),
   );
 
   // Collect union of eval rows keyed by (eval_name, model_short, thinking)
@@ -518,29 +531,127 @@ export function CompareView({
                       </div>
                       {fieldEntries.length > 0 && (
                         <div className="space-y-1">
-                          {fieldEntries.map(([field, vals]) => (
-                            <div
-                              key={field}
-                              className="flex flex-wrap items-baseline gap-1.5 text-[10px]"
-                            >
-                              <span className="font-semibold text-[var(--amber)]">
-                                {field}:
-                              </span>
-                              <span className="text-[var(--ink-secondary)]">
-                                {vals?.baseline === undefined
-                                  ? '—'
-                                  : JSON.stringify(vals.baseline)}
-                              </span>
-                              <span className="text-[var(--ink-muted)]">→</span>
-                              <span className="text-[var(--ink-primary)]">
-                                {vals?.candidate === undefined
-                                  ? '—'
-                                  : JSON.stringify(vals.candidate)}
-                              </span>
-                            </div>
-                          ))}
+                          {fieldEntries.map(([field, vals]) => {
+                            const byRun = diff.values_by_run?.[field];
+                            const showAllRuns = Boolean(
+                              byRun && runs.length > 2,
+                            );
+                            return (
+                              <div
+                                key={field}
+                                className="flex flex-wrap items-baseline gap-1.5 text-[10px]"
+                              >
+                                <span className="font-semibold text-[var(--amber)]">
+                                  {field}:
+                                </span>
+                                {showAllRuns && byRun ? (
+                                  <span className="text-[var(--ink-primary)]">
+                                    {runs
+                                      .map((runItem) => {
+                                        const hasVal = Object.prototype.hasOwnProperty.call(
+                                          byRun,
+                                          runItem.run_id,
+                                        );
+                                        const formatted = hasVal
+                                          ? JSON.stringify(byRun[runItem.run_id])
+                                          : '—';
+                                        return `${runItem.run_id}: ${formatted}`;
+                                      })
+                                      .join(' · ')}
+                                  </span>
+                                ) : (
+                                  <>
+                                    <span className="text-[var(--ink-secondary)]">
+                                      {vals?.baseline === undefined
+                                        ? '—'
+                                        : JSON.stringify(vals.baseline)}
+                                    </span>
+                                    <span className="text-[var(--ink-muted)]">→</span>
+                                    <span className="text-[var(--ink-primary)]">
+                                      {vals?.candidate === undefined
+                                        ? '—'
+                                        : JSON.stringify(vals.candidate)}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
                       )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {failureDiffs.length > 0 && (
+              <div className="pt-2 border-t border-[var(--border-hairline)]/60 space-y-2">
+                <div className="text-[11px] font-mono font-semibold text-[var(--rose)]">
+                  Configuration failures:
+                </div>
+                {failureDiffs.map((fdiff, idx) => {
+                  const title = fdiff.eval_name || fdiff.benchmark_type || 'unknown';
+                  return (
+                    <div
+                      key={`${title}-${fdiff.model ?? ''}-${idx}`}
+                      className="panel-inset rounded p-2.5 text-[11px] font-mono space-y-1.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-[var(--ink-primary)]">
+                          {title}
+                          {fdiff.model
+                            ? ` · ${fdiff.model}${fdiff.format ? ` (${fdiff.format})` : ''}`
+                            : ''}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                          {runs.map((runItem) => {
+                            const st = fdiff.statuses?.[runItem.run_id] ?? 'missing';
+                            const cls =
+                              st === 'failed'
+                                ? 'bg-[var(--rose-soft)] text-[var(--rose)]'
+                                : st === 'completed'
+                                  ? 'bg-[var(--emerald-soft)] text-[var(--emerald)]'
+                                  : 'panel-surface text-[var(--ink-muted)]';
+                            const failInfo = fdiff.failures?.[runItem.run_id];
+                            return (
+                              <span
+                                key={runItem.run_id}
+                                className={`px-1.5 py-0.5 rounded ${cls}`}
+                                title={
+                                  failInfo?.error ??
+                                  failInfo?.skip_reason ??
+                                  undefined
+                                }
+                              >
+                                {runItem.run_id}: {st}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      {Object.entries(fdiff.failures ?? {}).map(([rid, info]) => {
+                        const subjLabel =
+                          info.model && info.model !== fdiff.model
+                            ? `${info.model}${info.format ? ` (${info.format})` : ''} · `
+                            : '';
+                        const detailText =
+                          info.error ??
+                          info.skip_reason ??
+                          info.accuracy_withheld_reason ??
+                          'Failed';
+                        return (
+                          <div
+                            key={rid}
+                            className="text-[10px] text-[var(--rose)] truncate"
+                            title={detailText}
+                          >
+                            {rid} ({info.failure_kind ?? info.status ?? 'error'}):{' '}
+                            {subjLabel}
+                            {detailText}
+                          </div>
+                        );
+                      })}
                     </div>
                   );
                 })}
@@ -649,19 +760,24 @@ export function CompareView({
                                 </td>
                               );
                             }
-                            if (rec.accuracy === null || rec.accuracy === undefined) {
+                            if (
+                              isFailedSummaryRecord(r, rec) ||
+                              rec.accuracy === null ||
+                              rec.accuracy === undefined
+                            ) {
+                              const recFailed = isFailedSummaryRecord(r, rec);
                               return (
                                 <td key={r.run_id} className="py-2 px-3 text-right">
                                   <span
                                     className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--rose-soft)] text-[var(--rose)]"
                                     title={
-                                      rec.accuracy_withheld_reason ??
                                       rec.error ??
+                                      rec.accuracy_withheld_reason ??
                                       rec.skip_reason ??
-                                      'Withheld'
+                                      (recFailed ? 'Failed' : 'Withheld')
                                     }
                                   >
-                                    — (withheld)
+                                    {recFailed ? 'FAILED' : '— (withheld)'}
                                   </span>
                                 </td>
                               );
@@ -739,6 +855,23 @@ export function CompareView({
                                       className="py-2 px-3 text-right text-[var(--ink-muted)]"
                                     >
                                       —
+                                    </td>
+                                  );
+                                }
+                                if (isFailedSummaryRecord(r, rec)) {
+                                  return (
+                                    <td key={r.run_id} className="py-2 px-3 text-right">
+                                      <span
+                                        className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--rose-soft)] text-[var(--rose)]"
+                                        title={
+                                          rec.error ??
+                                          rec.skip_reason ??
+                                          rec.failure_kind ??
+                                          'Failed'
+                                        }
+                                      >
+                                        FAILED
+                                      </span>
                                     </td>
                                   );
                                 }
@@ -831,6 +964,23 @@ export function CompareView({
                                       className="py-2 px-3 text-right text-[var(--ink-muted)]"
                                     >
                                       —
+                                    </td>
+                                  );
+                                }
+                                if (isFailedSummaryRecord(r, rec)) {
+                                  return (
+                                    <td key={r.run_id} className="py-2 px-3 text-right">
+                                      <span
+                                        className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--rose-soft)] text-[var(--rose)]"
+                                        title={
+                                          rec.error ??
+                                          rec.skip_reason ??
+                                          rec.failure_kind ??
+                                          'Failed'
+                                        }
+                                      >
+                                        FAILED
+                                      </span>
                                     </td>
                                   );
                                 }
