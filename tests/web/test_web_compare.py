@@ -99,6 +99,49 @@ def _eval_rec(
     }
 
 
+def _fail_rec(eval_name: str = "mmlu", **overrides: Any) -> Dict[str, Any]:
+    rec: Dict[str, Any] = {
+        "benchmark_type": "eval",
+        "eval_name": eval_name,
+        "model_name": "google/gemma-4-E4B-it",
+        "format": "hf",
+        "status": "error",
+        "failed": True,
+        "error": "server crashed",
+    }
+    rec.update(overrides)
+    return rec
+
+
+def _api_client(
+    tmp_path: Path,
+    providers: Optional[ProviderBundle] = None,
+) -> tuple[Path, GcsSyncManager, TestClient, Dict[str, str]]:
+    res_dir = tmp_path / "results"
+    res_dir.mkdir(parents=True, exist_ok=True)
+    db = JobDatabase(tmp_path / "jobs.db")
+    mgr = GcsSyncManager(results_dir=res_dir, db=db)
+    qm = QueueManager(
+        db=db,
+        results_dir=res_dir,
+        gpu_provider=lambda: [GpuInfo(0, "L4", 24.0, 24.0, ())],
+        port_checker=lambda _p: True,
+        process_cmd_prefix=["python", "-c", "print('ok')"],
+        gcs_sync=mgr,
+    )
+    app = create_app(
+        results_dir=res_dir,
+        db=db,
+        queue_manager=qm,
+        gcs_sync=None if providers else mgr,
+        providers=providers,
+        auth_token="bootstrap-secret-token-1234567890",
+    )
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+    headers = {"Authorization": "Bearer bootstrap-secret-token-1234567890"}
+    return res_dir, mgr, client, headers
+
+
 def test_identical_multi_pillar_runs_are_comparable(tmp_path):
     res_dir = tmp_path / "results"
     mgr = GcsSyncManager(results_dir=res_dir)
@@ -275,44 +318,12 @@ def test_missing_records_and_unrelated_shared_scaffolds(tmp_path):
 
 
 def test_existing_response_compatibility_via_api(tmp_path):
-    results_dir = tmp_path / "results"
-    results_dir.mkdir(parents=True, exist_ok=True)
-    db = JobDatabase(tmp_path / "app.db")
-    gcs = GcsSyncManager(results_dir=results_dir, db=db)
-    qm = QueueManager(
-        db=db,
-        results_dir=results_dir,
-        gpu_provider=lambda: [GpuInfo(0, "GPU-0", 80.0, 79.0, ())],
-        port_checker=lambda _p: True,
-        process_cmd_prefix=["python", "-c", "print('ok')"],
-        gcs_sync=gcs,
-    )
-    app = create_app(
-        results_dir=results_dir,
-        db=db,
-        queue_manager=qm,
-        gcs_sync=gcs,
-        auth_token="bootstrap-secret-token-1234567890",
-    )
-
+    results_dir, _mgr, client, headers = _api_client(tmp_path)
     conds = [_cond("serving", "sc_serv_1"), _cond("evals", "sc_eval_1")]
-    _write_run(
-        results_dir,
-        "04-12-100000",
-        conditions=conds,
-        models=[_eval_rec("mmlu")],
-    )
-    _write_run(
-        results_dir,
-        "04-12-110000",
-        conditions=conds,
-        models=[_eval_rec("mmlu")],
-    )
-
-    client = TestClient(app, base_url="http://127.0.0.1:8765")
-    headers = {
-        "Authorization": "Bearer bootstrap-secret-token-1234567890"
-    }
+    for rid in ("04-12-100000", "04-12-110000"):
+        _write_run(
+            results_dir, rid, conditions=conds, models=[_eval_rec("mmlu")]
+        )
     with client:
         r = client.get(
             "/api/runs/compare?run_ids=04-12-100000,04-12-110000",
@@ -627,19 +638,7 @@ def test_three_run_comparison_missing_run_and_ordering_symmetry(tmp_path):
 
 
 def test_scaffold_diff_edge_cases_and_api_contract(tmp_path):
-    res_dir = tmp_path / "results"
-    res_dir.mkdir(parents=True, exist_ok=True)
-    db = JobDatabase(tmp_path / "jobs.db")
-    mgr = GcsSyncManager(results_dir=res_dir, db=db)
-    qm = QueueManager(
-        db=db,
-        results_dir=res_dir,
-        gpu_provider=lambda: [GpuInfo(0, "L4", 24.0, 24.0, ())],
-        port_checker=lambda _p: True,
-        process_cmd_prefix=["python", "-c", "print('ok')"],
-        gcs_sync=mgr,
-    )
-
+    res_dir, _mgr, client, headers = _api_client(tmp_path)
     # Different scaffold_id with identical pinned fields vs same id w/ diff
     _write_run(
         res_dir,
@@ -659,21 +658,10 @@ def test_scaffold_diff_edge_cases_and_api_contract(tmp_path):
         ],
         models=[_eval_rec("mmlu", scaffold_id="sc_eval_1")],
     )
-
-    app = create_app(
-        results_dir=res_dir,
-        db=db,
-        queue_manager=qm,
-        gcs_sync=mgr,
-        auth_token="bootstrap-secret-token-1234567890",
-    )
-    client = TestClient(app, base_url="http://127.0.0.1:8765")
     with client:
         resp = client.get(
             "/api/runs/compare?run_ids=04-12-010000,04-12-020000",
-            headers={
-                "Authorization": "Bearer bootstrap-secret-token-1234567890"
-            },
+            headers=headers,
         )
         assert resp.status_code == 200
         body = resp.json()
@@ -769,26 +757,18 @@ def test_all_canonical_scaffold_fields_and_absent_vs_null(tmp_path):
 def test_four_run_scaffold_diffs_preserve_all_values_and_missing(tmp_path):
     res_dir = tmp_path / "results"
     mgr = GcsSyncManager(results_dir=res_dir)
-    _write_run(
-        res_dir,
-        "04-12-010000",
-        conditions=[_cond("evals", "sc_1", pinned={"decode": "greedy"})],
-    )
-    _write_run(
-        res_dir,
-        "04-12-020000",
-        conditions=[_cond("evals", "sc_2", pinned={"decode": "temp_0.2"})],
-    )
-    _write_run(
-        res_dir,
-        "04-12-030000",
-        conditions=[_cond("evals", "sc_3", pinned={"decode": "temp_0.8"})],
-    )
-    _write_run(
-        res_dir,
-        "04-12-040000",
-        conditions=[_cond("evals", "sc_4", pinned={"decode": "sampling"})],
-    )
+    specs = {
+        "04-12-010000": ("sc_1", {"decode": "greedy"}),
+        "04-12-020000": ("sc_2", {"decode": "temp_0.2"}),
+        "04-12-030000": ("sc_3", {"decode": "temp_0.8"}),
+        "04-12-040000": ("sc_4", {"decode": "sampling"}),
+        "04-12-050000": ("sc_1", {"decode": "greedy"}),
+        "04-12-060000": ("sc_old", {}),
+    }
+    for rid, (scaf, pinned) in specs.items():
+        _write_run(
+            res_dir, rid, conditions=[_cond("evals", scaf, pinned=pinned)]
+        )
     res4 = mgr.compare_runs(
         ["04-12-010000", "04-12-020000", "04-12-030000", "04-12-040000"]
     )
@@ -806,23 +786,12 @@ def test_four_run_scaffold_diffs_preserve_all_values_and_missing(tmp_path):
     }
 
     # Difference only in 3rd/4th run + missing value in 3rd run
-    _write_run(
-        res_dir,
-        "04-12-050000",
-        conditions=[_cond("evals", "sc_1", pinned={"decode": "greedy"})],
-    )
-    _write_run(
-        res_dir,
-        "04-12-060000",
-        conditions=[_cond("evals", "sc_old", pinned={})],
-    )
     res_late = mgr.compare_runs(
         ["04-12-010000", "04-12-050000", "04-12-060000", "04-12-040000"]
     )
     assert res_late["comparable"] is False
     assert "decode" in res_late["divergences"]
-    by_run_late = res_late["scaffold_diffs"][0]["values_by_run"]["decode"]
-    assert by_run_late == {
+    assert res_late["scaffold_diffs"][0]["values_by_run"]["decode"] == {
         "04-12-010000": "greedy",
         "04-12-050000": "greedy",
         "04-12-040000": "sampling",
@@ -833,34 +802,21 @@ def test_summary_failures_distinguished_from_missing_and_completed(tmp_path):
     res_dir = tmp_path / "results"
     mgr = GcsSyncManager(results_dir=res_dir)
     conds = [_cond("evals", "sc_eval_1")]
-    failed_mmlu = {
-        "benchmark_type": "eval",
-        "eval_name": "mmlu",
-        "model_name": "google/gemma-4-E4B-it",
-        "model_short": "gemma-4-E4B-it",
-        "format": "hf",
-        "status": "error",
-        "failed": True,
-        "failure_kind": "timeout",
-        "error": "exceeded budget",
-        "accuracy": None,
-        "accuracy_withheld_reason": "the suite did not run",
-    }
+    failed_mmlu = _fail_rec(
+        "mmlu",
+        model_short="gemma-4-E4B-it",
+        failure_kind="timeout",
+        error="exceeded budget",
+        accuracy=None,
+        accuracy_withheld_reason="the suite did not run",
+    )
 
     _write_run(
-        res_dir,
-        "04-12-010000",
-        conditions=conds,
-        models=[_eval_rec("mmlu")],
+        res_dir, "04-12-010000", conditions=conds, models=[_eval_rec("mmlu")]
     )
-    _write_run(
-        res_dir,
-        "04-12-020000",
-        conditions=conds,
-        models=[],
-        failures=[failed_mmlu],
-    )
-    # Baseline succeeds, candidate fails -> failed_record, not missing_record
+    for rid in ("04-12-020000", "04-12-030000"):
+        _write_run(res_dir, rid, conditions=conds, failures=[failed_mmlu])
+
     res_bf = mgr.compare_runs(["04-12-010000", "04-12-020000"])
     assert res_bf["comparable"] is False
     assert "failed_record" in res_bf["divergences"]
@@ -869,23 +825,12 @@ def test_summary_failures_distinguished_from_missing_and_completed(tmp_path):
         "04-12-010000": "completed",
         "04-12-020000": "failed",
     }
-
-    # Baseline fails, candidate succeeds
     res_fb = mgr.compare_runs(["04-12-020000", "04-12-010000"])
     assert res_fb["comparable"] is False
     assert res_fb["failure_diffs"][0]["statuses"] == {
         "04-12-020000": "failed",
         "04-12-010000": "completed",
     }
-
-    # Both fail -> still NOT comparable
-    _write_run(
-        res_dir,
-        "04-12-030000",
-        conditions=conds,
-        models=[],
-        failures=[failed_mmlu],
-    )
     res_ff = mgr.compare_runs(["04-12-020000", "04-12-030000"])
     assert res_ff["comparable"] is False
     assert "failed_record" in res_ff["divergences"]
@@ -895,8 +840,7 @@ def test_summary_failures_distinguished_from_missing_and_completed(tmp_path):
     }
 
     # Failure in one model must stay isolated to that model
-    m1 = "google/gemma-4-E4B-it"
-    m2 = "google/gemma-4-26B-A4B-it"
+    m1, m2 = "google/gemma-4-E4B-it", "google/gemma-4-26B-A4B-it"
     conds_2m = [
         _cond("evals", "sc_eval_1", model=m1),
         _cond("evals", "sc_eval_1", model=m2),
@@ -910,10 +854,7 @@ def test_summary_failures_distinguished_from_missing_and_completed(tmp_path):
         "error": "oom on 26B",
     }
     _write_run(
-        res_dir,
-        "04-12-040000",
-        conditions=conds_2m,
-        models=[rec_m1, rec_m2],
+        res_dir, "04-12-040000", conditions=conds_2m, models=[rec_m1, rec_m2]
     )
     _write_run(
         res_dir,
@@ -934,12 +875,7 @@ def test_summary_failures_distinguished_from_missing_and_completed(tmp_path):
     }
 
     # Unreadable/missing summary.json distinguished cleanly
-    _write_run(
-        res_dir,
-        "04-12-060000",
-        conditions=conds,
-        write_summary=False,
-    )
+    _write_run(res_dir, "04-12-060000", conditions=conds, write_summary=False)
     res_unreadable = mgr.compare_runs(["04-12-010000", "04-12-060000"])
     assert res_unreadable["comparable"] is False
     assert {"missing_summary", "missing_record"} <= set(
@@ -957,31 +893,17 @@ def test_summary_failures_distinguished_from_missing_and_completed(tmp_path):
         "accuracy_percent": 75.0,
         "scaffold_id": "sc_gold_1",
     }
-    _write_run(
-        res_dir, "04-12-070000", conditions=conds_g, models=[golden_fail_cases]
-    )
-    _write_run(
-        res_dir, "04-12-080000", conditions=conds_g, models=[golden_fail_cases]
-    )
+    for rid in ("04-12-070000", "04-12-080000"):
+        _write_run(
+            res_dir, rid, conditions=conds_g, models=[golden_fail_cases]
+        )
     res_golden = mgr.compare_runs(["04-12-070000", "04-12-080000"])
     assert res_golden["comparable"] is True
     assert res_golden["failure_diffs"] == []
 
 
 def test_api_and_plugin_artifact_store_compare_compatibility(tmp_path):
-    res_dir = tmp_path / "results"
-    res_dir.mkdir(parents=True, exist_ok=True)
-    db = JobDatabase(tmp_path / "jobs.db")
-    mgr = GcsSyncManager(results_dir=res_dir, db=db)
-    qm = QueueManager(
-        db=db,
-        results_dir=res_dir,
-        gpu_provider=lambda: [GpuInfo(0, "L4", 24.0, 24.0, ())],
-        port_checker=lambda _p: True,
-        process_cmd_prefix=["python", "-c", "print('ok')"],
-        gcs_sync=mgr,
-    )
-
+    res_dir, mgr, client, hdrs = _api_client(tmp_path)
     _write_run(
         res_dir,
         "04-12-010000",
@@ -998,29 +920,9 @@ def test_api_and_plugin_artifact_store_compare_compatibility(tmp_path):
         res_dir,
         "04-12-030000",
         conditions=[_cond("evals", "sc_3", pinned={"decode": {"t": 0.8}})],
-        models=[],
-        failures=[
-            {
-                "benchmark_type": "eval",
-                "eval_name": "mmlu",
-                "model_name": "google/gemma-4-E4B-it",
-                "format": "hf",
-                "status": "error",
-                "failed": True,
-                "error": "server crashed",
-            }
-        ],
+        failures=[_fail_rec("mmlu")],
     )
 
-    app = create_app(
-        results_dir=res_dir,
-        db=db,
-        queue_manager=qm,
-        gcs_sync=mgr,
-        auth_token="bootstrap-secret-token-1234567890",
-    )
-    client = TestClient(app, base_url="http://127.0.0.1:8765")
-    hdrs = {"Authorization": "Bearer bootstrap-secret-token-1234567890"}
     with client:
         resp = client.get(
             "/api/runs/compare?run_ids=04-12-010000,04-12-020000,04-12-030000",
@@ -1043,7 +945,6 @@ def test_api_and_plugin_artifact_store_compare_compatibility(tmp_path):
             "04-12-030000": "failed",
         }
 
-    # Plugin-backed ArtifactStore delegation preserves compare contract
     class _PluginArtifacts:
         def status(self) -> Dict[str, Any]:
             return {"enabled": False}
@@ -1076,18 +977,13 @@ def test_api_and_plugin_artifact_store_compare_compatibility(tmp_path):
         def open_artifact(self, run_id: str, rel_path: str) -> ArtifactStream:
             raise FileNotFoundError(rel_path)
 
-    plugin_app = create_app(
-        results_dir=res_dir,
-        db=db,
-        queue_manager=qm,
-        providers=ProviderBundle(artifacts=_PluginArtifacts()),
-        auth_token="bootstrap-secret-token-1234567890",
+    _, _, plugin_client, p_hdrs = _api_client(
+        tmp_path, providers=ProviderBundle(artifacts=_PluginArtifacts())
     )
-    plugin_client = TestClient(plugin_app, base_url="http://127.0.0.1:8765")
     with plugin_client:
         p_resp = plugin_client.get(
             "/api/runs/compare?run_ids=04-12-010000,04-12-020000",
-            headers=hdrs,
+            headers=p_hdrs,
         )
         assert p_resp.status_code == 200
         assert p_resp.json()["comparable"] is False
@@ -1102,34 +998,19 @@ def test_multiple_failures_partial_formats_and_coarse_eval_crash(tmp_path):
         _cond("evals", "sc_hf", model=m1, fmt="hf"),
         _cond("evals", "sc_gguf", model=m1, fmt="gguf"),
     ]
-    ok_hf = {
-        **_eval_rec("mmlu", scaffold_id="sc_hf"),
-        "model_name": m1,
-        "format": "hf",
-        "run_shape": {"temperature": 0.0},
-    }
-    ok_gguf = {
-        **_eval_rec("mmlu", scaffold_id="sc_gguf"),
-        "model_name": m1,
-        "format": "gguf",
-        "run_shape": {"temperature": 0.0},
-    }
-    fail_gguf = {
-        "benchmark_type": "eval",
-        "eval_name": "mmlu",
-        "model_name": m1,
-        "format": "gguf",
-        "status": "skipped",
-        "failed": True,
-        "failure_kind": "infra_required",
-        "skip_reason": "missing llama-server",
-    }
+    ok_hf = _eval_rec("mmlu", scaffold_id="sc_hf")
+    ok_gguf = {**_eval_rec("mmlu", scaffold_id="sc_gguf"), "format": "gguf"}
+    fail_gguf = _fail_rec(
+        "mmlu",
+        format="gguf",
+        status="skipped",
+        failure_kind="infra_required",
+        error=None,
+        skip_reason="missing llama-server",
+    )
 
     _write_run(
-        res_dir,
-        "04-12-010000",
-        conditions=conds,
-        models=[ok_hf, ok_gguf],
+        res_dir, "04-12-010000", conditions=conds, models=[ok_hf, ok_gguf]
     )
     _write_run(
         res_dir,
@@ -1158,10 +1039,9 @@ def test_multiple_failures_partial_formats_and_coarse_eval_crash(tmp_path):
         res_dir,
         "04-12-030000",
         conditions=[_cond("evals", "sc_hf", model=m1, fmt="hf")],
-        models=[],
         failures=[
-            {**fail_gguf, "format": "hf", "error": "fail-1"},
-            {**fail_gguf, "format": "hf", "error": "fail-2"},
+            _fail_rec("mmlu", error="fail-1"),
+            _fail_rec("mmlu", error="fail-2"),
         ],
     )
     res_dup = mgr.compare_runs(["04-12-010000", "04-12-030000"])
@@ -1173,29 +1053,13 @@ def test_multiple_failures_partial_formats_and_coarse_eval_crash(tmp_path):
         res_dir,
         "04-12-040000",
         conditions=[_cond("evals", "sc_thk", model=m1, fmt="hf")],
-        models=[
-            {
-                **_eval_rec("gpqa", thinking=True, scaffold_id="sc_thk"),
-                "model_name": m1,
-            }
-        ],
+        models=[_eval_rec("gpqa", thinking=True, scaffold_id="sc_thk")],
     )
     _write_run(
         res_dir,
         "04-12-050000",
         conditions=[_cond("evals", "sc_thk", model=m1, fmt="hf")],
-        models=[],
-        failures=[
-            {
-                "benchmark_type": "eval",
-                "eval_name": "gpqa",
-                "model_name": m1,
-                "format": "hf",
-                "status": "error",
-                "failed": True,
-                "error": "server crashed before start",
-            }
-        ],
+        failures=[_fail_rec("gpqa", error="server crashed before start")],
     )
     res_coarse = mgr.compare_runs(["04-12-040000", "04-12-050000"])
     assert res_coarse["comparable"] is False

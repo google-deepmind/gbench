@@ -17,6 +17,7 @@ import {
 } from '../utils/scoreFormat';
 import type {
   CompareResponse,
+  FailureDetail,
   RunDetail,
   RunIndexEntry,
   SummaryRecord,
@@ -70,6 +71,32 @@ function isFailedSummaryRecord(run: RunDetail, rec: SummaryRecord): boolean {
   }
   const st = String(rec.status ?? '').toLowerCase();
   return st === 'error' || st === 'timeout' || st === 'skipped';
+}
+
+function failureReasonText(
+  info: FailureDetail | SummaryRecord | undefined,
+  fallback = 'Failed',
+): string {
+  return (
+    info?.error ??
+    info?.accuracy_withheld_reason ??
+    info?.skip_reason ??
+    (info && 'failure_kind' in info ? info.failure_kind : undefined) ??
+    fallback
+  );
+}
+
+function renderStatusBadgeCell(runId: string, label: string, title: string) {
+  return (
+    <td key={runId} className="py-2 px-3 text-right">
+      <span
+        className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--rose-soft)] text-[var(--rose)]"
+        title={title}
+      >
+        {label}
+      </span>
+    </td>
+  );
 }
 
 function recordModelShort(rec: SummaryRecord): string {
@@ -635,11 +662,7 @@ export function CompareView({
                           info.model && info.model !== fdiff.model
                             ? `${info.model}${info.format ? ` (${info.format})` : ''} · `
                             : '';
-                        const detailText =
-                          info.error ??
-                          info.skip_reason ??
-                          info.accuracy_withheld_reason ??
-                          'Failed';
+                        const detailText = failureReasonText(info);
                         return (
                           <div
                             key={rid}
@@ -766,20 +789,10 @@ export function CompareView({
                               rec.accuracy === undefined
                             ) {
                               const recFailed = isFailedSummaryRecord(r, rec);
-                              return (
-                                <td key={r.run_id} className="py-2 px-3 text-right">
-                                  <span
-                                    className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--rose-soft)] text-[var(--rose)]"
-                                    title={
-                                      rec.error ??
-                                      rec.accuracy_withheld_reason ??
-                                      rec.skip_reason ??
-                                      (recFailed ? 'Failed' : 'Withheld')
-                                    }
-                                  >
-                                    {recFailed ? 'FAILED' : '— (withheld)'}
-                                  </span>
-                                </td>
+                              return renderStatusBadgeCell(
+                                r.run_id,
+                                recFailed ? 'FAILED' : '— (withheld)',
+                                failureReasonText(rec, recFailed ? 'Failed' : 'Withheld'),
                               );
                             }
                             const delta =
@@ -859,20 +872,10 @@ export function CompareView({
                                   );
                                 }
                                 if (isFailedSummaryRecord(r, rec)) {
-                                  return (
-                                    <td key={r.run_id} className="py-2 px-3 text-right">
-                                      <span
-                                        className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--rose-soft)] text-[var(--rose)]"
-                                        title={
-                                          rec.error ??
-                                          rec.skip_reason ??
-                                          rec.failure_kind ??
-                                          'Failed'
-                                        }
-                                      >
-                                        FAILED
-                                      </span>
-                                    </td>
+                                  return renderStatusBadgeCell(
+                                    r.run_id,
+                                    'FAILED',
+                                    failureReasonText(rec),
                                   );
                                 }
                                 const ttft = pickLatencyMs(rec, 'ttft');
@@ -968,20 +971,10 @@ export function CompareView({
                                   );
                                 }
                                 if (isFailedSummaryRecord(r, rec)) {
-                                  return (
-                                    <td key={r.run_id} className="py-2 px-3 text-right">
-                                      <span
-                                        className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--rose-soft)] text-[var(--rose)]"
-                                        title={
-                                          rec.error ??
-                                          rec.skip_reason ??
-                                          rec.failure_kind ??
-                                          'Failed'
-                                        }
-                                      >
-                                        FAILED
-                                      </span>
-                                    </td>
+                                  return renderStatusBadgeCell(
+                                    r.run_id,
+                                    'FAILED',
+                                    failureReasonText(rec),
                                   );
                                 }
                                 const qps =

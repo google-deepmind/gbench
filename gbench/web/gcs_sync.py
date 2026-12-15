@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import math
 import os
+from itertools import zip_longest
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -454,43 +455,34 @@ def _failure_detail(rec: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _coarse_key(rec: Dict[str, Any]) -> Tuple[Any, ...]:
-    btype = str(rec.get("benchmark_type") or "")
-    eval_name = str(rec.get("eval_name") or "")
-    return (
-        btype,
-        eval_name,
-        str(rec.get("campaign") or ""),
-        _is_mm(rec, btype),
-    )
-
-
-def _is_coarse_failure(rec: Dict[str, Any]) -> bool:
-    btype = str(rec.get("benchmark_type") or "")
-    if btype == "eval" or rec.get("eval_name"):
-        return "thinking" not in rec and not isinstance(
-            rec.get("run_shape"), dict
-        )
-    return (
-        _first_str(rec, "batch_size") == ""
-        and _first_str(
-            rec,
-            "workload_input_length_nominal",
-            "input_length_nominal",
-            "workload_input_length",
-            "input_length",
-        )
-        == ""
-        and _first_str(rec, "workload_output_length", "output_length") == ""
-    )
-
-
-def _has_completed_coarse(
+def _completed_in_run(
     detail: Dict[str, Any],
     sample: Dict[str, Any],
     failed_ids: set[int],
 ) -> bool:
-    target = _coarse_key(sample)
+    """Return True if *detail* completed a matching suite for a crash."""
+    btype = str(sample.get("benchmark_type") or "")
+    if btype == "eval" or sample.get("eval_name"):
+        if "thinking" in sample or isinstance(sample.get("run_shape"), dict):
+            return False
+    elif _first_str(
+        sample,
+        "batch_size",
+        "workload_input_length_nominal",
+        "input_length_nominal",
+        "workload_input_length",
+        "input_length",
+        "workload_output_length",
+        "output_length",
+    ):
+        return False
+
+    target = (
+        btype,
+        str(sample.get("eval_name") or ""),
+        str(sample.get("campaign") or ""),
+        _is_mm(sample, btype),
+    )
     subj = _subject_identity(sample)
     models = (detail.get("summary") or {}).get("models") or []
     hits = [
@@ -498,7 +490,13 @@ def _has_completed_coarse(
         for r in models
         if isinstance(r, dict)
         and not _is_failed_record(r, failed_ids)
-        and _coarse_key(r) == target
+        and (
+            str(r.get("benchmark_type") or ""),
+            str(r.get("eval_name") or ""),
+            str(r.get("campaign") or ""),
+            _is_mm(r, str(r.get("benchmark_type") or "")),
+        )
+        == target
     ]
     if not hits:
         return False
@@ -512,23 +510,17 @@ def _failure_diff_entry(
     loaded_ids: List[str],
     recs_by_run: List[Optional[Dict[str, Any]]],
     failed_ids: set[int],
-    details: Optional[List[Dict[str, Any]]] = None,
+    details: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
     subj = _subject_identity(sample)
     statuses: Dict[str, str] = {}
     failures: Dict[str, Dict[str, Any]] = {}
-    coarse = _is_coarse_failure(sample)
     for idx, (rid, rec) in enumerate(zip(loaded_ids, recs_by_run)):
         if rec is None:
-            if (
-                coarse
-                and details is not None
-                and idx < len(details)
-                and _has_completed_coarse(details[idx], sample, failed_ids)
-            ):
-                statuses[rid] = "completed"
-            else:
-                statuses[rid] = "missing"
+            done = idx < len(details) and _completed_in_run(
+                details[idx], sample, failed_ids
+            )
+            statuses[rid] = "completed" if done else "missing"
         elif _is_failed_record(rec, failed_ids):
             statuses[rid] = "failed"
             failures[rid] = _failure_detail(rec)
@@ -600,29 +592,21 @@ def _aligned_pairs(
             pairs.append((key, group))
             paired_ids.update(id(item) for item in group)
 
-    unpaired_buckets: Dict[Tuple[Any, ...], List[List[Dict[str, Any]]]] = {}
-    if len(details) >= 2:
+    unpaired_groups: List[List[Optional[Dict[str, Any]]]] = []
+    if failed_ids is not None and len(details) >= 2:
+        buckets: Dict[Tuple[Any, ...], List[List[Dict[str, Any]]]] = {}
         for run_idx, run_map in enumerate(per_run):
             for key, items in run_map.items():
                 for item in items:
-                    if id(item) in paired_ids:
-                        continue
-                    slot = (key, _subject_identity(item))
-                    if slot not in unpaired_buckets:
-                        unpaired_buckets[slot] = [
-                            [] for _ in range(len(details))
-                        ]
-                    unpaired_buckets[slot][run_idx].append(item)
-    unpaired_groups: List[List[Optional[Dict[str, Any]]]] = []
-    for slot in sorted(unpaired_buckets, key=repr):
-        per_run_lists = unpaired_buckets[slot]
-        max_len = max(len(lst) for lst in per_run_lists)
-        for idx in range(max_len):
-            unpaired_groups.append(
-                [
-                    lst[idx] if idx < len(lst) else None
-                    for lst in per_run_lists
-                ]
+                    if id(item) not in paired_ids:
+                        slot = (key, _subject_identity(item))
+                        per_slot = buckets.setdefault(
+                            slot, [[] for _ in details]
+                        )
+                        per_slot[run_idx].append(item)
+        for slot in sorted(buckets, key=repr):
+            unpaired_groups.extend(
+                list(r) for r in zip_longest(*buckets[slot])
             )
     return pairs, unpaired_groups
 
@@ -1299,7 +1283,7 @@ class GcsSyncManager:
                 divergences.add("failed_record")
                 failure_diffs.append(
                     _failure_diff_entry(
-                        recs[0], loaded_ids, list(recs), failed_ids
+                        recs[0], loaded_ids, list(recs), failed_ids, details
                     )
                 )
             ok_recs = [r for r, is_f in zip(recs, failed_flags) if not is_f]
