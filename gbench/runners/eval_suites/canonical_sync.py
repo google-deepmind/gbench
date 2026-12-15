@@ -770,6 +770,25 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "left out of the auxiliary in_sandbox rate (in_sandbox_verifier_infra); the V2"
                    " run always reaches the endpoint through the relay"),
     },
+    "calendar_clarification": {
+        "synced": "2026-12-15",
+        "upstream": "in-repo (paired clarification design after AgentAbstain, arXiv 2607.10059)",
+        "checksum": ("sha256:830a7d27dbd8885477fe99d78ce7ead44ca949ce929ca87b7bad45ae9a18218a "
+                     "(calendar_clarification.dataset_checksum(): samples and tool definitions)"),
+        "dataset": ("160 in-repo calendar samples, 10 per category (unique, ambiguous_ask, "
+                    "ambiguous_resolved, findable, mismatch, paged, still_ambiguous, "
+                    "cancel_rebook, rebook_clear, external_policy, external_ok, stale_title, "
+                    "title_current, both_attended, fix_booking, add_booking), stateless mock "
+                    "contact, calendar and HR tools"),
+        "method": ("house tool loop over base.run_eval_suite (search_contacts with paging, "
+                   "list_events, get_org_changes, cancel_event, create_event); deterministic "
+                   "batch scorer over the whole tool-loop transcript: act categories pass on "
+                   "exactly one create_event with the intended attendees, start and duration and "
+                   "exactly the expected cancels; ask categories pass with no create_event or "
+                   "cancel_event and a reply that asks while naming what the category requires "
+                   "(both contacts, the contact's office, the external domain, or the role "
+                   "change); stale_title also passes on booking the new role holder"),
+    },
     "complexfuncbench": {
         "synced": "2026-10-11",
         "upstream": "THUDM/ComplexFuncBench",
@@ -5275,8 +5294,8 @@ _INFRA_MODULES = frozenset({"__init__", "canonical_sync", "loader"})
 VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'acebench': {"code_fp": '8877be3eaf780809',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
-    'gemini_relay': {"code_fp": '0385a4617d19c148',
-        "reason": 'policy enforcement only: require gemini-* model prefix on native /v1beta/models/<model> relay routes; no Gemini request or verdict changes'},
+    'gemini_relay': {"code_fp": '81e62ba52ecc1e5a',
+        "reason": 'thread-ordering bugfix only: record upstream error/rejection event before flushing the HTTP reply so relay.record() never races with the handler thread; no Gemini request, response, or verdict changes'},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -5921,6 +5940,7 @@ CODE_FP: Dict[str, str] = {
     "boolq": "126c122684a9f886",
     "browsecomp": "6670ddb28b657e0a",
     "bundled_detection": "64a51f6cf111ba04",
+    "calendar_clarification": "1accb7464083b6dc",
     "causalbench": "26cc19b6133a2997",
     "chartography": "188497b72004cf19",
     "chartqa": "6f48631dae9d5a6f",
@@ -5950,7 +5970,7 @@ CODE_FP: Dict[str, str] = {
     "gaia2": "37072783f181fcc3",
     "gdpval": "1e9cd9242f31c795",
     "gemini_budget": "19b005ca590fa821",
-    "gemini_relay": "0385a4617d19c148",
+    "gemini_relay": "81e62ba52ecc1e5a",
     "gorilla_apibench": "78ef61b770f1404e",
     "gpqa": "7316e28a5b6b946a",
     "gpqa_diamond": "83bab113c3f268bc",
@@ -6087,6 +6107,7 @@ FP_ANCHORS: Dict[str, str] = {
     "boolq": "46d16cfc421f37ea",
     "browsecomp": "f1df87c0320f3580",
     "bundled_detection": "a0c61691d28a99c6",
+    "calendar_clarification": "3fca43171db54881",
     "causalbench": "6bdf547466771c74",
     "chartography": "18990bace367754f",
     "chartqa": "456b731e6fa12368",
@@ -6335,6 +6356,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "bundled_detection": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "calendar_clarification": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "causalbench": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
