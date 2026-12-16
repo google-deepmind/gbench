@@ -13,7 +13,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// gbench tui / gbtui entry point: the agent CLI (the terminal UI comes later).
+// gbench tui / gbtui entry point: no arguments → the TUI; anything else → the CLI.
 
 import "./cli/commands/system.ts"
 import "./cli/commands/endpoint.ts"
@@ -28,7 +28,10 @@ import { createServices } from "./core/services.ts"
 
 const argv = process.argv.slice(2)
 
-if (argv.length === 0 || argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") {
+if (argv.length === 0 || argv[0] === "tui") {
+  const { runTui } = await import("./ui/app.ts")
+  await runTui(createServices())
+} else if (argv[0] === "--help" || argv[0] === "-h" || argv[0] === "help") {
   process.stdout.write(`${usage()}\n`)
 } else if (argv[0] === "--version") {
   const { VERSION } = await import("./assets.ts")
