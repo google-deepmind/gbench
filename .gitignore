@@ -11,6 +11,8 @@ __pycache__/
 build/
 develop-eggs/
 dist/
+# ...except the gbtui bundle gbench ships (npm --prefix tui run bundle).
+!gbench/tui/dist/
 downloads/
 eggs/
 .eggs/

@@ -552,6 +552,9 @@ Per-suite temperature: GBENCH_<SUITE>_TEMPERATURE (overrides --temperature).
 Exit codes: 0 every pillar produced its result; 1 a model verdict failed (Golden Set failing
 cases); 2 a harness error (a server that did not start, a suite without a score, a pillar that
 raised, an unreachable endpoint): not a verdict on the model.
+
+Terminal UI and agent CLI: gbench tui (or gbench --tui). Install it with
+pip install "gbench[tui]" (docs/tui.md).
         """,
     )
 
@@ -2318,11 +2321,21 @@ def _print_dry_run_plan(config, models, formats, serving_runner, *, perf_planned
 
 def main(argv: Optional[list[str]] = None):
     """Main entry point for the CLI."""
+    import sys
+    # `gbench tui ...` / `gbench --tui ...` hand everything after the first
+    # token to the terminal UI (gbench[tui]). Only an exact first token:
+    # argparse never sees it, so no flag is added (nor abbreviated, as --tu
+    # would be) and every command that works without it parses as before
+    # (the parser takes no positionals).
+    tokens = list(sys.argv[1:] if argv is None else argv)
+    if tokens and tokens[0] in ("tui", "--tui"):
+        from .tui import launch
+        return launch(tokens[1:])
+
     parser = create_parser()
     args = parser.parse_args(argv)
 
     # Show help if no arguments provided
-    import sys
     # The arguments as typed: --parallel-suites / --smoke hand them to each suite's process.
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if (argv is None and len(sys.argv) == 1) or (argv is not None and len(argv) == 0):
