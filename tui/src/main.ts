@@ -22,6 +22,7 @@ import "./cli/commands/run.ts"
 import "./cli/commands/results.ts"
 import "./cli/commands/mem.ts"
 import "./cli/commands/data.ts"
+import "./cli/commands/analysis.ts"
 import { dispatch, usage } from "./cli/registry.ts"
 import { createServices } from "./core/services.ts"
 
