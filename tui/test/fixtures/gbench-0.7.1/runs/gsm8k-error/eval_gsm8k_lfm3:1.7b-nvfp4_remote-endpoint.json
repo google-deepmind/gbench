@@ -1,0 +1,70 @@
+{
+  "status": "error",
+  "failed": true,
+  "failure_kind": "error",
+  "error": "Task error: File reconstruction error: CAS Client Error: Request error: HTTP status client error (403 Forbidden), domain: https://cas-server.xethub.hf.co/v2/reconstructions/2a53b35a9aa11e1e9da03cd3f0c0b78df3a6f15b4648b563755a0c644e246ae4",
+  "duration_s": 2.84,
+  "total_questions": 0,
+  "correct_answers": 0,
+  "accuracy": null,
+  "accuracy_withheld_reason": "the suite raised before producing a score (see error)",
+  "benchmark_type": "eval",
+  "eval_name": "gsm8k",
+  "model_name": "lfm3:1.7b-nvfp4",
+  "model_short": "lfm3:1.7b-nvfp4",
+  "format": "remote-endpoint",
+  "served_model_id": "lfm3:1.7b-nvfp4",
+  "served_model_id_source": "matches 'lfm3:1.7b-nvfp4'",
+  "canonical_sync": {
+    "status": "reconciled",
+    "synced": "2026-09-25",
+    "upstream": "github.com/EleutherAI/lm-evaluation-harness lm_eval/tasks/gsm8k/gsm8k-cot.yaml (gsm8k_cot v3.0)",
+    "revision": "d6de81643928d653435c431bae19945d41d32520",
+    "dataset": "openai/gsm8k@740312add88f781978c0658806c59bc2815b9866 (main, test, 1,319)",
+    "method": "gsm8k_cot as local-chat-completions + apply_chat_template (fewshot_as_multiturn): 8 yaml exemplars as user 'Q: ..\\nA:' / assistant turns; without thinking the request carries until [Q:, </s>, <|im_end|>] as stop and max_gen_toks 256 (api_models.py default) as max_tokens, as LocalChatCompletion._create_payload sends them; the 256 is OfficialSampling.max_tokens, sent exactly by base's token-limit policy (--max-output-tokens not applied; replies stopping at 256 counted in replies_at_official_max_tokens, not a truncation); with thinking no stop is sent, the request carries the run budget (--max-output-tokens, else the thinking floor; 'official cap not applied to reasoning' recorded) and the reply is cut at until after the reasoning is removed, as lm-eval's HF backend applies until; temperature 0 + seed 1234 in both modes (OfficialSampling; lm-eval's openai-chat-completions branch for o1/o3/o4/5 model names, temperature 1 and no stop, fits OpenAI's hosted API and is not in local-chat-completions, so it is not applied); strict-match and flexible-extract RegexFilter + take_first, exact_match with ignore_case and regexes_to_ignore; headline = strict-match, flexible_extract_accuracy alongside; comparable for full 8-shot single-sample T=0 runs; flags n_shot, samples, operator temperature, replies over 256 tokens (thinking runs), a no-think request sent a max_tokens other than 256, failures, --eval-limit",
+    "code_fp": "21cee268c20cdf86"
+  },
+  "eval_limit": 2,
+  "run_shape": {
+    "attempt_count": 1,
+    "env": {},
+    "eval_categories": null,
+    "eval_limit": 2,
+    "judge_cascade": [
+      "gemini-3.8-flash",
+      "gemini-3.7-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash",
+      "gemini-3.1-pro-preview"
+    ],
+    "max_output_tokens": 1024,
+    "max_soft_tokens": null,
+    "n_shot": null,
+    "search_cascade": [
+      "gemini-3.8-flash",
+      "gemini-3.7-flash",
+      "gemini-3.6-flash",
+      "gemini-3.5-flash",
+      "gemini-3.1-pro-preview"
+    ],
+    "serve_settings": {
+      "note": "not started by gbench: the remote endpoint's parsers and serve arguments are configured on that server and not known here",
+      "reasoning_parser": null,
+      "server_started_by_gbench": false,
+      "tool_call_parser": null,
+      "vllm_serve_args": []
+    },
+    "served_max_model_len": null,
+    "served_model_id": "lfm3:1.7b-nvfp4",
+    "shard": null,
+    "temperature": null,
+    "thinking": false
+  },
+  "gbench": {
+    "commit": null,
+    "dirty": null
+  },
+  "scaffold_id": "sc_0e10884a",
+  "subject_id": "sb_b41dd9a7",
+  "finished_at": "2026-12-10T16:42:29+00:00"
+}

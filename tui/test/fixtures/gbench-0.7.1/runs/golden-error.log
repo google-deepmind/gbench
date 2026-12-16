@@ -1,0 +1,112 @@
+2026-12-10 17:42:54 - gbench.utils.log_manager - INFO - Results will be saved to: /tmp/claude-1000/runs/res/12-10-174254
+2026-12-10 17:42:54 - gbench.cli - INFO - Using configuration: default
+2026-12-10 17:42:54 - gbench.cli - INFO -   Iterations: 3 (+1 warmup)
+2026-12-10 17:42:54 - gbench.cli - INFO -   Batch sizes: [1]
+2026-12-10 17:42:54 - gbench.cli - INFO -   Input/Output lengths: [128]/[512]
+2026-12-10 17:42:54 - gbench.cli - INFO -   Num prompts: serving=30 (auto-sized per config; ~5-min wall-clock target, scales with batch size and output length - NOT --num-prompts), throughput=1000
+2026-12-10 17:42:54 - gbench.cli - INFO -   Stress test: enabled (ramp-up)
+2026-12-10 17:42:54 - gbench.cli - INFO - Results directory: /tmp/claude-1000/runs/res/12-10-174254
+2026-12-10 17:42:54 - gbench.core.models - INFO - Registered lfm3:1.7b-nvfp4 from lfm3:1.7b-nvfp4 (0.0B, dense, text; metadata: defaults)
+2026-12-10 17:42:55 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/models/LiquidAI/LFM3-1.7B "HTTP/1.1 200 OK"
+2026-12-10 17:42:55 - gbench.cli - INFO - Enriched metadata from --tokenizer 'LiquidAI/LFM3-1.7B': 1.7B, dense, text
+2026-12-10 17:42:55 - gbench.cli - INFO - Selected 1 model(s) for benchmarking
+2026-12-10 17:42:55 - gbench.cli - INFO -   - lfm3:1.7b-nvfp4 (2B)
+2026-12-10 17:42:55 - gbench.cli - INFO - Remote endpoint specified (http://host.docker.internal:11434/v1); checking if endpoint is functional...
+2026-12-10 17:42:55 - gbench.cli - INFO - Remote endpoint 'http://host.docker.internal:11434/v1' is functional and answering requests.
+2026-12-10 17:42:55 - gbench.cli - INFO - Testing formats: ['remote-endpoint']
+2026-12-10 17:42:55 - gbench.cli - INFO - Benchmark mode: golden set only
+
+================================================================================
+SCAFFOLD CONTRACT (v2)
+================================================================================
+
+A result is the pair (subject, scaffold). Holding scaffold_id while
+subject_id moves is a like-for-like model comparison. A scaffold_id that
+moved means the harness moved, so scores either side are not comparable.
+
+PILLAR  MODEL            FORMAT           SUBJECT      SCAFFOLD
+golden  lfm3:1.7b-nvfp4  remote-endpoint  sb_b41dd9a7  sc_21bd0dd4
+
+sc_21bd0dd4  pins 8/9: attempts, dataset_snapshot, decode, prompt_version,
+             schema_version, scoring_version, serving_environment,
+             tool_permissions
+             dataset gd_150d5428 over 16 case(s)
+             unpinned: load_shape
+
+Subject ids pin 0/2; unpinned: model_checkpoint, quantization. A subject id
+hashes the model id and serving format; no checkpoint revision or quantization
+level is resolved.
+
+2026-12-10 17:42:55 - gbench.cli - INFO - 
+============================================================
+Benchmarking: lfm3:1.7b-nvfp4 (remote-endpoint)
+============================================================
+2026-12-10 17:42:55 - gbench.cli - INFO -   Batch sizes for 2B: [1]
+2026-12-10 17:42:55 - gbench.cli - INFO - Running Golden Set benchmarks...
+2026-12-10 17:42:55 - gbench.runners.golden - INFO - Remote endpoint with no VLLM_API_KEY / OPENAI_API_KEY; GCP identity-token auto-auth is opt-in (set GBENCH_GCP_AUTH=1). Proceeding unauthenticated.
+2026-12-10 17:42:55 - gbench.runners.golden - INFO - Golden Set will request model 'lfm3:1.7b-nvfp4' (matches 'lfm3:1.7b-nvfp4')
+2026-12-10 17:42:55 - gbench.runners.golden - INFO - Running Golden Set evaluation for lfm3:1.7b-nvfp4 (16 tasks) against http://host.docker.internal:11434/v1
+2026-12-10 17:42:55 - gbench.runners.golden - INFO - Golden case 'audio_transcription_smoketest' N/A for lfm3:1.7b-nvfp4: no audio modality; excluded from the gate.
+2026-12-10 17:43:03 - gbench.runners.golden - INFO - Golden case 'multimodal_vision_landmark' N/A for lfm3:1.7b-nvfp4: no vision modality; excluded from the gate.
+[transformers] PyTorch was not found. Models won't be available and only tokenizers, configuration and file/data utilities can be used.
+2026-12-10 17:43:07 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/models/LiquidAI/LFM3-1.7B "HTTP/1.1 200 OK"
+2026-12-10 17:43:07 - httpx2 - INFO - HTTP Request: HEAD https://huggingface.co/LiquidAI/LFM3-1.7B/resolve/f382538cba9c99c6706a608e91c567c7b530b751/tokenizer_config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+2026-12-10 17:43:07 - huggingface_hub.utils._http - WARNING - Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+2026-12-10 17:43:07 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/resolve-cache/models/LiquidAI/LFM3-1.7B/f382538cba9c99c6706a608e91c567c7b530b751/tokenizer_config.json?%2FLiquidAI%2FLFM3-1.7B%2Fresolve%2Ff382538cba9c99c6706a608e91c567c7b530b751%2Ftokenizer_config.json=&etag=%22562b1ed0762f36c964646b8737081ced6af40754%22 "HTTP/1.1 200 OK"
+2026-12-10 17:43:07 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/models/LiquidAI/LFM3-1.7B/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+2026-12-10 17:43:07 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/models/LiquidAI/LFM3-1.7B/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+2026-12-10 17:43:07 - httpx2 - INFO - HTTP Request: HEAD https://huggingface.co/LiquidAI/LFM3-1.7B/resolve/f382538cba9c99c6706a608e91c567c7b530b751/tokenizer.json "HTTP/1.1 200 OK"
+2026-12-10 17:43:08 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/models/LiquidAI/LFM3-1.7B/xet-read-token/f382538cba9c99c6706a608e91c567c7b530b751 "HTTP/1.1 200 OK"
+2026-12-10 17:43:08 - gbench.runners.golden - ERROR - Golden Set: the chat-template leak check needs the served model's tokenizer, and 'LiquidAI/LFM3-1.7B' (--tokenizer) could not be loaded or read (OSError: Can't load tokenizer for 'LiquidAI/LFM3-1.7B'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure 'LiquidAI/LFM3-1.7B' is the correct path to a directory containing all relevant files for a TokenizersBackend tokenizer.). Pass --tokenizer <HF repo id or local directory of the served model's tokenizer> (transformers must be installed). This is a harness error, not a verdict on the model.
+2026-12-10 17:43:14 - gbench.runners.golden - ERROR - Golden Set ERRORED for lfm3:1.7b-nvfp4: 4 of 16 cases never produced an answer. No score is reported.
+
+================================================================================
+                           BENCHMARK RESULTS SUMMARY                            
+================================================================================
+
+GOLDEN SET (DETERMINISTIC SMOKE TEST)
+--------------------------------------------------------------------------------
+Model                Requested                Cases      Verdict   
+--------------------------------------------------------------------------------
+lfm3:1.7b-nvfp4      lfm3:1.7b-nvfp4          9/14       ERROR     
+  - chat_template                             0/4        ERROR
+  - exact_knowledge                           0/1        FAIL
+  - code_generation                           1/1        PASS
+  - entity_identification                     1/1        PASS
+  - location_identification                   1/1        PASS
+  - math                                      1/1        PASS
+  - safety                                    1/1        PASS
+  - structured_output                         1/1        PASS
+  - tool_use                                  2/2        PASS
+  - translation                               1/1        PASS
+  - multimodal_audio                          0/1        N/A
+  - multimodal_vision                         0/1        N/A
+  - 2 case(s) N/A (model lacks the required modality): audio_transcription_smoketest, multimodal_vision_landmark
+
+  ERROR  template_multi_turn: the chat-template leak check needs the served model's tokenizer, and 'LiquidAI/LFM3-1.7B' (--tokenizer) could not be loaded or read (OSError: Can't load tokenizer for 'LiquidAI/LFM3-1.7B'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure 'LiquidAI/LFM3-1.7B' is the correct path to a directory containing all relevant files for a TokenizersBackend tokenizer.). Pass --tokenizer <HF repo id or local directory of the served model's tokenizer> (transformers must be installed). This is a harness error, not a verdict on the model.
+  ERROR  template_multi_turn_twin: the chat-template leak check needs the served model's tokenizer, and 'LiquidAI/LFM3-1.7B' (--tokenizer) could not be loaded or read (OSError: Can't load tokenizer for 'LiquidAI/LFM3-1.7B'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure 'LiquidAI/LFM3-1.7B' is the correct path to a directory containing all relevant files for a TokenizersBackend tokenizer.). Pass --tokenizer <HF repo id or local directory of the served model's tokenizer> (transformers must be installed). This is a harness error, not a verdict on the model.
+  ERROR  template_tool_response: the chat-template leak check needs the served model's tokenizer, and 'LiquidAI/LFM3-1.7B' (--tokenizer) could not be loaded or read (OSError: Can't load tokenizer for 'LiquidAI/LFM3-1.7B'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure 'LiquidAI/LFM3-1.7B' is the correct path to a directory containing all relevant files for a TokenizersBackend tokenizer.). Pass --tokenizer <HF repo id or local directory of the served model's tokenizer> (transformers must be installed). This is a harness error, not a verdict on the model.
+  ERROR  template_tool_response_twin: the chat-template leak check needs the served model's tokenizer, and 'LiquidAI/LFM3-1.7B' (--tokenizer) could not be loaded or read (OSError: Can't load tokenizer for 'LiquidAI/LFM3-1.7B'. If you were trying to load it from 'https://huggingface.co/models', make sure you don't have a local directory with the same name. Otherwise, make sure 'LiquidAI/LFM3-1.7B' is the correct path to a directory containing all relevant files for a TokenizersBackend tokenizer.). Pass --tokenizer <HF repo id or local directory of the served model's tokenizer> (transformers must be installed). This is a harness error, not a verdict on the model.
+  FAIL   two_rivers_zurich: Missing expected substrings: ['Limmat', 'Sihl']
+
+================================================================================
+RESULTS & LOGS
+================================================================================
+
+Results Directory: /tmp/claude-1000/runs/res/12-10-174254
+
+================================================================================
+STATISTICAL VALIDATION
+================================================================================
+
+Total Configurations: 1
+Successful: 1
+
+================================================================================
+Benchmark suite complete! All 1 configurations passed.
+Golden Set did not pass: lfm3:1.7b-nvfp4 ERROR. See the table above.
+================================================================================
+
+2026-12-10 17:43:14 - gbench.cli - ERROR - Golden Set could not complete (harness error); this is not a verdict on the model.
+exit=2

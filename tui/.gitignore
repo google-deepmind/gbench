@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.scriptc/
+*.log
+!test/fixtures/**/*.log
