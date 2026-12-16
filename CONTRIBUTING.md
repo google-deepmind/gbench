@@ -50,6 +50,10 @@ Before submitting code changes, verify formatting and type safety:
   npm --prefix web run lint && npm --prefix web run build
   ```
   Vite is configured with `emptyOutDir: true`, which removes stale hashed `index-*.js` and `index-*.css` files automatically.
+* **Terminal UI bundle (`gbench/tui/dist/gbtui.mjs`)**: `gbench tui` runs a single-file bundle built from `tui/` (Node 24 / TypeScript), committed in git so `pip install "gbench[tui]"` needs no build step. Whenever `tui/` or a suite's notes in `docs/evals/` change (the bundle embeds each one's opening paragraph), run its checks and rebuild the bundle with Node 24 before committing (the TUI workflow fails on a stale bundle); see [docs/tui.md](docs/tui.md#developing-the-tui):
+  ```bash
+  npm --prefix tui ci && npm --prefix tui run check && npm --prefix tui run bundle
+  ```
 
 ## 3. Running unit tests and capability verification
 
