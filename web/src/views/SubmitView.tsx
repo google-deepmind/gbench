@@ -212,8 +212,25 @@ export function SubmitView({
   }
 
   function setMode(mode: BenchmarkMode) {
+    const nextSpecdec =
+      mode === 'specdec'
+        ? {
+            draft_length: spec.draft_length ?? 3,
+            specdec_dataset: spec.specdec_dataset ?? ('mtbench' as const),
+            specdec_speed_split: spec.specdec_speed_split ?? ('qualitative' as const),
+            specdec_random_isl: spec.specdec_random_isl ?? 1024,
+            specdec_concurrency: spec.specdec_concurrency ?? 1,
+            specdec_max_output_tokens: spec.specdec_max_output_tokens ?? 1024,
+            specdec_warmup: spec.specdec_warmup ?? 2,
+          }
+        : {};
+    if (mode === 'specdec') {
+      if (spec.draft_length == null) setDraftLengthText('3');
+      if (spec.specdec_concurrency == null) setSpecdecConcText('1');
+    }
     onChange({
       ...spec,
+      ...nextSpecdec,
       mode,
       evals_only: mode === 'evals',
       golden_only: mode === 'golden',
@@ -243,6 +260,8 @@ export function SubmitView({
         reasoning_parser: null,
         vllm_serve_args: null,
         gpus: null,
+        tp_size: null,
+        ep_size: null,
         throughput_only: false,
         eval_max_soft_tokens: null,
         tags: nextTags,
@@ -2113,7 +2132,7 @@ export function SubmitView({
                     <input
                       type="number"
                       min={0}
-                      max={64}
+                      max={50}
                       value={spec.specdec_warmup ?? 2}
                       onChange={(e) =>
                         onChange({
@@ -2148,6 +2167,54 @@ export function SubmitView({
                     />
                   </div>
                 </div>
+
+                {!isRemote && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {(
+                      [
+                        [
+                          'tp_size',
+                          'specdec-tp-size',
+                          '--tp-size',
+                          'Managed vLLM tensor parallel size for SpecDec (1 to 64, optional).',
+                        ],
+                        [
+                          'ep_size',
+                          'specdec-ep-size',
+                          '--ep-size',
+                          'Managed vLLM expert parallel size for MoE SpecDec models (1 to 64, optional).',
+                        ],
+                      ] as const
+                    ).map(([field, inputId, flag, help]) => (
+                      <div key={field}>
+                        <div className="flex items-center gap-1.5 mb-1">
+                          <label
+                            htmlFor={inputId}
+                            className="text-[11px] font-mono text-[var(--ink-secondary)]"
+                          >
+                            {flag}
+                          </label>
+                          <FieldHelp title={flag} text={help} />
+                        </div>
+                        <input
+                          id={inputId}
+                          type="number"
+                          min={1}
+                          max={64}
+                          value={spec[field] ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...spec,
+                              [field]: e.target.value !== '' ? Number(e.target.value) : null,
+                            })
+                          }
+                          placeholder="auto"
+                          className="input-instrument w-full px-2.5 py-1.5 rounded text-xs font-mono"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center gap-4 text-xs font-mono">
                   <div className="flex items-center gap-1.5">

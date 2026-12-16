@@ -499,3 +499,119 @@ def test_api_jobs_returns_progress_for_queued_and_finished_jobs(tmp_path):
             "phase": None,
             "unit": "configs",
         }
+
+
+def test_specdec_progress_tracking(tmp_path):
+    from gbench.web.progress import ProgressTracker
+
+    run_dir = tmp_path / "run-specdec"
+    run_dir.mkdir()
+    tracker = ProgressTracker(
+        JobSpec(
+            mode="specdec",
+            models=["model-a", "model-b"],
+            specdec_algorithm="eagle3",
+            draft_model="draft-a",
+            draft_length=[3, 5],
+            specdec_dataset="mtbench",
+        ),
+        results_dir=run_dir,
+    )
+    snap0 = tracker.snapshot()
+    assert snap0.unit == "models"
+    assert snap0.total == 2
+    assert snap0.completed == 0
+
+    tracker.feed_line("Running Speculative Decoding / MTP benchmark...")
+    assert tracker.snapshot().phase == "running specdec"
+
+    tracker.feed_line("Auto-detected speculative decoding algorithm 'eagle3'")
+    assert tracker.snapshot().phase == "auto-detected algorithm"
+
+    tracker.feed_line("Running paired autoregressive baseline")
+    assert tracker.snapshot().phase == "running baseline"
+
+    tracker.feed_line("Launching managed vLLM server for specdec: vllm serve")
+    assert tracker.snapshot().phase == "starting vLLM server"
+
+    # Long/malformed log line is safely ignored without raising or advancing
+    tracker.feed_line("x" * 20000)
+    assert tracker.snapshot().completed == 0
+
+    # Duplicate save log lines for the same model never double-count
+    saved_path = run_dir / "specdec_model-a.json"
+    tracker.feed_line(f"Saved specdec results to {saved_path}")
+    tracker.feed_line(f"Saved specdec results to {saved_path}")
+    snap1 = tracker.snapshot()
+    assert snap1.completed == 1
+    assert snap1.phase == "saved results"
+
+    # Unrelated, invalid, or failed JSON files never count as completed models
+    (run_dir / "eval_mmlu_model-b.json").write_text("{}", encoding="utf-8")
+    (run_dir / "summary.json").write_text("{}", encoding="utf-8")
+    (run_dir / "specdec_corrupt.json").write_text(
+        "{bad json", encoding="utf-8"
+    )
+    (run_dir / "specdec_wrong.json").write_text(
+        json.dumps({"benchmark_type": "other"}), encoding="utf-8"
+    )
+    (run_dir / "specdec_failed.json").write_text(
+        json.dumps({"benchmark_type": "specdec", "failed": True}),
+        encoding="utf-8",
+    )
+    assert tracker.snapshot().completed == 1
+
+    # Valid finalized specdec artifact reconciles completion without log line
+    (run_dir / "specdec_model-b.json").write_text(
+        json.dumps({"benchmark_type": "specdec", "failed": False}),
+        encoding="utf-8",
+    )
+    assert tracker.snapshot().completed == 2
+
+    tracker.mark_completed()
+    tracker.mark_completed()
+    snap_done = tracker.snapshot()
+    assert snap_done.completed == 2
+    assert snap_done.total == 2
+    assert snap_done.phase is None
+
+    # One-model and empty-model runs both yield total == 1 cleanly
+    for models in (["single-model"], []):
+        remote_tracker = ProgressTracker(
+            JobSpec(
+                mode="specdec",
+                models=models,
+                remote_endpoint="http://127.0.0.1:8000/v1",
+                tokenizer="google/gemma-4-E4B-it",
+            )
+        )
+        snap_empty = remote_tracker.snapshot()
+        assert snap_empty.unit == "models"
+        assert snap_empty.total == 1
+        assert snap_empty.completed == 0
+        assert snap_empty.phase is None
+
+    # Unrelated lines and model failures never fabricate completions
+    remote_tracker.feed_line("Some unrelated diagnostic message")
+    assert remote_tracker.snapshot().phase is None
+    assert remote_tracker.snapshot().completed == 0
+
+    remote_tracker.feed_line("specdec for remote failed: CUDA out of memory")
+    snap_fail = remote_tracker.snapshot()
+    assert snap_fail.phase == "model failed"
+    assert snap_fail.completed == 0
+
+    # Partial recovery after cancellation reflects only finished artifacts
+    partial_dir = tmp_path / "run-specdec-cancelled"
+    partial_dir.mkdir()
+    (partial_dir / "specdec_model-a.json").write_text(
+        json.dumps({"benchmark_type": "specdec", "failed": False}),
+        encoding="utf-8",
+    )
+    recovered = ProgressTracker(
+        JobSpec(mode="specdec", models=["model-a", "model-b"]),
+        results_dir=partial_dir,
+    )
+    snap_rec = recovered.snapshot()
+    assert snap_rec.completed == 1
+    assert snap_rec.total == 2

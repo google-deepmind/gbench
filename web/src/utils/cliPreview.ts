@@ -172,6 +172,8 @@ export function sanitizeSpecForMode(spec: JobSpec): JobSpec {
         min_free_gb: null,
         eval_max_soft_tokens: null,
         throughput_only: false,
+        tp_size: null,
+        ep_size: null,
       }
     : {
         ...spec,
@@ -250,6 +252,24 @@ export function sanitizeSpecForMode(spec: JobSpec): JobSpec {
     gemmaclaw_commit: null,
   };
 
+  const clearedSpecdec = {
+    specdec_algorithm: null,
+    draft_model: null,
+    draft_length: null,
+    specdec_dataset: null,
+    specdec_dataset_path: null,
+    specdec_speed_split: null,
+    specdec_random_isl: null,
+    specdec_concurrency: null,
+    specdec_max_output_tokens: null,
+    specdec_limit: null,
+    specdec_warmup: null,
+    specdec_verify_golden: false,
+    specdec_no_baseline: false,
+    tp_size: null,
+    ep_size: null,
+  };
+
   if (targetCleaned.mode === 'performance') {
     const campaigns = targetCleaned.personal ? [] : targetCleaned.campaigns;
     const stressTest = targetCleaned.personal ? false : targetCleaned.stress_test;
@@ -259,6 +279,7 @@ export function sanitizeSpecForMode(spec: JobSpec): JobSpec {
       ...clearedEvals,
       ...clearedGolden,
       ...clearedQuality,
+      ...clearedSpecdec,
       campaigns,
       throughput_only: targetCleaned.personal ? false : targetCleaned.throughput_only,
       input_lengths: campaigns.length > 0 ? null : targetCleaned.input_lengths,
@@ -283,6 +304,7 @@ export function sanitizeSpecForMode(spec: JobSpec): JobSpec {
       ...clearedPerf,
       ...clearedGolden,
       ...clearedQuality,
+      ...clearedSpecdec,
       evals_only: true,
       smoke: hasShard ? false : targetCleaned.smoke,
       parallel_suites:
@@ -298,8 +320,25 @@ export function sanitizeSpecForMode(spec: JobSpec): JobSpec {
       ...clearedPerf,
       ...clearedEvals,
       ...clearedQuality,
+      ...clearedSpecdec,
       eval_thinking: false,
       golden_only: true,
+    };
+  }
+
+  if (targetCleaned.mode === 'specdec') {
+    const dataset = targetCleaned.specdec_dataset ?? 'mtbench';
+    return {
+      ...targetCleaned,
+      ...clearedPerf,
+      ...clearedEvals,
+      ...clearedGolden,
+      ...clearedQuality,
+      eval_thinking: false,
+      specdec_dataset: dataset,
+      specdec_speed_split:
+        dataset === 'speed' ? (targetCleaned.specdec_speed_split ?? 'qualitative') : null,
+      specdec_random_isl: dataset === 'random' ? (targetCleaned.specdec_random_isl ?? 1024) : null,
     };
   }
 
@@ -308,6 +347,7 @@ export function sanitizeSpecForMode(spec: JobSpec): JobSpec {
     ...clearedPerf,
     ...clearedEvals,
     ...clearedGolden,
+    ...clearedSpecdec,
     quality_only: true,
   };
 }
@@ -673,6 +713,46 @@ export function clientSideSpecWarnings(
 
   if (!isRemote && spec.mode === 'quality' && !spec.tool_call_parser) {
     issues.push('--tool-call-parser is required for local GemmaClaw quality runs.');
+  }
+
+  if (spec.mode === 'specdec') {
+    const draftRequired = new Set(['eagle', 'eagle3', 'dflash', 'dspark', 'draft_model']);
+    const alg = spec.specdec_algorithm?.trim().toLowerCase() ?? null;
+    if (alg && draftRequired.has(alg) && !(spec.draft_model && spec.draft_model.trim())) {
+      issues.push(`--draft-model is required when --specdec-algorithm=${alg}.`);
+    }
+    const checkPosInts = (flag: string, raw: number | number[] | null | undefined) => {
+      if (raw == null) return;
+      const vals = Array.isArray(raw) ? raw : [raw];
+      if (vals.some((v) => !Number.isInteger(v) || v < 1)) {
+        issues.push(`${flag} values must be integers >= 1.`);
+      }
+    };
+    checkPosInts('--draft-length', spec.draft_length);
+    checkPosInts('--specdec-concurrency', spec.specdec_concurrency);
+    const bounds: Array<readonly [string, number | null | undefined, number, number]> = [
+      ['--specdec-warmup', spec.specdec_warmup, 0, 50],
+      ['--specdec-max-output-tokens', spec.specdec_max_output_tokens, 1, Number.MAX_SAFE_INTEGER],
+      ['--specdec-limit', spec.specdec_limit, 1, Number.MAX_SAFE_INTEGER],
+      ...(spec.specdec_dataset === 'random'
+        ? ([['--specdec-random-isl', spec.specdec_random_isl, 16, Number.MAX_SAFE_INTEGER]] as const)
+        : []),
+      ...(!isRemote
+        ? ([
+            ['--tp-size', spec.tp_size, 1, 64],
+            ['--ep-size', spec.ep_size, 1, 64],
+          ] as const)
+        : []),
+    ];
+    for (const [flag, val, lo, hi] of bounds) {
+      if (val != null && (!Number.isInteger(val) || val < lo || val > hi)) {
+        issues.push(
+          hi < Number.MAX_SAFE_INTEGER
+            ? `${flag} must be an integer between ${lo} and ${hi}.`
+            : `${flag} must be an integer >= ${lo}.`,
+        );
+      }
+    }
   }
 
   return issues;
