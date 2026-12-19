@@ -36,6 +36,7 @@ _UNIT_BY_MODE: Dict[str, str] = {
     "evals": "suites",
     "golden": "tasks",
     "quality": "scenarios",
+    "specdec": "models",
 }
 
 _CAMPAIGN_LENGTHS: Dict[str, Tuple[List[int], List[int]]] = {
@@ -99,6 +100,17 @@ _QUALITY_PHASE_MATCHERS: Tuple[Tuple[str, str], ...] = (
     ("Building the quality image", "building quality image"),
     ("Running gemmaclaw suite", "running gemmaclaw suite"),
     ("QA suite summary:", "summarizing QA suite"),
+)
+
+# Speculative decoding log patterns
+_SPECDEC_PHASE_MATCHERS: Tuple[Tuple[str, str], ...] = (
+    ("Running Speculative Decoding / MTP benchmark", "running specdec"),
+    (
+        "Auto-detected speculative decoding algorithm",
+        "auto-detected algorithm",
+    ),
+    ("Running paired autoregressive baseline", "running baseline"),
+    ("Launching managed vLLM server for specdec:", "starting vLLM server"),
 )
 
 
@@ -232,6 +244,9 @@ class ProgressTracker:
         )
         self._quality_completed = 0
 
+        # SpecDec state
+        self._specdec_saved: set[str] = set()
+
         if self._mode == "performance":
             self._sync_metadata_mm()
 
@@ -268,6 +283,8 @@ class ProgressTracker:
             self._feed_golden(line)
         elif self._mode == "quality":
             self._feed_quality(line)
+        elif self._mode == "specdec":
+            self._feed_specdec(line)
 
     def snapshot(self) -> JobProgress:
         """Return a current JobProgress snapshot."""
@@ -536,6 +553,18 @@ class ProgressTracker:
                 self._quality_completed += int(m.group(2))
             self._phase = f"complete · {m.group(1)}/{m.group(2)} passed"
 
+    def _feed_specdec(self, line: str) -> None:
+        for needle, phase in _SPECDEC_PHASE_MATCHERS:
+            if needle in line:
+                self._phase = phase
+                return
+        if "Saved specdec results to " in line:
+            target = line.split("Saved specdec results to ", 1)[1].strip()
+            self._specdec_saved.add(target)
+            self._phase = "saved results"
+        elif "specdec for " in line and " failed:" in line:
+            self._phase = "model failed"
+
     def _compute_total(self) -> Optional[int]:
         if self._mode == "performance":
             return self._perf_total()
@@ -545,6 +574,8 @@ class ProgressTracker:
             return self._k * self._golden_per_model
         if self._mode == "quality":
             return self._quality_total
+        if self._mode == "specdec":
+            return self._k
         return None
 
     def _perf_total(self) -> Optional[int]:
@@ -643,4 +674,21 @@ class ProgressTracker:
             return self._golden_completed
         if self._mode == "quality":
             return self._quality_completed
+        if self._mode == "specdec":
+            disk_done = 0
+            if self._run_dir is not None and self._run_dir.is_dir():
+                for p in self._run_dir.glob("specdec_*.json"):
+                    if not p.is_file():
+                        continue
+                    try:
+                        data = json.loads(p.read_text(encoding="utf-8"))
+                    except Exception:  # noqa: BLE001
+                        continue
+                    if (
+                        isinstance(data, dict)
+                        and data.get("benchmark_type") == "specdec"
+                        and not data.get("failed")
+                    ):
+                        disk_done += 1
+            return max(len(self._specdec_saved), disk_done)
         return 0

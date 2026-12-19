@@ -45,6 +45,7 @@ type PartialPartKind =
   | 'serving'
   | 'throughput'
   | 'stress'
+  | 'specdec'
   | 'eval'
   | 'golden'
   | 'quality';
@@ -142,6 +143,7 @@ function classifyPartialRecord(rec: SummaryRecord): PartialPartKind | null {
   if (SERVING_PART_TYPES.has(bt)) return 'serving';
   if (THROUGHPUT_PART_TYPES.has(bt)) return 'throughput';
   if (STRESS_PART_TYPES.has(bt)) return 'stress';
+  if (bt === 'specdec') return 'specdec';
   if (bt === 'eval' || (typeof rec.eval_name === 'string' && rec.eval_name.trim().length > 0)) {
     return 'eval';
   }
@@ -341,10 +343,23 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
       : [];
     const raw =
       results.length > 0 ? results : [...summaryModels, ...summaryFailures];
+    const seenSpecdec = new Set<string>();
     return raw
       .map((rec, idx) => {
         const kind = classifyPartialRecord(rec);
         if (!kind) return null;
+        if (kind === 'specdec') {
+          const cfg = rec.specdec_config ?? {};
+          const dedupKey = [
+            rec.model_short ?? rec.model ?? '',
+            cfg.algorithm ?? '',
+            cfg.draft_length ?? '',
+            cfg.concurrency ?? '',
+            rec.failed ? '1' : '0',
+          ].join(':');
+          if (seenSpecdec.has(dedupKey)) return null;
+          seenSpecdec.add(dedupKey);
+        }
         const idHint =
           rec.eval_name ??
           rec.campaign ??
@@ -1088,6 +1103,83 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
                             >
                               {accStr}
                             </span>
+                          </div>
+                        );
+                      }
+
+                      if (kind === 'specdec') {
+                        const cfg = rec.specdec_config ?? {};
+                        const overall = rec.overall ?? {};
+                        const alg = cfg.algorithm ?? 'baseline';
+                        const tokSec = pickNumeric(overall as SummaryRecord, [
+                          'output_tok_s',
+                        ]);
+                        const tau = pickNumeric(overall as SummaryRecord, [
+                          'mean_acceptance_length',
+                        ]);
+                        const speedup =
+                          typeof rec.speedup?.output_tok_s_speedup === 'number' &&
+                          Number.isFinite(rec.speedup.output_tok_s_speedup)
+                            ? rec.speedup.output_tok_s_speedup
+                            : null;
+                        const statusStr = String(rec.status ?? '').toLowerCase();
+                        const isFailed =
+                          Boolean(rec.failed) ||
+                          ['error', 'failed', 'timeout', 'skipped'].includes(statusStr);
+                        const withheldReason =
+                          rec.accuracy_withheld_reason ??
+                          rec.pass_rate_withheld_reason ??
+                          null;
+                        const labelParts = [
+                          'SpecDec',
+                          alg,
+                          cfg.draft_length != null ? `γ=${cfg.draft_length}` : null,
+                          cfg.concurrency != null ? `c=${cfg.concurrency}` : null,
+                        ].filter(Boolean);
+                        return (
+                          <div
+                            key={key}
+                            className="panel-elevated rounded-md px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-semibold text-[var(--ink-primary)] truncate">
+                                {labelParts.join(' · ')}
+                              </span>
+                              {rec.model_short && (
+                                <span className="text-[10px] text-[var(--ink-secondary)] truncate">
+                                  · {rec.model_short}
+                                </span>
+                              )}
+                            </div>
+                            {isFailed ? (
+                              <span
+                                className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--rose-soft)] text-[var(--rose)]"
+                                title={rec.error || rec.skip_reason || 'Failed'}
+                              >
+                                failed
+                              </span>
+                            ) : (
+                              <div className="flex items-center gap-2.5 tabular-nums text-[var(--ink-secondary)]">
+                                <span
+                                  className={`font-semibold ${
+                                    tokSec !== null
+                                      ? 'text-[var(--emerald)]'
+                                      : withheldReason
+                                        ? 'text-[var(--rose)]'
+                                        : 'text-[var(--ink-muted)]'
+                                  }`}
+                                  title={withheldReason ?? undefined}
+                                >
+                                  {tokSec !== null
+                                    ? `${tokSec.toFixed(1)} tok/s`
+                                    : withheldReason
+                                      ? '— (withheld)'
+                                      : '—'}
+                                </span>
+                                {speedup !== null && <span>{speedup.toFixed(2)}×</span>}
+                                {tau !== null && <span>τ {tau.toFixed(2)}</span>}
+                              </div>
+                            )}
                           </div>
                         );
                       }

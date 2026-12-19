@@ -231,7 +231,7 @@ export function parseTelemetryLines(
   };
 
   const enterCapabilityPillar = (
-    pillar: 'evals' | 'golden' | 'quality',
+    pillar: 'evals' | 'golden' | 'quality' | 'specdec',
     forceReset = false,
   ) => {
     const changed = stage.pillar !== pillar;
@@ -420,6 +420,29 @@ export function parseTelemetryLines(
     if (body.includes('Running quality benchmarks')) {
       enterCapabilityPillar('quality', true);
       addMilestone(i, timestamp, 'info', body);
+      continue;
+    }
+
+    if (body.includes('Running Speculative Decoding / MTP benchmark')) {
+      enterCapabilityPillar('specdec', false);
+      addMilestone(i, timestamp, 'info', body);
+      continue;
+    }
+
+    const specdecMatched = (
+      [
+        ['Auto-detected speculative decoding algorithm', 'Auto-detected algorithm', null, 'info'],
+        ['Running paired autoregressive baseline', 'Baseline pass', null, 'info'],
+        ['Launching managed vLLM server for specdec:', 'Starting vLLM', 'starting', 'info'],
+        ['Saved specdec results to ', 'Saved results', 'clear', 'success'],
+      ] as const
+    ).find(([needle]) => body.includes(needle));
+    if (specdecMatched) {
+      stage.pillar = 'specdec';
+      stage.detail = specdecMatched[1];
+      if (specdecMatched[2] === 'starting') stage.serverState = 'starting';
+      else if (specdecMatched[2] === 'clear') stage.serverState = null;
+      addMilestone(i, timestamp, specdecMatched[3], body);
       continue;
     }
 
@@ -855,9 +878,16 @@ export function parseTelemetryLines(
       body.startsWith('GCS sync error:') ||
       body.includes('MM PREFLIGHT FAILED') ||
       body.includes('Failed to start vLLM server') ||
-      body.includes('Failed to stage ');
+      body.includes('Failed to stage ') ||
+      (body.includes('specdec for ') && body.includes(' failed:'));
 
     if (isErrorLine && !isBenignErrorMention(body)) {
+      if (
+        body.includes('Failed to start vLLM server') ||
+        stage.pillar === 'specdec'
+      ) {
+        stage.serverState = null;
+      }
       errorCount += 1;
       latestError = truncateMilestone(body);
       addMilestone(i, timestamp, 'error', body);

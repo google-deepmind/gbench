@@ -579,6 +579,23 @@ export interface SummaryRecord {
     } | null;
   }>;
 
+  // Speculative Decoding / MTP metrics (partial result cards)
+  specdec_config?: {
+    algorithm?: string | null;
+    draft_length?: number | null;
+    concurrency?: number | null;
+    [key: string]: unknown;
+  } | null;
+  overall?: {
+    output_tok_s?: number | null;
+    mean_acceptance_length?: number | null;
+    [key: string]: unknown;
+  } | null;
+  speedup?: {
+    output_tok_s_speedup?: number | null;
+    [key: string]: unknown;
+  } | null;
+
   [key: string]: unknown;
 }
 
