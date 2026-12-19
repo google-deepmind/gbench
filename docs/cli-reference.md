@@ -1,6 +1,7 @@
 # CLI argument reference
 
-Every gBench command-line flag. `gbench --help` prints the same options.
+Every gBench command-line flag. `gbench --help` prints the same options. The terminal UI,
+`gbench tui` (or `gbench --tui`), has [its own commands](#terminal-ui-gbench-tui--gbench---tui).
 
 [Back to the README](../README.md)
 
@@ -135,3 +136,16 @@ See [docs/specdec.md](specdec.md) for usage examples and metric definitions.
 | `--mm-probe-timeout` | `int` | `10` (`120` with `--personal`) | Seconds to wait for the remote multimodal capability probe; raise it if a capable but slow endpoint is detected as text-only. An inconclusive probe (an endpoint failure) runs the multimodal pillars, whose failures are then harness errors. |
 | `--min-free-gb` | `float` | model-aware, advisory | Minimum free VRAM per GPU in GB; replaces the model-aware weights-fit advisory with a hard free-memory pre-check (for non-datacenter GPUs). |
 | `--stage-to-gcs` | `str` | None | Upload each model's checkpoint to the GCS destination (`<dest>/<short_name>/`): its local directory, else a snapshot of its HuggingFace repo. A model that fails is logged and the run exits 2. |
+
+## Terminal UI: `gbench tui` / `gbench --tui`
+
+| Form | Description |
+| :--- | :--- |
+| `gbench tui` | Open the terminal UI (`pip install "gbench[tui]"`; see [docs/tui.md](tui.md)). `gbench tui --version` prints its version and `gbench tui --help` its usage; it takes no other argument (exit 2). |
+| `gbench --tui` | The same as `gbench tui`. |
+
+`tui` and `--tui` are recognized only as the **first** argument, before gBench parses its own
+flags. They are not gBench options and combine with none of the options above: arguments for
+the TUI come after `tui`. Exit codes are the TUI's own (`0` ok, `1` a verdict failed, `2` a
+config, validation or harness error, `124` a timeout). If the TUI cannot start (no Node.js 24,
+or Windows outside WSL), `gbench tui` exits `2` with a hint.

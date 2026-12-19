@@ -245,6 +245,13 @@ web = [
     "starlette",
     "google-cloud-storage",
 ]
+# `gbench tui` (docs/tui.md): the terminal UI, a Node 24 program shipped as one
+# prebuilt file (gbench/tui/dist/gbtui.mjs, built from tui/). The wheel carries the Node.js 24
+# runtime it needs, so nothing else is installed; gbench/tui/__init__.py imports it lazily and
+# falls back to a `node` >= 24 on PATH.
+tui = [
+    "nodejs-wheel-binaries>=24,<25",
+]
 
 [project.scripts]
 gbench = "gbench.cli:main"
@@ -291,6 +298,8 @@ gbench = [
     # Web UI compiled frontend bundle (gbench/web/static).
     "web/static/*",
     "web/static/**/*",
+    # gbench tui: the prebuilt terminal UI bundle (npm --prefix tui run bundle).
+    "tui/dist/*",
 ]
 
 [tool.pytest.ini_options]

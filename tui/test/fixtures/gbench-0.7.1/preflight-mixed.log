@@ -1,0 +1,14 @@
+
+PREFLIGHT: 4 PASS, 4 FAIL (4 suites, 4 global checks, 0 s)
+  check                                   result  reason
+  --------------------------------------  ------  ----------------------------------------
+  disk free at /tmp/claude-1000/runs/res  FAIL    17 GB free (minimum 100, GBENCH_PREFLIGHT_MIN_DISK_GB)
+  docker daemon                           PASS    server 29.10.1
+  endpoint from this host                 PASS    serves edm-i3/nanbeige4.3-3b-dflash:q4_k_m, edm-i3/nanbeige4.3-3b-dflash:q6_k, nanbeige-dflash-q6:latest
+  endpoint from a bridge container        FAIL    no local image with python3 to probe from (tried: none present); build one of the suites' images
+  bfcl                                    FAIL    the BFCL harness image 'gbench-bfcl:2026.3.23' is not built. Build it LOCALLY from the gbench repository root (gbench never pulls it): `docker buil...
+  swe_bench_live                          FAIL    Lite: the swe_bench_live harness image 'gbench-swe-bench-live:a145aa87' is not built. Build the image LOCALLY (gbench never pulls it): docker build...
+  cruxeval                                PASS    
+  gsm8k                                   PASS    
+
+exit=2

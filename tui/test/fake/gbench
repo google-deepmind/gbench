@@ -1,0 +1,52 @@
+#!/bin/sh
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# Fake gbench for tests: its version, and a scripted eval run that writes a
+# gbench-shaped run directory (its catalog: the python next to it).
+# FAKE_GBENCH_MODE picks the behaviour: ok (default) | error | slow.
+FX="$(cd "$(dirname "$0")/../fixtures/gbench-0.7.1" && pwd)"
+case "$1" in
+  --version) cat "$FX/version.txt"; exit 0 ;;
+esac
+RESULTS=""; DRY=0; SUITES=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --results-dir) RESULTS="$2"; shift ;;
+    --results-dir=*) RESULTS="${1#*=}" ;;
+    --dry-run) DRY=1 ;;
+    --evals) shift; while [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; do SUITES="$SUITES $1"; shift; done; continue ;;
+  esac
+  shift
+done
+[ "$DRY" = 1 ] && { echo "dry run ok"; exit 0; }
+# Which endpoint key gbench was handed (tests only; never printed).
+[ -n "$FAKE_GBENCH_KEY_LOG" ] && echo "${OPENAI_API_KEY:-<none>}" >> "$FAKE_GBENCH_KEY_LOG"
+DIR="$RESULTS/12-10-120000"; mkdir -p "$DIR/performance" "$DIR/quality" "$DIR/logs"
+echo "2026-12-10 12:00:00 - gbench.cli - INFO - Results directory: $DIR"
+echo '{"timestamp":"2026-12-10T12:00:00","models":["m"],"tags":{},"conditions":[{"pillar":"evals","model":"m","format":"remote-endpoint","scaffold":{"scaffold_id":"sc_test","contract_version":"2","covers":[],"unpinned":[]}}],"gbench":{"commit":null}}' > "$DIR/metadata.json"
+for s in $SUITES; do
+  U=$(echo "$s" | tr a-z A-Z)
+  echo "Running eval: $U against m"
+  i=1; while [ $i -le 4 ]; do printf "Eval [%s]:  %d%%|##   | %d/4 [00:01<00:01]\r" "$U" $((i*25)) $i; i=$((i+1)); [ "$FAKE_GBENCH_MODE" = slow ] && sleep 1; done; echo
+  echo "{\"eval_name\":\"$s\",\"model_name\":\"m\",\"status\":\"success\",\"accuracy\":75.0,\"total_questions\":4,\"correct_answers\":3,\"scaffold_id\":\"sc_test\",\"subject_id\":\"su_test\",\"leaderboard_comparable\":true,\"sample_traces\":[{\"global_idx\":0,\"messages\":[{\"role\":\"user\",\"content\":\"q?\"}],\"response_text\":\"a\",\"gold_answer\":\"a\",\"is_correct\":true}]}" > "$DIR/eval_${s}_m_remote-endpoint.json"
+done
+echo "BENCHMARK RESULTS SUMMARY"
+if [ "$FAKE_GBENCH_MODE" = error ]; then
+  echo "2026-12-10 12:00:09 - gbench.cli - ERROR - 1 eval suite(s) produced no score: x (ERROR). Exiting 2 (harness error)."
+  echo '{"total_configurations":1,"successful_configurations":0,"failed_configurations":1,"models":[],"failures":[]}' > "$DIR/summary.json"
+  exit 2
+fi
+echo '{"total_configurations":1,"successful_configurations":1,"failed_configurations":0,"models":[],"failures":[]}' > "$DIR/summary.json"
+exit 0

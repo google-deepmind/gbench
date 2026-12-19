@@ -112,6 +112,7 @@ _IMPORT_TO_DIST = {
     "google.genai": "google-genai",
     "google.cloud.storage": "google-cloud-storage",
     "dotenv": "python-dotenv",
+    "nodejs_wheel": "nodejs-wheel-binaries",
 }
 
 #: Imported by host-side code but deliberately not declared, with the reason.
@@ -209,7 +210,7 @@ def _third_party_imports():
 
 
 def test_every_host_side_import_is_declared_or_explained():
-    declared = _declared("evals", "omnidocbench", "web")
+    declared = _declared("evals", "omnidocbench", "web", "tui")
     missing = {}
     for module, where in _third_party_imports().items():
         dist = _norm(_IMPORT_TO_DIST.get(module, module))
@@ -222,7 +223,7 @@ def test_every_host_side_import_is_declared_or_explained():
 
 def test_the_explained_list_has_no_stale_entry():
     imported = _third_party_imports()
-    declared = _declared("evals", "omnidocbench", "web")
+    declared = _declared("evals", "omnidocbench", "web", "tui")
     for module, reason in EXPLAINED.items():
         assert reason.strip(), module
         assert module in imported, f"{module} is no longer imported: drop it from EXPLAINED"

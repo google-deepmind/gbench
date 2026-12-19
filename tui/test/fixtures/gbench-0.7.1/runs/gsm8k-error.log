@@ -1,0 +1,173 @@
+2026-12-10 17:42:25 - gbench.utils.log_manager - INFO - Results will be saved to: /tmp/claude-1000/runs/res/12-10-174225
+2026-12-10 17:42:25 - gbench.cli - INFO - Using configuration: default
+2026-12-10 17:42:25 - gbench.cli - INFO -   Mode: Evaluation Benchmarks Only
+2026-12-10 17:42:25 - gbench.cli - INFO -   Evals: ['gsm8k']
+2026-12-10 17:42:25 - gbench.cli - INFO -   Concurrency: 1 per suite (--batch-sizes[0]; containerized suites: the same via --sandboxes)
+2026-12-10 17:42:25 - gbench.cli - INFO -   Thinking enabled: False
+2026-12-10 17:42:25 - gbench.cli - INFO -   Max output tokens: 1024
+2026-12-10 17:42:25 - gbench.cli - INFO - Results directory: /tmp/claude-1000/runs/res/12-10-174225
+2026-12-10 17:42:25 - gbench.core.models - INFO - Registered lfm3:1.7b-nvfp4 from lfm3:1.7b-nvfp4 (0.0B, dense, text; metadata: defaults)
+2026-12-10 17:42:25 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/agent-harnesses "HTTP/1.1 200 OK"
+2026-12-10 17:42:26 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/models/LiquidAI/LFM3-1.7B "HTTP/1.1 200 OK"
+2026-12-10 17:42:26 - httpx2 - INFO - HTTP Request: HEAD https://huggingface.co/LiquidAI/LFM3-1.7B/resolve/f382538cba9c99c6706a608e91c567c7b530b751/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+2026-12-10 17:42:26 - huggingface_hub.utils._http - WARNING - Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+2026-12-10 17:42:26 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/resolve-cache/models/LiquidAI/LFM3-1.7B/f382538cba9c99c6706a608e91c567c7b530b751/config.json?%2FLiquidAI%2FLFM3-1.7B%2Fresolve%2Ff382538cba9c99c6706a608e91c567c7b530b751%2Fconfig.json=&etag=%2299c878848ecd01f7b599148315c84634b5c5c656%22 "HTTP/1.1 200 OK"
+2026-12-10 17:42:26 - gbench.cli - INFO - Enriched metadata from --tokenizer 'LiquidAI/LFM3-1.7B': 1.7B, dense, text
+2026-12-10 17:42:26 - gbench.cli - INFO - Selected 1 model(s) for benchmarking
+2026-12-10 17:42:26 - gbench.cli - INFO -   - lfm3:1.7b-nvfp4 (2B)
+2026-12-10 17:42:26 - gbench.cli - INFO - Remote endpoint specified (http://host.docker.internal:11434/v1); checking if endpoint is functional...
+2026-12-10 17:42:26 - gbench.cli - INFO - Remote endpoint 'http://host.docker.internal:11434/v1' is functional and answering requests.
+2026-12-10 17:42:26 - gbench.cli - INFO - Testing formats: ['remote-endpoint']
+2026-12-10 17:42:26 - gbench.cli - INFO - Benchmark mode: evals only
+
+================================================================================
+SCAFFOLD CONTRACT (v2)
+================================================================================
+
+A result is the pair (subject, scaffold). Holding scaffold_id while
+subject_id moves is a like-for-like model comparison. A scaffold_id that
+moved means the harness moved, so scores either side are not comparable.
+
+PILLAR  MODEL            FORMAT           SUBJECT      SCAFFOLD
+evals   lfm3:1.7b-nvfp4  remote-endpoint  sb_b41dd9a7  sc_0e10884a
+
+sc_0e10884a  pins 7/9: attempts, dataset_snapshot, decode, load_shape,
+             prompt_version, scoring_version, serving_environment
+             unpinned: schema_version, tool_permissions
+
+Subject ids pin 0/2; unpinned: model_checkpoint, quantization. A subject id
+hashes the model id and serving format; no checkpoint revision or quantization
+level is resolved.
+
+2026-12-10 17:42:26 - gbench.cli - INFO - 
+============================================================
+Benchmarking: lfm3:1.7b-nvfp4 (remote-endpoint)
+============================================================
+2026-12-10 17:42:26 - gbench.cli - INFO -   Batch sizes for 2B: [1]
+2026-12-10 17:42:26 - gbench.cli - INFO - Running Evaluation benchmarks...
+2026-12-10 17:42:26 - gbench.runners.evals - INFO - Using server model ID for evals: 'lfm3:1.7b-nvfp4' (matches 'lfm3:1.7b-nvfp4')
+2026-12-10 17:42:26 - gbench.runners.evals - INFO - 
+============================================================
+Running eval: GSM8K against lfm3:1.7b-nvfp4
+============================================================
+2026-12-10 17:42:27 - httpx2 - INFO - HTTP Request: HEAD https://huggingface.co/datasets/openai/gsm8k/resolve/740312add88f781978c0658806c59bc2815b9866/README.md "HTTP/1.1 307 Temporary Redirect"
+2026-12-10 17:42:27 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/resolve-cache/datasets/openai/gsm8k/740312add88f781978c0658806c59bc2815b9866/README.md?%2Fdatasets%2Fopenai%2Fgsm8k%2Fresolve%2F740312add88f781978c0658806c59bc2815b9866%2FREADME.md=&etag=%22ad25b2c451d0fcd2793678b2baa917c962acf281%22 "HTTP/1.1 200 OK"
+2026-12-10 17:42:27 - httpx2 - INFO - HTTP Request: HEAD https://huggingface.co/datasets/openai/gsm8k/resolve/740312add88f781978c0658806c59bc2815b9866/gsm8k.py "HTTP/1.1 404 Not Found"
+2026-12-10 17:42:27 - httpx2 - INFO - HTTP Request: HEAD https://s3.amazonaws.com/datasets.huggingface.co/datasets/datasets/openai/gsm8k/openai/gsm8k.py "HTTP/1.1 404 Not Found"
+2026-12-10 17:42:28 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/datasets/openai/gsm8k/revision/740312add88f781978c0658806c59bc2815b9866 "HTTP/1.1 200 OK"
+2026-12-10 17:42:28 - httpx2 - INFO - HTTP Request: HEAD https://huggingface.co/datasets/openai/gsm8k/resolve/740312add88f781978c0658806c59bc2815b9866/.huggingface.yaml "HTTP/1.1 404 Not Found"
+2026-12-10 17:42:28 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/datasets/openai/gsm8k/tree/740312add88f781978c0658806c59bc2815b9866/main?recursive=false&expand=false "HTTP/1.1 200 OK"
+2026-12-10 17:42:28 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/datasets/openai/gsm8k/tree/740312add88f781978c0658806c59bc2815b9866?recursive=false&expand=false "HTTP/1.1 200 OK"
+2026-12-10 17:42:28 - httpx2 - INFO - HTTP Request: HEAD https://huggingface.co/datasets/openai/gsm8k/resolve/740312add88f781978c0658806c59bc2815b9866/dataset_infos.json "HTTP/1.1 404 Not Found"
+2026-12-10 17:42:28 - httpx2 - INFO - HTTP Request: HEAD https://huggingface.co/datasets/openai/gsm8k/resolve/740312add88f781978c0658806c59bc2815b9866/main/train-00000-of-00001.parquet "HTTP/1.1 200 OK"
+2026-12-10 17:42:29 - httpx2 - INFO - HTTP Request: GET https://huggingface.co/api/datasets/openai/gsm8k/xet-read-token/740312add88f781978c0658806c59bc2815b9866 "HTTP/1.1 200 OK"
+2026-12-10 17:42:29 - gbench.runners.evals - ERROR - Eval 'gsm8k' failed: Task error: File reconstruction error: CAS Client Error: Request error: HTTP status client error (403 Forbidden), domain: https://cas-server.xethub.hf.co/v2/reconstructions/2a53b35a9aa11e1e9da03cd3f0c0b78df3a6f15b4648b563755a0c644e246ae4
+Traceback (most recent call last):
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/gbench/runners/evals.py", line 1036, in run
+    res = self._run_single_eval(
+          ^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/gbench/runners/evals.py", line 1280, in _run_single_eval
+    return _run_with_timeout(eval_name, runner_fn, kwargs,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/gbench/runners/evals.py", line 414, in _run_with_timeout
+    return runner_fn(**kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/gbench/third_party/eval_suites/gsm8k.py", line 273, in run_gsm8k
+    samples = _load_gsm8k_samples(n_shot=n_shot, enable_thinking=enable_thinking)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/gbench/third_party/eval_suites/gsm8k.py", line 232, in _load_gsm8k_samples
+    ds = load_dataset(DATASET, "main", split="test", revision=_DATASET_REVISION)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/load.py", line 1687, in load_dataset
+    builder_instance.download_and_prepare(
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/builder.py", line 901, in download_and_prepare
+    self._download_and_prepare(
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/builder.py", line 940, in _download_and_prepare
+    split_generators: list[SplitGenerator] = self._split_generators(dl_manager, **split_generators_kwargs)
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/packaged_modules/parquet/parquet.py", line 119, in _split_generators
+    data_files = dl_manager.download(self.config.data_files)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/download/download_manager.py", line 159, in download
+    downloaded_path_or_paths = map_nested(
+                               ^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/utils/py_utils.py", line 520, in map_nested
+    _single_map_nested((function, obj, batched, batch_size, types, None, True, None))
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/utils/py_utils.py", line 407, in _single_map_nested
+    mapped = [_single_map_nested((function, v, batched, batch_size, types, None, True, None)) for v in pbar]
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/utils/py_utils.py", line 388, in _single_map_nested
+    return [mapped_item for batch in iter_batched(data_struct, batch_size) for mapped_item in function(batch)]
+                                                                                              ^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/download/download_manager.py", line 220, in _download_batched
+    self._download_single(url_or_filename, download_config=download_config)
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/download/download_manager.py", line 229, in _download_single
+    out = cached_path(url_or_filename, download_config=download_config)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/datasets/utils/file_utils.py", line 183, in cached_path
+    ).hf_hub_download(
+      ^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/huggingface_hub/utils/_validators.py", line 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/huggingface_hub/hf_api.py", line 6766, in hf_hub_download
+    return hf_hub_download(
+           ^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/huggingface_hub/utils/_validators.py", line 89, in _inner_fn
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/huggingface_hub/utils/_http.py", line 277, in _inner
+    return fn(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/huggingface_hub/file_download.py", line 1060, in hf_hub_download
+    return _hf_hub_download_to_cache_dir(
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/huggingface_hub/file_download.py", line 1303, in _hf_hub_download_to_cache_dir
+    _download_to_tmp_and_move(
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/huggingface_hub/file_download.py", line 2059, in _download_to_tmp_and_move
+    xet_get(
+  File "/home/agent/.local/share/uv/tools/gbench/lib/python3.12/site-packages/huggingface_hub/file_download.py", line 590, in xet_get
+    with session.new_file_download_group(
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+RuntimeError: Task error: File reconstruction error: CAS Client Error: Request error: HTTP status client error (403 Forbidden), domain: https://cas-server.xethub.hf.co/v2/reconstructions/2a53b35a9aa11e1e9da03cd3f0c0b78df3a6f15b4648b563755a0c644e246ae4
+
+================================================================================
+                           BENCHMARK RESULTS SUMMARY                            
+================================================================================
+
+BUILT-IN EVALUATION BENCHMARKS (GBENCH STANDARD)
+=================================================================================================================
+Model              Format           Eval Suite                           Thinking   Questions   Correct   Accuracy
+=================================================================================================================
+
+>> 2. MATHEMATICS & PROOFS
+-----------------------------------------------------------------------------------------------------------------
+lfm3:1.7b-nvfp4    remote-endpoint  GSM8K                                No                                  ERROR
+  - Task error: File reconstruction error: CAS Client Error: Request error: HTTP status client error (403 Forbidden), domain: https://cas-server.xethub.hf.co/v2/reconstructions/2a53b35a9aa11e1e9da03cd3f0c0b78df3a6f15b4648b563755a0c644e246ae4
+
+
+2026-12-10 17:42:29 - gbench.cli - INFO - Saved evaluation CSV report to: /tmp/claude-1000/runs/res/12-10-174225/eval_summary.csv
+================================================================================
+RESULTS & LOGS
+================================================================================
+
+Results Directory: /tmp/claude-1000/runs/res/12-10-174225
+
+Summary Report (CSV):
+  - eval_summary.csv (ready for Google Sheets / Excel)
+
+================================================================================
+STATISTICAL VALIDATION
+================================================================================
+
+Total Configurations: 1
+Successful: 0
+Failed: 1
+
+================================================================================
+Benchmark suite complete! 0 passed, 1 failed.
+================================================================================
+
+2026-12-10 17:42:29 - gbench.cli - ERROR - 1 eval suite(s) produced no score: gsm8k (ERROR). Exiting 2 (harness error). This is not a verdict on the model.
+exit=2

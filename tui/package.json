@@ -1,0 +1,30 @@
+{
+  "name": "gbtui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "gbench tui: the terminal UI of gbench (bundled into gbench/tui/dist)",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "test": "node --test 'test/unit/*.test.ts' 'test/e2e/*.test.ts' 'test/screens/*.test.ts' 'test/contract/*.test.ts'",
+    "typecheck": "tsc -p tsconfig.check.json --noEmit",
+    "assets": "node scripts/gen-assets.ts",
+    "test:fast": "node --test 'test/unit/*.test.ts' 'test/screens/*.test.ts'",
+    "test:contract": "node --test 'test/contract/*.test.ts'",
+    "check": "npm run typecheck && npm test",
+    "bundle": "node scripts/gen-assets.ts && node scripts/bundle.ts"
+  },
+  "dependencies": {
+    "hyparquet-writer": "^0.18.8",
+    "tui": "^0.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  }
+}

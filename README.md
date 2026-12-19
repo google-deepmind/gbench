@@ -51,6 +51,7 @@ It works with any OpenAI-compatible `/v1` server through `--remote-endpoint` (va
 - [Results](https://github.com/google-deepmind/gbench/blob/main/docs/results.md): output layout, result schemas, provenance and exit codes.
 - [Distributed runs](https://github.com/google-deepmind/gbench/blob/main/docs/distributed-gbench.md): splitting a sweep across nodes (`--shard`) and merging the results (`--merge`).
 - [Web UI (`gbench-web`)](https://github.com/google-deepmind/gbench/blob/main/docs/web-ui.md): local loopback web interface, job queue, live logs, and results explorer (plus [Cloud Run deployment](https://github.com/google-deepmind/gbench/blob/main/docs/cloud-run.md)).
+- [Terminal UI (`gbench tui`)](https://github.com/google-deepmind/gbench/blob/main/docs/tui.md): `pip install "gbench[tui]"`, then a terminal UI that plans and runs suites, shows every run live, and reads, compares and exports the results.
 - [Deployment modes](https://github.com/google-deepmind/gbench/blob/main/docs/deployment.md): CLI, local `gbench-web` UI, and Cloud Run container deployment today; CLI container and Kubernetes modes on the roadmap.
 
 **What gBench measures**

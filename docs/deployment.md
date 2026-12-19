@@ -45,5 +45,8 @@ spec:
     bucket: gs://gbench-results
 ```
 
+### Terminal UI (`gbench tui`)
+`gbench tui` (or `gbench --tui`) ships with the `[tui]` optional extra (`pip install -e ".[tui]"`): a terminal UI that drives the CLI of the same installation, on the same machine. To isolate runs, create the sandbox or VM first and install gBench inside it. See [Terminal UI](tui.md).
+
 ### Web dashboard and Cloud Run deployment
 `gbench-web` ships with the `[web]` optional extra (`pip install -e ".[web]"`) for local loopback use (`gbench-web --results-dir ./results`), and [deploy/Dockerfile](../deploy/Dockerfile) packages it for Cloud Run deployment using either built-in hosted token mode (`GBENCH_WEB_AUTH_TOKEN` + `GBENCH_WEB_ALLOWED_HOSTS`) or an external authentication plugin (`GBENCH_WEB_PLUGIN`). See [gBench Web UI](web-ui.md) and [Deploying on Cloud Run](cloud-run.md).

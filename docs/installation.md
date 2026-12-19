@@ -54,6 +54,9 @@ pip install -e ".[evals]"
 # OR install the local Web UI (`gbench-web`)
 pip install -e ".[web]"
 
+# OR install the terminal UI (`gbench tui`); the extra carries its Node.js 24
+pip install -e ".[tui]"
+
 # OR install what the unit tests need, in a test environment (then run `pytest`; see
 # "Developer guide" in ../README.md and tests/README.md)
 pip install -e ".[dev,evals,omnidocbench]" transformers
@@ -61,6 +64,8 @@ python -m nltk.downloader punkt punkt_tab
 ```
 
 `gbench/web/static/` is prebuilt and committed in git, so Node.js is not needed to install or run `gbench-web`; see [gBench Web UI](web-ui.md).
+
+`gbench/tui/dist/gbtui.mjs` is prebuilt and committed too. The `[tui]` extra installs the Node.js 24 runtime it runs on (`nodejs-wheel-binaries`), so `gbench tui` needs nothing else; see [Terminal UI](tui.md).
 
 > **Notes on eval-suite dependencies**
 > - Running the **test suite** requires the `[dev]` extra (`pytest-asyncio` powers the two

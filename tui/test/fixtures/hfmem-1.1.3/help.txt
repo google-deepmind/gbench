@@ -1,0 +1,121 @@
+usage: hf-mem [-h] [--model MODEL_OPTION] [--revision REVISION] [--file FILE]
+              [--format {safetensors,gguf,onnx}]
+              [--max-model-len MAX_MODEL_LEN | --ctx-size CTX_SIZE]
+              [--batch-size BATCH_SIZE] [--kv-cache-dtype KV_CACHE_DTYPE]
+              [--indexer-kv-dtype {auto,bf16,fp8}]
+              [--speculative-config SPECULATIVE_CONFIG]
+              [--gpu-memory GPU_MEMORY] [--engine {vllm,sglang}]
+              [--gpu-type {nvidia-t4,nvidia-a10g,nvidia-l4,nvidia-l40s,nvidia-a100,nvidia-h100,nvidia-h200,nvidia-rtx-pro-6000}]
+              [--gpu-memory-utilization GPU_MEMORY_UTILIZATION]
+              [--max-num-batched-tokens MAX_NUM_BATCHED_TOKENS]
+              [--max-num-seqs MAX_NUM_SEQS]
+              [--swa-full-tokens-ratio SWA_FULL_TOKENS_RATIO]
+              [--mem-fraction-static MEM_FRACTION_STATIC]
+              [--disable-hybrid-kv-cache-manager] [--language-model-only]
+              [--no-mmproj] [--cache-type-k CACHE_TYPE_K]
+              [--cache-type-v CACHE_TYPE_V]
+              [--dtype {float16,bfloat16,float32}] [--hf-token HF_TOKEN]
+              [--color] [-o {table,json,markdown}] [--version]
+              [model]
+
+Estimate the memory required to run a model from the Hugging Face Hub or a
+local path.
+
+positional arguments:
+  model                 Hub model ID (`org/name`, `org/name@revision`, or URL)
+                        or local path.
+
+options:
+  -h, --help            show this help message and exit
+  --model MODEL_OPTION, --model-path MODEL_OPTION, --hf-repo MODEL_OPTION, -m MODEL_OPTION, -hf MODEL_OPTION
+                        Alias for the positional model ID or local path.
+  --revision REVISION   Hub revision (branch, tag or commit), defaults to
+                        `main`.
+  --file FILE, --hf-file FILE, -hff FILE
+                        Single file, shard set or directory to estimate.
+  --format {safetensors,gguf,onnx}
+                        Weights format to estimate, defaults to Safetensors,
+                        then GGUF, then the weight file sizes, then ONNX.
+  --max-model-len MAX_MODEL_LEN, --context-length MAX_MODEL_LEN, --context-len MAX_MODEL_LEN
+                        Context tokens per sequence, defaults to the model
+                        config.
+  --ctx-size CTX_SIZE, -c CTX_SIZE
+                        llama.cpp total context pool; divided by --parallel.
+                        Selects GGUF.
+  --batch-size BATCH_SIZE, --parallel BATCH_SIZE, -np BATCH_SIZE
+                        Concurrent sequences in the KV cache, defaults to 1.
+                        llama.cpp --batch-size means tokens, not sequences.
+  --kv-cache-dtype KV_CACHE_DTYPE
+                        KV cache dtype, `auto` uses model precision (16-bit
+                        for FP32 decoders) or F16 for GGUF. Safetensors: auto,
+                        bfloat16, float16, fp8, fp8_ds_mla, fp8_e4m3,
+                        fp8_e5m2, fp8_inc, nvfp4. GGUF: f16, bf16, f32, q8_0,
+                        q4_0, q4_1, iq4_nl, q5_0, q5_1. ONNX: set by the
+                        graph.
+  --indexer-kv-dtype {auto,bf16,fp8}, --attention-config.indexer_kv_dtype {auto,bf16,fp8}
+                        Compressed indexer cache precision, separate from the
+                        attention KV cache.
+  --speculative-config SPECULATIVE_CONFIG
+                        MTP JSON configuration with method=mtp and
+                        num_speculative_tokens; requires checkpoint draft
+                        metadata.
+  --gpu-memory GPU_MEMORY
+                        Memory per GPU: bare numbers or GiB are binary, GB is
+                        decimal, e.g. `8x141` or `8x139.8GiB`.
+  --engine {vllm,sglang}
+                        Runtime reference: vllm by default, calibrated SGLang
+                        for Inkling2, llama.cpp for GGUF. Set this to compare
+                        an explicit Safetensors engine.
+  --gpu-type {nvidia-t4,nvidia-a10g,nvidia-l4,nvidia-l40s,nvidia-a100,nvidia-h100,nvidia-h200,nvidia-rtx-pro-6000}
+                        GPU family for Safetensors context/backend/TP
+                        defaults. Without it, capacity is a coarse proxy.
+                        Optional; validates --gpu-memory against board
+                        capacities, allowing driver reservations.
+  --gpu-memory-utilization GPU_MEMORY_UTILIZATION
+                        Fraction of GPU memory budgeted for engine
+                        allocations, defaults to 0.90. The capacity
+                        recommendation includes this headroom; engine cache
+                        reservations can be larger.
+  --max-num-batched-tokens MAX_NUM_BATCHED_TOKENS, --chunked-prefill-size MAX_NUM_BATCHED_TOKENS
+                        Prefill or encoder warmup token budget. vLLM defaults:
+                        2048 below 70 GiB or on named A100, 8192 otherwise
+                        (16384 at 160 GiB). SGLang defaults: 2048 below 20
+                        GiB, 4096 below 60 GiB, 8192 below 160 GiB, 16384
+                        otherwise.
+  --max-num-seqs MAX_NUM_SEQS, --max-running-requests MAX_NUM_SEQS
+                        Admission limit for Safetensors cache and runtime
+                        reservations, separate from --batch-size. Defaults
+                        depend on the engine and GPU.
+  --swa-full-tokens-ratio SWA_FULL_TOKENS_RATIO
+                        SGLang sliding/full cache token ratio in (0, 1].
+                        Selects the SGLang reference.
+  --mem-fraction-static MEM_FRACTION_STATIC
+                        SGLang budget for weights and cache in (0, 1],
+                        separate from overall GPU headroom.
+  --disable-hybrid-kv-cache-manager, --disable-hybrid-swa-memory, --swa-full, --full-sliding-window-cache
+                        Allocate full-context cache for sliding-window layers
+                        (vLLM/SGLang/llama.cpp aliases), for backends without
+                        window-sized cache pools.
+  --language-model-only
+                        Skip identified multimodal encoder/projector weights
+                        and encoder activations; GGUF omits mmproj.
+  --no-mmproj, --no-mmproj-auto
+                        llama.cpp: omit the projector and its activations.
+                        Selects GGUF.
+  --cache-type-k CACHE_TYPE_K, -ctk CACHE_TYPE_K
+                        llama.cpp key-cache dtype; this estimator requires
+                        matching K/V types.
+  --cache-type-v CACHE_TYPE_V, -ctv CACHE_TYPE_V
+                        llama.cpp value-cache dtype; this estimator requires
+                        matching K/V types.
+  --dtype {float16,bfloat16,float32}
+                        Floating-point weight and activation dtype for
+                        unquantized Safetensors text encoders only. Defaults
+                        to checkpoint weights and configured activation dtype.
+                        Integer tensors are unchanged.
+  --hf-token HF_TOKEN   Hub token, defaults to `HF_TOKEN` or the `hf auth
+                        login` token.
+  --color               Enable color in terminal tables.
+  -o {table,json,markdown}, --output {table,json,markdown}
+                        Output format, defaults to `table`.
+  --version             show program's version number and exit

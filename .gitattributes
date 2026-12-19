@@ -1,0 +1,2 @@
+# Built by `npm --prefix tui run bundle` from tui/ (docs/tui.md).
+gbench/tui/dist/gbtui.mjs linguist-generated=true
