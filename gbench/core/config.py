@@ -309,12 +309,18 @@ def serve_args_for(config: "BenchmarkConfig", context: str) -> List[str]:
     --tool-call-parser is set, `--reasoning-parser <NAME>` when --reasoning-parser names a parser
     (`none`, the operator's statement that the model has none, passes nothing; the scaffold still
     records it), then --vllm-serve-args; "perf" (serving, throughput and stress servers) gets
-    --vllm-serve-args only, so the performance pillars keep measuring the raw generation."""
+    --vllm-serve-args (plus `--reasoning-parser <NAME>` only when --thinking
+    is active), so default performance runs keep measuring raw generation."""
     out: List[str] = []
+    perf_thinking = bool(
+        getattr(config, "thinking", False)
+        or getattr(config, "eval_thinking", False)
+    )
     if context == "native":
         parser = getattr(config, "tool_call_parser", None)
         if parser:
             out += ["--enable-auto-tool-choice", "--tool-call-parser", str(parser)]
+    if context == "native" or (context == "perf" and perf_thinking):
         reasoning = getattr(config, "reasoning_parser", None)
         if reasoning and str(reasoning).strip().lower() != NO_REASONING_PARSER:
             out += ["--reasoning-parser", str(reasoning)]
@@ -748,13 +754,14 @@ class BenchmarkConfig:
     # default. stress_reps: full sweeps per point (None -> runner default 3; the
     # knee is reported as mean+CI over reps since a single sweep varies run-to-run).
     # stress_client_procs: OS processes for the multi-process load generator
-    # (None -> runner default 8, capped to cpu_count-1) - keeps the client from
-    # becoming the knee.
+    # (None -> runner default 32, capped to cpu_count-1) - keeps the client
+    # from becoming the knee.
     stress_reps: Optional[int] = None
     stress_client_procs: Optional[int] = None
     # stress_max_qps: safety-cap on the open-loop arrival sweep (None -> runner
-    # default 512). Raise it when a fast model saturates the 512 cap (the knee is
-    # then censored at 512, not measured). stress_max_prompts: cap on requests per
+    # default 8192). Raise it when a fast model saturates the 8192 cap (the
+    # knee is then censored at 8192, not measured). stress_max_prompts: cap
+    # on requests per
     # rate point (None -> runner default 1200); raise it so high-QPS points still
     # span a real steady-state window instead of a sub-second burst. Both also read
     # GBENCH_STRESS_MAX_QPS / GBENCH_STRESS_MAX_PROMPTS (flag wins over env).

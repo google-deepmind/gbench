@@ -267,7 +267,7 @@ export function CompareView({
       const perfKind = classifyPerfKind(m);
       const benchmarkType = String(m.benchmark_type ?? (perfKind === 'stress' ? 'stress_test' : 'serving'));
       const modelShort = recordModelShort(m);
-      const campaign = String(m.campaign ?? 'custom');
+      const campaign = String(m.campaign ?? 'default');
       const isMm = Boolean(m.multimodal || benchmarkType.endsWith('_multimodal'));
       const modality = isMm ? 'MM' : 'Text';
 
@@ -320,6 +320,9 @@ export function CompareView({
       a.modality.localeCompare(b.modality) ||
       a.modelShort.localeCompare(b.modelShort),
   );
+  const hasSpecdec = runs.some((r) =>
+    getRunRecords(r).some((m) => m.benchmark_type === 'specdec'),
+  );
 
   function findEvalRecord(
     run: RunDetail | undefined,
@@ -349,7 +352,7 @@ export function CompareView({
       return (
         bt === row.benchmarkType &&
         recordModelShort(m) === row.modelShort &&
-        String(m.campaign ?? 'custom') === row.campaign &&
+        String(m.campaign ?? 'default') === row.campaign &&
         mod === row.modality &&
         batch === row.batchSize
       );
@@ -369,7 +372,7 @@ export function CompareView({
       return (
         bt === row.benchmarkType &&
         recordModelShort(m) === row.modelShort &&
-        String(m.campaign ?? 'custom') === row.campaign &&
+        String(m.campaign ?? 'default') === row.campaign &&
         mod === row.modality
       );
     });
@@ -819,8 +822,8 @@ export function CompareView({
             </div>
           )}
 
-          {/* Performance & Stress Comparison Section */}
-          {(perfRows.length > 0 || stressRows.length > 0) && (
+          {/* Performance, Stress & SpecDec Comparison Section */}
+          {(perfRows.length > 0 || stressRows.length > 0 || hasSpecdec) && (
             <div className="space-y-4">
               {perfRows.length > 0 && (
                 <div className="panel-surface rounded-md overflow-hidden">
@@ -1023,9 +1026,7 @@ export function CompareView({
               )}
 
               {/* SpecDec / MTP Speedup & Acceptance Comparison */}
-              {runs.some((r) =>
-                getRunRecords(r).some((m) => m.benchmark_type === 'specdec'),
-              ) && (
+              {hasSpecdec && (
                 <div className="panel-surface rounded-md p-4 space-y-2">
                   <h2 className="text-xs font-semibold uppercase tracking-wider">
                     Speculative Decoding &amp; MTP Comparison
@@ -1045,31 +1046,82 @@ export function CompareView({
                       </thead>
                       <tbody>
                         {(() => {
-                          const specRecs = runs.map((r) =>
-                            getRunRecords(r).find((m) => m.benchmark_type === 'specdec'),
-                          );
-                          const baseOverall = (specRecs[0]?.overall ?? {}) as Record<
-                            string,
-                            unknown
-                          >;
-                          const baseTok =
-                            typeof baseOverall.output_tok_s === 'number'
-                              ? baseOverall.output_tok_s
-                              : null;
-                          const baseTau =
-                            typeof baseOverall.mean_acceptance_length === 'number'
-                              ? baseOverall.mean_acceptance_length
-                              : null;
-                          return (
-                            <>
-                              <tr className="border-b border-[var(--border-hairline)]/40">
+                          type SdPoint = {
+                            label: string;
+                            overall: Record<string, unknown>;
+                          };
+                          const byRun = runs.map((r) => {
+                            const map = new Map<string, SdPoint>();
+                            const recs = getRunRecords(r).filter(
+                              (m) => m.benchmark_type === 'specdec',
+                            );
+                            for (const rec of recs) {
+                              const model = String(rec.model ?? rec.model_short ?? 'model');
+                              const cfg = (rec.specdec_config ?? {}) as Record<string, unknown>;
+                              const pts =
+                                Array.isArray(rec.runs) && rec.runs.length > 0
+                                  ? (rec.runs as Array<Record<string, unknown>>)
+                                  : [
+                                      {
+                                        draft_length: cfg.draft_length ?? null,
+                                        concurrency: cfg.concurrency ?? 1,
+                                        overall: rec.overall ?? {},
+                                      },
+                                    ];
+                              for (const pt of pts) {
+                                const dl =
+                                  pt.draft_length != null ? String(pt.draft_length) : 'base';
+                                const conc = String(pt.concurrency ?? 1);
+                                const key = `${model}|g=${dl}|c=${conc}`;
+                                const label = `${model} (g=${dl}, c=${conc})`;
+                                map.set(key, {
+                                  label,
+                                  overall: (pt.overall ?? {}) as Record<string, unknown>,
+                                });
+                              }
+                            }
+                            return map;
+                          });
+                          const allKeys: string[] = [];
+                          const labels = new Map<string, string>();
+                          for (const m of byRun) {
+                            for (const [k, v] of m.entries()) {
+                              if (!labels.has(k)) {
+                                allKeys.push(k);
+                                labels.set(k, v.label);
+                              } else if (!labels.get(k) && v.label) {
+                                labels.set(k, v.label);
+                              }
+                            }
+                          }
+                          return allKeys.flatMap((key) => {
+                            const prefix =
+                              allKeys.length > 1
+                                ? `${labels.get(key) || key} - `
+                                : '';
+                            const baseOv = byRun[0]?.get(key)?.overall ?? {};
+                            const baseTok =
+                              typeof baseOv.output_tok_s === 'number'
+                                ? baseOv.output_tok_s
+                                : null;
+                            const baseTau =
+                              typeof baseOv.mean_acceptance_length === 'number'
+                                ? baseOv.mean_acceptance_length
+                                : null;
+                            return [
+                              <tr
+                                key={`${key}-tok`}
+                                className="border-b border-[var(--border-hairline)]/40"
+                              >
                                 <td className="py-2 pr-3 text-[var(--ink-secondary)]">
-                                  Output tok/s (Speedup)
+                                  {prefix}Output tok/s (Speedup)
                                 </td>
-                                {specRecs.map((rec, idx) => {
-                                  const ov = (rec?.overall ?? {}) as Record<string, unknown>;
+                                {byRun.map((m, idx) => {
+                                  const ov = m.get(key)?.overall ?? {};
                                   const tok =
-                                    typeof ov.output_tok_s === 'number' ? ov.output_tok_s : null;
+                                    typeof ov.output_tok_s === 'number'
+                                      ? ov.output_tok_s
+                                      : null;
                                   const ratio =
                                     idx > 0 && tok !== null && baseTok !== null && baseTok > 0
                                       ? tok / baseTok
@@ -1091,13 +1143,16 @@ export function CompareView({
                                     </td>
                                   );
                                 })}
-                              </tr>
-                              <tr className="border-b border-[var(--border-hairline)]/40">
+                              </tr>,
+                              <tr
+                                key={`${key}-tau`}
+                                className="border-b border-[var(--border-hairline)]/40"
+                              >
                                 <td className="py-2 pr-3 text-[var(--ink-secondary)]">
-                                  Mean tau (tok/step)
+                                  {prefix}Mean tau (tok/step)
                                 </td>
-                                {specRecs.map((rec, idx) => {
-                                  const ov = (rec?.overall ?? {}) as Record<string, unknown>;
+                                {byRun.map((m, idx) => {
+                                  const ov = m.get(key)?.overall ?? {};
                                   const tau =
                                     typeof ov.mean_acceptance_length === 'number'
                                       ? ov.mean_acceptance_length
@@ -1118,13 +1173,16 @@ export function CompareView({
                                     </td>
                                   );
                                 })}
-                              </tr>
-                              <tr>
+                              </tr>,
+                              <tr
+                                key={`${key}-acc`}
+                                className="border-b border-[var(--border-hairline)]/40"
+                              >
                                 <td className="py-2 pr-3 text-[var(--ink-secondary)]">
-                                  Draft Acceptance Rate
+                                  {prefix}Draft Acceptance Rate
                                 </td>
-                                {specRecs.map((rec, idx) => {
-                                  const ov = (rec?.overall ?? {}) as Record<string, unknown>;
+                                {byRun.map((m, idx) => {
+                                  const ov = m.get(key)?.overall ?? {};
                                   const acc =
                                     typeof ov.draft_acceptance_rate_pct === 'number'
                                       ? ov.draft_acceptance_rate_pct
@@ -1135,9 +1193,9 @@ export function CompareView({
                                     </td>
                                   );
                                 })}
-                              </tr>
-                            </>
-                          );
+                              </tr>,
+                            ];
+                          });
                         })()}
                       </tbody>
                     </table>

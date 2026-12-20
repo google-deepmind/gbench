@@ -704,7 +704,8 @@ class StressTestRunner:
         base_url = (self.config.remote_endpoint or f"http://127.0.0.1:{self._serving_runner.server_port}").rstrip("/")
         _ds, in_len, out_len = self._workload_shape()
         max_tokens = max(int(out_len), 16)
-        # Portable no-think for the perf workload (mirrors serving); {} under --thinking.
+        # Portable thinking-mode fields for the perf workload (mirrors
+        # serving); sends enable_thinking: True under --thinking.
         _snt = getattr(self._serving_runner, "no_think_fields", None)
         nt = _snt() if callable(_snt) else {}
         f = self._payloads
@@ -738,9 +739,11 @@ class StressTestRunner:
                     "model": model_path, "messages": self._chat_messages(content),
                     "max_tokens": max_tokens, "ignore_eos": True, "stream": True, **nt, **extra,
                 })
+                # Allow +-1 token for BPE boundary shifts where the chat
+                # template, image placeholders, and per-request nonce meet.
                 meta.append({"planned": (text_tokens + n_img * self._per_image()
                                          if mism is not None else None),
-                             "tol": abs(mism or 0)})
+                             "tol": abs(mism or 0) + 1})
             self._payload_meta = meta
             return api_url, "delta", payloads
 
@@ -1813,8 +1816,18 @@ class StressTestRunner:
             logger.info("Speculative decoding active: the server ITL counts one gap per engine "
                         "step, so the per-token SLO is judged on the client per-token gap, or "
                         "(no tokenizer) on the server histogram against SLO x tokens per step.")
+        qps_s = (
+            f"{qps:.1f}"
+            if qps >= 0.1 or qps == 0
+            else f"{qps:.4f}".rstrip("0").rstrip(".")
+        )
+        ach_s = (
+            f"{achieved:.1f}"
+            if achieved >= 0.1 or achieved == 0
+            else f"{achieved:.4f}".rstrip("0").rstrip(".")
+        )
         logger.info(
-            f"{qps:>7.1f} req/s   ach {achieved:>6.1f}   TTFT {p99_ttft:>7.0f}ms   "
+            f"{qps_s:>7} req/s   ach {ach_s:>6}   TTFT {p99_ttft:>7.0f}ms   "
             f"ITL {(r.get('p99_itl_server_bucket') if itl_source == 'server' else f'{itl_metric:.0f}ms')} ({itl_source})   SLO {attain*100:>4.0f}%   {status}"
         )
         return passed, p99_ttft, p99_tpot, achieved
@@ -1949,7 +1962,9 @@ class StressTestRunner:
         return (n / qps + 3.0 * l_est + drain_gap_s(getattr(self, "_cold_preprocess_s", None))
                 ) / 60.0
 
-    def _certify_knee(self, model, format, bracket: dict) -> dict:
+    def _certify_knee(
+        self, model, format, bracket: dict, *, consistent: bool = True
+    ) -> dict:
         """Certify a limit inside [pass, fail] with percentile-sized probes, within the
         time budget.
 
@@ -2057,6 +2072,83 @@ class StressTestRunner:
                 rate = nxt
             if best is None and not out_of_budget and undecided is None:
                 out["below_floor"] = floor
+        if (
+            not consistent
+            and best is not None
+            and bracket_fail
+            and hi == float(bracket_fail)
+            and not out_of_budget
+            and undecided is None
+        ):
+            # Sweep repeats disagreed on the bracket and every bisection probe
+            # below `hi` passed, so `hi` was never tested at n_cert. Re-probe
+            # `hi` once so a noisy low sweep repeat does not silently lock in
+            # an unverified upper bound (zero extra cost when consistent=True).
+            hi_res = probe(_sig(hi))
+            if hi_res is True:
+                best = _sig(hi)
+                lo = best
+                out["upper_bracket_passed"] = True
+                out["upper_bound_certified"] = False
+                cap = float(self.max_qps)
+                # Expand upward (doubling, clamped to max_qps) until a probe
+                # fails at n_cert, hits the cap, or stops on budget/tie.
+                while (
+                    best < cap
+                    and best < _sig(cap)
+                    and not out_of_budget
+                    and undecided is None
+                ):
+                    nxt_hi = min(_sig(2.0 * best), cap)
+                    if not nxt_hi > best:
+                        break
+                    hi = nxt_hi
+                    up_res = probe(_sig(hi))
+                    if up_res is None:
+                        out_of_budget = True
+                        out["needed_min"] = round(
+                            spent + remaining_min(lo, hi), 1
+                        )
+                        break
+                    if up_res == "inconclusive":
+                        undecided = _sig(hi)
+                        break
+                    if up_res is True:
+                        best = _sig(hi)
+                        lo = best
+                    else:
+                        hi = _sig(hi)
+                        out["upper_bound_certified"] = True
+                        break
+                if best >= cap or best >= _sig(cap):
+                    out["censored_at_cap"] = True
+                elif (
+                    out.get("upper_bound_certified") is True
+                    and not out_of_budget
+                    and undecided is None
+                ):
+                    while hi / lo > self.CERTIFY_STOP_RATIO:
+                        mid = _sig(math.sqrt(lo * hi))
+                        if not lo < mid < hi:
+                            break
+                        res = probe(mid)
+                        if res is None:
+                            out_of_budget = True
+                            out["needed_min"] = round(
+                                spent + remaining_min(lo, hi), 1
+                            )
+                            break
+                        if res == "inconclusive":
+                            undecided = mid
+                            break
+                        if res:
+                            lo, best = mid, mid
+                        else:
+                            hi = mid
+            elif hi_res is False:
+                out["upper_bound_certified"] = True
+            else:
+                out["upper_bound_certified"] = False
         out["spent_min"] = round(spent, 1)
         self._cert_points = sorted(cache.values(), key=lambda r: r["request_rate_qps"])
         if best is not None:
@@ -2071,11 +2163,26 @@ class StressTestRunner:
                 ratio = hi / best
                 out.update(certified=True, value=best, outcome="certified", interval=[best, hi],
                            resolution_pct=round((math.sqrt(ratio) - 1) * 100, 1))
+                notes = []
                 if ratio > self.CERTIFY_STOP_RATIO + 1e-9:
-                    out["note"] = (f"certified lower bound (resolution +-{out['resolution_pct']}%)"
-                                   + (f"; +-9% needs ~{out['needed_min']:.0f} min "
-                                      f"(--stress-certify-budget {int(out['needed_min']) + 1})"
-                                      if out.get("needed_min") else ""))
+                    notes.append(
+                        f"certified lower bound "
+                        f"(resolution +-{out['resolution_pct']}%)"
+                        + (
+                            f"; +-9% needs ~{out['needed_min']:.0f} min "
+                            f"(--stress-certify-budget "
+                            f"{int(out['needed_min']) + 1})"
+                            if out.get("needed_min")
+                            else ""
+                        )
+                    )
+                if out.get("upper_bound_certified") is False:
+                    notes.append(
+                        f"upper bound {hi:g} req/s was not certified "
+                        f"at n={n_cert}"
+                    )
+                if notes:
+                    out["note"] = "; ".join(notes)
         elif undecided is not None:
             out.update(outcome="unverified",
                        reason=f"the certification probe at {undecided:g} req/s stayed "
@@ -2436,6 +2543,15 @@ class StressTestRunner:
                     self._vision_tokens_per_image = int(measured_per_img)
                     self._vision_tokens_source = "measured"
 
+            _cert_mode, _cert_budget = certify_settings(self.config)
+            _cert_line = (
+                "             the median repeat's limit is then certified "
+                f"(probes of >= {self._certify_n()} cohort requests)\n"
+                if _cert_mode != "off"
+                and not (_cert_mode == "auto" and _cert_budget <= 0)
+                else "             certification is off "
+                "(limit will be reported UNCERTIFIED)\n"
+            )
             logger.info(
                 f"\n{'='*66}\n"
                 f"  STRESS TEST - open-loop QPS sweep (capacity under SLO)\n"
@@ -2447,7 +2563,7 @@ class StressTestRunner:
                 f"               SLO-implied time, P99 TTFT <= {self.ttft_threshold_ms}ms AND P99 ITL <= {self.tpot_threshold_ms}ms,\n"
                 f"               few failures, client on schedule (on each point's planned-send cohort).\n"
                 f"  Sweep:     {self._reps} repeats of an ascending x2 ramp (stop at first miss, cap {self.max_qps} req/s);\n"
-                f"             the median repeat's limit is then certified (probes of >= {self._certify_n()} cohort requests)\n"
+                f"{_cert_line}"
                 f"  Client:    up to {self._num_client_procs} processes sending one merged Poisson schedule\n"
                 f"{'='*66}"
             )
@@ -2503,7 +2619,12 @@ class StressTestRunner:
                 logger.info(f"Certifying the median repeat's bracket {med.get('bracket')} "
                             f"(probes of >= {self._certify_n()} cohort requests)...")
             self._rep_idx = reps            # certification probes: their own payload keys
-            cert = self._certify_knee(model, format, med.get("bracket") or {})
+            cert = self._certify_knee(
+                model,
+                format,
+                med.get("bracket") or {},
+                consistent=bool(summary.get("consistent", True)),
+            )
             if summary.get("headline", 0.0) == 0.0 and not cert["certified"]:
                 max_qps = None                     # nothing passed down to the floor
             elif cert.get("outcome") == "refuted":

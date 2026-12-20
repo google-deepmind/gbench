@@ -749,12 +749,13 @@ def _stub_model(log):
                             "role": "assistant", "content": "I do not know."}}],
                         "usage": {"prompt_tokens": 10, "completion_tokens": 5,
                                   "total_tokens": 15}})
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    srv = ThreadingHTTPServer(("0.0.0.0", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}/v1"
 
 
 @image
+@pytest.mark.real_docker
 def test_image_a_web_search_stop_leaves_memory_to_the_harness_resume(tmp_path, monkeypatch):
     """The pinned harness' own resume finishes the memory entries a stopped generate left: the
     first generate runs for real, then an entry it wrote is removed and a cut-off line added (as

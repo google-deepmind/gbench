@@ -418,11 +418,17 @@ async def _run_streaming_turn(
             choices = obj.get("choices") or []
             if choices:
                 delta = choices[0].get("delta") or {}
-                piece = delta.get("content") or delta.get("reasoning_content") or ""
-                if piece:
+                content_piece = delta.get("content") or ""
+                reasoning_piece = (
+                    delta.get("reasoning")
+                    or delta.get("reasoning_content")
+                    or ""
+                )
+                if content_piece or reasoning_piece:
                     if t_first is None:
                         t_first = time.perf_counter()
-                    chunks_text.append(piece)
+                    if content_piece:
+                        chunks_text.append(content_piece)
                     content_chunks += 1
 
     t_end = time.perf_counter()
@@ -1508,6 +1514,16 @@ class SpecDecBenchmarkRunner:
                         golden_res = GoldenBenchmarkRunner(self.config).run(model_config)
                         golden_verification = {
                             "status": golden_res.get("status"),
+                            # Aligned with golden.py summary keys; legacy
+                            # aliases are kept for backwards compatibility.
+                            "passed_cases": golden_res.get("passed_cases"),
+                            "applicable_tasks": golden_res.get(
+                                "applicable_tasks"
+                            ),
+                            "failed_cases": golden_res.get("failed_cases"),
+                            "accuracy_percent": golden_res.get(
+                                "accuracy_percent"
+                            ),
                             "passed": golden_res.get("passed_cases"),
                             "total": golden_res.get("applicable_tasks"),
                             "total_tasks": golden_res.get("total_tasks"),
@@ -1524,8 +1540,19 @@ class SpecDecBenchmarkRunner:
 
         primary = sweep_runs[0]
         prov = self._provenance(model_config, algorithm, serving_format=serving_format)
+        gv_status = (
+            golden_verification.get("status")
+            if isinstance(golden_verification, dict)
+            else None
+        )
+        run_status = (
+            "error"
+            if gv_status == "error"
+            else ("failed" if gv_status == "failed" else "success")
+        )
         result: Dict[str, Any] = {
             "benchmark_type": "specdec",
+            "status": run_status,
             "model": model_config.name,
             "served_model_id": last_served_id,
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -1560,12 +1587,24 @@ class SpecDecBenchmarkRunner:
             "num_conversations": primary["num_conversations"],
             "metrics_available": primary["metrics_available"],
             "golden_verification": golden_verification,
-            "failed": bool(
-                isinstance(golden_verification, dict)
-                and golden_verification.get("status") == "error"
-            ),
+            # `harness_failed` (and top-level `failed` when True) marks a
+            # harness/infra error (exit code 2). When Golden Set verification
+            # reports a model-verdict failure (`status == "failed"`), omit
+            # `"failed": False` (matching golden.py) so consumers do not see
+            # `{"status": "failed", "failed": false}` while preserving exit
+            # code 1 and keeping the SpecDec metrics table rendered.
+            "harness_failed": gv_status == "error",
         }
-        if result["failed"]:
+        if gv_status == "error":
+            result["failed"] = True
+        elif gv_status != "failed":
+            result["failed"] = False
+        if gv_status == "failed":
+            result["status_reason"] = (
+                "Golden Set verification failed (model verdict; "
+                "harness completed)"
+            )
+        if result.get("failed"):
             err_n = golden_verification.get("error_cases") or 0
             tot_n = (
                 golden_verification.get("total_tasks")

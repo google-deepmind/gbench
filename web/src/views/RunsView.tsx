@@ -67,6 +67,8 @@ const MODE_LABELS: Record<string, { label: string; sub?: string }> = {
   golden: { label: 'Golden Set' },
   'quality only': { label: 'Quality' },
   quality: { label: 'Quality' },
+  'specdec only': { label: 'SpecDec / MTP' },
+  specdec: { label: 'SpecDec / MTP' },
 };
 
 function formatModeLabel(rawMode: string | null): { label: string; sub?: string } {
@@ -81,11 +83,77 @@ function formatModeLabel(rawMode: string | null): { label: string; sub?: string 
 
 function isRunComparable(run: RunIndexEntry): boolean | null {
   const models = run.summary?.models ?? [];
+  const evalModels = models.filter((m) => m.benchmark_type === 'eval');
+  if (evalModels.length > 0) {
+    // Treat missing/null leaderboard_comparable on an eval record as
+    // non-comparable so unannotated runs never appear clean by omission.
+    return evalModels.every((m) => m.leaderboard_comparable === true);
+  }
   const flags = models
     .map((m) => m.leaderboard_comparable)
     .filter((v): v is boolean => typeof v === 'boolean');
   if (flags.length === 0) return null;
   return flags.every(Boolean);
+}
+
+function countRunFailures(run: RunIndexEntry): number {
+  const summary = run.summary;
+  if (!summary) return 0;
+  const hardFailures = summary.failures?.length ?? 0;
+  let verdictFailures = 0;
+  for (const m of summary.models ?? []) {
+    if (m.failed) {
+      verdictFailures += 1;
+    } else if (
+      m.benchmark_type === 'golden' &&
+      (m.status === 'failed' || m.status === 'error')
+    ) {
+      verdictFailures += 1;
+    } else if (m.benchmark_type === 'specdec') {
+      const gv = m.golden_verification as { status?: string } | null | undefined;
+      if (
+        m.status === 'failed' ||
+        m.status === 'error' ||
+        gv?.status === 'failed' ||
+        gv?.status === 'error'
+      ) {
+        verdictFailures += 1;
+      }
+    } else if (
+      m.benchmark_type === 'quality' &&
+      (m.pass_rate === null || m.pass_rate === undefined)
+    ) {
+      verdictFailures += 1;
+    }
+  }
+  const reported =
+    typeof summary.failed_configurations === 'number'
+      ? summary.failed_configurations
+      : 0;
+  return Math.max(reported, hardFailures + verdictFailures);
+}
+
+function countRunPartialErrors(run: RunIndexEntry): number {
+  const summary = run.summary;
+  if (!summary) return 0;
+  let cwe = 0;
+  for (const m of summary.models ?? []) {
+    if (m.failed) continue;
+    if (
+      m.benchmark_type === 'quality' &&
+      (m.pass_rate === null || m.pass_rate === undefined)
+    ) {
+      continue;
+    }
+    if (m.status === 'completed_with_errors') {
+      cwe += 1;
+    }
+  }
+  const reported =
+    typeof summary.completed_with_errors_configurations === 'number'
+      ? summary.completed_with_errors_configurations
+      : 0;
+  return Math.max(reported, cwe);
 }
 
 export function RunsView({
@@ -441,7 +509,8 @@ export function RunsView({
               ) : (
                 filteredRuns.map((run) => {
                   const comp = isRunComparable(run);
-                  const failures = run.summary?.failures?.length ?? 0;
+                  const failures = countRunFailures(run);
+                  const partialErrors = countRunPartialErrors(run);
                   const checked = selectedIds.includes(run.run_id);
                   const modeInfo = formatModeLabel(run.benchmark_mode);
                   const inProgress = jobs.some(
@@ -513,6 +582,14 @@ export function RunsView({
                         {failures > 0 && (
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--rose-soft)] text-[var(--rose)]">
                             {failures} fail
+                          </span>
+                        )}
+                        {partialErrors > 0 && (
+                          <span
+                            className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--amber-soft)] text-[var(--amber)]"
+                            title="Completed with errors (partial-error caveat; score kept)"
+                          >
+                            {partialErrors} partial err
                           </span>
                         )}
                       </td>

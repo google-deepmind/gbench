@@ -68,21 +68,33 @@ network (the kind alcatraz creates for the task containers, whose internet it di
 each has started); infra_required otherwise.
 """
 
+import atexit
+import contextlib
 import json
 import logging
 import os
+import re
 import subprocess
+import tempfile
 import time
 import uuid
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
+from . import swebench_common
 from .base import (
-    OfficialSampling, gbench_cache_dir, get_run_knob, resolve_official_sampling,
+    OfficialSampling,
+    gbench_cache_dir,
+    get_run_knob,
+    resolve_official_sampling,
     resolve_token_budget,
 )
-from . import swebench_common
 from .limit_plan import eval_limit_plan
-from .sampling import allocate_limit, parse_shard, shard_select, stratified_sample
+from .sampling import (
+    allocate_limit,
+    parse_shard,
+    shard_select,
+    stratified_sample,
+)
 from .swebench_common import EndpointRelay, infra_required
 
 logger = logging.getLogger(__name__)
@@ -355,9 +367,194 @@ def harness_command(name: str, workdir: str, variant: str, taskset: Optional[Seq
     return cmd + [image(), _PYTHON, "-c", entry, *args]
 
 
+_ALCATRAZ_LOCK_NAME = "gbench-swe-lancer-alcatraz.lock"
+_STOP_POLL_S = 0.5
+_ALCATRAZ_NET_RE = re.compile(r"^tinydockernet-alcatraz-([0-9a-fA-F-]+)$")
+_ALCATRAZ_SOCAT_RE = re.compile(r"^alpinesocat-.*-alcatraz-([0-9a-fA-F-]+)$")
+_ALCATRAZ_CONTAINER_RE = re.compile(r"^container\d+-([0-9a-fA-F-]+)$")
+
+
+@contextlib.contextmanager
+def _alcatraz_host_lock(
+    lock_path: Optional[str] = None,
+) -> Iterator[None]:
+    """Serialize SWE-Lancer harness runs on one host.
+
+    Upstream alcatraz runs host-wide container garbage collection that can
+    destroy sibling SWE-Lancer task containers started by a concurrent gbench
+    process. Poll ``LOCK_EX | LOCK_NB`` so a waiting run still honors
+    ``process_groups.stop_requested()`` (e.g. ``--suite-timeout`` or SIGTERM).
+
+    Defaults to ``gbench_cache_dir()`` (matching ``endpoint_lock``) so
+    differing ``TMPDIR`` values do not bypass the lock, multi-UID hosts avoid
+    sticky-``/tmp`` ``PermissionError`` (``fs.protected_regular``), and tests
+    are isolated via ``GBENCH_CACHE_DIR``. Distinct UIDs or distinct
+    ``GBENCH_CACHE_DIR`` values sharing one Docker daemon do not share it.
+    """
+    try:
+        import fcntl
+    except ImportError:  # pragma: no cover - non-POSIX
+        yield
+        return
+
+    from ...utils import process_groups as _pg
+
+    path = lock_path or os.path.join(gbench_cache_dir(), _ALCATRAZ_LOCK_NAME)
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+    logged_wait = False
+    acquired = False
+    try:
+        while True:
+            if _pg.stop_requested() is not None:
+                raise RuntimeError(
+                    "swe_lancer stopped while waiting for the host alcatraz "
+                    "lock"
+                )
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                acquired = True
+                break
+            except BlockingIOError:
+                if not logged_wait:
+                    logger.info(
+                        "swe_lancer: waiting for another run holding %s to "
+                        "avoid concurrent alcatraz container GC",
+                        path,
+                    )
+                    logged_wait = True
+                time.sleep(_STOP_POLL_S)
+        yield
+    finally:
+        try:
+            if acquired:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        finally:
+            os.close(fd)
+
+
+def _snapshot_docker_names(argv: List[str]) -> Optional[set[str]]:
+    """Return newline-delimited Docker object names, or None on error."""
+    try:
+        res = subprocess.run(
+            argv, capture_output=True, text=True, timeout=30
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    stdout = getattr(res, "stdout", None)
+    if getattr(res, "returncode", 1) != 0 or not isinstance(stdout, str):
+        return None
+    return {line.strip() for line in stdout.splitlines() if line.strip()}
+
+
+def _reap_alcatraz_siblings(
+    before_containers: Optional[set[str]],
+    before_networks: Optional[set[str]],
+) -> None:
+    """Remove alcatraz sibling containers and networks spawned by this run."""
+    if before_containers is None and before_networks is None:
+        return
+    after_nets = (
+        _snapshot_docker_names(
+            ["docker", "network", "ls", "--format", "{{.Name}}"]
+        )
+        or set()
+    )
+    after_containers = (
+        _snapshot_docker_names(
+            ["docker", "ps", "-a", "--format", "{{.Names}}"]
+        )
+        or set()
+    )
+    new_nets = (
+        after_nets - before_networks if before_networks is not None else set()
+    )
+    new_containers = (
+        after_containers - before_containers
+        if before_containers is not None
+        else set()
+    )
+    alcatraz_nets: List[str] = []
+    uuids: set[str] = set()
+    for net in sorted(new_nets):
+        match = _ALCATRAZ_NET_RE.match(net)
+        if match:
+            alcatraz_nets.append(net)
+            uuids.add(match.group(1))
+    to_remove: set[str] = set()
+    for cname in new_containers:
+        match = _ALCATRAZ_SOCAT_RE.match(cname)
+        if match:
+            uuids.add(match.group(1))
+            to_remove.add(cname)
+    for cname in new_containers:
+        match = _ALCATRAZ_CONTAINER_RE.match(cname)
+        if match and match.group(1) in uuids:
+            to_remove.add(cname)
+    prior_containers = before_containers or set()
+    for net in alcatraz_nets:
+        attached = _snapshot_docker_names(
+            [
+                "docker", "ps", "-a",
+                "--filter", f"network={net}",
+                "--format", "{{.Names}}",
+            ]
+        )
+        if attached:
+            to_remove.update(attached - prior_containers)
+    if to_remove:
+        try:
+            subprocess.run(
+                ["docker", "rm", "-f", *sorted(to_remove)],
+                capture_output=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+    if alcatraz_nets:
+        try:
+            subprocess.run(
+                ["docker", "network", "rm", *alcatraz_nets],
+                capture_output=True,
+                timeout=60,
+            )
+        except (OSError, subprocess.SubprocessError):
+            pass
+
+
+def _stop_container(
+    name: str,
+    proc: Optional[subprocess.Popen] = None,
+    *,
+    before_containers: Optional[set[str]] = None,
+    before_networks: Optional[set[str]] = None,
+) -> None:
+    """Terminate the harness client, remove its container and new siblings."""
+    if proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+            proc.wait(timeout=5)
+        except (OSError, subprocess.SubprocessError):
+            try:
+                proc.kill()
+            except OSError:
+                pass
+    try:
+        subprocess.run(
+            ["docker", "rm", "-f", name], capture_output=True, timeout=30
+        )
+    except (OSError, subprocess.SubprocessError):
+        pass
+    _reap_alcatraz_siblings(before_containers, before_networks)
+
+
 def _run_variant(variant: str, ids: List[str], full: bool, model_name: str, relay_url: str,
                  concurrency: int, workdir: str) -> Dict[str, Any]:
     """One upstream run of one task type, and its result."""
+    from ...utils import process_groups as _pg
+
     start = time.time()
     report_path = os.path.join(workdir, f"{variant}_report.json")
     name = f"gbench-swelancer-{variant}-{uuid.uuid4().hex[:10]}"
@@ -365,12 +562,52 @@ def _run_variant(variant: str, ids: List[str], full: bool, model_name: str, rela
                           concurrency, report_path)
     log_path = os.path.join(workdir, f"harness_{variant}.log")
     rc = None
-    try:
-        with open(log_path, "w", encoding="utf-8") as log:
-            rc = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=log,
-                                stderr=subprocess.STDOUT).returncode
-    finally:
-        subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+    proc: Optional[subprocess.Popen] = None
+
+    before_containers: Optional[set[str]] = None
+    before_networks: Optional[set[str]] = None
+
+    def _atexit_stop() -> None:
+        _stop_container(
+            name,
+            proc,
+            before_containers=before_containers,
+            before_networks=before_networks,
+        )
+
+    with _alcatraz_host_lock():
+        before_containers = _snapshot_docker_names(
+            ["docker", "ps", "-a", "--format", "{{.Names}}"]
+        )
+        before_networks = _snapshot_docker_names(
+            ["docker", "network", "ls", "--format", "{{.Name}}"]
+        )
+        atexit.register(_atexit_stop)
+        try:
+            with open(log_path, "w", encoding="utf-8") as log:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                )
+                while True:
+                    if _pg.stop_requested() is not None:
+                        _atexit_stop()
+                        raise RuntimeError(
+                            "swe_lancer stopped after stop request / "
+                            "--suite-timeout"
+                        )
+                    try:
+                        rc = proc.wait(timeout=_STOP_POLL_S)
+                        break
+                    except subprocess.TimeoutExpired:
+                        continue
+        finally:
+            try:
+                _atexit_stop()
+            finally:
+                atexit.unregister(_atexit_stop)
     try:
         with open(report_path, encoding="utf-8") as f:
             report = json.load(f)
@@ -562,6 +799,7 @@ def run_swe_lancer(
     result: Dict[str, Any] = {
         "benchmark_type": "eval", "eval_name": "swe_lancer", "model_name": model_name,
         "thinking": enable_thinking, "mode": "agentic", "scoring_mode": "execution",
+        "metric": "pass@1",
         "temperature": temperature, "temperature_source": temperature_source,
         "official_sampling": {**OFFICIAL_SAMPLING.record(temperature, temperature_source),
                               **budget.record()},

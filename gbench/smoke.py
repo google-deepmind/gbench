@@ -351,6 +351,35 @@ def _generic(suite: str) -> Tuple[bool, str]:
     return True, ""
 
 
+def _t_eval() -> Tuple[bool, str]:
+    """Check t_eval's optional scorer packages without importing torch."""
+    missing = _mod("t_eval").missing_packages()
+    if missing:
+        pkgs = " ".join(missing)
+        return (
+            False,
+            f"missing required package(s): {', '.join(missing)} "
+            f"(install with `pip install {pkgs}`)",
+        )
+    return True, ""
+
+
+def _i18n_translate() -> Tuple[bool, str]:
+    """Check i18n_translate's sacrebleu and portalocker dependencies."""
+    import importlib.util
+
+    ok, why = _call_raises(_mod("i18n_translate")._require_sacrebleu)
+    if not ok:
+        return ok, why
+    if importlib.util.find_spec("portalocker") is None:
+        return (
+            False,
+            "missing required package `portalocker` "
+            "(install with `pip install -e '.[evals]'`)",
+        )
+    return True, ""
+
+
 def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
     """suite -> check(base_url) returning (ok, reason) or (ok, reason, notes): each runner's own
     first-thing prerequisite check, called as the runner calls it."""
@@ -403,6 +432,18 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
         "tau3": lambda _u: _tau(),
         "mcp_atlas": lambda _u: _mcp_atlas(),
         "mcp_bench": lambda _u: _mcp_bench(),
+        "t_eval": lambda _u: _t_eval(),
+        "causalbench": lambda _u: _call_raises(
+            _mod("causalbench")._require_nltk
+        ),
+        "ifeval": lambda _u: _call_raises(_mod("ifeval")._scorer),
+        "agent_dojo": lambda _u: _call_raises(
+            _mod("agent_dojo")._load_agentdojo
+        ),
+        "bundled_detection": lambda _u: _call_raises(
+            _mod("bundled_detection")._require_pycocotools
+        ),
+        "i18n_translate": lambda _u: _i18n_translate(),
     })
     return reg
 
@@ -537,9 +578,14 @@ def check_disk(path: Path, min_gb: float) -> Check:
     while not p.exists() and p != p.parent:
         p = p.parent
     free = shutil.disk_usage(p).free / 1e9
-    return Check("disk free", free >= min_gb,
-                 f"{free:.0f} GB free at {p} (minimum {min_gb:g}, GBENCH_PREFLIGHT_MIN_DISK_GB)",
-                 kind="global", fatal=True)
+    return Check(
+        "disk free",
+        free >= min_gb,
+        f"{free:.0f} GB free (minimum {min_gb:g} GB, "
+        f"GBENCH_PREFLIGHT_MIN_DISK_GB) at {p}",
+        kind="global",
+        fatal=True,
+    )
 
 
 def check_docker() -> Check:
@@ -696,10 +742,22 @@ def format_preflight(report: PreflightReport, reason_width: int = 150) -> str:
              f"{sum(1 for c in rows if c.kind == 'global')} global checks, {report.seconds:.0f} s)",
              f"  {'check':<{w}}  result  reason", f"  {'-' * w}  ------  {'-' * 40}"]
     for c in rows:
-        lines.append(f"  {c.name:<{w}}  {'PASS' if c.ok else 'FAIL':<6}  "
-                     f"{_cell(c.reason, reason_width)}")
+        untruncated = (not c.ok) or c.name == "disk free"
+        reason = (
+            " ".join(str(c.reason or "").split())
+            if untruncated
+            else _cell(c.reason, reason_width)
+        )
+        lines.append(
+            f"  {c.name:<{w}}  {'PASS' if c.ok else 'FAIL':<6}  {reason}"
+        )
         for n in c.notes:
-            lines.append(f"  {'':<{w}}  {'note':<6}  {_cell(n, reason_width)}")
+            note = (
+                " ".join(str(n or "").split())
+                if not c.ok
+                else _cell(n, reason_width)
+            )
+            lines.append(f"  {'':<{w}}  {'note':<6}  {note}")
     return "\n".join(lines)
 
 
@@ -1403,8 +1461,20 @@ def _base_url(args: Any) -> Optional[str]:
 
 
 def run_preflight_cli(args: Any, suites: Sequence[str]) -> Tuple[int, PreflightReport]:
-    report = run_preflight(suites, _base_url(args), Path(args.results_dir))
+    results_dir = Path(args.results_dir)
+    report = run_preflight(suites, _base_url(args), results_dir)
     print("\n" + format_preflight(report) + "\n")
+    if not getattr(args, "dry_run", False):
+        try:
+            from .utils.log_manager import write_redacted_json
+
+            results_dir.mkdir(parents=True, exist_ok=True)
+            write_redacted_json(
+                results_dir / "preflight.json", report.record()
+            )
+        except OSError as exc:
+            logger.debug("Could not write preflight.json to %s: %s",
+                         results_dir, exc)
     return (0 if report.ok else 2), report
 
 

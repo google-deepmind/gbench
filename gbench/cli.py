@@ -221,6 +221,43 @@ def _evals_only(args) -> bool:
     ))
 
 
+class _TrackPresetAction(argparse.Action):
+    """Record whether ``--preset`` was explicitly passed on the CLI."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        setattr(namespace, self.dest, values)
+        setattr(namespace, "_preset_explicit", True)
+
+
+def _specdec_only(args) -> bool:
+    """Return True when the invocation selects only the SpecDec/MTP pillar.
+
+    ``--preset`` keeps ``default="default"`` for downstream consumers, so we
+    check ``_preset_explicit`` (set by ``_TrackPresetAction``) rather than
+    truthiness of ``args.preset``; otherwise bare ``--specdec`` would always
+    fall through into the default serving and stress benchmarks.
+    """
+    preset_explicit = bool(getattr(args, "_preset_explicit", False)) or (
+        getattr(args, "preset", None) not in (None, "default")
+    )
+    return bool(
+        getattr(args, "specdec_only", False)
+        or (
+            getattr(args, "specdec", False)
+            and not getattr(args, "campaign", None)
+            and not preset_explicit
+            and not getattr(args, "input_lengths", None)
+            and not getattr(args, "output_lengths", None)
+            and not getattr(args, "serving_only", False)
+            and not getattr(args, "throughput_only", False)
+            and not getattr(args, "stress_test", False)
+            and not getattr(args, "evals", None)
+            and not getattr(args, "golden", False)
+            and not getattr(args, "quality", False)
+        )
+    )
+
+
 def _benchmark_mode(args) -> str:
     """The run's benchmark mode, as logged ("Benchmark mode: ...") and recorded in
     metadata.json: evals only, golden set only, quality only, multimodal only, text and
@@ -232,16 +269,7 @@ def _benchmark_mode(args) -> str:
         return "golden set only"
     if getattr(args, "quality_only", False):
         return "quality only"
-    if getattr(args, "specdec_only", False) or (
-        getattr(args, "specdec", False)
-        and not getattr(args, "campaign", None)
-        and not getattr(args, "preset", None)
-        and not getattr(args, "input_lengths", None)
-        and not getattr(args, "output_lengths", None)
-        and not getattr(args, "evals", None)
-        and not getattr(args, "golden", False)
-        and not getattr(args, "quality", False)
-    ):
+    if _specdec_only(args):
         return "specdec only"
     if getattr(args, "multimodal_only", False):
         return "multimodal only"
@@ -357,17 +385,153 @@ def _metric_polarity_label(result: dict, cstats: Optional[dict] = None) -> str:
     return "accuracy_pct (higher=better)"
 
 
-def _eval_reason_text(result: dict) -> str:
-    """Single-line reason for failed, withheld, or completed_with_errors eval rows."""
-    for key in ("error", "skip_reason", "accuracy_withheld_reason", "status_reason"):
+def _eval_reason_text(
+    result: dict, *, max_len: Optional[int] = None
+) -> str:
+    """Single-line reason for failed, withheld, or partial eval rows.
+
+    Args:
+        result: Eval result dictionary.
+        max_len: Optional character cap (used by console display). When None,
+            the full single-line reason is returned so CSV exports are never
+            truncated mid-word.
+    """
+    text = ""
+    for key in (
+        "error",
+        "skip_reason",
+        "accuracy_withheld_reason",
+        "status_reason",
+    ):
         val = result.get(key)
         if val:
-            return " ".join(str(val).split())[:300]
-    if result.get("status") == "completed_with_errors":
+            text = " ".join(str(val).split())
+            break
+    if not text and result.get("status") == "completed_with_errors":
         val = result.get("leaderboard_comparable_reason")
         if val:
-            return " ".join(str(val).split())[:300]
-    return ""
+            text = " ".join(str(val).split())
+    if max_len is not None and len(text) > max_len:
+        return text[:max_len]
+    return text
+
+
+def _errored_missing_categories(
+    result: dict, cat_acc: dict
+) -> List[Tuple[str, int, str, str]]:
+    """Return (category, count, status, reason) for 0-scored error categories.
+
+    Only categories absent from ``cat_acc`` whose every trace was excluded from
+    scoring (or failed with a harness/infra error) are returned, so suites
+    whose ``category_accuracy`` uses different keys than ``sample_traces`` do
+    not get duplicate rows.
+    """
+    traces = result.get("sample_traces")
+    trace_list = traces if isinstance(traces, list) else []
+    raw_settings = result.get("settings")
+    settings = raw_settings if isinstance(raw_settings, dict) else {}
+    if not trace_list and not settings:
+        return []
+    cat_keys = set(cat_acc)
+    trace_settings = {
+        t.get("setting")
+        for t in trace_list
+        if isinstance(t, dict)
+        and isinstance(t.get("setting"), str)
+        and t.get("setting")
+    }
+    use_setting = (
+        bool(trace_settings & cat_keys)
+        or bool(set(settings) & cat_keys)
+        or (not cat_keys and bool(trace_settings & set(settings)))
+    )
+    grouped: Dict[str, List[dict]] = {}
+    for tr in trace_list:
+        if not isinstance(tr, dict):
+            continue
+        cat = (
+            (tr.get("setting") or tr.get("category"))
+            if use_setting
+            else tr.get("category")
+        )
+        if not isinstance(cat, str) or not cat or cat in cat_acc:
+            continue
+        grouped.setdefault(cat, []).append(tr)
+    out: List[Tuple[str, int, str, str]] = []
+    for cat in sorted(grouped):
+        items = grouped[cat]
+        all_excluded = all(
+            bool(t.get("scoring_excluded"))
+            or bool(t.get("agent_infra_error"))
+            or str(t.get("status") or "").upper()
+            in ("HARNESS_ERROR", "ERROR", "INFRA_REQUIRED")
+            for t in items
+        )
+        if not all_excluded:
+            continue
+        is_infra = all(
+            str(t.get("status") or "").upper() == "INFRA_REQUIRED"
+            for t in items
+        )
+        reason = ""
+        for t in items:
+            raw = (
+                t.get("agent_error")
+                or t.get("harness_error_reason")
+                or t.get("harness_error")
+                or t.get("error")
+                or t.get("status")
+            )
+            if raw:
+                reason = " ".join(str(raw).split())
+                break
+        out.append((
+            cat,
+            len(items),
+            "infra_required" if is_infra else "error",
+            reason,
+        ))
+    emitted = {row[0] for row in out}
+    if settings and (use_setting or not cat_keys):
+        for sname in sorted(settings):
+            if (
+                not isinstance(sname, str)
+                or not sname
+                or sname in cat_acc
+                or sname in emitted
+            ):
+                continue
+            sval = settings[sname]
+            if not isinstance(sval, dict):
+                continue
+            sstatus = str(sval.get("status") or "").lower()
+            if sstatus not in ("error", "infra_required"):
+                continue
+            raw_n = (
+                sval.get("total_questions")
+                if sval.get("total_questions") is not None
+                else sval.get("total")
+            )
+            cnt = (
+                int(raw_n)
+                if isinstance(raw_n, int) and not isinstance(raw_n, bool)
+                else 0
+            )
+            raw_reason = (
+                sval.get("error")
+                or sval.get("reason")
+                or sval.get("infra_required")
+                or sval.get("status_reason")
+                or sstatus
+            )
+            out.append((
+                sname,
+                cnt,
+                sstatus,
+                " ".join(str(raw_reason).split()),
+            ))
+        out.sort(key=lambda row: row[0])
+    return out
 
 
 def _category_effective_n(result: dict, category, ctot):
@@ -536,8 +700,37 @@ def _save_eval_summary_csv(
                     "Accuracy (%)": cacc,
                     "Metric": _metric_polarity_label(r, cstats),
                     "Headline Metrics": "",
-                    "Status": status,
-                    "Reason": "",
+                    "Status": (
+                        cstats.get("status") or status
+                        if isinstance(cstats, dict)
+                        else status
+                    ),
+                    "Reason": (
+                        " ".join(str(cstats.get("error") or "").split())
+                        if isinstance(cstats, dict)
+                        else ""
+                    ),
+                    "Duration (s)": "",
+                })
+            for ecat, ecount, estatus, ereason in _errored_missing_categories(
+                r, cat_acc
+            ):
+                rows.append({
+                    "Pillar": pillar,
+                    "Model": model,
+                    "Format": fmt,
+                    "Eval Suite": eval_name.upper(),
+                    "Subcategory": ecat,
+                    "Thinking": thinking,
+                    "Questions": ecount,
+                    "Attempts": attempts_col,
+                    "Effective N": 0,
+                    "Correct": "-",
+                    "Accuracy (%)": "-",
+                    "Metric": metric_col,
+                    "Headline Metrics": "",
+                    "Status": estatus,
+                    "Reason": ereason,
                     "Duration (s)": "",
                 })
         else:
@@ -669,9 +862,11 @@ raised, an unreachable endpoint): not a verdict on the model.
         "--personal",
         action="store_true",
         help="Personal-device mode: 'what will this model do on my machine'. "
-             "Single-stream, text-only, serving-only, few samples, full decode; "
-             "reports peak decode tok/s + TTFT. Use with --remote-endpoint (e.g. "
-             "Ollama). Incompatible with --campaign.",
+             "Single-stream, serving-only, few samples, full decode (text, "
+             "plus probe-gated multimodal at 1 image/request on "
+             "vision-capable models); reports peak decode tok/s + TTFT. Use "
+             "with --remote-endpoint (e.g. Ollama). Incompatible with "
+             "--campaign.",
     )
     bench_group.add_argument(
         "--serving-only",
@@ -1261,6 +1456,7 @@ raised, an unreachable endpoint): not a verdict on the model.
     config_group = parser.add_argument_group("Configuration")
     config_group.add_argument(
         "--preset",
+        action=_TrackPresetAction,
         choices=["quick", "default"],
         default="default",
         help="Configuration preset (default: default)",
@@ -1665,6 +1861,7 @@ def get_config_from_args(args: argparse.Namespace) -> BenchmarkConfig:
         config.output_lengths = args.output_lengths
     if args.num_prompts:
         config.num_prompts = args.num_prompts
+        config.num_prompts_throughput = args.num_prompts
     if getattr(args, "dataset", None):
         config.dataset = args.dataset
     if getattr(args, "dataset_path", None):
@@ -1796,7 +1993,7 @@ def get_config_from_args(args: argparse.Namespace) -> BenchmarkConfig:
 
     # Speculative decoding / MTP parameters
     config.specdec = bool(getattr(args, "specdec", False) or getattr(args, "specdec_only", False))
-    config.specdec_only = bool(getattr(args, "specdec_only", False))
+    config.specdec_only = _specdec_only(args)
     config.specdec_algorithm = getattr(args, "specdec_algorithm", None)
     config.specdec_draft_model = getattr(args, "draft_model", None)
     _raw_dls = getattr(args, "draft_length", [3]) or [3]
@@ -1992,7 +2189,10 @@ def _handle_list(args) -> int:
         if show("evals"):
             from .runners.eval_suites import suite_requires_tool_calling
             from .runners.eval_suites.canonical_sync import canonical_sync_for
-            print(f"\nBuilt-in eval suites ({len(SUITES)}):\n")
+            n_custom = 1 if "custom_jsonl" in SUITES else 0
+            n_builtin = len(SUITES) - n_custom
+            suffix = " + 1 custom_jsonl" if n_custom else ""
+            print(f"\nBuilt-in eval suites ({n_builtin}{suffix}):\n")
             print("  columns: suite, provenance (the date it was last reconciled with its "
                   "upstream; pinned = a pinned revision or checksum, date-only otherwise; "
                   "details: --eval-provenance), [tools] = sends native tools (a local run needs "
@@ -2310,6 +2510,28 @@ def _pillar_failure(benchmark_type: str, model, fmt, error: Any,
         rec["campaign"] = campaign
     rec.update(extra)
     return rec
+
+
+def _is_failed_configuration(result: Dict[str, Any]) -> bool:
+    """Return True when a configuration counts as failed (matches exit code).
+
+    Covers explicit ``failed`` records plus completed verdict records that
+    cause ``run_exit_code`` to return non-zero: Golden Set failed/error,
+    SpecDec ``golden_verification.status`` in ``("failed", "error")``, and
+    Quality runs with a withheld (``None``) ``pass_rate``.
+    """
+    if result.get("failed", False):
+        return True
+    btype = result.get("benchmark_type")
+    if btype == "golden" and result.get("status") in ("failed", "error"):
+        return True
+    if btype == "specdec":
+        gv = result.get("golden_verification")
+        if isinstance(gv, dict) and gv.get("status") in ("failed", "error"):
+            return True
+    if btype == "quality" and result.get("pass_rate") is None:
+        return True
+    return False
 
 
 def run_exit_code(all_results: List[Dict[str, Any]]) -> int:
@@ -2683,8 +2905,9 @@ def main(argv: Optional[list[str]] = None):
 
     # Resolve predefined mode-specific max output tokens when omitted on eval runs:
     # 32768 for --thinking, 16384 for --no-thinking (explicit --max-output-tokens always wins).
+    _mot_explicit = getattr(args, "max_output_tokens", None) is not None
     if (evals_selected or getattr(args, "evals_only", False)) \
-            and getattr(args, "max_output_tokens", None) is None:
+            and not _mot_explicit:
         from .runners.eval_suites.base import default_max_output_tokens
         args.max_output_tokens = default_max_output_tokens(
             bool(getattr(args, "eval_thinking", False))
@@ -2697,8 +2920,30 @@ def main(argv: Optional[list[str]] = None):
     if _mml is not None and _mml <= 0 and _mml != -1:
         parser.error("--max-model-len must be a positive number of tokens, or -1 to let vLLM "
                      "fit the context window to GPU memory.")
+    _logprob_only_default = False
+    if (
+        (evals_selected or getattr(args, "evals_only", False))
+        and not _mot_explicit
+        and _mml
+        and _mml > 0
+        and not remote
+    ):
+        from .smoke import LOGPROB_SUITES
+
+        _logprob_all = LOGPROB_SUITES | {
+            "arc_challenge", "arc_easy", "boolq", "hellaswag", "piqa",
+            "winogrande", "wikitext", "paloma", "long_context_ppl",
+        }
+        _cand = _expand_selected_suites(
+            evals_selected or ["all"],
+            getattr(args, "eval_plugins_dir", None),
+        )
+        _logprob_only_default = bool(_cand) and all(
+            s in _logprob_all for s in _cand
+        )
     if ((evals_selected or getattr(args, "evals_only", False)) and _mml and _mml > 0
             and not remote
+            and not _logprob_only_default
             and (getattr(args, "max_output_tokens", None) or 0) > _mml - 256):
         parser.error(
             f"--max-output-tokens {args.max_output_tokens} does not fit --max-model-len {_mml}: "
@@ -2958,10 +3203,26 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
     if evals_only_mode:
         logger.info("  Mode: Evaluation Benchmarks Only")
         logger.info(f"  Evals: {config.evals}")
-        logger.info(f"  Concurrency: {config.eval_concurrency} per suite "
-                    f"({'--eval-concurrency' if getattr(args, 'eval_concurrency', None) else '--batch-sizes[0]'}"
-                    f"; containerized suites: "
-                    f"{config.sandboxes if config.sandboxes else 'the same'} via --sandboxes)")
+        _ec_src = (
+            "--eval-concurrency"
+            if getattr(args, "eval_concurrency", None)
+            else "--batch-sizes[0]"
+        )
+        _sb_fallback = (
+            config.batch_sizes[0]
+            if config.batch_sizes
+            else config.eval_concurrency
+        )
+        _sb_desc = (
+            f"{config.sandboxes} via --sandboxes"
+            if config.sandboxes is not None
+            else f"{_sb_fallback} via --batch-sizes[0] "
+            "(override with --sandboxes)"
+        )
+        logger.info(
+            f"  Concurrency: {config.eval_concurrency} per suite "
+            f"({_ec_src}; containerized suites: {_sb_desc})"
+        )
         logger.info(f"  Thinking enabled: {config.eval_thinking}")
         logger.info(f"  Max output tokens: {config.eval_max_output_tokens}")
     elif run_mode == "golden set only":
@@ -2975,7 +3236,13 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
     elif run_mode == "specdec only":
         logger.info("  Mode: Speculative Decoding & MTP Only")
         _sd_alg = config.specdec_algorithm or (
-            "auto (from --draft-model)" if config.specdec_draft_model else "baseline"
+            "auto (from --draft-model)"
+            if config.specdec_draft_model
+            else (
+                "remote (server-configured)"
+                if config.remote_endpoint
+                else "baseline"
+            )
         )
         logger.info(f"  Algorithm: {_sd_alg}")
         _sd_cs = config.specdec_concurrencies or [config.specdec_concurrency]
@@ -2983,7 +3250,16 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
         logger.info(f"  Dataset: {config.specdec_dataset} (concurrencies={_sd_cs})")
         logger.info(f"  Draft lengths: {_sd_dls}, verify_golden={config.specdec_verify_golden}")
     else:
-        logger.info(f"  Iterations: {config.num_iterations} (+{config.warmup_iterations} warmup)")
+        if getattr(args, "throughput_only", False):
+            logger.info(
+                f"  Iterations: {config.num_iterations} "
+                "(no warmup: fresh offline engine per iteration)"
+            )
+        else:
+            logger.info(
+                f"  Iterations: {config.num_iterations} "
+                f"(+{config.warmup_iterations} warmup)"
+            )
         logger.info(f"  Batch sizes: {config.batch_sizes}")
         logger.info(f"  Input/Output lengths: {config.input_lengths}/{config.output_lengths}")
         # The serving sample count is NOT config.num_prompts (dead for serving) -
@@ -3092,9 +3368,13 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
 
     logger.info(f"Selected {len(models)} model(s) for benchmarking")
 
-    # Save run metadata
+    # Save run metadata (stamp gbench commit on the first write so runs that
+    # abort early, e.g. on GPU-busy pre-flight, still record provenance).
+    from .core.scaffold import gbench_commit
+    run_gbench = gbench_commit()
     metadata = {
         "timestamp": config.log_manager.timestamp if config.log_manager else None,
+        "gbench": run_gbench,
         "models": [m.name for m in models],
         "tags": config.tags or [],
         "preset": args.preset,
@@ -3260,27 +3540,25 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
     # --serving-only / --throughput-only: control benchmark type, not text vs multimodal
     evals_only = _evals_only(args)
     run_specdec = bool(getattr(args, "specdec", False) or getattr(args, "specdec_only", False))
-    specdec_only = bool(
-        getattr(args, "specdec_only", False)
-        or (
-            getattr(args, "specdec", False)
-            and not getattr(args, "campaign", None)
-            and not getattr(args, "preset", None)
-            and not getattr(args, "input_lengths", None)
-            and not getattr(args, "output_lengths", None)
-            and not getattr(args, "evals", None)
-            and not getattr(args, "golden", False)
-            and not getattr(args, "quality", False)
-        )
-    )
+    specdec_only = _specdec_only(args)
     run_golden = args.golden or args.golden_only
     run_quality = args.quality or args.quality_only
     run_text = not args.multimodal_only and not args.quality_only and not args.golden_only and not evals_only and not specdec_only
     run_multimodal = not args.text_only and not args.quality_only and not args.golden_only and not evals_only and not specdec_only
 
+    non_perf_only = bool(
+        args.quality_only or args.golden_only or evals_only or specdec_only
+    )
     if args.multimodal_only:
-        run_multimodal = True
-        run_text = False
+        if non_perf_only:
+            logger.warning(
+                "--multimodal-only is ignored because a non-performance "
+                "*_only mode is selected (%s).",
+                _benchmark_mode(args),
+            )
+        else:
+            run_multimodal = True
+            run_text = False
 
     # Display benchmark mode (the same string metadata.json records)
     benchmark_mode = _benchmark_mode(args)
@@ -3322,7 +3600,7 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
         and not args.quality_only
         and not args.golden_only
         and not evals_only
-        and not getattr(args, "specdec_only", False)
+        and not specdec_only
     )
 
     # Scaffold contract: record every (pillar, model, format) condition this
@@ -3334,7 +3612,6 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
     from .core.scaffold import (
         Pillar,
         build_condition,
-        gbench_commit,
         render_conditions,
         resolve_gemmaclaw_sha,
     )
@@ -3463,7 +3740,6 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
     # write happens before the plan exists, and removing it would leave an
     # aborted run as a directory with no metadata.json at all, so nothing in
     # it would say which models it ran.
-    run_gbench = gbench_commit()
     _cond_by_key = {(c.pillar, c.model, c.serving_format): c for c in conditions}
 
     def _condition_provenance(pillar: Pillar, model, fmt) -> Dict[str, Any]:
@@ -3684,6 +3960,7 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
                 # started here (after the perf servers are gone), handed to the runners as
                 # config.local_endpoint, and stopped when they are done.
                 native_server = None
+                native_ready = native_planned
                 if native_planned and not remote:
                     native_server = ServingBenchmarkRunner(config)
                     logger.info("Starting the local vLLM server for quality / Golden Set / evals...")
@@ -3705,88 +3982,156 @@ def _run(args, parser, flat_evals, planned_suites) -> int:
                             native_server._cleanup_server()
                         except Exception:                                  # noqa: BLE001
                             pass
-                        continue
-                    config.local_endpoint = f"http://127.0.0.1:{native_server.server_port}/v1"
-                    logger.info(f"Local server for quality / Golden Set / evals: "
-                                f"{config.local_endpoint}")
-                    # Its bind address, why, and whether it enforces an endpoint key: on every
-                    # quality, Golden Set and eval result (`server`) and in metadata.json.
+                        native_server = None
+                        native_ready = False
+                    else:
+                        config.local_endpoint = (
+                            f"http://127.0.0.1:{native_server.server_port}/v1"
+                        )
+                        logger.info(
+                            "Local server for quality / Golden Set / evals: "
+                            f"{config.local_endpoint}"
+                        )
+                        # Its bind address, why, and whether it enforces an
+                        # endpoint key: on every quality, Golden Set and eval
+                        # result (`server`) and in metadata.json.
+                        try:
+                            config.native_server_record = (
+                                native_server.server_record()
+                            )
+                        except Exception as e:  # noqa: BLE001
+                            logger.warning(
+                                "could not record the local server's "
+                                f"settings: {e}"
+                            )
+                            config.native_server_record = None
+                        if config.native_server_record:
+                            metadata.setdefault("native_servers", []).append(
+                                {"model": model.name, "format": format.value,
+                                 **config.native_server_record})
+                            if config.log_manager and not config.dry_run:
+                                config.log_manager.save_metadata(metadata)
+                if native_ready:
+                    _native_hold = _endpoint_hold(exclusive=False)
                     try:
-                        config.native_server_record = native_server.server_record()
-                    except Exception as e:                                 # noqa: BLE001
-                        logger.warning(f"could not record the local server's settings: {e}")
-                        config.native_server_record = None
-                    if config.native_server_record:
-                        metadata.setdefault("native_servers", []).append(
-                            {"model": model.name, "format": format.value,
-                             **config.native_server_record})
-                        if config.log_manager and not config.dry_run:
-                            config.log_manager.save_metadata(metadata)
-                _native_hold = _endpoint_hold(exclusive=False)
-                try:
-                    _native_hold.__enter__()
-                except _endpoint_lock.EndpointBusy as e:
-                    logger.error(f"{e}")
-                    if run_quality:
-                        all_results.append(_pillar_failure('quality', model, format, e))
-                    if run_golden:
-                        all_results.append(_pillar_failure('golden', model, format, e))
-                    if config.evals:
-                        all_results.extend(_eval_failures_for_all_suites(model, format, str(e)))
-                    continue
-                try:
-                    if run_quality:
-                        logger.info("Running quality benchmarks (gemmaclaw)...")
+                        _native_hold.__enter__()
+                    except _endpoint_lock.EndpointBusy as e:
+                        logger.error(f"{e}")
+                        if run_quality:
+                            all_results.append(
+                                _pillar_failure('quality', model, format, e)
+                            )
+                        if run_golden:
+                            all_results.append(
+                                _pillar_failure('golden', model, format, e)
+                            )
+                        if config.evals:
+                            all_results.extend(
+                                _eval_failures_for_all_suites(
+                                    model, format, str(e)
+                                )
+                            )
+                        if native_server is not None:
+                            config.local_endpoint = None
+                            config.native_server_record = None
+                            try:
+                                native_server._cleanup_server()
+                            except Exception as stop_e:  # noqa: BLE001
+                                logger.error(
+                                    "could not stop the local vLLM server: %s",
+                                    stop_e,
+                                )
+                    else:
                         try:
-                            all_results.append(_stamp(quality_runner.run(model, format),
-                                                      'quality', model, format))
-                        except Exception as e:                             # noqa: BLE001
-                            logger.error(f"quality for {model.name} failed: {e}")
-                            all_results.append(_pillar_failure('quality', model, format, e))
+                            if run_quality:
+                                logger.info(
+                                    "Running quality benchmarks (gemmaclaw)..."
+                                )
+                                try:
+                                    all_results.append(_stamp(
+                                        quality_runner.run(model, format),
+                                        'quality', model, format,
+                                    ))
+                                except Exception as e:  # noqa: BLE001
+                                    logger.error(
+                                        f"quality for {model.name} failed: {e}"
+                                    )
+                                    all_results.append(_pillar_failure(
+                                        'quality', model, format, e
+                                    ))
 
-                    if run_golden:
-                        logger.info("Running Golden Set benchmarks...")
-                        try:
-                            golden_res = _stamp(golden_runner.run(model), 'golden', model,
-                                                format)
-                            if config.native_server_record and not remote:
-                                golden_res.setdefault("server",
-                                                      dict(config.native_server_record))
-                            all_results.append(golden_res)
-                        except Exception as e:                             # noqa: BLE001
-                            logger.error(f"Golden Set for {model.name} failed: {e}")
-                            all_results.append(_pillar_failure('golden', model, format, e))
+                            if run_golden:
+                                logger.info("Running Golden Set benchmarks...")
+                                try:
+                                    golden_res = _stamp(
+                                        golden_runner.run(model),
+                                        'golden', model, format,
+                                    )
+                                    if (
+                                        config.native_server_record
+                                        and not remote
+                                    ):
+                                        golden_res.setdefault(
+                                            "server",
+                                            dict(config.native_server_record),
+                                        )
+                                    all_results.append(golden_res)
+                                except Exception as e:  # noqa: BLE001
+                                    logger.error(
+                                        f"Golden Set for {model.name} "
+                                        f"failed: {e}"
+                                    )
+                                    all_results.append(_pillar_failure(
+                                        'golden', model, format, e
+                                    ))
 
-                    if config.evals:
-                        logger.info("Running Evaluation benchmarks...")
-                        try:
-                            all_results.extend(evals_runner.run(model, format))
-                        except Exception as e:                             # noqa: BLE001
-                            logger.error(f"evals for {model.name} failed: {e}")
-                            all_results.extend(_eval_failures_for_all_suites(
-                                model, format, f"the evals pillar raised: {e}"))
-                finally:
-                    _native_hold.__exit__(None, None, None)
-                    if native_server is not None:
-                        logger.info("Stopping the local vLLM server for quality / Golden Set / "
-                                    "evals...")
-                        config.local_endpoint = None
-                        config.native_server_record = None
-                        try:
-                            native_server._cleanup_server()
-                        except Exception as e:                             # noqa: BLE001
-                            logger.error(f"could not stop the local vLLM server: {e}")
+                            if config.evals:
+                                logger.info("Running Evaluation benchmarks...")
+                                try:
+                                    all_results.extend(
+                                        evals_runner.run(model, format)
+                                    )
+                                except Exception as e:  # noqa: BLE001
+                                    logger.error(
+                                        f"evals for {model.name} failed: {e}"
+                                    )
+                                    all_results.extend(
+                                        _eval_failures_for_all_suites(
+                                            model, format,
+                                            f"the evals pillar raised: {e}",
+                                        )
+                                    )
+                        finally:
+                            _native_hold.__exit__(None, None, None)
+                            if native_server is not None:
+                                logger.info(
+                                    "Stopping the local vLLM server for "
+                                    "quality / Golden Set / evals..."
+                                )
+                                config.local_endpoint = None
+                                config.native_server_record = None
+                                try:
+                                    native_server._cleanup_server()
+                                except Exception as e:  # noqa: BLE001
+                                    logger.error(
+                                        "could not stop the local vLLM "
+                                        f"server: {e}"
+                                    )
 
                 if run_specdec:
                     logger.info("Running Speculative Decoding / MTP benchmark...")
                     _sd_prov = _condition_provenance(Pillar.SPECDEC, model, format)
                     try:
-                        specdec_res = _stamp(
-                            specdec_runner.run(
+                        with _endpoint_hold(exclusive=True):
+                            raw_sd = specdec_runner.run(
                                 model,
                                 serving_format=format,
-                                detected_algorithm=_specdec_detected_algos.get(model.name),
-                            ),
+                                detected_algorithm=_specdec_detected_algos.get(
+                                    model.name
+                                ),
+                            )
+                        specdec_res = _stamp(
+                            raw_sd,
                             "specdec",
                             model,
                             format,
@@ -3878,9 +4223,22 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
     print("BENCHMARK RESULTS SUMMARY".center(80))
     print("="*80 + "\n")
 
-    # Separate successful and failed results
+    # Separate completed records from hard-failed records for table grouping
+    # and summary.json["models"] (so completed non-passing verdict records such
+    # as Golden Set failures stay visible); count failed_configurations
+    # with _is_failed_configuration() to match run_exit_code().
     successful_results = [r for r in results if not r.get('failed', False)]
     failed_results = [r for r in results if r.get('failed', False)]
+    verdict_failed_count = sum(
+        1 for r in results if _is_failed_configuration(r)
+    )
+    verdict_passed_count = len(results) - verdict_failed_count
+    cwe_count = sum(
+        1
+        for r in results
+        if not _is_failed_configuration(r)
+        and r.get("status") == "completed_with_errors"
+    )
 
     # Group results by benchmark type (text and multimodal separately)
     serving_results = [r for r in successful_results if r.get('benchmark_type') == 'serving']
@@ -3985,13 +4343,31 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
     serv_fail = ([(x, 'text') for x in serving_failures]
                  + [(x, 'MM') for x in serving_mm_failures])
     if serv_all or serv_fail:
-        print("SERVING - single-stream latency, batch=1 (one request at a time; latency IS the metric)")
-        print("-" * 102)
+        _serv_batches = {
+            r.get("batch_size", 1)
+            for r, _m in (serv_all + serv_fail)
+            if r.get("batch_size") is not None
+        }
+        _show_batch = any(b != 1 for b in _serv_batches)
+        _serv_width = 109 if _show_batch else 102
+        if _show_batch:
+            print(
+                "SERVING - request latency by batch size "
+                "(latency IS the metric)"
+            )
+        else:
+            print(
+                "SERVING - single-stream latency, batch=1 "
+                "(one request at a time; latency IS the metric)"
+            )
+        print("-" * _serv_width)
+        _b_hdr = f"{'Batch':<6} " if _show_batch else ""
         print(
-            f"{'Model':<20} {'Campaign':<14} {'Mode':<5} {'Input':<8} "
-            f"{'TTFT p50(ms)':<12} {'TPOT p50(ms)':<12} {'ITL p50(ms)':<11} {'Status'}"
+            f"{'Model':<20} {'Campaign':<14} {'Mode':<5} {_b_hdr}{'Input':<8} "
+            f"{'TTFT p50(ms)':<12} {'TPOT p50(ms)':<12} "
+            f"{'ITL p50(ms)':<11} {'Status'}"
         )
-        print("-" * 102)
+        print("-" * _serv_width)
         def _fmt1(v): return f"{v:.1f}" if isinstance(v, (int, float)) else str(v)
         has_mm_serv = False
         for r, mode in serv_all:
@@ -4007,11 +4383,24 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
             ok = (r['repeatability_valid'] if 'repeatability_valid' in r
                   else r.get('request_throughput_repeatability_valid', True))
             ok_s = 'n/a' if ok is None else ('OK' if ok else 'FAIL')     # n/a: 1 iteration
-            print(f"{model:<20} {camp:<14} {mode:<5} {inp_s:<8} {_fmt1(_p50(r,'ttft')):<12} "
-                  f"{_fmt1(_p50(r,'tpot')):<12} {_fmt1(_p50(r,'itl')):<11} {ok_s}")
+            _b_col = (
+                f"{str(r.get('batch_size', 1)):<6} " if _show_batch else ""
+            )
+            print(
+                f"{model:<20} {camp:<14} {mode:<5} {_b_col}{inp_s:<8} "
+                f"{_fmt1(_p50(r,'ttft')):<12} {_fmt1(_p50(r,'tpot')):<12} "
+                f"{_fmt1(_p50(r,'itl')):<11} {ok_s}"
+            )
         for r, mode in serv_fail:
-            model = r.get('model', 'N/A')[:20]; camp = str(r.get('campaign', '-'))[:14]
-            print(f"{model:<20} {camp:<14} {mode:<5} {'-':<8} {'FAILED':<12} {'-':<12} {'-':<11} FAIL")
+            model = r.get('model', 'N/A')[:20]
+            camp = str(r.get('campaign', '-'))[:14]
+            _b_col = (
+                f"{str(r.get('batch_size', '-')):<6} " if _show_batch else ""
+            )
+            print(
+                f"{model:<20} {camp:<14} {mode:<5} {_b_col}{'-':<8} "
+                f"{'FAILED':<12} {'-':<12} {'-':<11} FAIL"
+            )
         print("  note: pooled across iterations, shown as P50 (median). batch=1 = single-stream,")
         print("        so P99~P50 (no queueing) - use --batch-sizes for tail-under-load latency.")
         print("        TPOT = per token (server token count); ITL = gap between streamed chunks")
@@ -4357,6 +4746,8 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
 
             builtin_tot = 0
             builtin_corr = 0
+            builtin_included = 0
+            builtin_total_suites = 0
 
             for pillar_title, suite_keys in eval_pillars:
                 p_res = [r for r in builtin_results if r.get('eval_name', '').lower() in suite_keys]
@@ -4368,6 +4759,7 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                 print("-" * table_width)
                 p_tot = 0
                 p_corr = 0
+                p_included = 0
 
                 for r in p_res:
                     model = r.get('model_short', r.get('model_name', 'N/A'))[:18]
@@ -4381,9 +4773,10 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                     if correct != "-":
                         p_tot += _subtotal_denominator(r, total_q, correct)
                         p_corr += correct
+                        p_included += 1
                     print(f"{model:<18} {fmt:<16} {suite:<36} {thinking:<10} {_questions_cell(r, total_q):>9} {correct:>9} {_score_cell(acc, r)}")
                     if r.get("status") == "completed_with_errors":
-                        err_reason = _eval_reason_text(r)
+                        err_reason = _eval_reason_text(r, max_len=300)
                         note = f" ({err_reason[:160]})" if err_reason else ""
                         print(f"  - status: completed_with_errors{note}")
                     if _headline_metrics_text(r):
@@ -4394,6 +4787,25 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                         print(f"  - WARNING: low diversity (effective n={eff_n} / {total_q} questions)")
 
                     cat_acc = r.get("category_accuracy", {})
+                    if isinstance(cat_acc, dict) and len(cat_acc) > 1:
+                        cat_sum = sum(
+                            int(cs.get("total") or 0)
+                            for cs in cat_acc.values()
+                            if isinstance(cs, dict)
+                        )
+                        if (
+                            isinstance(total_q, int)
+                            and total_q > 0
+                            and cat_sum > total_q
+                        ):
+                            hs = r.get("headline_setting")
+                            hs_txt = f" '{hs}'" if hs else ""
+                            print(
+                                "  - note: Questions/subtotal reflect "
+                                f"headline setting{hs_txt} only "
+                                f"({total_q} of {cat_sum} across "
+                                f"{len(cat_acc)} settings)"
+                            )
                     if 1 < len(cat_acc) <= 25:
                         for cat, cstats in sorted(cat_acc.items()):
                             cat_label = f"  - {cat}"[:label_width]
@@ -4408,16 +4820,37 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                     thinking = "Yes" if r.get('thinking', False) else "No"
                     _print_eval_failure(r, model, fmt, suite, thinking)
 
+                builtin_included += p_included
+                builtin_total_suites += len(p_res) + len(p_fails)
                 if p_tot > 0:
                     p_acc = (p_corr / p_tot * 100.0)
-                    print(f"{'  - Pillar Subtotal':<{label_width}} {p_tot:>9} {p_corr:>9} {p_acc:>9.2f}%")
+                    p_total_suites = len(p_res) + len(p_fails)
+                    sub_label = (
+                        f"  - Pillar Subtotal "
+                        f"({p_included}/{p_total_suites} suites)"
+                        if p_included < p_total_suites
+                        else "  - Pillar Subtotal"
+                    )
+                    print(
+                        f"{sub_label:<{label_width}} "
+                        f"{p_tot:>9} {p_corr:>9} {p_acc:>9.2f}%"
+                    )
                     builtin_tot += p_tot
                     builtin_corr += p_corr
 
             if builtin_tot > 0:
                 b_acc = (builtin_corr / builtin_tot * 100.0)
+                b_label = (
+                    "BUILT-IN EVALS SUBTOTAL "
+                    f"({builtin_included}/{builtin_total_suites} suites)"
+                    if builtin_included < builtin_total_suites
+                    else "BUILT-IN EVALS SUBTOTAL"
+                )
                 print("-" * table_width)
-                print(f"{'BUILT-IN EVALS SUBTOTAL':<{label_width}} {builtin_tot:>9} {builtin_corr:>9} {b_acc:>9.2f}%")
+                print(
+                    f"{b_label:<{label_width}} "
+                    f"{builtin_tot:>9} {builtin_corr:>9} {b_acc:>9.2f}%"
+                )
                 print("  WARNING: Subtotal % is a micro-average of raw correct/total across suites with")
                 print("    DIFFERENT metrics (multiple-choice, code pass@k, ANLS, judge-mean)")
                 print("    - it is NOT a comparable score. Use the per-suite Accuracy column. Suites")
@@ -4722,8 +5155,9 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
             "timestamp": lm.timestamp,
             "results_dir": str(lm.results_dir.absolute()),
             "total_configurations": len(results),
-            "successful_configurations": len(successful_results),
-            "failed_configurations": len(failed_results),
+            "successful_configurations": verdict_passed_count,
+            "failed_configurations": verdict_failed_count,
+            "completed_with_errors_configurations": cwe_count,
             "models": [_summary_record(r) for r in successful_results],
             "failures": [_summary_record(r) for r in failed_results],
         }
@@ -4770,11 +5204,14 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
     print("="*80)
     
     total_configs = len(results)
-    num_failed = len(failed_results)
-    num_passed = len(successful_results)
+    num_failed = verdict_failed_count
+    num_passed = verdict_passed_count
     
     print(f"\nTotal Configurations: {total_configs}")
-    print(f"Successful: {num_passed}")
+    print(
+        f"Successful: {num_passed}"
+        + (f" ({cwe_count} completed with errors)" if cwe_count else "")
+    )
     if num_failed > 0:
         print(f"Failed: {num_failed}")
     
@@ -4787,21 +5224,34 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
     ]
     quality_withheld = [
         r for r in quality_results
-        if r.get('pass_rate') is None or r.get('status') == 'completed_with_errors'
+        if r.get('pass_rate') is None
+    ]
+    quality_partial_errors = [
+        r for r in quality_results
+        if r.get('pass_rate') is not None
+        and r.get('status') == 'completed_with_errors'
     ]
     eval_partial_errors = [
         r for r in eval_results
         if r.get('status') == 'completed_with_errors'
     ]
-    has_caveats = bool(golden_bad or specdec_golden_bad or quality_withheld or eval_partial_errors)
+    has_non_passing = bool(
+        golden_bad or specdec_golden_bad or quality_withheld
+    )
+    has_partial_errors = bool(quality_partial_errors or eval_partial_errors)
 
     print("\n" + "="*80)
     if num_failed > 0:
         print(f"Benchmark suite complete! {num_passed} passed, {num_failed} failed.")
-    elif has_caveats:
+    elif has_non_passing:
         print(
             f"Benchmark suite complete! {total_configs} configuration(s) completed with "
             "non-passing verdicts or errors (see details below)."
+        )
+    elif has_partial_errors:
+        print(
+            f"Benchmark suite complete! {total_configs} configuration(s) "
+            "completed with partial errors (see details below)."
         )
     else:
         print(f"Benchmark suite complete! All {total_configs} configurations passed.")
@@ -4822,11 +5272,22 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
         print(f"SpecDec Golden verification did not pass: {verdicts}. See the table above.")
     if quality_withheld:
         names = ", ".join(
-            f"{r.get('model_short', r.get('model_name', 'N/A'))}"
-            f" ({'withheld' if r.get('pass_rate') is None else r.get('status')})"
+            f"{r.get('model_short', r.get('model_name', 'N/A'))} (withheld)"
             for r in quality_withheld
         )
-        print(f"Quality benchmark had errors or withheld pass rate: {names}. See the table above.")
+        print(
+            f"Quality benchmark had errors or withheld pass rate: {names}. "
+            "See the table above."
+        )
+    if quality_partial_errors:
+        names = ", ".join(
+            f"{r.get('model_short', r.get('model_name', 'N/A'))}"
+            for r in quality_partial_errors
+        )
+        print(
+            f"Quality benchmark completed with errors: {names}. "
+            "See the table above."
+        )
     if eval_partial_errors:
         suites = ", ".join(sorted({str(r.get('eval_name', '?')) for r in eval_partial_errors}))
         print(f"Eval suite(s) completed with errors: {suites}. See the table above.")

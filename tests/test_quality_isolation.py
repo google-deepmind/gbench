@@ -583,8 +583,15 @@ def test_a_scenario_whose_worker_the_suite_could_not_run_is_a_harness_error(tmp_
                              {"name": "C", "status": "fail",
                               "steps": [{"name": "reply check", "status": "fail"}]}]}
     scen = {"a": _scen_summary("A", 1000, 1010), "c": _scen_summary("C", 3000, 3010, "fail")}
-    _r, res, _seen, _saved, _log = _run_on_stubs(tmp_path, monkeypatch, gemini, model_up, [],
-                                                 summary, scen)
+    _r, res, _seen, _saved, _log = _run_on_stubs(
+        tmp_path,
+        monkeypatch,
+        gemini,
+        model_up,
+        [(3005, "/model/chat/completions", "POST")],
+        summary,
+        scen,
+    )
     assert res["harness_errors"] == {"suite_worker_failed": 1}
     assert res["harness_error_scenarios"] == [{"id": None, "title": "B", "suite_status": "fail",
                                                "harness_errors": {"suite_worker_failed": 1}}]
@@ -775,9 +782,15 @@ def _git(repo, *args):
 def _git_repo(path: Path, extra=None) -> str:
     path.mkdir(parents=True)
     _git(path, "init", "-q")
-    for rel, text in {Q.GEMINI_RELAY_PATCH_FILE: _UPSTREAM_API,
-                      Q.GEMINI_IMAGE_PATCH_FILE: _UPSTREAM_INDEX,
-                      "package.json": '{"name": "gemmaclaw"}\n', **(extra or {})}.items():
+    for rel, text in {
+        Q.GEMINI_RELAY_PATCH_FILE: _UPSTREAM_API,
+        Q.GEMINI_IMAGE_PATCH_FILE: _UPSTREAM_INDEX,
+        Q.SCENARIO_TAG_PATCH_FILE: (
+            "const g = start({\n" + Q._SCENARIO_TAG_PATCH_OLD + "});\n"
+        ),
+        "package.json": '{"name": "gemmaclaw"}\n',
+        **(extra or {}),
+    }.items():
         (path / rel).parent.mkdir(parents=True, exist_ok=True)
         (path / rel).write_text(text)
     _git(path, "add", "-A")

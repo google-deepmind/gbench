@@ -66,7 +66,7 @@ export function createDefaultJobSpec(
 
     evals: [],
     evals_only: mode === 'evals',
-    max_output_tokens: mode === 'evals' ? DEFAULT_NO_THINKING_MAX_TOKENS : null,
+    max_output_tokens: null,
     eval_limit: null,
     eval_concurrency: null,
     sandboxes: null,
@@ -303,6 +303,17 @@ export function sanitizeSpecForMode(spec: JobSpec): JobSpec {
     };
   }
 
+  if (targetCleaned.mode === 'specdec') {
+    return {
+      ...targetCleaned,
+      ...clearedPerf,
+      ...clearedEvals,
+      ...clearedGolden,
+      ...clearedQuality,
+      temperature: targetCleaned.temperature,
+    };
+  }
+
   return {
     ...targetCleaned,
     ...clearedPerf,
@@ -469,7 +480,8 @@ export function buildCliTokenGroups(rawSpec: JobSpec): string[][] {
       groups.push([`--specdec-algorithm=${spec.specdec_algorithm}`]);
     }
     if (spec.draft_model) groups.push([`--draft-model=${spec.draft_model}`]);
-    if (spec.draft_length != null) {
+    const isSpec = Boolean(spec.specdec_algorithm || spec.draft_model);
+    if (isSpec && spec.draft_length != null) {
       const dls = Array.isArray(spec.draft_length) ? spec.draft_length : [spec.draft_length];
       if (dls.length > 0) {
         groups.push(['--draft-length', ...dls.map(String)]);
@@ -512,6 +524,8 @@ export function buildCliTokenGroups(rawSpec: JobSpec): string[][] {
     }
     if (spec.tp_size != null) groups.push([`--tp-size=${spec.tp_size}`]);
     if (spec.ep_size != null) groups.push([`--ep-size=${spec.ep_size}`]);
+    if (spec.eval_thinking) groups.push(['--eval-thinking']);
+    if (spec.temperature != null) groups.push([`--temperature=${spec.temperature}`]);
   }
 
   return groups;

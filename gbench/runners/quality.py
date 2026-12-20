@@ -164,6 +164,45 @@ _RELAY_PATCH_NEW_1 = (
 _RELAY_PATCH_OLD_2 = "    allowPrivateNetwork: false,\n"
 _RELAY_PATCH_NEW_2 = "    allowPrivateNetwork: isGbenchGeminiRelayBaseUrl(params.baseUrl),\n"
 
+#: The third edit: tag each isolated single-scenario gateway's vllm relay base
+#: URL with ``/s/<scenario_id>`` so KeyRelay attributes model-endpoint calls
+#: per scenario even when ``concurrency > 1`` (sibling calls cannot mask a
+#: scenario that timed out before issuing any model request).
+SCENARIO_TAG_PATCH_FILE = "extensions/qa-lab/src/suite.ts"
+_SCENARIO_TAG_PATCH_OLD = (
+    "    mutateConfig: gatewayConfigPatch\n"
+    "      ? (cfg) => applyQaMergePatch(cfg, gatewayConfigPatch)"
+    " as OpenClawConfig\n"
+    "      : undefined,\n"
+)
+_SCENARIO_TAG_PATCH_NEW = (
+    "    // gbench: tag isolated scenario model relay URL, see"
+    " gbench docs/quality.md.\n"
+    "    mutateConfig: (cfg) => {\n"
+    "      const next = gatewayConfigPatch\n"
+    "        ? (applyQaMergePatch(cfg, gatewayConfigPatch)"
+    " as OpenClawConfig)\n"
+    "        : cfg;\n"
+    "      const only = selectedCatalogScenarios.length === 1"
+    " ? selectedCatalogScenarios[0] : undefined;\n"
+    "      if (!only) {\n"
+    "        return next;\n"
+    "      }\n"
+    "      const vllm = next.models?.providers?.vllm;\n"
+    "      const base = typeof vllm?.baseUrl === \"string\""
+    " ? vllm.baseUrl.replace(/\\/+$/, \"\") : \"\";\n"
+    "      if (!base.startsWith(\"http://127.0.0.1:\")"
+    " || !base.endsWith(\"/model\")) {\n"
+    "        return next;\n"
+    "      }\n"
+    "      const sid = encodeURIComponent(only.id);\n"
+    "      return applyQaMergePatch(next, {\n"
+    "        models: { providers: { vllm: {"
+    " baseUrl: `${base}/s/${sid}` } } },\n"
+    "      }) as OpenClawConfig;\n"
+    "    },\n"
+)
+
 _GEMMACLAW_PATCHES = (
     (GEMINI_IMAGE_PATCH_FILE, ((_IMAGE_PATCH_OLD, _IMAGE_PATCH_NEW),),
      f"image-generation model {UPSTREAM_IMAGE_GENERATION_MODEL} -> {GEMINI_IMAGE_GENERATION_MODEL} "
@@ -172,6 +211,10 @@ _GEMMACLAW_PATCHES = (
      ((_RELAY_PATCH_OLD_1, _RELAY_PATCH_NEW_1), (_RELAY_PATCH_OLD_2, _RELAY_PATCH_NEW_2)),
      f"the Gemini HTTP helper also accepts the gbench relay's base URL (${GEMINI_RELAY_ENV}) "
      "and, for it, the loopback address"),
+    (SCENARIO_TAG_PATCH_FILE,
+     ((_SCENARIO_TAG_PATCH_OLD, _SCENARIO_TAG_PATCH_NEW),),
+     "tag each isolated single-scenario gateway's vllm relay baseUrl with "
+     "/s/<scenario_id> for per-scenario model-call attribution"),
 )
 
 #: Environment variables that carry a credential or setting of a model or service provider other
@@ -617,6 +660,23 @@ _GEMINI_REQUEST_HEADERS = frozenset({"content-type", "accept", "user-agent", "x-
 #: transport), below the endpoint's base URL.
 ALLOWED_MODEL_CALLS = frozenset({("POST", "/chat/completions"), ("POST", "/completions"),
                                  ("GET", "/models")})
+_MODEL_INFERENCE_PATHS = frozenset({"/chat/completions", "/completions"})
+_SCENARIO_TAG_RE = re.compile(r"^/s/([A-Za-z0-9._-]{1,128})(/.*)?$")
+
+
+def _split_model_subpath(sub: str) -> Tuple[str, Optional[str]]:
+    """Strip an optional ``/s/<scenario_id>`` prefix from a ``/model`` subpath.
+
+    Rejects ``.`` and ``..`` segments and any character outside
+    ``[A-Za-z0-9._-]`` by leaving ``sub`` untouched so the caller's
+    ``ALLOWED_MODEL_CALLS`` check refuses it with HTTP 403.
+    """
+    match = _SCENARIO_TAG_RE.match(sub)
+    if match:
+        sid = match.group(1)
+        if sid not in (".", ".."):
+            return (match.group(2) or "/"), sid
+    return sub, None
 #: Statuses the Gemini route tries the next key on (every Gemini answer of 400 or more is a harness
 #: error).
 _ROTATE_STATUSES = (401, 403, 429)
@@ -780,6 +840,8 @@ class KeyRelay:
         self._calls: Dict[Tuple[str, str, str, str], Dict[str, Any]] = {}
         self._errors: Dict[str, int] = {}
         self._events: List[Tuple[float, str]] = []
+        self._model_call_times: List[float] = []
+        self._model_calls_by_scenario: Dict[str, int] = {}
         self._refused: Dict[Tuple[str, str, str], List[float]] = {}
         self._rejected = 0
         self._server: Optional[_UnixRelayServer] = None
@@ -817,8 +879,15 @@ class KeyRelay:
             self._errors[kind] = self._errors.get(kind, 0) + 1
             self._events.append((when, kind))
 
-    def _record(self, label: Tuple[str, str, str, str], status: str,
-                outcome: Optional[str] = None) -> None:
+    def _record(
+        self,
+        label: Tuple[str, str, str, str],
+        status: str,
+        outcome: Optional[str] = None,
+        *,
+        when: Optional[float] = None,
+        scenario_id: Optional[str] = None,
+    ) -> None:
         with self._lock:
             entry = self._calls.setdefault(label, {"requests": 0, "statuses": {}})
             entry["requests"] += 1
@@ -826,6 +895,15 @@ class KeyRelay:
             if outcome in ("non_answer", "truncated"):
                 key = "non_answers" if outcome == "non_answer" else "truncated"
                 entry[key] = entry.get(key, 0) + 1
+            if label[0] == "model" and when is not None:
+                self._model_call_times.append(float(when))
+            if label[0] == "model" and scenario_id:
+                # Record the key even on GET /models so tagging is visible,
+                # but count only inference calls so a startup probe cannot
+                # mask a scenario that never invoked the model.
+                self._model_calls_by_scenario.setdefault(scenario_id, 0)
+                if label[3] in _MODEL_INFERENCE_PATHS:
+                    self._model_calls_by_scenario[scenario_id] += 1
 
     def _refuse(self, h: BaseHTTPRequestHandler, route: str, path: str, why: str,
                 when: float) -> None:
@@ -846,6 +924,10 @@ class KeyRelay:
                     for (route, cap, model, method), v in sorted(self._calls.items())]
             errors = dict(sorted(self._errors.items()))
             events = list(self._events)
+            model_call_times = list(self._model_call_times)
+            model_calls_by_scenario = dict(
+                sorted(self._model_calls_by_scenario.items())
+            )
             refused = [{"route": route, "method": method, "path": path, "requests": len(times),
                         "times": list(times)}
                        for (route, method, path), times in sorted(self._refused.items())]
@@ -853,6 +935,8 @@ class KeyRelay:
         strip = lambda r: {k: v for k, v in r.items() if k != "route"}   # noqa: E731
         return {"gemini_calls": [strip(r) for r in rows if r["route"] == "gemini"],
                 "model_endpoint_calls": [strip(r) for r in rows if r["route"] == "model"],
+                "model_call_times": model_call_times,
+                "model_calls_by_scenario": model_calls_by_scenario,
                 "harness_errors": errors, "harness_error_events": events,
                 "refused": refused, "rejected": rejected}
 
@@ -964,9 +1048,15 @@ class KeyRelay:
         except (OSError, ValueError):
             h.close_connection = True
             return
+        scenario_id: Optional[str] = None
         if body is None:
             h.close_connection = True
-            sub = path[len(self.MODEL_PREFIX):] or "/"
+            raw_sub = path[len(self.MODEL_PREFIX):] or "/"
+            sub, scenario_id = (
+                _split_model_subpath(raw_sub)
+                if route == "model"
+                else (raw_sub, None)
+            )
             presented = (h.headers.get(RELAY_TOKEN_HEADER) or "").strip()
             if (route == "model" and self._model is not None
                     and (h.command, sub) in ALLOWED_MODEL_CALLS
@@ -975,7 +1065,12 @@ class KeyRelay:
                 # A model-endpoint call the suite makes, which the relay did not read in full: its
                 # body cannot be shown to name another model, so the relay's own limit is a
                 # harness error, as the endpoint's 413 on the same request would be.
-                self._record((route, "model under test", "", sub), "413 (relay)")
+                self._record(
+                    (route, "model under test", "", sub),
+                    "413 (relay)",
+                    when=arrived,
+                    scenario_id=scenario_id,
+                )
                 self._count_error("relay_body_too_large", arrived)
             else:
                 with self._lock:
@@ -990,7 +1085,8 @@ class KeyRelay:
             self._send_json(h, 401, "gbench relay: missing or wrong relay token")
             return
         if route == "model":
-            sub = path[len(self.MODEL_PREFIX):] or "/"
+            raw_sub = path[len(self.MODEL_PREFIX):] or "/"
+            sub, scenario_id = _split_model_subpath(raw_sub)
             if self._model is None or (h.command, sub) not in ALLOWED_MODEL_CALLS:
                 self._refuse(h, route, sub, f"{h.command} {_path_shape(sub)} is not a model "
                                             "endpoint call the QA suite makes", arrived)
@@ -1029,7 +1125,10 @@ class KeyRelay:
                 resp = conn.getresponse()
             except (OSError, http.client.HTTPException) as e:
                 conn.close()
-                self._record(label, "unreachable")
+                self._record(
+                    label, "unreachable", when=arrived,
+                    scenario_id=scenario_id,
+                )
                 self._count_error(f"{route}_unreachable", arrived)
                 self._send_json(h, 502, f"gbench relay: {upstream.hostname} unreachable "
                                         f"({type(e).__name__})")
@@ -1048,13 +1147,19 @@ class KeyRelay:
         try:
             data = self._stream_back(h, resp, capture=inspect)
         except _UpstreamBroke:
-            self._record(label, str(resp.status))
+            self._record(
+                label, str(resp.status), when=arrived,
+                scenario_id=scenario_id,
+            )
             self._count_error(f"{route}_stream_broken", arrived)
             h.close_connection = True
             conn.close()
             return
         except OSError:                          # the client went away
-            self._record(label, str(resp.status))
+            self._record(
+                label, str(resp.status), when=arrived,
+                scenario_id=scenario_id,
+            )
             h.close_connection = True
             conn.close()
             return
@@ -1071,7 +1176,10 @@ class KeyRelay:
                 data = None
             if data is not None:
                 outcome = gemini_reply_outcome(label[1], label[3], data)
-        self._record(label, str(resp.status), outcome)
+        self._record(
+            label, str(resp.status), outcome, when=arrived,
+            scenario_id=scenario_id,
+        )
         if status_error:
             self._count_error(f"{route}_http_{resp.status}", arrived)
         elif outcome == "non_answer":
@@ -1215,6 +1323,59 @@ def _known_provider_ids(repo: Path) -> set:
                 if isinstance(pid, str) and pid.strip():
                     ids.add(pid.strip())
     return ids
+
+
+def _scenario_ids_by_title(repo: Path) -> Dict[str, str]:
+    """Map QA scenario titles to their declared ids from ``qa/scenarios``."""
+    try:
+        import yaml
+    except ImportError:  # pragma: no cover
+        return {}
+    mapping: Dict[str, str] = {}
+    scenarios_dir = Path(repo) / "qa" / "scenarios"
+    if not scenarios_dir.is_dir():
+        return mapping
+    for md in sorted(scenarios_dir.rglob("*.md")):
+        try:
+            src = md.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        block = re.search(r"```yaml qa-scenario\n(.*?)\n```", src, re.S)
+        if not block:
+            continue
+        try:
+            meta = yaml.safe_load(block.group(1)) or {}
+        except yaml.YAMLError:
+            continue
+        sid = meta.get("id")
+        title = meta.get("title")
+        if (
+            isinstance(sid, str)
+            and sid.strip()
+            and isinstance(title, str)
+            and title.strip()
+        ):
+            mapping.setdefault(title.strip(), sid.strip())
+    return mapping
+
+
+def _resolve_scenario_id(
+    scenario: Any,
+    title: Optional[str],
+    id_by_title: Mapping[str, str],
+    selected: Sequence[str],
+    reported_count: int,
+) -> Optional[str]:
+    """Resolve a scenario id from entry, metadata map, or sole selection."""
+    if isinstance(scenario, dict):
+        raw_id = scenario.get("id")
+        if isinstance(raw_id, str) and raw_id.strip():
+            return raw_id.strip()
+    if title and title in id_by_title:
+        return id_by_title[title]
+    if reported_count == 1 and len(selected) == 1 and selected[0]:
+        return str(selected[0])
+    return None
 
 
 def non_gemini_scenarios(repo: Path) -> Dict[str, Dict[str, Any]]:
@@ -2094,11 +2255,16 @@ class QualityBenchmarkRunner(ServingBenchmarkRunner):
 
         scenario_summaries = outputs.get("scenario_summaries") or {}
         windows = scenario_windows(qa_results, scenario_summaries)
-        id_by_title = {}
+        id_by_title: Dict[str, str] = _scenario_ids_by_title(meta_dir)
         for sid, summ in scenario_summaries.items():
             names = [s.get("name") for s in summ.get("scenarios") or [] if isinstance(s, dict)]
             if len(names) == 1 and isinstance(names[0], str):
                 id_by_title[names[0]] = sid
+        selected_cfg = [
+            str(x)
+            for x in (getattr(self.config, "selected_scenarios", None) or [])
+            if x
+        ]
 
         infra_required: List[Dict[str, Any]] = []
         harness_error_scenarios: List[Dict[str, Any]] = []
@@ -2125,6 +2291,93 @@ class QualityBenchmarkRunner(ServingBenchmarkRunner):
                         harness_errors.get("suite_worker_failed", 0) + 1)
             needs = non_gemini_scenarios(meta_dir)
             by_title = {v["title"]: (k, v) for k, v in needs.items()}
+            # Per-scenario 0-call check: a failed scenario that sent zero
+            # model-endpoint inference requests (e.g. a gateway timeout before
+            # querying the model) is a harness error even inside a concurrent
+            # multi-scenario run where sibling scenarios did call the model.
+            # Prefer exact /s/<scenario_id> relay tags when active; fall back
+            # to the timestamp window only for untagged sequential/legacy runs.
+            raw_by_scen = relay_report.get("model_calls_by_scenario")
+            calls_by_scen = (
+                {
+                    str(k): int(v)
+                    for k, v in raw_by_scen.items()
+                    if isinstance(v, (int, float)) and not isinstance(v, bool)
+                }
+                if isinstance(raw_by_scen, dict)
+                else None
+            )
+            run_meta = (
+                qa_results.get("run")
+                if isinstance(qa_results.get("run"), dict)
+                else {}
+            )
+            run_conc = run_meta.get("concurrency")
+            suite_tag_applied = any(
+                isinstance(p, dict)
+                and p.get("file") == SCENARIO_TAG_PATCH_FILE
+                and p.get("state") in ("applied", "already applied")
+                for p in (self._gemmaclaw_patches or ())
+            )
+            use_scenario_tags = calls_by_scen is not None and (
+                bool(calls_by_scen)
+                or (
+                    suite_tag_applied
+                    and (
+                        len(scenarios) == 1
+                        or (isinstance(run_conc, int) and run_conc > 1)
+                    )
+                )
+            )
+            has_call_times = "model_call_times" in relay_report
+            if use_scenario_tags or has_call_times:
+                call_times = [
+                    float(t)
+                    for t in (relay_report.get("model_call_times") or [])
+                    if isinstance(t, (int, float)) and not isinstance(t, bool)
+                ]
+                any_model_calls = bool(
+                    relay_report.get("model_endpoint_calls") or []
+                )
+                margin_s = 1.0
+                for s in scenarios:
+                    if not isinstance(s, dict) or s.get("status") == "pass":
+                        continue
+                    stitle = s.get("name")
+                    if (
+                        not isinstance(stitle, str)
+                        or stitle in by_title
+                        or stitle in by_title_errors
+                    ):
+                        continue
+                    sid = _resolve_scenario_id(
+                        s, stitle, id_by_title, selected_cfg, len(scenarios)
+                    )
+                    if use_scenario_tags and sid and calls_by_scen is not None:
+                        saw_call = calls_by_scen.get(sid, 0) > 0
+                    elif has_call_times:
+                        spans = windows.get(stitle) or ()
+                        if spans:
+                            saw_call = any(
+                                start - margin_s <= t <= end + margin_s
+                                for start, end in spans
+                                for t in call_times
+                            )
+                        elif not call_times and not any_model_calls:
+                            saw_call = False
+                        else:
+                            continue
+                    else:
+                        continue
+                    if not saw_call:
+                        errs = by_title_errors.setdefault(stitle, {})
+                        errs["no_model_endpoint_calls"] = (
+                            errs.get("no_model_endpoint_calls", 0) + 1
+                        )
+                        harness_errors["no_model_endpoint_calls"] = (
+                            harness_errors.get("no_model_endpoint_calls", 0)
+                            + 1
+                        )
             scored = []
             for s in scenarios:
                 title = s.get("name") if isinstance(s, dict) else None
@@ -2137,7 +2390,10 @@ class QualityBenchmarkRunner(ServingBenchmarkRunner):
                                            "suite_status": s.get("status")})
                 elif title in by_title_errors:
                     harness_error_scenarios.append({
-                        "id": id_by_title.get(title), "title": title,
+                        "id": _resolve_scenario_id(
+                            s, title, id_by_title, selected_cfg, len(scenarios)
+                        ),
+                        "title": title,
                         "suite_status": s.get("status"),
                         "harness_errors": dict(sorted(by_title_errors[title].items()))})
                 else:
@@ -2170,7 +2426,9 @@ class QualityBenchmarkRunner(ServingBenchmarkRunner):
                 for s in scored:
                     title = str(s.get("name") or "") if isinstance(s, dict) else ""
                     harness_error_scenarios.append({
-                        "id": id_by_title.get(title),
+                        "id": _resolve_scenario_id(
+                            s, title, id_by_title, selected_cfg, len(scenarios)
+                        ),
                         "title": title,
                         "suite_status": s.get("status") if isinstance(s, dict) else None,
                         "harness_errors": {"no_model_endpoint_calls": 1},

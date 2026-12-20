@@ -512,8 +512,43 @@ def test_the_evaluator_runs_in_its_own_container_whatever_gbench_sandbox_says(mo
     assert argv[argv.index("--cap-drop") + 1] == "ALL"
     binds = [argv[i + 1] for i, a in enumerate(argv) if a in ("--ro-bind", "--bind")]
     assert "/" not in binds and "--proc" not in argv
-    assert not any(b == "/run" or b.startswith(("/run/", "/var", "/home", "/proc")) for b in binds)
+    interp_dirs = set(AB._interpreter_dirs())
+    home_dirs = {
+        os.path.realpath(os.path.expanduser("~")),
+        os.path.abspath(os.path.expanduser("~")),
+    }
+    for b in binds:
+        assert b not in ("/run", "/var", "/home", "/proc")
+        assert b not in home_dirs and os.path.realpath(b) not in home_dirs
+        assert not b.startswith(("/run/", "/var/run", "/proc"))
+        if b.startswith(("/var/", "/home/")):
+            assert b in interp_dirs, (
+                f"unexpected bind under /var or /home: {b}"
+            )
     assert argv[-4:-1] == [sys.executable, "-I", "-c"]
+
+
+def test_acebench_interpreter_under_tmp_is_bound_after_private_tmp(
+    monkeypatch,
+):
+    monkeypatch.setattr(AB.shutil, "which", lambda _name: "/usr/bin/bwrap")
+    monkeypatch.setattr(AB, "_bwrap_options", lambda: frozenset())
+    monkeypatch.setattr(
+        AB,
+        "_interpreter_dirs",
+        lambda: ["/opt/py", "/tmp", "/tmp/", "/tmp/venv"],
+    )
+    argv = AB._evaluator_argv()
+    tmpfs = argv.index("--tmpfs")
+    chdir = argv.index("--chdir")
+    venv = [i for i, a in enumerate(argv) if a == "/tmp/venv"]
+    opt = [i for i, a in enumerate(argv) if a == "/opt/py"]
+    ro_targets = [
+        argv[i + 1] for i, a in enumerate(argv) if a == "--ro-bind"
+    ]
+    assert venv and tmpfs < min(venv) and max(venv) < chdir
+    assert opt and max(opt) < tmpfs
+    assert "/tmp" not in ro_targets and "/tmp/" not in ro_targets
 
 
 def test_the_container_has_its_own_pid_namespace_and_no_host_proc_or_docker_socket(monkeypatch):
@@ -733,12 +768,13 @@ def _slow_server(delay):
                                      "message": {"role": "assistant", "content": "Done."}}],
                         "usage": {"prompt_tokens": 1, "completion_tokens": 1,
                                   "total_tokens": 2}})
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    srv = ThreadingHTTPServer(("0.0.0.0", 0), Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f"http://127.0.0.1:{srv.server_address[1]}/v1"
 
 
 @image
+@pytest.mark.real_docker
 def test_image_a_stopped_multi_turn_part_keeps_its_finished_entries(monkeypatch):
     monkeypatch.setenv("GBENCH_BFCL_TIMEOUT_S", "40")
     srv, url = _slow_server(3)
@@ -755,6 +791,7 @@ def test_image_a_stopped_multi_turn_part_keeps_its_finished_entries(monkeypatch)
 
 
 @image
+@pytest.mark.real_docker
 def test_image_a_stopped_generate_still_produces_a_result(tmp_path, monkeypatch):
     monkeypatch.setenv("GBENCH_BFCL_TIMEOUT_S", "45")
     monkeypatch.setenv("GBENCH_BFCL_PROJECT_ROOT", str(tmp_path / "bfcl"))
@@ -770,7 +807,18 @@ def test_image_a_stopped_generate_still_produces_a_result(tmp_path, monkeypatch)
     # every planned entry is accounted for: in the score, or left out of it as a harness error
     # (the unfinished ones among them)
     assert res["total_questions"] == 3
-    row = res["category_accuracy"]["memory_kv"]
-    assert row["total"] + res["scoring_excluded"] == 3
-    assert (res.get("request_harness_errors") or {}).get("unfinished", 0) == row["unfinished"]
-    assert res["status"] == "completed_with_errors"
+    unfinished = (res.get("request_harness_errors") or {}).get("unfinished", 0)
+    if "memory_kv" in res["category_accuracy"]:
+        row = res["category_accuracy"]["memory_kv"]
+        assert row["total"] + res["scoring_excluded"] == 3
+        assert unfinished == row["unfinished"]
+        assert res["status"] == "completed_with_errors"
+    else:
+        # When the timeout fires before any scored entry completes (e.g. while
+        # still generating prerequisite memory turns), the category is moved to
+        # categories_unscored and the score is withheld instead of reporting 0.
+        assert "memory_kv" in res["categories_unscored"]
+        assert res["scoring_excluded"] == 3
+        assert unfinished == 3
+        assert res["accuracy"] is None
+        assert res["status"] == "failed"

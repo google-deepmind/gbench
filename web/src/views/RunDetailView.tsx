@@ -567,6 +567,7 @@ export function RunDetailView({
     preview: ArtifactPreviewResult | null;
   } | null>(null);
   const [copiedArtifact, setCopiedArtifact] = useState(false);
+  const [selectedSpecdecPt, setSelectedSpecdecPt] = useState<Record<number, number>>({});
   const artifactAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -1206,6 +1207,13 @@ export function RunDetailView({
                     rec.error ||
                     rec.skip_reason ||
                     null;
+                  const isCwe = rec.status === 'completed_with_errors';
+                  const judgeFailures =
+                    typeof rec.judge_failures === 'number' ? rec.judge_failures : 0;
+                  const statusReason =
+                    typeof rec.status_reason === 'string' && rec.status_reason.trim()
+                      ? rec.status_reason.trim()
+                      : null;
 
                   return (
                     <tr
@@ -1239,13 +1247,35 @@ export function RunDetailView({
                             {accStr}
                           </span>
                         ) : (
-                          <span className="font-semibold text-[var(--emerald)]">
+                          <span
+                            className={`font-semibold ${
+                              isCwe ? 'text-[var(--amber)]' : 'text-[var(--emerald)]'
+                            }`}
+                          >
                             {accStr}
                           </span>
                         )}
                       </td>
                       <td className="py-2.5 px-2 max-w-sm">
                         <div className="flex flex-wrap gap-1">
+                          {isCwe && (
+                            <span
+                              className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--amber-soft)] text-[var(--amber)]"
+                              title={statusReason ?? 'Completed with errors'}
+                            >
+                              completed_with_errors
+                            </span>
+                          )}
+                          {judgeFailures > 0 && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--amber-soft)] text-[var(--amber)]">
+                              judge_failures: {judgeFailures}
+                            </span>
+                          )}
+                          {statusReason && statusReason !== withheldReason && (
+                            <span className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--amber-soft)] text-[var(--amber)]">
+                              {statusReason}
+                            </span>
+                          )}
                           {rec.failed && rec.failure_kind && (
                             <span className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--crimson-soft)] text-[var(--crimson)]">
                               {rec.failure_kind}
@@ -1374,11 +1404,25 @@ export function RunDetailView({
                         {harnessErrScen.length > 0 &&
                           ` · ${harnessErrScen.length} harness-err`}
                       </span>
+                      {!withheld && q.status === 'completed_with_errors' && (
+                        <span
+                          className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--amber-soft)] text-[var(--amber)]"
+                          title={
+                            typeof q.status_reason === 'string'
+                              ? q.status_reason
+                              : 'Completed with errors'
+                          }
+                        >
+                          completed_with_errors
+                        </span>
+                      )}
                       <span
                         className={`px-2 py-0.5 rounded font-semibold ${
                           withheld
                             ? 'bg-[var(--rose-soft)] text-[var(--rose)]'
-                            : 'bg-[var(--emerald-soft)] text-[var(--emerald)]'
+                            : q.status === 'completed_with_errors'
+                              ? 'bg-[var(--amber-soft)] text-[var(--amber)]'
+                              : 'bg-[var(--emerald-soft)] text-[var(--emerald)]'
                         }`}
                         title={q.pass_rate_withheld_reason ?? q.error ?? undefined}
                       >
@@ -1406,7 +1450,22 @@ export function RunDetailView({
                           </tr>
                         </thead>
                         <tbody>
-                          {scenarios.map((sc, sIdx) => {
+                          {(() => {
+                            const excludedKeys = new Set<string>();
+                            for (const item of [...infraReq, ...harnessErrScen]) {
+                              if (item.id && item.id.trim()) excludedKeys.add(item.id.trim());
+                              if (item.title && item.title.trim()) {
+                                excludedKeys.add(item.title.trim());
+                              }
+                            }
+                            return scenarios.filter((sc) => {
+                              const scId = (sc as { id?: string }).id?.trim();
+                              const scName = sc.name?.trim();
+                              if (scId && excludedKeys.has(scId)) return false;
+                              if (scName && excludedKeys.has(scName)) return false;
+                              return true;
+                            });
+                          })().map((sc, sIdx) => {
                             const scStatus = String(sc.status ?? 'unknown').toLowerCase();
                             return (
                               <tr
@@ -1613,9 +1672,11 @@ export function RunDetailView({
                   {trackEntries.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
                       {trackEntries.map(([trackName, stats]) => {
-                        const tPassed = stats?.passed ?? 0;
-                        const tApplicable = stats?.applicable ?? 0;
-                        const tNa = stats?.not_applicable ?? 0;
+                        const tPassed = stats?.passed_cases ?? stats?.passed ?? 0;
+                        const tApplicable =
+                          stats?.applicable_tasks ?? stats?.applicable ?? 0;
+                        const tNa =
+                          stats?.not_applicable_cases ?? stats?.not_applicable ?? 0;
                         const tStatus = String(stats?.status ?? 'unknown').toLowerCase();
                         return (
                           <div
@@ -2033,16 +2094,52 @@ export function RunDetailView({
             </h2>
           </div>
           {specdecRecords.map((rec, idx) => {
-            const overall = (rec.overall ?? {}) as Record<string, unknown>;
             const cfg = (rec.specdec_config ?? {}) as Record<string, unknown>;
+            const sweepRuns = Array.isArray(rec.runs)
+              ? (rec.runs as Array<Record<string, unknown>>)
+              : [];
+            const rawPtIdx = selectedSpecdecPt[idx] ?? 0;
+            const activePtIdx =
+              sweepRuns.length > 0 && rawPtIdx >= 0 && rawPtIdx < sweepRuns.length
+                ? rawPtIdx
+                : 0;
+            const activeRun = sweepRuns.length > 1 ? sweepRuns[activePtIdx] : null;
+            const overall = (
+              (activeRun?.overall ?? rec.overall) ?? {}
+            ) as Record<string, unknown>;
             const baselineOverall = (
-              ((rec.baseline as Record<string, unknown> | null | undefined)?.overall) ?? null
+              ((activeRun ? activeRun.baseline : rec.baseline) as
+                | Record<string, unknown>
+                | null
+                | undefined)?.overall ?? null
             ) as Record<string, unknown> | null;
-            const speedup = (rec.speedup ?? null) as Record<string, unknown> | null;
+            const speedup = (
+              (activeRun ? activeRun.speedup : rec.speedup) ?? null
+            ) as Record<string, unknown> | null;
             const perPos = (overall.per_pos_acceptance_rate_pct ?? {}) as Record<string, number>;
-            const perCat = (rec.per_category ?? {}) as Record<string, Record<string, unknown>>;
+            const perCat = (
+              (activeRun?.per_category ?? rec.per_category) ?? {}
+            ) as Record<string, Record<string, unknown>>;
             const posEntries = Object.entries(perPos).sort((a, b) => Number(a[0]) - Number(b[0]));
             const catEntries = Object.entries(perCat);
+            const activeDraftLen = activeRun ? activeRun.draft_length : cfg.draft_length;
+            const activeConc = activeRun ? activeRun.concurrency : cfg.concurrency;
+            const gv = (
+              rec.golden_verification && typeof rec.golden_verification === 'object'
+                ? rec.golden_verification
+                : null
+            ) as Record<string, unknown> | null;
+            const gvStatus = gv ? String(gv.status ?? 'unknown').toLowerCase() : null;
+            const gvPassed = gv ? (gv.passed_cases ?? gv.passed) : null;
+            const gvTotal = gv ? (gv.applicable_tasks ?? gv.total) : null;
+            const gvFailed = gv ? (gv.failed_cases ?? gv.failed) : null;
+            const gvAcc = gv ? (gv.accuracy_percent ?? gv.pass_rate) : null;
+            const gvErrors = gv ? (gv.error_cases ?? 0) : 0;
+            const gvNa = gv ? (gv.not_applicable_cases ?? 0) : 0;
+            const gvHarnessErrors =
+              gv && Array.isArray(gv.harness_errors)
+                ? gv.harness_errors.map(String)
+                : [];
             return (
               <div key={`specdec-${idx}`} className="panel-inset rounded p-3 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
@@ -2051,10 +2148,62 @@ export function RunDetailView({
                   </span>
                   <span className="text-[var(--ink-secondary)]">
                     alg: {String(cfg.algorithm ?? 'baseline')} | draft_len:{' '}
-                    {cfg.draft_length != null ? String(cfg.draft_length) : '-'} | dataset:{' '}
-                    {String(cfg.dataset ?? '-')} | concurrency: {String(cfg.concurrency ?? 1)}
+                    {activeDraftLen != null ? String(activeDraftLen) : '-'} | dataset:{' '}
+                    {String(cfg.dataset ?? '-')} | concurrency: {String(activeConc ?? 1)}
+                    {sweepRuns.length > 1 ? ` | ${sweepRuns.length} sweep points` : ''}
                   </span>
                 </div>
+                {gv && (
+                  <div
+                    className={`rounded p-2.5 border text-xs font-mono space-y-1 ${
+                      gvStatus === 'passed'
+                        ? 'bg-[var(--emerald-soft)]/50 border-[var(--emerald)]/30'
+                        : gvStatus === 'error'
+                          ? 'bg-[var(--crimson-soft)] border-[var(--crimson)]/30'
+                          : 'bg-[var(--rose-soft)] border-[var(--rose)]/30'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-[var(--ink-primary)]">
+                        Golden Set Verification
+                        {cfg.draft_length != null
+                          ? ` (draft_len=${String(cfg.draft_length)})`
+                          : ''}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[var(--ink-secondary)] tabular-nums">
+                          {gvPassed != null && gvTotal != null
+                            ? `${String(gvPassed)}/${String(gvTotal)} passed`
+                            : 'no count'}
+                          {typeof gvAcc === 'number' ? ` (${gvAcc.toFixed(2)}%)` : ''}
+                          {typeof gvFailed === 'number' && gvFailed > 0
+                            ? ` | ${gvFailed} failed`
+                            : ''}
+                          {typeof gvErrors === 'number' && gvErrors > 0
+                            ? ` | ${gvErrors} error`
+                            : ''}
+                          {typeof gvNa === 'number' && gvNa > 0 ? ` | ${gvNa} N/A` : ''}
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                            gvStatus === 'passed'
+                              ? 'bg-[var(--emerald-soft)] text-[var(--emerald)]'
+                              : gvStatus === 'error'
+                                ? 'bg-[var(--crimson-soft)] text-[var(--crimson)]'
+                                : 'bg-[var(--rose-soft)] text-[var(--rose)]'
+                          }`}
+                        >
+                          {gvStatus}
+                        </span>
+                      </div>
+                    </div>
+                    {gvHarnessErrors.length > 0 && (
+                      <div className="text-[11px] text-[var(--crimson)]">
+                        {gvHarnessErrors.join('; ')}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {speedup && baselineOverall && (
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
                     <div className="panel-surface rounded p-2">
@@ -2133,6 +2282,111 @@ export function RunDetailView({
                     </div>
                   </div>
                 </div>
+                {sweepRuns.length > 1 && (
+                  <div className="space-y-1 overflow-x-auto">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-[10px] font-mono uppercase text-[var(--ink-secondary)]">
+                        Sweep Points ({sweepRuns.length}) - showing point {activePtIdx + 1} (click a row to inspect)
+                      </div>
+                      <select
+                        aria-label="Select SpecDec sweep point"
+                        value={activePtIdx}
+                        onChange={(e) => {
+                          const next = Number(e.target.value);
+                          setSelectedSpecdecPt((prev) => ({ ...prev, [idx]: next }));
+                        }}
+                        className="input-instrument px-2 py-0.5 rounded text-[10px] font-mono"
+                      >
+                        {sweepRuns.map((sr, sIdx) => (
+                          <option key={`sd-opt-${sIdx}`} value={sIdx}>
+                            #{sIdx + 1}: g={sr.draft_length != null ? String(sr.draft_length) : '-'}, c={String(sr.concurrency ?? 1)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <table className="w-full text-[11px] font-mono">
+                      <thead>
+                        <tr className="text-left text-[var(--ink-secondary)] border-b border-[var(--border-hairline)]">
+                          <th className="py-1 pr-2">Draft Len</th>
+                          <th className="py-1 px-2 text-right">Conc</th>
+                          <th className="py-1 px-2 text-right">Base tok/s</th>
+                          <th className="py-1 px-2 text-right">Spec tok/s</th>
+                          <th className="py-1 px-2 text-right">Speedup</th>
+                          <th className="py-1 px-2 text-right">Mean tau</th>
+                          <th className="py-1 px-2 text-right">Accept %</th>
+                          <th className="py-1 px-2 text-right">TTFT P50</th>
+                          <th className="py-1 pl-2 text-right">TPOT P50</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sweepRuns.map((sr, sIdx) => {
+                          const sov = (sr.overall ?? {}) as Record<string, unknown>;
+                          const sbov = (
+                            (sr.baseline as Record<string, unknown> | null | undefined)
+                              ?.overall ?? null
+                          ) as Record<string, unknown> | null;
+                          const ssp = (sr.speedup ?? null) as Record<string, unknown> | null;
+                          return (
+                            <tr
+                              key={`sd-pt-${sIdx}`}
+                              aria-selected={sIdx === activePtIdx}
+                              onClick={() =>
+                                setSelectedSpecdecPt((prev) => ({ ...prev, [idx]: sIdx }))
+                              }
+                              className={`border-b border-[var(--border-hairline)]/40 tabular-nums cursor-pointer ${
+                                sIdx === activePtIdx
+                                  ? 'bg-[var(--accent)]/15 font-semibold'
+                                  : 'hover:bg-[var(--bg-elevated)]/60'
+                              }`}
+                            >
+                              <td className="py-1 pr-2">
+                                {sr.draft_length != null ? String(sr.draft_length) : '-'}
+                              </td>
+                              <td className="py-1 px-2 text-right">
+                                {String(sr.concurrency ?? '-')}
+                              </td>
+                              <td className="py-1 px-2 text-right">
+                                {sbov && typeof sbov.output_tok_s === 'number'
+                                  ? sbov.output_tok_s.toFixed(2)
+                                  : '-'}
+                              </td>
+                              <td className="py-1 px-2 text-right">
+                                {typeof sov.output_tok_s === 'number'
+                                  ? sov.output_tok_s.toFixed(2)
+                                  : '-'}
+                              </td>
+                              <td className="py-1 px-2 text-right text-[var(--emerald)]">
+                                {ssp && typeof ssp.output_tok_s_speedup === 'number'
+                                  ? `${ssp.output_tok_s_speedup.toFixed(2)}x`
+                                  : '-'}
+                              </td>
+                              <td className="py-1 px-2 text-right">
+                                {typeof sov.mean_acceptance_length === 'number'
+                                  ? sov.mean_acceptance_length.toFixed(3)
+                                  : '-'}
+                              </td>
+                              <td className="py-1 px-2 text-right">
+                                {typeof sov.draft_acceptance_rate_pct === 'number'
+                                  ? `${sov.draft_acceptance_rate_pct.toFixed(1)}%`
+                                  : '-'}
+                              </td>
+                              <td className="py-1 px-2 text-right">
+                                {typeof sov.ttft_p50_ms === 'number'
+                                  ? `${sov.ttft_p50_ms.toFixed(1)} ms`
+                                  : '-'}
+                              </td>
+                              <td className="py-1 pl-2 text-right">
+                                {typeof sov.tpot_p50_ms === 'number'
+                                  ? `${sov.tpot_p50_ms.toFixed(2)} ms`
+                                  : '-'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
                 {posEntries.length > 0 && (
                   <div className="space-y-1">
                     <div className="text-[10px] font-mono uppercase text-[var(--ink-secondary)]">
