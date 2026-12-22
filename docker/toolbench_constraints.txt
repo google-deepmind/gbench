@@ -57,7 +57,7 @@ tiktoken==0.14.0
 tokenizers==0.19.1
 torch==2.4.1+cpu
 tqdm==4.70.0
-transformers==4.44.2
+transformers==5.25.0
 truststore==0.10.4
 typing_extensions==4.16.0
 urllib3==2.7.0
