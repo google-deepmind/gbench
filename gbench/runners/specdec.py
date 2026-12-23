@@ -30,6 +30,7 @@ import logging
 import os
 import random
 import re
+import secrets
 import signal
 import subprocess
 import sys
@@ -371,6 +372,7 @@ async def _run_streaming_turn(
     temperature: float,
     headers: Dict[str, str],
     thinking: bool = False,
+    cache_salt: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Send one streaming chat completion request and measure TTFT, TPOT, and tokens."""
     from .eval_suites.base import effective_chat_template_kwargs
@@ -384,6 +386,8 @@ async def _run_streaming_turn(
         "stream_options": {"include_usage": True},
         "chat_template_kwargs": effective_chat_template_kwargs(None, bool(thinking)),
     }
+    if cache_salt:
+        payload["cache_salt"] = cache_salt
     t_start = time.perf_counter()
     t_first: Optional[float] = None
     chunks_text: List[str] = []
@@ -457,6 +461,7 @@ async def _run_conversation(
     temperature: float,
     headers: Dict[str, str],
     thinking: bool = False,
+    cache_salt: Optional[str] = None,
 ) -> Tuple[str, List[Dict[str, Any]]]:
     """Run all turns of one conversation sequentially under a concurrency semaphore."""
     async with semaphore:
@@ -473,6 +478,7 @@ async def _run_conversation(
                 temperature=temperature,
                 headers=headers,
                 thinking=thinking,
+                cache_salt=cache_salt,
             )
             messages.append({"role": "assistant", "content": rec["reply"]})
             rec["item_id"] = item.item_id
@@ -1213,8 +1219,14 @@ class SpecDecBenchmarkRunner:
         warmup_requests: int,
         timeout_s: float,
         thinking: bool = False,
+        is_vllm: bool = False,
     ) -> Dict[str, Any]:
         from .eval_suites.base import endpoint_auth_headers
+
+        # A sweep replays the same prompts on one server. A fresh salt per call keeps a point
+        # off the prefixes earlier points cached, and one salt for all of the point's requests
+        # keeps the reuse between the turns of a conversation. Only vLLM knows the field.
+        cache_salt = secrets.token_hex(16) if is_vllm else None
 
         endpoint_url = f"{base_url.rstrip('/')}/chat/completions"
         headers: Dict[str, str] = {"Content-Type": "application/json"}
@@ -1250,6 +1262,7 @@ class SpecDecBenchmarkRunner:
                     temperature=temperature,
                     headers=headers,
                     thinking=thinking,
+                    cache_salt=cache_salt,
                 )
                 for item in items
             ]
@@ -1291,6 +1304,8 @@ class SpecDecBenchmarkRunner:
         detected_algorithm: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Run the speculative decoding benchmark for one model (supports multi-gamma and multi-concurrency sweeps)."""
+        from .serving import ServingBenchmarkRunner
+
         algorithm = detected_algorithm or getattr(self.config, "specdec_algorithm", None)
         draft_model = getattr(self.config, "specdec_draft_model", None)
         raw_dls = (
@@ -1378,6 +1393,8 @@ class SpecDecBenchmarkRunner:
         )
 
         workload_timeout = float(getattr(self.config, "timeout", 600) or 600)
+        # Asked once per run, so every point of a sweep gets the same treatment.
+        is_vllm = ServingBenchmarkRunner(self.config).is_vllm_server()
 
         def _resolve_id(ep_url: str, is_local: bool) -> str:
             sid = getattr(self.config, "served_model_id", None)
@@ -1421,6 +1438,7 @@ class SpecDecBenchmarkRunner:
                             warmup_requests=warmup,
                             timeout_s=workload_timeout,
                             thinking=thinking,
+                            is_vllm=is_vllm,
                         )
                     )
                     baseline_by_conc[conc] = {
@@ -1463,6 +1481,7 @@ class SpecDecBenchmarkRunner:
                             warmup_requests=warmup,
                             timeout_s=workload_timeout,
                             thinking=thinking,
+                            is_vllm=is_vllm,
                         )
                     )
                     if not remote_ep and scfg is not None and items:

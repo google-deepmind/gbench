@@ -17,6 +17,7 @@
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pyarrow as pa
@@ -1096,3 +1097,129 @@ def test_gcs_sync_compare_runs_specdec_uses_record_scaffold_id(tmp_path):
 
 
 
+
+
+class _PrefixCacheStub:
+    """An OpenAI-compatible server with a prefix cache keyed on cache_salt, like vLLM's.
+
+    Prefill time is proportional to the uncached prompt words, so a warm cache shows up in TTFT.
+    `requests` holds every payload with the words it queried and the words the cache served."""
+
+    BLOCK = 4
+    PREFILL_S = 0.001   # per uncached prompt word
+
+    def __init__(self, owned_by="vllm"):
+        stub = self
+        self.requests, self._cache, self._lock = [], set(), threading.Lock()
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, format, *args):  # noqa: A002
+                return
+
+            def _send(self, status, body, ctype="application/json"):
+                self.send_response(status)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                if self.path == "/v1/models":
+                    self._send(200, json.dumps(
+                        {"data": [{"id": "stub-model", "owned_by": owned_by}]}).encode())
+                else:
+                    self._send(404, b"")
+
+            def do_POST(self):
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                words = " ".join(m["content"] for m in body["messages"]).split()
+                time.sleep((len(words) - stub._lookup(body, words)) * stub.PREFILL_S)
+                chunks = [{"choices": [{"delta": {"content": "ok "}}]}] * 4 + [
+                    {"choices": [], "usage": {"prompt_tokens": len(words), "completion_tokens": 4}}]
+                self._send(200, "".join(f"data: {json.dumps(c)}\n\n" for c in chunks).encode()
+                           + b"data: [DONE]\n\n", "text/event-stream")
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self._server.server_address[1]}/v1"
+
+    def _lookup(self, body, words):
+        with self._lock:
+            hits = 0
+            for end in range(self.BLOCK, len(words) + 1, self.BLOCK):
+                key = (body.get("cache_salt"), tuple(words[:end]))
+                if key in self._cache:
+                    hits = end
+                self._cache.add(key)
+            self.requests.append({"payload": body, "hits": hits, "queries": len(words)})
+            return hits
+
+    def __enter__(self):
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+        return self
+
+    def __exit__(self, *exc):
+        self._server.shutdown()
+        self._server.server_close()
+
+    def salts(self):
+        return [r["payload"].get("cache_salt") for r in self.requests]
+
+
+_CONVERSATIONS = 8
+_TURNS = 2 * _CONVERSATIONS
+
+
+def _run_sweep(stub, tmp_path, concurrencies, warmup=0):
+    """The real runner over two-turn conversations that share no opening words."""
+    ds_file = tmp_path / "mt.jsonl"
+    ds_file.write_text("".join(
+        json.dumps({"prompt_id": str(c), "category": "qa", "prompt": [
+            " ".join(f"c{c}w{w}" for w in range(60)), f"follow up {c}"]}) + "\n"
+        for c in range(_CONVERSATIONS)), encoding="utf-8")
+    cfg = BenchmarkConfig(
+        remote_endpoint=stub.url, results_dir=str(tmp_path / "out"), specdec=True,
+        specdec_dataset="mtbench", specdec_dataset_path=str(ds_file),
+        specdec_concurrencies=concurrencies, specdec_warmup=warmup,
+        specdec_max_output_tokens=4,
+    )
+    model = ModelConfig(name="stub-model", short_name="stub-model", hf_model_id="stub-model")
+    return SpecDecBenchmarkRunner(cfg).run(model)
+
+
+def test_each_concurrency_point_sends_its_own_cache_salt(tmp_path):
+    with _PrefixCacheStub() as stub:
+        _run_sweep(stub, tmp_path, [1, 4])
+        _run_sweep(stub, tmp_path, [1, 4])      # a repeat against a still-warm server
+    salts = stub.salts()
+    points = [set(salts[i:i + _TURNS]) for i in range(0, len(salts), _TURNS)]
+    assert len(points) == 4
+    # one salt per point, both turns of every conversation included
+    assert all(len(p) == 1 and None not in p for p in points)
+    assert len(set.union(*points)) == 4
+
+
+def test_non_vllm_server_gets_no_cache_salt(tmp_path):
+    with _PrefixCacheStub(owned_by="sglang") as stub:
+        _run_sweep(stub, tmp_path, [1, 4], warmup=2)
+    assert len(stub.requests) == 2 * (_TURNS + 2)
+    assert all("cache_salt" not in r["payload"] for r in stub.requests)
+
+
+def test_sweep_order_does_not_change_a_points_result(tmp_path):
+    seen = {}
+    for order in ([1, 4], [4, 1]):
+        with _PrefixCacheStub() as stub:
+            res = _run_sweep(stub, tmp_path, order)
+        for i, run in enumerate(res["runs"]):
+            reqs = stub.requests[i * _TURNS:(i + 1) * _TURNS]
+            seen[tuple(order), run["concurrency"]] = (
+                sum(r["hits"] for r in reqs), sum(r["queries"] for r in reqs), run["overall"])
+    for conc in (1, 4):
+        first, second = seen[(1, 4), conc], seen[(4, 1), conc]
+        assert first[:2] == second[:2]
+        # turn 2 still reuses the 60 opening words of its own conversation, and nothing else
+        assert first[0] == 60 * _CONVERSATIONS
+        ttfts = sorted(s[2]["ttft_p95_ms"] for s in (first, second))
+        assert ttfts[0] > 0.5 * ttfts[1]        # a warm cache makes this about 10x
+    for order in ((1, 4), (4, 1)):              # the real effect of concurrency stays
+        assert (seen[order, 4][2]["output_tok_s"] > 1.5 * seen[order, 1][2]["output_tok_s"])
