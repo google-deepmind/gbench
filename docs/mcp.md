@@ -110,14 +110,11 @@ To measure the original implementation, run the same script with the original ch
 
 ## Implementation history
 
-@emi-dm authored the original MCP implementation and commit series: the benchmark catalog,
-cross-pillar result summaries, the four read-only tools, the optional SDK extra, and their initial
-tests and documentation.
-
-I, Obiwankenobi699 (@obiwankenobi699), integrated those commits with the latest `main`, kept the
-four-tool stdio scope, and added the single-index comparison path, result-path and credential
-privacy protections, malformed-run handling, explicit withheld SpecDec metrics, regression tests,
-and the performance measurements above.
+I, Obiwankenobi699 (@obiwankenobi699), authored and fine-tuned this MCP implementation. @emi-dm
+helped me with its first draft, and his original commits are preserved in this branch. I integrated
+the work with the latest `main`, kept the four-tool stdio scope, and added the single-index
+comparison path, result-path and credential privacy protections, malformed-run handling, explicit
+withheld performance metrics, regression tests, and the measurements above.
 
 ## Records
 
