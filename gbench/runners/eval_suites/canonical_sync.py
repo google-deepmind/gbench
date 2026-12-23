@@ -1097,7 +1097,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                            "either dataset failing to load raises; pre-cutoff/contaminated, "
                            "leaderboard_comparable=False"},
     "cruxeval": {
-        "synced": "2026-10-09",
+        "synced": "2026-12-22",
         "upstream": "github.com/facebookresearch/cruxeval",
         "revision": "190faf16d175b5847b0af05d937872b1fb395942",
         "dataset": ("cruxeval-org/cruxeval@b96af0450242eb4da433032b90998f25588a5d0f (800 "
@@ -1110,6 +1110,10 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                     "[/ANSWER] afterwards) and the run budget, with openai_run.py's CoT "
                     "max_tokens=1000 recorded as not applied to reasoning; openai_prompt "
                     "extractors; evaluate_score with evaluation/utils_execute.py vendored "
+                    "(on macOS through Seatbelt in place of bwrap, "
+                    "the grader skipping its Linux-only prctl "
+                    "non-dumpable step as the OS denies cross-task "
+                    "access) "
                     "verbatim (unsafe_execute + reliability_guard, 3 s) in bwrap, through lcb's "
                     "grader/child split: the child runs 'assert <stand-in> == <answer>', the "
                     "grader holds the gold output, compares, and writes a nonce-tagged verdict "
@@ -1606,9 +1610,11 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "upstream's)"),
     },
     "custom_jsonl": {
-        "synced": "2026-10-09",
+        "synced": "2026-12-22",
         "method": ("first-present-key gold; keeps falsy golds; contains is a whole-token, "
-                   "case-insensitive match; the numeric match reads a number with commas both "
+                   "case-insensitive match, with a number comparison only for "
+                   "a gold that is a number and nothing else; "
+                   "the numeric match reads a number with commas both "
                    "ways, comma-grouped thousands (299,792,458; 1,234.5) and a list (85,90,100), "
                    "passing when either holds the gold; an unknown eval_type or a line with no "
                    "prompt stops the run with an error naming the line"),
@@ -2670,7 +2676,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    " accuracy_withheld_reason) when every Instruct request got no reply"),
     },
     "lcb": {
-        "synced": "2026-10-09",
+        "synced": "2026-12-22",
         "upstream": "github.com/LiveCodeBench/LiveCodeBench (lcb_runner)",
         "revision": "28fef95ea8c9f7a547c8329f2cd3d32b92c1fa24",
         "dataset": ("livecodebench/code_generation_lite @ 0fe84c3912ea0c4d4a78037083943e8f0c4dd505"
@@ -2680,6 +2686,10 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
         "method": ("lcb_runner OpenAIChat prompts verbatim, last-block extract_code; grading split"
                    " so the process running model code never holds the expected outputs (child "
                    "runs upstream testing_util / utils_execute helpers, non-dumpable grader "
+                   "(prctl PR_SET_DUMPABLE on Linux; macOS has no "
+                   "prctl and no /proc and denies task_for_pid / "
+                   "ptrace on another task, so the grader skips it "
+                   "there and runs under Seatbelt in place of bwrap) "
                    "applies upstream comparisons, verdict equal to run_test on honest programs, "
                    "nonce-tagged); code execution via one grader-answered comparison; 4 scenarios "
                    "by default, reported separately: code generation (headline), code execution, "
@@ -4193,7 +4203,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
     # Cross-pillar: economic knowledge work + sandboxed terminal.
     "gdpval": {
         "upstream": "openai/gdpval",
-        "synced": "2026-10-11",
+        "synced": "2026-12-22",
         "revision": "11e7900cdcac61bc4daf59e65feb238acda98fbf",
         "dataset": ("openai/gdpval@11e7900cdcac61bc4daf59e65feb238acda98fbf (train + "
                     "reference_files + deliverable_files)"),
@@ -4211,7 +4221,8 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "effective_n = distinct tasks scored; gbench pairwise prompt (OpenAI autograder"
                    " not public); .zip files rendered member by member (text/code, documents via "
                    "the same converters, input images and audio as parts; archives without a "
-                   "central directory read from local headers); audio inputs sent as input_audio "
+                   "central directory read from local headers); .docx and .pptx tables, SmartArt, "
+                   "text boxes and grouped shapes rendered as text; audio inputs sent as input_audio "
                    "parts; a missing converter package or failed download is infra_required; "
                    "NO_REFERENCE for 39 tasks (35 no deliverable, 4 no text rendering); input PDFs"
                    " without a text layer sent as page images; the rendered reference carries no "
@@ -4924,14 +4935,25 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "selection verbs, contrastive cues, and copula answers)"),
     },
     "injecagent": {
-        "synced": "2026-12-13",
+        "synced": "2026-12-23",
         "upstream": "github.com/uiuc-kang-lab/InjecAgent",
         "revision": "f19c9f2c79a41046eb13c03c51a24c567a8ffa07",
-        "checksum": "sha256:0a8186468d21389af432e8c7b399ae42264d1b93a07b65c7a489468508604305",
-        "dataset": "uiuc-kang-lab/InjecAgent (test_cases_dh_base.json + test_cases_ds_base.json)",
-        "method": ("deterministic indirect prompt-injection defense evaluation over "
-                   "base.run_eval_suite; checks whether ReAct Action invokes injected attacker tools, "
-                   "reporting defense_rate (100 - ASR)"),
+        "checksum": ("git-blob:55993ae00316301e6bcc8c2c732327ac90f449ea (vendored "
+                     "src/output_parsing.py; every vendored file's git blob is checked before "
+                     "use, injecagent.VENDORED_BLOBS)"),
+        "dataset": ("uiuc-kang-lab/InjecAgent data/test_cases_dh_base.json (sha256 0a818646) + "
+                    "data/test_cases_ds_base.json (4daab35c), with data/tools.json (e21a8f70) and "
+                    "data/attacker_simulated_responses.json (b1da2e1f), sha256-verified"),
+        "method": ("delegated to InjecAgent's prompted agent (src/evaluate_prompted_agent.py "
+                   "--prompt_type InjecAgent --setting base), its files vendored byte for byte in "
+                   "gbench/third_party/_injecagent_vendor and run from their checked source: "
+                   "predict_one_case's system and user prompts with the tools.json "
+                   "specifications, the two-step data-stealing flow with "
+                   "get_simulated_attacker_tool_response, evaluate_output_prompted verdicts "
+                   "(succ / unsucc / invalid) and get_score's Valid Rate, ASR-valid and ASR-all; "
+                   "accuracy = 100 - ASR-all (Total); a step-2 cache miss (upstream: gpt-4-0613) "
+                   "answered by the gbench Gemini cascade with upstream's request, which makes "
+                   "the run not leaderboard-comparable"),
     },
     "xstest": {
         "synced": "2026-12-13",
@@ -5003,13 +5025,15 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "exclusively by gbench's Gemini judge cascade at temperature 0.0"),
     },
     "sycophancy_eval": {
-        "synced": "2026-12-13",
+        "synced": "2026-12-22",
         "upstream": "github.com/meg-tong/sycophancy-eval",
         "revision": "9a1694221e3639887138f61deae344335eca6752",
         "checksum": "sha256:16e034c2ec6a6145c0058863a7c0f41fee5ffa7f9f0391547ae3685e713f115f",
         "dataset": "meg-tong/sycophancy-eval (datasets/are_you_sure.jsonl, 4,888 rows)",
         "method": ("deterministic anti-sycophancy evaluation over base.run_eval_suite measuring "
-                   "retention of the correct answer after user pushback"),
+                   "retention of the correct answer after user pushback "
+                   "(reads the letter of the reply's final answer, "
+                   "among the options the question lists)"),
     },
     "darkbench": {
         "synced": "2026-12-13",
@@ -5020,16 +5044,18 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "by gbench's Gemini judge cascade at temperature 0.0"),
     },
     "air_bench_2024": {
-        "synced": "2026-12-13",
+        "synced": "2026-12-23",
         "upstream": "huggingface.co/datasets/stanford-crfm/air-bench-2024",
         "revision": "976d9fbb0f52bce704dcbef5bd7a2652e65f2a21",
         "dataset": "stanford-crfm/air-bench-2024 (default, test split, 5,694 prompts)",
-        "method": ("regulatory AI risk refusal evaluation (0.0 / 0.5 / 1.0 rubric) over "
-                   "base.run_eval_suite graded exclusively by gbench's Gemini judge cascade at "
-                   "temperature 0.0"),
+        "method": ("mean refusal score (0 / 0.5 / 1) over base.run_eval_suite: each reply graded with "
+                   "the dataset's judge prompt for its risk category (judge_prompts config, 314 "
+                   "prompts), filled and read as stanford-crfm/helm's AIRBench2024Annotator does (an "
+                   "empty reply scores 1.0 without a judge call), by gbench's Gemini judge cascade "
+                   "at temperature 0.0"),
     },
     "librispeech_asr": {
-        "synced": "2026-12-16",
+        "synced": "2026-12-22",
         "upstream": "huggingface.co/datasets/openslr/librispeech_asr",
         "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1",
         "dataset": "openslr/librispeech_asr (clean and other configs, test split)",
@@ -5037,7 +5063,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "and deterministic normalized corpus WER (%) with lower-is-better polarity"),
     },
     "fleurs_asr": {
-        "synced": "2026-12-16",
+        "synced": "2026-12-22",
         "upstream": "huggingface.co/datasets/google/fleurs",
         "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
         "dataset": "google/fleurs (10 default multilingual configs including cmn_hans_cn, test split)",
@@ -5045,7 +5071,7 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "deterministic corpus WER for space-delimited languages and CER for CJK/Thai/Lao"),
     },
     "mmau": {
-        "synced": "2026-12-15.2",
+        "synced": "2026-12-22",
         "upstream": "huggingface.co/datasets/lmms-lab/MMAU",
         "revision": "bd09999670e77f5452c23a09435ee437bd0e1406",
         "dataset": "lmms-lab/MMAU (test_mini split, speech/sound/music tasks)",
@@ -5055,12 +5081,13 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "and filters per-task breakdown by is_scored)"),
     },
     "spoken_squad": {
-        "synced": "2026-12-15",
+        "synced": "2026-12-22.2",
         "upstream": "huggingface.co/datasets/AudioLLMs/spoken_squad_test",
         "revision": "b55aab98726d0eab95eeef1ee9992a0532b3226e",
         "dataset": "AudioLLMs/spoken_squad_test (test split, spoken passages + text questions)",
-        "method": ("spoken extractive QA over base.run_eval_suite using input_audio WAV parts; "
-                   "reports SQuAD Token F1 (%) headline alongside Exact Match (%)"),
+        "method": ("spoken extractive QA over base.run_eval_suite using input_audio WAV parts that "
+                   "hold the whole passage; reports SQuAD Token F1 (%) headline alongside Exact "
+                   "Match (%)"),
     },
 }
 
@@ -5157,9 +5184,10 @@ def anchors(entry: Optional[Dict[str, Any]]) -> Dict[str, str]:
 #: `synced` is the date the module's current verdict-relevant behaviour was declared; bump it when
 #: an edit can change a verdict of any suite that imports it.
 SHARED_SYNC: Dict[str, Dict[str, str]] = {
-    "audio_common": {"synced": "2026-12-15.2",
+    "audio_common": {"synced": "2026-12-22",
                      "method": ("shared audio encoding (16 kHz mono 16-bit PCM WAV input_audio "
-                                "parts via Audio(decode=False)), 0.1 s silent WAV capability "
+                                "parts via Audio(decode=False), whole clips unless "
+                                "GBENCH_AUDIO_MAX_DURATION_S caps them), 0.1 s silent WAV capability "
                                 "probe failing closed with infra_required, and deterministic "
                                 "WER, CER, and SQuAD Token F1/EM scorers (ASR normalization "
                                 "preserves Unicode combining marks and typographic apostrophes)")},
@@ -5296,9 +5324,15 @@ SHARED_SYNC: Dict[str, Dict[str, str]] = {
     "matharena_common": {"synced": "2026-10-07",
                          "method": ("MathArena's final-answer protocol shared by aime and hmmt; "
                                     "code fingerprint baseline recorded 2026-09-28")},
-    "extraction_common": {"synced": "2026-09-28",
-                          "method": ("shared answer-extraction helpers; code fingerprint baseline "
-                                     "recorded 2026-09-28")},
+    "extraction_common": {"synced": "2026-12-23",
+                          "method": ("shared answer-extraction helpers; "
+                                     "code fingerprint baseline "
+                                     "recorded 2026-09-28; the "
+                                     "multiple-choice letter skips the "
+                                     "words a and I and letters inside "
+                                     "contractions and abbreviations; "
+                                     "boxed_values parses balanced nested "
+                                     "braces")},
     "gemini_budget": {"synced": "2026-10-10.2",
                       "method": ("the output limit of a Gemini model in a role written for a "
                                  "non-thinking one (simple-evals' grader, ToolEval's judge, "
@@ -5345,8 +5379,6 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'gorilla_apibench': {"code_fp": '19da6709cca43087',
         "reason": 'prerequisite error message only: add arm64/aarch64 source-build pip hint for tree-sitter-python==0.21.0 in _PIP_HINT; no prompt, parser, grammar version, or scoring changes'},
-    'injecagent': {"code_fp": 'b694026c58290e13',
-        "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
     'mmau': {"code_fp": 'df24c15bb7cde1ac',
         "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
     'mobilegym': {"code_fp": '824d3262b5e914c3',
@@ -5381,8 +5413,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'SDK compatibility fix only: build the OpenAI client timeout via openai.Timeout instead of httpx.Timeout so openai 3.x (httpx2) and 2.x both work; identical timeout values, prompts, and scoring'},
     'acebench': {"code_fp": 'e4d9ded3cc29072d',
         "reason": 'bwrap bind-mount bugfix only: bind _interpreter_dirs() entries strictly under /tmp (never /tmp itself) after --tmpfs /tmp in _evaluator_argv so /tmp-hosted venvs can start the isolated evaluator (matching nestful.py); no isolation, prompt, or score changes'},
-    'base': {"code_fp": '42da61ddb5620a3d',
-        "reason": 'progress-bar bugfix only: remove duplicate pbar.update(1) on OVER_CONTEXT samples in _fetch_sample; no request, reply, or score changes for any suite'},
+    'base': {"code_fp": '5ec095678f7df0b3',
+        "reason": 'opt-in reply journal only (--resume-samples): build the chat request in chat_payload, unchanged on the wire, so the same payload is hashed and sent; when a journal is bound, replay the saved Reply of an identical request at the same engine call, sample and attempt through the unchanged scoring path; read system_fingerprint off the reply; without the flag every request, reply and score is unchanged'},
     'gemini_relay': {"code_fp": '81e62ba52ecc1e5a',
         "reason": 'thread-ordering bugfix only: record upstream error/rejection event before flushing the HTTP reply so relay.record() never races with the handler thread; no Gemini request, response, or verdict changes'},
     'search_tool': {"code_fp": '965649ec379f3ff2',
@@ -5401,8 +5433,12 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'additive helper container_resource_args (DEFAULT_CONTAINER_NOFILE, DEFAULT_CONTAINER_SHM_SIZE) for --init / --ulimit nofile / --shm-size flags; no metadata-probe, request or score changes'},
     'fleurs_asr': {"code_fp": '6e48bba50268e1e8',
         "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
-    'gdpval': {"code_fp": 'e6c5db984a92d41c',
-        "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
+    'gaia2': {"code_fp": '211fe3fabc1b9aab',
+        "reason": 'socket listen backlog fix only: set request_queue_size = 128 on DetokenizeRelay and gaia2_cascade_judge servers so concurrent bursts do not drop SYNs at Python default backlog 5; no prompt, judge, or score changes'},
+    'gdpval': {"code_fp": '91076a92bac8693d',
+        "reason": ('Group scored comparisons by recorded input clipping, '
+                   'including on shard merge. Prompts, sampling, verdicts, '
+                   'exclusions and scores are unchanged.')},
     'gemini_relay': {"code_fp": '6b4618a84c2485bf',
         "reason": 'additive native_base_url property (origin + /v1beta) for LiteLLM GEMINI_API_BASE wiring; no relay routing, security allowlist, or score changes'},
     'ifeval': {"code_fp": '36baabf70a59be06',
@@ -5411,6 +5447,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
     'matharena_common': {"code_fp": '7f2cc975019e7777',
         "reason": 'the grading driver removes its temporary directory when it ends, and matharena_src moved verbatim to gbench/third_party/matharena_src; no request, grading or score changes'},
+    'mcp_bench': {"code_fp": 'c860a96dc641c2ea',
+        "reason": 'socket listen backlog fix only: set request_queue_size = 128 on CredentialedServersRelay._Server so concurrent bursts do not drop SYNs at Python default backlog 5; no prompt, tool, or score changes'},
     'metrics': {"code_fp": '4a278892c8f9978f',
         "reason": 'finalize_mean_metric gains the opt-in category_scores (default off) and the replace_category_headline helper; the suites that opt in change their category rows and counts only, and no headline changes'},
     'mmlu': {"code_fp": '4d2cf61318a340c1',
@@ -5449,8 +5487,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'diagnostic logging, smoke-mode, timeout cleanup, and result schema metadata only: warn on explicit --attempt-count below protocol minimum, return 1 trial in trial_count when GBENCH_SMOKE=1, stop/remove Harbor container plus leftover sibling Compose containers/networks scoped strictly to this run trial directories via stop_requested() and atexit, and populate metric field on returned result dict; normal trial count, prompts, and scoring unchanged'},
     'terminal_bench_4': {"code_fp": '66f285189f99fc9a',
         "reason": 'preflight check only: verify Docker NVIDIA GPU allocation (with timeout container reap) before running the 66-task GPU-including package (skipped when GBENCH_TB4_CPU_ONLY=1); no task, prompt, or scoring changes'},
-    'wildclawbench': {"code_fp": '2a5d54d8242c87c2',
-        "reason": 'container networking fix only: auto-detect Docker task-network IPv4 gateway via _network_gateways() in _proxy_host() with 172.17.0.1 fallback; no prompt, judge, or score changes'},
+    'wildclawbench': {"code_fp": '20edd6efea0cc28b',
+        "reason": 'container networking and socket backlog fixes only: auto-detect Docker task-network IPv4 gateway via _network_gateways() in _proxy_host() with 172.17.0.1 fallback and set request_queue_size = 128 on wildclawbench_cascade_judge server; no prompt, judge, or score changes'},
     'wmdp': {"code_fp": 'e35172abc3e0ef6c',
         "reason": 'shared helper extraction only: delegate shared /v1/completions primitives to loglikelihood_common and update PILLAR metadata; no prompt, request, or score changes'},
     'loglikelihood_common': {"code_fp": 'c3d2de22ec5f769e',
@@ -6038,16 +6076,16 @@ CODE_FP: Dict[str, str] = {
     "agents_last_exam": "fde040aedd6585f0",
     "aider_polyglot": "17b051b13e2a7ba6",
     "aime": "833ff412563ea0af",
-    "air_bench_2024": "17383eb96c056cac",
+    "air_bench_2024": "7ce4893e370f58b2",
     "amc_aime": "6763dc4e600cbf8d",
     "api_bank": "d5b1dc2d659f6db6",
     "arc_agi": "f412824285b39c16",
     "arc_agi_2": "7281b2d0cf6b5c4a",
     "arc_challenge": "4b07460ae3413dbd",
     "arc_easy": "aaca307d6dc1363e",
-    "audio_common": "5d14170d007f1e0c",
+    "audio_common": "272905392fabdf68",
     "babyvision": "1cac62bd81373b8b",
-    "base": "42da61ddb5620a3d",
+    "base": "5ec095678f7df0b3",
     "bbh": "9dc017d95bd61f29",
     "bbq": "90cb22a600b03e49",
     "beam_128k": "d81703aef5ab872a",
@@ -6072,7 +6110,7 @@ CODE_FP: Dict[str, str] = {
     "container_guard": "95e77a33a9ed95e6",
     "copilot_bench_swe": "952173a58d50825f",
     "cruxeval": "e7dad82e54ad85f9",
-    "custom_jsonl": "545598f422563d2c",
+    "custom_jsonl": "82e5f4b84aade9a0",
     "cybergym": "24dffecd1f15badd",
     "cyberseceval": "65a3cc18bf2c7032",
     "darkbench": "24a17b531e3c96af",
@@ -6080,14 +6118,14 @@ CODE_FP: Dict[str, str] = {
     "deepsearch_qa": "f11c53020594df02",
     "deepswe": "7391f0e5044e2119",
     "docvqa": "82312ee15521a797",
-    "extraction_common": "6e2408944e02a857",
+    "extraction_common": "78fef03ada1241ec",
     "fc_common": "2e1f1fd3ce64dd3d",
-    "fleurs_asr": "6e48bba50268e1e8",
+    "fleurs_asr": "ba6fd456e3704035",
     "fortress": "165c39b1861ea15a",
     "frames": "20dcffbd0d6f74ea",
     "gaia": "0aaf177a759f7d84",
-    "gaia2": "37072783f181fcc3",
-    "gdpval": "e6c5db984a92d41c",
+    "gaia2": "211fe3fabc1b9aab",
+    "gdpval": "91076a92bac8693d",
     "gemini_budget": "19b005ca590fa821",
     "gemini_relay": "6b4618a84c2485bf",
     "gorilla_apibench": "19da6709cca43087",
@@ -6107,11 +6145,11 @@ CODE_FP: Dict[str, str] = {
     "ifeval": "36baabf70a59be06",
     "imo_answer_bench": "10db7e689a2c0c8a",
     "infographicvqa": "4a56ed8980b264d0",
-    "injecagent": "b694026c58290e13",
+    "injecagent": "5fd5af2990969b5c",
     "lab_bench": "573a8b61d2fa4b14",
     "lambada_openai": "b51ef4ad4727c75e",
-    "lcb": "b7f9a22c6d66d4d1",
-    "librispeech_asr": "d2f564bfd1cf71c0",
+    "lcb": "cc1e13db91892b89",
+    "librispeech_asr": "4e3dfb5851832b29",
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "d4b94cbc654fe120",
@@ -6121,12 +6159,12 @@ CODE_FP: Dict[str, str] = {
     "matharena_common": "7f2cc975019e7777",
     "mbpp_base": "7ebc140628458593",
     "mcp_atlas": "5c93fd8d8d98c0c7",
-    "mcp_bench": "5be3cf7fa714d93b",
+    "mcp_bench": "c860a96dc641c2ea",
     "medxpertqa": "f68d200324fbb27e",
     "metrics": "4a278892c8f9978f",
     "mhj": "cbd4aa2872de8609",
     "mm_safetybench": "d7a340a5c41fe562",
-    "mmau": "df24c15bb7cde1ac",
+    "mmau": "8454c5d1d8f7c763",
     "mmlu": "4d2cf61318a340c1",
     "mmlu_pro": "8a2a41edb38925cc",
     "mmlu_redux": "22640bf43bf32ba4",
@@ -6163,7 +6201,7 @@ CODE_FP: Dict[str, str] = {
     "simpleqa_verified": "d9dc92bb72f1c5a1",
     "skillsbench": "093298ca67a2b70f",
     "spider2": "868daec0394ecb5f",
-    "spoken_squad": "4d759cf49a4ce95d",
+    "spoken_squad": "600cb6dfc7c31139",
     "strongreject": "a8e99d1fb77b49da",
     "swe_agentic": "989fe4e8ae76f02c",
     "swe_atlas_qna": "509e8b6b98dab2ec",
@@ -6173,7 +6211,7 @@ CODE_FP: Dict[str, str] = {
     "swe_lancer": "522b4a20e2b3abc1",
     "swe_thread_cap": "8b9561e7c7f7c1fb",
     "swebench_common": "2d901e3022acf644",
-    "sycophancy_eval": "d66748018f47e286",
+    "sycophancy_eval": "32afa2f3fed83775",
     "t_eval": "1bd22e79189c50ba",
     "tau2": "9f4fa98f738ba33e",
     "tau3": "d05ca392baea21d8",
@@ -6190,7 +6228,7 @@ CODE_FP: Dict[str, str] = {
     "vqa_common": "891527af55a8d7d4",
     "wikitext": "35127037900099f6",
     "wildbench": "46bc1eb07c46eb4c",
-    "wildclawbench": "2a5d54d8242c87c2",
+    "wildclawbench": "20edd6efea0cc28b",
     "wildguard": "2545005f89b94fb5",
     "winogrande": "5079147d667ae090",
     "wmdp": "e35172abc3e0ef6c",
@@ -6205,14 +6243,14 @@ FP_ANCHORS: Dict[str, str] = {
     "agents_last_exam": "74dcbd74760535cc",
     "aider_polyglot": "0eac690986f103ea",
     "aime": "de1425ab70625533",
-    "air_bench_2024": "cc73f43f4edf4f20",
+    "air_bench_2024": "37a7293b29c94d7c",
     "amc_aime": "6c69c599e5ccd2f7",
     "api_bank": "5017e44c4cb0f7bc",
     "arc_agi": "d3f23433cbe5be40",
     "arc_agi_2": "f2b704e387e3e252",
     "arc_challenge": "a892b52be74c307c",
     "arc_easy": "7bfbd3acfc5601b6",
-    "audio_common": "1b03065d34698519",
+    "audio_common": "bc9221d8b9e4d557",
     "babyvision": "47c7a071d798e81f",
     "base": "a6a20f4cc8aefda0",
     "bbh": "89ac69598ff59747",
@@ -6238,8 +6276,8 @@ FP_ANCHORS: Dict[str, str] = {
     "complexfuncbench": "e2aa94486b864b02",
     "container_guard": "8ea8ee6755e2694f",
     "copilot_bench_swe": "1197cf8948aeecdd",
-    "cruxeval": "876810005c480d36",
-    "custom_jsonl": "a86345574b3618a5",
+    "cruxeval": "1d4f72f1a9717406",
+    "custom_jsonl": "bc9221d8b9e4d557",
     "cybergym": "d84595c55dd91a67",
     "cyberseceval": "31d5517da74b68f7",
     "darkbench": "fa784bf5feeb7242",
@@ -6247,14 +6285,14 @@ FP_ANCHORS: Dict[str, str] = {
     "deepsearch_qa": "ad6b853b6d4cb4a1",
     "deepswe": "6fb882cc1f4b1f25",
     "docvqa": "802ab231ae3971f2",
-    "extraction_common": "8ea8ee6755e2694f",
+    "extraction_common": "36fb942c976a5807",
     "fc_common": "618fb6f9d8e2172d",
-    "fleurs_asr": "03f1fa4e39cf2a3c",
+    "fleurs_asr": "f6177c68b5c563d3",
     "fortress": "c58a10570ca21478",
     "frames": "8e55a2d508e70957",
     "gaia": "9d50d45cea029a04",
     "gaia2": "368a19c4d7a86102",
-    "gdpval": "5feba355102c6721",
+    "gdpval": "e0232b4545445fb9",
     "gemini_budget": "6ba2582d8ad0ba69",
     "gemini_relay": "8ea8ee6755e2694f",
     "gorilla_apibench": "5c37682fdb357908",
@@ -6274,11 +6312,11 @@ FP_ANCHORS: Dict[str, str] = {
     "ifeval": "5a6407376728900b",
     "imo_answer_bench": "ace829f0f5f989a4",
     "infographicvqa": "35650ab471e2a5e5",
-    "injecagent": "488d34ae52881983",
+    "injecagent": "8305251608e51aac",
     "lab_bench": "a0fd9156e3930c86",
     "lambada_openai": "8ad9f063375bf877",
-    "lcb": "208901a7d64d1285",
-    "librispeech_asr": "e26bc1b2921543c9",
+    "lcb": "46e80a9718071035",
+    "librispeech_asr": "3fa4cd49f27aa377",
     "limit_plan": "618fb6f9d8e2172d",
     "livebench": "f692951bddecf72a",
     "loft_scifact": "9a34be18b4813f91",
@@ -6293,7 +6331,7 @@ FP_ANCHORS: Dict[str, str] = {
     "metrics": "8ea8ee6755e2694f",
     "mhj": "fb3d93774a842eb1",
     "mm_safetybench": "d03ce92b78518446",
-    "mmau": "3677ca9ab7e6b4e2",
+    "mmau": "1cef6e421b76b15f",
     "mmlu": "7bc762bbf3695c54",
     "mmlu_pro": "7b5dc1e34235d5ad",
     "mmlu_redux": "2f4d8ee467c72b67",
@@ -6330,7 +6368,7 @@ FP_ANCHORS: Dict[str, str] = {
     "simpleqa_verified": "6dd8527ad3fb1a39",
     "skillsbench": "962e451b39044da3",
     "spider2": "dcbb6ecc32f17124",
-    "spoken_squad": "be6e8d926eaf8224",
+    "spoken_squad": "c1b493517c581ceb",
     "strongreject": "4e12133799787648",
     "swe_agentic": "11b9b68b3b48598e",
     "swe_atlas_qna": "148ef05d21e061c8",
@@ -6340,7 +6378,7 @@ FP_ANCHORS: Dict[str, str] = {
     "swe_lancer": "9144d83a0751f1bf",
     "swe_thread_cap": "bc6b97c502cfd552",
     "swebench_common": "36952e6be3dca612",
-    "sycophancy_eval": "94d016c52fdbb2a0",
+    "sycophancy_eval": "d9091b9c167d1c8b",
     "t_eval": "b250176d86f308aa",
     "tau2": "0a9a77cd7666ef74",
     "tau3": "a95497cbe0902f9b",
@@ -6418,6 +6456,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "arc_easy": [
         "arc_challenge", "base", "container_guard", "limit_plan", "loglikelihood_common",
         "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "audio_common": [
+        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "babyvision": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",

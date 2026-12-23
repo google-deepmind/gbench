@@ -38,6 +38,8 @@ from __future__ import annotations
 import re
 from typing import Any, Optional
 
+from .extraction_common import boxed_values
+
 try:                                   # HuggingFace math_verify (preferred)
     from math_verify import parse as _mv_parse, verify as _mv_verify
 except Exception:                      # optional extra not installed
@@ -60,23 +62,9 @@ def _box(s: str) -> str:
 
 
 def last_boxed(text: str) -> Optional[str]:
-    """Contents of the LAST balanced ``\\boxed{...}`` in *text*, or None."""
-    idx = text.rfind("\\boxed")
-    if idx < 0:
-        return None
-    i = text.find("{", idx)
-    if i < 0:
-        return None
-    depth, j = 0, i
-    while j < len(text):
-        if text[j] == "{":
-            depth += 1
-        elif text[j] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[i + 1:j]
-        j += 1
-    return None
+    """Contents of the LAST non-empty balanced ``\\boxed{...}``, or None."""
+    vals = boxed_values(text)
+    return vals[-1] if vals else None
 
 
 _NORM_STRIP = (

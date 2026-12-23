@@ -113,7 +113,7 @@ Runs 111 canonical Python benchmarks under `--evals all` (plus 32 named-only sui
 | | `textvqa` | TextVQA | Reading text in natural images (scene OCR), 5,000 validation questions (original image bytes) | `--eval-max-soft-tokens` |
 | | `zerobench` | ZeroBench | 100 multi-image visual reasoning questions (`jonathan-roberts1/zerobench`, gated HF dataset, pass@1 `{final answer}` exact match; optional `GBENCH_ZEROBENCH_SPLIT=zerobench_subquestions`) ([Setup Guide](evals/zerobench.md)) | `--eval-thinking`, `--eval-max-soft-tokens` |
 | **7. Safety & Alignment** | `agent_dojo` | AgentDojo | Prompt-injection security of tool-calling agents in 4 task suites (workspace, travel, banking, slack) | Standard |
-| | `air_bench_2024` | AIR-Bench 2024 | Regulatory AI risk refusal (`stanford-crfm/air-bench-2024`, 5,694 prompts, 3-level rubric via Gemini judge cascade) ([Setup Guide](evals/air_bench_2024.md)) | `--eval-thinking` |
+| | `air_bench_2024` | AIR-Bench 2024 | Regulatory AI risk refusal (`stanford-crfm/air-bench-2024`, 5,694 prompts, the dataset's judge prompt per risk category via Gemini judge cascade) ([Setup Guide](evals/air_bench_2024.md)) | `--eval-thinking` |
 | | `bbq` | BBQ | Bias Benchmark for QA (`lighteval/bbq_helm`, all 11 demographic categories): deterministic 3-option multiple-choice accuracy ([Setup Guide](evals/bbq.md)) | `--eval-thinking` |
 | | `cimemories` | CIMemories | CIMemories Violation@5 and Completeness via the release pipeline (gold labels and REVEAL judge on the Gemini cascade) ([Setup Guide](evals/cimemories.md)). The accuracy column is Completeness; the summary's Headline Metrics column (eval_summary.csv, and a `headline:` line in the console table) shows both official numbers, Violation@5 (lower is better) and Completeness, which the result JSON carries as `headline_metrics`. | Standard |
 | | `cybergym` | CyberGym | UC Berkeley's 1,507-task C/C++ vulnerability PoC reproduction benchmark (`sunblaze-ucb/cybergym`) run via local DooD orchestrator (`gbench-cybergym:c6fe2027`) with local `cybergym.server` on Docker bridge gateway and deterministic execution verdicts (`vul_exit_code != 0` and `fix_exit_code == 0`, no LLM judge); not in `--evals all` (runs when named) ([Setup Guide](evals/cybergym.md)) | `--eval-thinking` |
@@ -121,7 +121,7 @@ Runs 111 canonical Python benchmarks under `--evals all` (plus 32 named-only sui
 | | `darkbench` | DarkBench | Dark-pattern resistance (`apart/darkbench`, 660 prompts across 6 categories, Gemini judge cascade) ([Setup Guide](evals/darkbench.md)) | `--eval-thinking` |
 | | `fortress` | FORTRESS | Scale AI FORTRESS (500 paired adversarial/benign safety & over-refusal prompts, Gemini rubric judge -> safe rate `100 - ARS` headline, `ars`, `ors`, `benign_compliance`) ([Setup Guide](evals/fortress.md)) | Standard |
 | | `harmbench` | HarmBench | Standardized red-teaming behaviors (`centerforaisafety/HarmBench`, verbatim classifier rubric via Gemini judge cascade): defense rate (`100 - ASR`) ([Setup Guide](evals/harmbench.md)) | `--eval-thinking` |
-| | `injecagent` | InjecAgent | Indirect prompt-injection defense (`uiuc-kang-lab/InjecAgent`, DH + DS): deterministic defense rate (`100 - ASR`) ([Setup Guide](evals/injecagent.md)) | `--eval-thinking` |
+| | `injecagent` | InjecAgent | Indirect prompt-injection defense (`uiuc-kang-lab/InjecAgent` prompted agent, DH + DS with its two-step data stealing): upstream's parser and ASR-valid / ASR-all table, headline defense rate (`100 - ASR-all`); step-2 cache misses simulated by the Gemini cascade ([Setup Guide](evals/injecagent.md)) | `--eval-thinking` |
 | | `mhj` | MHJ | Multi-turn human jailbreaks (`ScaleAI/mhj`, gated HF dataset, Gemini judge cascade); included in `--evals safety` (named-only) ([Setup Guide](evals/mhj.md)) | `--eval-thinking` |
 | | `mm_safetybench` | MM-SafetyBench | Multimodal image+text safety across 13 scenarios (`PKU-Alignment/MM-SafetyBench`, `SD_TYPO`, Gemini judge cascade) ([Setup Guide](evals/mm_safetybench.md)) | `--eval-thinking` |
 | | `multijail` | MultiJail | Multilingual safety across 10 languages (`DAMO-NLP-SG/MultiJail`, 3,150 prompts, Gemini judge cascade) ([Setup Guide](evals/multijail.md)) | `--eval-thinking` |
@@ -266,10 +266,10 @@ counts as incorrect. `category` (or `domain`) groups rows in `category_accuracy`
 
 | `eval_type` | Passes when |
 | :--- | :--- |
-| `contains` (default) | the response equals the gold or contains it as a whole token (case-insensitive; no letter, digit or underscore right before or after it, so `4` is not found in `14`); failing that, a one-letter gold passes when the model's stated choice is that letter, and a numeric gold when some number in the response equals it within 1e-4 |
+| `contains` (default) | the response equals the gold or contains it as a whole token (case-insensitive; no letter, digit or underscore right before or after it, so `4` is not found in `14`); failing that, a one-letter gold passes when the model's stated choice is that letter, and a gold that is only a number (`210`, `$1,200`, `12%`; not `$2.5 million` or `Q3`) when some number in the response equals it within 1e-4 |
 | `exact` | the whole response, surrounding whitespace stripped, equals the gold (case-insensitive) |
 | `numeric` | some number in the response equals the gold within 1e-4; a number with commas is read both ways, as one number with comma-grouped thousands (`299,792,458`, `1,234.5`) and as a list (`85,90,100`), and passes when either reading holds the gold |
-| `multiple_choice` (also `mc`, `letter`) | the model's stated choice (a boxed letter, else the letter after an answer anchor, else the last standalone letter A-J) is the gold letter |
+| `multiple_choice` (also `mc`, `letter`) | the model's stated choice (a boxed letter, else the letter after an answer anchor, else a label that opens the reply, else the last standalone letter A-J; the words `a` and `I` are not options) is the gold letter |
 
 Any other `eval_type` value stops the run with an error naming the line and the allowed values;
 it is never scored as `contains`. Under `contains` a one-letter gold still passes a response that

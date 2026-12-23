@@ -369,7 +369,8 @@ rendered as text (a notebook as its cell sources and text outputs).
 
 1. **Input ingestion** (the 125 file-input tasks). The loader resolves each `reference_files`
    path and converts it: pdf -> text (PyMuPDF), or page images when it has no text layer;
-   xlsx -> CSV (pandas + openpyxl); docx -> text (python-docx); pptx -> text (python-pptx);
+   xlsx -> CSV (pandas + openpyxl); docx -> text (python-docx), with its tables, text boxes and
+   SmartArt; pptx -> text (python-pptx), with its tables, SmartArt and grouped shapes;
    png/jpg/webp -> an image part; wav/mp3 -> an `input_audio` part; zip -> its text members as
    text, its images as image parts and its audio as `input_audio` parts. An unrenderable input
    attaches an explicit note so the task does not read as a model failure.
@@ -411,6 +412,25 @@ then this is a gbench-internal wins-or-ties rate and `leaderboard_comparable` st
   - **scored**: `scored_tasks`, `scored_comparisons`, `wins`, `ties`, `losses`, and per-group
     `win_rate` / `win_rate_pct` and `wins_only_rate` / `wins_only_pct` (`None` when a group has no
     scored comparisons).
+* `coverage.by_input_clipping` counts each comparison in the pooled win rate once,
+  even if several files were clipped. Each group reports `scored_comparisons`, `wins`,
+  `ties` and `losses` from the recorded numeric scores. For example,
+  `coverage.by_input_clipping.both.losses` counts judged losses with both cuts.
+  - `empty_response` counts automatic losses without a judge call, even with a file cut.
+  - `missing_file_metadata` counts other comparisons without an `inputs_clipped` list
+    in either `extra_payload` or the trace itself. The list in `extra_payload` takes
+    precedence. An empty list means no file cut was recorded. This describes saved
+    traces. The scorer can fill a missing input list with an empty one.
+  - `file_only`, `judge_task_only`, `both` and `none_recorded` distinguish cuts to
+    source files (including PDF page limits) from cuts to the assembled task prompt
+    for the judge (`judge_input_clipped.task_prompt`). Cuts to the reference, rubric
+    or model answer do not count as task cuts. These flags cannot tell whether
+    omitted information mattered to the verdict.
+  - After `gbench --merge`, sum `scored_comparisons` across all six groups in
+    top-level `coverage.by_input_clipping` for the pooled denominator. Both
+    `comparisons_scored` and the nested `gdpval_report` can retain per-shard totals.
+    If the reports differ, even just in the overlap of cuts, the merger stores
+    them separately in `merge_unreconciled_fields.gdpval_report`.
 * `macro_win_rate_by_sector_pct` and `macro_win_rate_by_occupation_pct`: unweighted macro-averages
   across scored sectors and occupations (omitted on the top-level result, and `None` in
   `coverage`, when nothing was scored). Headline `accuracy` / `win_rate_pct` is a pooled

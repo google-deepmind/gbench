@@ -48,7 +48,7 @@ It works with any OpenAI-compatible `/v1` server through `--remote-endpoint` (va
 - [CLI argument reference](https://github.com/google-deepmind/gbench/blob/main/docs/cli-reference.md): every command-line flag.
 - [Environment variables](https://github.com/google-deepmind/gbench/blob/main/docs/environment-variables.md), and every per-suite knob in [docs/evals/env-knobs.md](https://github.com/google-deepmind/gbench/blob/main/docs/evals/env-knobs.md).
 - [Remote endpoint mode](https://github.com/google-deepmind/gbench/blob/main/docs/remote-endpoints.md): benchmarking any OpenAI-compatible `/v1` server, plus the preflight, smoke and parallel-suite modes ([docs/smoke.md](https://github.com/google-deepmind/gbench/blob/main/docs/smoke.md)).
-- [Results](https://github.com/google-deepmind/gbench/blob/main/docs/results.md): output layout, result schemas, provenance and exit codes.
+- [Results](https://github.com/google-deepmind/gbench/blob/main/docs/results.md): output layout, result schemas, provenance, comparing two runs (`--compare`) and exit codes.
 - [Distributed runs](https://github.com/google-deepmind/gbench/blob/main/docs/distributed-gbench.md): splitting a sweep across nodes (`--shard`) and merging the results (`--merge`).
 - [Web UI (`gbench-web`)](https://github.com/google-deepmind/gbench/blob/main/docs/web-ui.md): local loopback web interface, job queue, live logs, and results explorer (plus [Cloud Run deployment](https://github.com/google-deepmind/gbench/blob/main/docs/cloud-run.md)).
 - [MCP server (`gbench-mcp`)](https://github.com/google-deepmind/gbench/blob/main/docs/mcp.md): read-only access to the benchmark catalog and local results for MCP clients.
@@ -93,7 +93,7 @@ git clone https://github.com/google-deepmind/gbench.git
 cd gbench && pip install -e ".[evals]"
 ```
 
-The [installation guide](https://github.com/google-deepmind/gbench/blob/main/docs/installation.md) covers the requirements, conda, the optional installs per suite and the test environment.
+The [installation guide](https://github.com/google-deepmind/gbench/blob/main/docs/installation.md) covers cross-platform requirements (Linux, macOS, and Windows for client orchestration / `--remote-endpoint`; Linux for local vLLM GPU serving), conda, the optional installs per suite, and the test environment. On macOS, code-execution eval suites (`codeforces`, `cruxeval`, `humaneval_base`, `lcb`, `mbpp_base`, `scicode`) isolate model code through built-in Seatbelt (`/usr/bin/sandbox-exec`, nothing to install; see [toolchains.md](https://github.com/google-deepmind/gbench/blob/main/docs/evals/toolchains.md#macos-seatbelt)).
 
 ---
 
@@ -152,6 +152,9 @@ gbench --models google/gemma-4-12B-it --num-gpus 1 --preset default --dry-run
 
 The full catalog of the 143 built-in suites (111 in `--evals all` plus 32 named-only suites) across 9 pillars, with each suite's protocol and options, `--evals audio`, `--evals safety`, `--evals pt`, custom plugins, and `custom_jsonl`: [docs/eval-suites.md](https://github.com/google-deepmind/gbench/blob/main/docs/eval-suites.md). Each suite has a setup and scoring guide in [docs/evals/](https://github.com/google-deepmind/gbench/tree/main/docs/evals).
 
+The [GDPval report](docs/evals/gdpval.md#reporting) groups scored comparisons by whether
+a source file or the task prompt shown to the judge was clipped.
+
 ### Tier 2: Golden Set capability and API contract smoke test (`--golden-only`)
 
 49 deterministic checks in two tracks selectable via `--golden-track` (`all`, `capability`, `api_contract`): 33 `capability` cases (code, math, tool calling, agentic loops, structured output, system prompts, chat templates, factual knowledge, translation, safety, vision, and audio) and 16 `api_contract` cases (serving flags, request validation, SSE streaming parity, token usage accounting, 34K context canary, unsupported modality handling, and static Jinja template invariants). Includes 4 paired [chat-template sensitivity cases](https://github.com/google-deepmind/gbench/blob/main/docs/golden-set.md#chat-template-sensitivity-pairs) that separate a broken chat template from a weak model. Details: [docs/golden-set.md](https://github.com/google-deepmind/gbench/blob/main/docs/golden-set.md).
@@ -174,7 +177,7 @@ gbench --quality-only --remote-endpoint http://127.0.0.1:8000/v1 --tokenizer goo
 
 ## Developer guide and contribution workflow
 
-1. Install development environment (in a test environment, see tests/README.md): `pip install -e ".[dev,evals,omnidocbench]" transformers` and `python -m nltk.downloader punkt punkt_tab`; the system tools the tests exercise are bubblewrap, a Java runtime and Docker (the Unit Tests workflow installs exactly this)
+1. Install development environment (in a test environment, see tests/README.md): `pip install -e ".[dev,evals,omnidocbench]" transformers` and `python -m nltk.downloader punkt punkt_tab`; the system tools the tests exercise are bubblewrap (on Linux; built-in Seatbelt on macOS), a Java runtime and Docker (the Unit Tests workflow runs on Linux, macOS and Windows)
 2. Run code style check: `ruff check gbench/`
 3. Run type checker: `mypy gbench/`
 4. Run unit test suite: `pytest tests/` (the Gemma 4 chat-template artifact check is not a unit test; it lives in `tools/template_checks/`, see its README)

@@ -536,9 +536,11 @@ def _errored_missing_categories(
 
 
 def _category_effective_n(result: dict, category, ctot):
-    """A category row's Effective N: its question count, except for a run with several attempts
-    per question, where it is the distinct questions (source_sample_idx) scored in the category,
-    as the suite's own effective_n counts them ('-' when the traces are not in the result)."""
+    """Count distinct scored questions for a multi-attempt category.
+
+    A merged run needs the same question identity as the merge itself,
+    since source_sample_idx starts over on each shard.
+    """
     attempts = result.get("attempts")
     per = attempts.get("attempts_per_sample", 1) if isinstance(attempts, dict) else 1
     if not isinstance(per, int) or per <= 1:
@@ -546,7 +548,11 @@ def _category_effective_n(result: dict, category, ctot):
     traces = result.get("sample_traces")
     if not isinstance(traces, list) or not traces:
         return "-"
-    return len({t.get("source_sample_idx", t.get("sample_idx")) for t in traces
+    from .merge import _trace_identity
+    return len({_trace_identity(t)[:2]
+                if result.get("merged_shards") and t.get("sample_key")
+                else t.get("source_sample_idx", t.get("sample_idx"))
+                for t in traces
                 if isinstance(t, dict) and t.get("category") == category
                 and str(t.get("judge_grade") or "") != "JUDGE_OUTAGE"
                 and not t.get("scoring_excluded")})
@@ -1214,7 +1220,7 @@ raised, an unreachable endpoint): not a verdict on the model.
         help="Per-suite wall-clock budget in seconds (default: OFF). When set, a suite "
              "that exceeds it is reported as 'timeout' and the sweep continues, so one "
              "wedged harness cannot stall the run. Destructive: the suite's partial "
-             "results are lost and its child processes/containers are not reaped, so "
+             "results are lost (except replies saved by --resume-samples) and its child processes/containers are not reaped, so "
              "leave it unset unless running unattended.",
     )
     eval_group.add_argument(
@@ -1682,10 +1688,37 @@ raised, an unreachable endpoint): not a verdict on the model.
              "exits (2 when the shards are incomplete or inconsistent).",
     )
     output_group.add_argument(
+        "--compare",
+        nargs=2,
+        type=Path,
+        default=None,
+        metavar=("A", "B"),
+        help="Say whether two finished eval runs really differ: A and B are "
+             "run directories. The samples of each suite are paired by "
+             "question, and the table gives both scores, the difference B-A "
+             "with a 95%% interval, wins / losses / ties, a p-value "
+             "(Holm-adjusted over the suites) and a verdict; suites measured "
+             "under different conditions or on different questions are not "
+             "compared, with the reason. Also written as comparison.json "
+             "under a new --results-dir/compared-<timestamp>/ (not with "
+             "--dry-run). Runs nothing else, then exits (2 when no suite can "
+             "be compared).",
+    )
+    output_group.add_argument(
         "--no-skip-existing",
         action="store_false",
         dest="skip_existing",
         help="Explicitly re-run every benchmark (this is the default).",
+    )
+    output_group.add_argument(
+        "--resume-samples",
+        action="store_true",
+        default=False,
+        help="Save each model reply of a single-turn eval suite as it arrives, and replay the "
+             "replies an interrupted run of the same command saved under --results-dir, so only "
+             "the missing samples are requested; every sample is scored by the current code. "
+             "OFF by default, and it must be on from the first run. Tool-loop suites and suites "
+             "with their own request loop or harness are not covered.",
     )
 
     # Execution options
@@ -1919,6 +1952,7 @@ def get_config_from_args(args: argparse.Namespace) -> BenchmarkConfig:
     # Set output options
     config.results_dir = args.results_dir
     config.skip_existing = args.skip_existing
+    config.resume_samples = args.resume_samples
     config.dry_run = args.dry_run
     config.gpu_memory_utilization = args.gpu_memory_utilization
     if abs(float(args.gpu_memory_utilization) - 0.90) > 1e-9:
@@ -2709,6 +2743,25 @@ def main(argv: Optional[list[str]] = None):
         print()
         return 0
 
+    if getattr(args, "compare", None):
+        setup_logging(args.verbose)
+        from . import compare
+        try:
+            report = compare.compare_runs(*args.compare)
+        except compare.CompareError as e:
+            logger.error(f"compare refused: {e}")
+            return EXIT_HARNESS_ERROR
+        print("\n" + compare.format_table(report))
+        if getattr(args, "dry_run", False):
+            print("\nDRY RUN: nothing was written.\n")
+        else:
+            stamp = time.strftime("%m-%d-%H%M%S")
+            path = compare.write_report(
+                report, Path(args.results_dir) / f"compared-{stamp}")
+            print(f"\nWritten to {path}\n")
+        compared = any(r["comparable"] for r in report["suites"])
+        return 0 if compared else EXIT_HARNESS_ERROR
+
     if getattr(args, "calibrate", False):
         # Read-only (no server). calibration_report takes the selected models and suites when it
         # accepts them (models= for the tensor-parallel recommendation, evals= so a --sandboxes
@@ -3069,6 +3122,9 @@ def main(argv: Optional[list[str]] = None):
         if _smoke and getattr(args, "skip_existing", False):
             parser.error("--skip-existing cannot be combined with --smoke: a smoke run checks "
                          "the harness as it is now and reuses no result")
+        if _smoke and getattr(args, "resume_samples", False):
+            parser.error("--resume-samples cannot be combined with --smoke: a smoke run checks "
+                         "the harness as it is now and replays no reply")
         if (_smoke or (_parallel or 1) > 1) and not _evals_only(args):
             parser.error("--smoke and --parallel-suites run eval suites only, and this run also "
                          "selects performance pillars (--campaign / --input-lengths / "
