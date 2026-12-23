@@ -59,14 +59,14 @@ every prerequisite: the guide it links has the rest.
 
 ## Example questions
 
-- “Which eval suites can run the coding pillar?” calls `list_benchmarks` with `pillar: "coding"`.
+- "Which eval suites can run the coding pillar?" calls `list_benchmarks` with `pillar: "coding"`.
   The answer includes matching suite names and, when details are requested, their prerequisites.
-- “Show the latest three runs of model `org/model-a`” calls `list_runs` with `model: "org/model-a"`
-  and `limit: `3``. The response contains `total` and a `runs` array with run IDs, suite names and
+- "Show the latest three runs of model `org/model-a`" calls `list_runs` with `model: "org/model-a"`
+  and `limit: 3`. The response contains `total` and a `runs` array with run IDs, suite names and
   record status counts.
-- “What failed in run `05-02-100000`?” calls `get_run_summary` with that `run_id`. The response
+- "What failed in run `05-02-100000`?" calls `get_run_summary` with that `run_id`. The response
   includes failed records, their reasons and withheld metric explanations.
-- “Can I compare runs `05-01-100000` and `05-02-100000`?” calls `compare_runs` with both IDs. The
+- "Can I compare runs `05-01-100000` and `05-02-100000`?" calls `compare_runs` with both IDs. The
   response says whether they are comparable, lists any divergences and gives side by side result
   rows.
 
@@ -79,47 +79,6 @@ Other sensitive text may still appear in saved errors. Only share trusted result
 The server ignores malformed JSON and malformed record collections.
 It reads metadata and summaries only inside the configured results directory.
 It skips symlinked metadata and summary files.
-
-## Performance measurements
-
-On Arch Linux x86_64 (Python 3.12.12), the benchmark script created 10, 100 and 1,000 synthetic
-runs, with one eval record per run. It measured `Results` initialization, listing, one summary and
-a two-run comparison after three warm-ups, then reported the median and p95 of 20 calls. The “before” values
-use @emi-dm's implementation at `4f58da2`; “after” uses the integrated implementation.
-
-| Operation | Runs | Before median / p95 (ms) | After median / p95 (ms) |
-| :--- | ---: | ---: | ---: |
-| Results initialization | 10 | 0.017 / 0.020 | 0.018 / 0.020 |
-| Results initialization | 100 | 0.017 / 0.018 | 0.018 / 0.019 |
-| Results initialization | 1,000 | 0.018 / 0.018 | 0.016 / 0.016 |
-| Listing | 10 | 0.453 / 0.466 | 0.509 / 0.524 |
-| Listing | 100 | 3.968 / 4.155 | 4.317 / 4.664 |
-| Listing | 1,000 | 41.964 / 76.657 | 44.666 / 77.303 |
-| Summary | 10 | 0.424 / 0.453 | 0.473 / 0.494 |
-| Summary | 100 | 3.680 / 4.054 | 3.948 / 4.108 |
-| Summary | 1,000 | 37.078 / 68.530 | 38.626 / 72.354 |
-| Comparison | 10 | 1.827 / 2.851 | 0.492 / 0.526 |
-| Comparison | 100 | 14.851 / 15.203 | 3.934 / 4.313 |
-| Comparison | 1,000 | 165.983 / 197.276 | 38.856 / 71.764 |
-
-Comparison reads the results index once per call instead of rebuilding it for each run and again
-for the verdict. The measurements show the largest gain there; startup, listing and summary remain
-within the same range. Reproduce the integrated measurements with:
-
-```bash
-uv run --extra mcp python scripts/benchmark_mcp_server.py
-```
-
-To measure the original implementation, run the same script with the original checkout first on
-`PYTHONPATH` (the script can be invoked by its absolute path from the integrated checkout).
-
-## Implementation history
-
-I, Obiwankenobi699 (@obiwankenobi699), authored and fine-tuned this MCP implementation. @emi-dm
-helped me with its first draft, and his original commits are preserved in this branch. I integrated
-the work with the latest `main`, kept the four-tool stdio scope, and added the single-index
-comparison path, result-path and credential privacy protections, malformed-run handling, explicit
-withheld performance metrics, regression tests, and the measurements above.
 
 ## Records
 
