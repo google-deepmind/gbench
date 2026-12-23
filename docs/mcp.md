@@ -108,10 +108,6 @@ uv run --extra mcp python scripts/benchmark_mcp_server.py
 To measure the original implementation, run the same script with the original checkout first on
 `PYTHONPATH` (the script can be invoked by its absolute path from the integrated checkout).
 
-![Before and after synthetic benchmark output](screenshots/mcp-benchmark.png)
-
-![Passing MCP regression test output](screenshots/mcp-regression-tests.png)
-
 ## Implementation history
 
 @emi-dm authored the original MCP implementation and commit series: the benchmark catalog,
