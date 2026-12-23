@@ -49,6 +49,7 @@ import requests
 
 from ..analysis.perf_method import (
     counter_delta,
+    methodology_record,
     parse_metrics,
     per_token_tpot_ms,
     specdec_metrics_from_deltas,
@@ -1609,6 +1610,7 @@ class SpecDecBenchmarkRunner:
             "scaffold_id": prov["scaffold_id"],
             "subject_id": prov["subject_id"],
             "gbench": prov["gbench"],
+            **methodology_record("specdec"),
             "specdec_config": {
                 "algorithm": algorithm,
                 "draft_model": draft_model,

@@ -1271,6 +1271,7 @@ def test_prefix_cache_counters_are_each_points_own(tmp_path):
         assert [run["overall"][k] for k in _CACHE_FIELDS] == [
             hits, queries, round(100.0 * hits / queries, 3)]
     assert res["specdec_config"]["cache_salt_sent"] is True
+    assert "specdec_payload2" in res["methodology_version"]
 
 
 @pytest.mark.parametrize("metrics", ["no_prefix_cache", None])
