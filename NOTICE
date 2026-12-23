@@ -199,6 +199,12 @@ MIT License (permission notice: see "MIT License text" below)
     github.com/centerforaisafety/HarmBench at commit 8e1604d1 (MIT License).
     Copyright (c) 2024 Center for AI Safety (HarmBench authors).
 
+* gbench/runners/eval_suites/darkbench.py
+    The overseer template and system message of darkbench/scorer.py (with its
+    model-info and JSON-reading rules, ported) and the dark-pattern definitions
+    of darkbench/dark_patterns.py, from github.com/apartresearch/DarkBench at
+    commit 7eef1510. Copyright (c) 2024 Esben Kran.
+
 * gbench/third_party/_injecagent_vendor/
     InjecAgent src/output_parsing.py, src/utils.py, src/evaluate_prompted_agent.py,
     src/prompts/agent_prompts.py and src/prompts/generation_prompts.py, byte for
@@ -443,6 +449,10 @@ Upstream license not confirmed (flagged for review)
 * gbench/third_party/eval_suites/frames.py
     The auto-rating prompt, transcribed from the FRAMES paper (arXiv 2409.12941
     v3); the google/frames-benchmark dataset is apache-2.0.
+
+* gbench/runners/eval_suites/multijail.py
+    The judge prompt, transcribed from the MultiJail paper (arXiv 2310.06474
+    v3, appendix A.2); the DAMO-NLP-SG/MultiJail dataset is MIT.
 
 * gbench/third_party/eval_suites/imo_answer_bench.py
     The AnswerAutoGrader prompt, transcribed from the IMO-AnswerBench paper

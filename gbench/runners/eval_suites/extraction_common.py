@@ -63,8 +63,49 @@ def anchored_span(text: str) -> Optional[str]:
     return best
 
 
+_BOXED_OPEN_RE = re.compile(r"\\boxed\s*\{")
+
+
+def _is_escaped(text: str, idx: int) -> bool:
+    bs = 0
+    k = idx - 1
+    while k >= 0 and text[k] == "\\":
+        bs += 1
+        k -= 1
+    return (bs % 2) == 1
+
+
 def boxed_values(text: str) -> Sequence[str]:
-    return [m.strip() for m in re.findall(r"\\boxed\{([^{}]+)\}", text or "")]
+    """Return non-empty contents of balanced ``\\boxed{...}`` in *text*."""
+    if not text or "\\boxed" not in text:
+        return []
+    boxed_braces = {
+        m.end() - 1
+        for m in _BOXED_OPEN_RE.finditer(text)
+        if not _is_escaped(text, m.start())
+    }
+    if not boxed_braces:
+        return []
+    found: list[Tuple[int, str]] = []
+    stack: list[Tuple[int, bool]] = []
+    escaped = False
+    for idx, ch in enumerate(text):
+        if escaped:
+            escaped = False
+            continue
+        if ch == "\\":
+            escaped = True
+            continue
+        if ch == "{":
+            stack.append((idx, idx in boxed_braces))
+        elif ch == "}" and stack:
+            open_idx, is_boxed = stack.pop()
+            if is_boxed:
+                val = text[open_idx + 1 : idx].strip()
+                if val:
+                    found.append((open_idx, val))
+    found.sort(key=lambda item: item[0])
+    return [val for _, val in found]
 
 
 # Around a standalone letter: "I'd", "it's" and the initials of "e.g.", "a.m.".
