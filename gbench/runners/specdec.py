@@ -48,6 +48,7 @@ import numpy as np
 import requests
 
 from ..analysis.perf_method import (
+    counter_delta,
     parse_metrics,
     per_token_tpot_ms,
     specdec_metrics_from_deltas,
@@ -833,6 +834,30 @@ def _has_specdec_counters(
     )
 
 
+def _prefix_cache_metrics(
+    before: Optional[Dict[str, Any]],
+    after: Optional[Dict[str, Any]],
+) -> Dict[str, Optional[float]]:
+    """vLLM's prefix-cache counters (in prompt tokens) over one workload.
+
+    None, never 0, when /metrics does not expose a counter or a server restart reset it.
+    """
+    hits, queries = (
+        delta if delta is not None and delta >= 0 else None
+        for delta in (
+            counter_delta(before, after, "prefix_cache_hits"),
+            counter_delta(before, after, "prefix_cache_queries"),
+        )
+    )
+    return {
+        "prefix_cache_hits": hits,
+        "prefix_cache_queries": queries,
+        "prefix_cache_hit_rate_pct": (
+            round(100.0 * hits / queries, 3) if hits is not None and queries else None
+        ),
+    }
+
+
 class SpecDecBenchmarkRunner:
     """Runner for speculative decoding and MTP latency/acceptance benchmarks."""
 
@@ -1282,6 +1307,7 @@ class SpecDecBenchmarkRunner:
         overall = _aggregate_turn_records(all_records, wall_time_s)
         acceptance = specdec_metrics_from_deltas(metrics_before, metrics_after)
         overall.update(acceptance)
+        overall.update(_prefix_cache_metrics(metrics_before, metrics_after))
 
         per_category: Dict[str, Dict[str, Any]] = {}
         for cat, cat_recs in sorted(by_category_records.items()):
@@ -1598,6 +1624,7 @@ class SpecDecBenchmarkRunner:
                 "temperature": temperature,
                 "thinking": thinking,
                 "warmup": warmup,
+                "cache_salt_sent": is_vllm,
                 "limit": limit,
                 "paired_baseline": bool(baseline_by_conc),
             },

@@ -1103,12 +1103,14 @@ class _PrefixCacheStub:
     """An OpenAI-compatible server with a prefix cache keyed on cache_salt, like vLLM's.
 
     Prefill time is proportional to the uncached prompt words, so a warm cache shows up in TTFT.
-    `requests` holds every payload with the words it queried and the words the cache served."""
+    `requests` holds every payload with the words it queried and the words the cache served.
+    `metrics` is what /metrics exposes: "all", "no_prefix_cache" (counters missing) or None (404).
+    """
 
     BLOCK = 4
     PREFILL_S = 0.001   # per uncached prompt word
 
-    def __init__(self, owned_by="vllm"):
+    def __init__(self, owned_by="vllm", metrics="all"):
         stub = self
         self.requests, self._cache, self._lock = [], set(), threading.Lock()
 
@@ -1127,6 +1129,12 @@ class _PrefixCacheStub:
                 if self.path == "/v1/models":
                     self._send(200, json.dumps(
                         {"data": [{"id": "stub-model", "owned_by": owned_by}]}).encode())
+                elif self.path == "/metrics" and metrics:
+                    lines = [f"vllm:spec_decode_num_drafts_total {len(stub.requests)}"]
+                    if metrics == "all":
+                        lines += [f'vllm:prefix_cache_{k}_total{{engine="0"}} '
+                                  f"{sum(r[k] for r in stub.requests)}" for k in ("hits", "queries")]
+                    self._send(200, "\n".join(lines).encode(), "text/plain")
                 else:
                     self._send(404, b"")
 
@@ -1246,3 +1254,63 @@ def test_warmup_cannot_warm_the_measured_prompts(tmp_path):
                    for n in (1, 3)}
         assert by_turn == {1: {0}, 3: {60}}
     assert len(salts) == 4 and None not in salts    # warmup and measured, per point
+
+
+_CACHE_FIELDS = ("prefix_cache_hits", "prefix_cache_queries", "prefix_cache_hit_rate_pct")
+
+
+def test_prefix_cache_counters_are_each_points_own(tmp_path):
+    warmup = 2
+    with _PrefixCacheStub() as stub:
+        res = _run_sweep(stub, tmp_path, [1, 4], warmup=warmup)
+    size = warmup + _TURNS
+    for i, run in enumerate(res["runs"]):
+        measured = stub.requests[i * size + warmup:(i + 1) * size]
+        hits, queries = (sum(r[k] for r in measured) for k in ("hits", "queries"))
+        assert hits > 0
+        assert [run["overall"][k] for k in _CACHE_FIELDS] == [
+            hits, queries, round(100.0 * hits / queries, 3)]
+    assert res["specdec_config"]["cache_salt_sent"] is True
+
+
+@pytest.mark.parametrize("metrics", ["no_prefix_cache", None])
+def test_missing_prefix_cache_counters_are_null_not_zero(tmp_path, metrics):
+    with _PrefixCacheStub(metrics=metrics) as stub:
+        res = _run_sweep(stub, tmp_path, [1])
+    assert res["status"] == "success"
+    assert res["overall"]["num_turns"] == _TURNS
+    assert [res["overall"][k] for k in _CACHE_FIELDS] == [None, None, None]
+
+
+@pytest.mark.parametrize("before,after,expected", [
+    ((10, 100), (10, 150), (0.0, 50.0, 0.0)),       # a measured zero stays a zero
+    ((10, 100), (10, 100), (0.0, 0.0, None)),       # no queries: no rate
+    ((10, 100), (2, 20), (None, None, None)),       # counters reset by a server restart
+])
+def test_prefix_cache_metrics_edges(before, after, expected):
+    from gbench.runners.specdec import _prefix_cache_metrics
+
+    def snap(v):
+        return {"prefix_cache_hits": float(v[0]), "prefix_cache_queries": float(v[1])}
+
+    assert tuple(_prefix_cache_metrics(snap(before), snap(after)).values()) == expected
+
+
+def test_managed_baseline_and_specdec_points_are_isolated_too(tmp_path, monkeypatch):
+    cfg = BenchmarkConfig(
+        results_dir=str(tmp_path), specdec=True, specdec_algorithm="mtp",
+        specdec_dataset="random", specdec_random_isl=32, specdec_limit=2,
+        specdec_concurrencies=[1, 2], specdec_warmup=1, specdec_max_output_tokens=4,
+    )
+    runner = SpecDecBenchmarkRunner(cfg)
+    with _PrefixCacheStub() as stub:
+        monkeypatch.setattr(
+            runner, "_start_managed_vllm_server", lambda *a: (None, stub.url, 0))
+        res = runner.run(
+            ModelConfig(name="stub-model", short_name="stub-model", hf_model_id="stub-model"))
+    # (baseline + specdec) x 2 concurrencies, each with a warmup and a measured salt
+    assert len(set(stub.salts())) == 8 and None not in stub.salts()
+    for run in res["runs"]:
+        for overall in (run["overall"], run["baseline"]["overall"]):
+            assert overall["prefix_cache_hits"] == 0
+            assert overall["prefix_cache_queries"] > 0
