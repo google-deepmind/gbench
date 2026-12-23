@@ -78,10 +78,14 @@ async def test_the_tools_answer_with_json(tmp_path):
     _run(tmp_path, "b", 74.0)
     suites = _answer(await _call(tmp_path, "list_benchmarks", names=["mmlu"]))
     assert suites["benchmarks"][0]["requires"] == ["completions_logprobs"]
-    assert _answer(await _call(tmp_path, "list_runs", limit=1))["total"] == 2
+    listing = _answer(await _call(tmp_path, "list_runs", limit=1))
+    assert listing["total"] == 2
+    assert "results_dir" not in listing
     run = _answer(await _call(tmp_path, "get_run_summary", run_id="a"))
     assert run["records"][0]["metrics"][0]["value"] == 71.0
     both = _answer(await _call(tmp_path, "compare_runs", run_ids=["a", "b"]))
+    for response in (suites, listing, run, both):
+        assert str(tmp_path) not in json.dumps(response)
     assert both["comparable"] is True
     assert len(both["rows"][0]["cells"]) == 2
 
@@ -132,6 +136,77 @@ async def test_run_responses_hide_paths_and_redact_credentials(tmp_path):
     payload = json.dumps(_answer(result))
     assert str(tmp_path) not in payload
     assert "sk-test-secret-1234567890" not in payload
+
+
+@pytest.mark.parametrize(
+    "message, secret",
+    [
+        ("OTHER_API_KEY=remote-credential", "remote-credential"),
+        ('DB_PASSWORD = "two words"', "two words"),
+        ("OTHER_TOKEN='other session'", "other session"),
+        ("Authorization: bEaReR abc.def+/==", "abc.def"),
+        ("failure: sk-example-1234567890", "sk-example-1234567890"),
+        ("DB_PASSWORD=123456", "123456"),
+        ('OTHER_API_KEY=""remote-credential', "remote-credential"),
+        ('"OTHER_API_KEY"="quoted-key"', "quoted-key"),
+        ("OTHER_TOKEN=prefix'with spaces'tail", "tail"),
+        ('DB_PASSWORD="truncated credential', "truncated credential"),
+    ],
+)
+async def test_saved_credentials_are_masked(tmp_path, message, secret):
+    _run(tmp_path, "a", 71.0)
+    _run(tmp_path, "b", 74.0)
+    path = tmp_path / "a" / "summary.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["models"][0]["error"] = message
+    original = json.dumps(data)
+    path.write_text(original, encoding="utf-8")
+    for tool, args in [
+        ("get_run_summary", {"run_id": "a"}),
+        ("compare_runs", {"run_ids": ["a", "b"]}),
+    ]:
+        result = await _call(tmp_path, tool, **args)
+        assert "[REDACTED]" in json.dumps(_answer(result))
+        assert secret not in result.model_dump_json()
+    assert path.read_text(encoding="utf-8") == original
+
+
+async def test_masked_run_id_works_across_tools(tmp_path):
+    name = "sk-example-1234567890"
+    _run(tmp_path, name, 71.0)
+    _run(tmp_path, "b", 74.0)
+    listing = _answer(await _call(tmp_path, "list_runs"))
+    assert name not in json.dumps(listing)
+    (alias,) = [r["run_id"] for r in listing["runs"] if r["run_id"] != "b"]
+    # A new directory with that exact name must not take over the saved ID.
+    _run(tmp_path, alias, 89.0)
+    updated = _answer(await _call(tmp_path, "list_runs"))
+    assert len({r["run_id"] for r in updated["runs"]}) == 3
+    run = _answer(await _call(tmp_path, "get_run_summary", run_id=alias))
+    assert run["run_id"] == alias
+    assert run["records"][0]["metrics"][0]["value"] == 71.0
+    both = _answer(await _call(tmp_path, "compare_runs", run_ids=[alias, "b"]))
+    assert both["run_ids"] == [alias, "b"]
+    assert name not in json.dumps(both)
+
+
+async def test_tool_error_masks_unknown_credentials(tmp_path):
+    token = "sk-example-1234567890"
+    result = await _call(tmp_path, "list_benchmarks", names=[token])
+    assert result.is_error
+    assert token not in result.model_dump_json()
+    assert "[REDACTED]" in result.content[0].text
+
+
+async def test_preserve_benchmark_text_and_known_redactions(tmp_path):
+    _run(tmp_path, "a", 71.0)
+    path = tmp_path / "a" / "summary.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    message = "max_tokens=128 model=org/sk-small HF_TOKEN=[REDACTED]"
+    data["models"][0]["error"] = message
+    path.write_text(json.dumps(data), encoding="utf-8")
+    result = await _call(tmp_path, "get_run_summary", run_id="a")
+    assert message in json.dumps(_answer(result))
 
 
 def test_the_type_filter_offers_every_pillar():
