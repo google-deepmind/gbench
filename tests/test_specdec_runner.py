@@ -1223,3 +1223,26 @@ def test_sweep_order_does_not_change_a_points_result(tmp_path):
         assert ttfts[0] > 0.5 * ttfts[1]        # a warm cache makes this about 10x
     for order in ((1, 4), (4, 1)):              # the real effect of concurrency stays
         assert (seen[order, 4][2]["output_tok_s"] > 1.5 * seen[order, 1][2]["output_tok_s"])
+
+
+def test_warmup_cannot_warm_the_measured_prompts(tmp_path):
+    warmup = 2
+    with _PrefixCacheStub() as stub:
+        _run_sweep(stub, tmp_path, [1, 4], warmup=warmup)
+    size = warmup + _TURNS
+    assert len(stub.requests) == 2 * size
+    salts = set()
+    for i in range(0, len(stub.requests), size):
+        warm, measured = stub.requests[i:i + warmup], stub.requests[i + warmup:i + size]
+        # warmup sends the first measured prompts, unchanged
+        assert [r["payload"]["messages"][0]["content"].split()[0] for r in warm] == ["c0w0", "c1w0"]
+        warm_salts = {r["payload"].get("cache_salt") for r in warm}
+        measured_salts = {r["payload"].get("cache_salt") for r in measured}
+        assert len(warm_salts) == len(measured_salts) == 1
+        salts |= warm_salts | measured_salts
+        assert sum(r["hits"] for r in warm) == 0
+        # first turns are all cold; second turns still reuse their own conversation
+        by_turn = {n: {r["hits"] for r in measured if len(r["payload"]["messages"]) == n}
+                   for n in (1, 3)}
+        assert by_turn == {1: {0}, 3: {60}}
+    assert len(salts) == 4 and None not in salts    # warmup and measured, per point

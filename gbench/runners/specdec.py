@@ -1226,7 +1226,9 @@ class SpecDecBenchmarkRunner:
         # A sweep replays the same prompts on one server. A fresh salt per call keeps a point
         # off the prefixes earlier points cached, and one salt for all of the point's requests
         # keeps the reuse between the turns of a conversation. Only vLLM knows the field.
+        # Warmup sends the first measured prompts, so it gets a salt of its own.
         cache_salt = secrets.token_hex(16) if is_vllm else None
+        warmup_salt = secrets.token_hex(16) if is_vllm else None
 
         endpoint_url = f"{base_url.rstrip('/')}/chat/completions"
         headers: Dict[str, str] = {"Content-Type": "application/json"}
@@ -1246,6 +1248,7 @@ class SpecDecBenchmarkRunner:
                     temperature=temperature,
                     headers=headers,
                     thinking=thinking,
+                    cache_salt=warmup_salt,
                 )
 
             metrics_before = scrape_vllm_metrics(base_url)
