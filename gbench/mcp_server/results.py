@@ -29,7 +29,7 @@ from gbench.web.gcs_sync import GcsSyncManager, _is_failed_record
 from gbench.web.security import validate_run_id
 
 _ALIAS_PREFIX = "mcp-id-"
-KEY_PATTERN = re.compile(r"\bsk-[a-z0-9_-]{10,}", re.IGNORECASE)
+KEY_PATTERN = re.compile(r"(?:\b|(?<=_))sk-[a-z0-9_-]{10,}", re.IGNORECASE)
 
 
 def _records(entry: Dict[str, Any]) -> List[Tuple[Dict[str, Any], bool]]:

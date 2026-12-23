@@ -146,6 +146,7 @@ async def test_run_responses_hide_paths_and_redact_credentials(tmp_path):
         ("OTHER_TOKEN='other session'", "other session"),
         ("Authorization: bEaReR abc.def+/==", "abc.def"),
         ("failure: sk-example-1234567890", "sk-example-1234567890"),
+        ("task_sk-example-1234567890", "sk-example-1234567890"),
         ("DB_PASSWORD=123456", "123456"),
         ('OTHER_API_KEY=""remote-credential', "remote-credential"),
         ('"OTHER_API_KEY"="quoted-key"', "quoted-key"),
@@ -171,8 +172,10 @@ async def test_saved_credentials_are_masked(tmp_path, message, secret):
     assert path.read_text(encoding="utf-8") == original
 
 
-async def test_masked_run_id_works_across_tools(tmp_path):
-    name = "sk-example-1234567890"
+@pytest.mark.parametrize(
+    "name", ["sk-example-1234567890", "task_sk-example-1234567890"]
+)
+async def test_masked_run_id_works_across_tools(tmp_path, name):
     _run(tmp_path, name, 71.0)
     _run(tmp_path, "b", 74.0)
     listing = _answer(await _call(tmp_path, "list_runs"))
