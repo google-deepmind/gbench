@@ -149,9 +149,15 @@ def test_an_endpoint_that_streams_nothing_has_no_rate():
     assert "no output tokens" in metric["withheld_reason"]
 
 
-def test_a_performance_metric_without_a_number_is_left_out():
-    rec = {"benchmark_type": "serving", "median_ttft_ms": None}
-    assert record_metrics(rec) == []
+def test_a_withheld_performance_metric_is_null_with_its_reason():
+    rec = {
+        "benchmark_type": "serving",
+        "median_ttft_ms": None,
+        "median_ttft_ms_withheld_reason": "not enough completions",
+    }
+    [metric] = record_metrics(rec)
+    assert metric["value"] is None
+    assert metric["withheld_reason"] == "not enough completions"
 
 
 def test_a_specdec_entry_leads_with_its_speedup():

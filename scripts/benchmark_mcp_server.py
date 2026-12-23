@@ -75,7 +75,7 @@ def main() -> None:
             run_ids = [f"run-{count - 1:04}", f"run-{count - 2:04}"]
             results = Results(root)
             output[count] = {
-                "startup": _measure(lambda: Results(root)),
+                "results_init": _measure(lambda: Results(root)),
                 "listing": _measure(lambda: Results(root).list_runs()),
                 "summary": _measure(
                     lambda: Results(root).get_run_summary(run_ids[0])

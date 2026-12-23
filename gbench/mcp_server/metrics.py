@@ -119,7 +119,7 @@ def _perf_metrics(
     rec: Dict[str, Any],
     specs: Tuple[_Perf, ...],
     *,
-    include_withheld: bool = False,
+    include_withheld: bool = True,
 ) -> List[Dict[str, Any]]:
     out = []
     for fields, unit, higher in specs:

@@ -214,11 +214,12 @@ class Results:
         The filters narrow the rows only: comparable and the divergences
         always judge the whole runs.
         """
-        if len(set(run_ids)) < 2 or len(set(run_ids)) < len(run_ids):
+        clean_ids = [validate_run_id(run_id) for run_id in run_ids]
+        if len(clean_ids) < 2 or len(set(clean_ids)) < len(clean_ids):
             raise ValueError("compare_runs needs two or more different runs")
         indexed = self._entries()
-        entries = [self._entry_in(indexed, run_id) for run_id in run_ids]
-        verdict = self._index.compare_runs(run_ids, entries=entries)
+        entries = [self._entry_in(indexed, run_id) for run_id in clean_ids]
+        verdict = self._index.compare_runs(clean_ids, entries=entries)
         return {
             "run_ids": [entry["run_id"] for entry in entries],
             "comparable": verdict["comparable"],

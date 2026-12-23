@@ -78,15 +78,15 @@ files are ignored.
 ## Performance measurements
 
 On Arch Linux x86_64 (Python 3.12.12), the benchmark script created 10, 100 and 1,000 synthetic
-runs, with one eval record per run. It measured startup, listing, one summary and a two-run
-comparison after three warm-ups, then reported the median and p95 of 20 calls. The “before” values
+runs, with one eval record per run. It measured `Results` initialization, listing, one summary and
+a two-run comparison after three warm-ups, then reported the median and p95 of 20 calls. The “before” values
 use @emi-dm's implementation at `4f58da2`; “after” uses the integrated implementation.
 
 | Operation | Runs | Before median / p95 (ms) | After median / p95 (ms) |
 | :--- | ---: | ---: | ---: |
-| Startup | 10 | 0.017 / 0.020 | 0.018 / 0.020 |
-| Startup | 100 | 0.017 / 0.018 | 0.018 / 0.019 |
-| Startup | 1,000 | 0.018 / 0.018 | 0.016 / 0.016 |
+| Results initialization | 10 | 0.017 / 0.020 | 0.018 / 0.020 |
+| Results initialization | 100 | 0.017 / 0.018 | 0.018 / 0.019 |
+| Results initialization | 1,000 | 0.018 / 0.018 | 0.016 / 0.016 |
 | Listing | 10 | 0.453 / 0.466 | 0.509 / 0.524 |
 | Listing | 100 | 3.968 / 4.155 | 4.317 / 4.664 |
 | Listing | 1,000 | 41.964 / 76.657 | 44.666 / 77.303 |

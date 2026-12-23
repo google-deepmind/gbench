@@ -143,6 +143,20 @@ def test_malformed_nested_summary_and_metadata_are_safe(tmp_path):
     assert summary["conditions"] == []
 
 
+def test_malformed_specdec_entries_do_not_hide_other_records(tmp_path):
+    malformed = {
+        "benchmark_type": "specdec",
+        "eval_name": "malformed",
+        "runs": [
+            None,
+            {"overall": ["not", "a", "mapping"]},
+        ],
+    }
+    _write_run(tmp_path, "mixed", [malformed, _eval("gsm8k", 71.0)])
+    [record] = Results(tmp_path).get_run_summary("mixed")["records"]
+    assert record["config"]["eval_name"] == "gsm8k"
+
+
 def test_metadata_and_summary_symlinks_outside_results_are_not_read(tmp_path):
     outside = tmp_path.parent / f"{tmp_path.name}-outside"
     outside.mkdir()
@@ -329,7 +343,13 @@ def test_compare_reads_the_results_index_once(results, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "run_ids", [[], ["05-01-100000"], ["05-01-100000"] * 2]
+    "run_ids",
+    [
+        [],
+        ["05-01-100000"],
+        ["05-01-100000"] * 2,
+        ["05-01-100000", "%30%35%2D%30%31%2D%31%30%30%30%30%30"],
+    ],
 )
 def test_a_comparison_needs_two_different_runs(results, run_ids):
     with pytest.raises(ValueError, match="two or more different"):
