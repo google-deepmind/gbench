@@ -30,9 +30,14 @@ from gbench.web.security import validate_run_id
 def _records(entry: Dict[str, Any]) -> List[Tuple[Dict[str, Any], bool]]:
     """Every record of a run's summary.json, with whether it failed."""
     summary = entry.get("summary") or {}
+    if not isinstance(summary, dict):
+        return []
     out = []
     for field in ("models", "failures"):
-        for rec in summary.get(field) or []:
+        records = summary.get(field) or []
+        if not isinstance(records, list):
+            continue
+        for rec in records:
             if isinstance(rec, dict):
                 failed = field == "failures" or _is_failed_record(rec, set())
                 out.append((rec, failed))
@@ -52,13 +57,18 @@ def _summaries(
     entry: Dict[str, Any], benchmark_type: Optional[str], name: Optional[str]
 ) -> List[Dict[str, Any]]:
     """The run's records in the common shape, those the filters keep."""
-    return [
-        summary
-        for rec, failed in _records(entry)
-        if benchmark_type in (None, rec.get("benchmark_type"))
-        and name in (None, rec.get("eval_name"))
-        for summary in summarize_record(rec, failed)
-    ]
+    summaries = []
+    for rec, failed in _records(entry):
+        if benchmark_type not in (None, rec.get("benchmark_type")):
+            continue
+        if name not in (None, rec.get("eval_name")):
+            continue
+        try:
+            summaries.extend(summarize_record(rec, failed))
+        except (AttributeError, TypeError, ValueError):
+            # A malformed record should not prevent other runs being read.
+            continue
+    return summaries
 
 
 def _side_by_side(
@@ -83,6 +93,9 @@ def _conditions(meta: Dict[str, Any]) -> List[Dict[str, Any]]:
     Only here do Golden Set and serving results have their ids: gBench stamps
     scaffold_id and subject_id on the records of some pillars, not of all.
     """
+    conditions = meta.get("conditions") or []
+    if not isinstance(conditions, list):
+        return []
     return [
         {
             "pillar": cond.get("pillar"),
@@ -91,7 +104,7 @@ def _conditions(meta: Dict[str, Any]) -> List[Dict[str, Any]]:
             "scaffold_id": (cond.get("scaffold") or {}).get("scaffold_id"),
             "subject_id": (cond.get("subject") or {}).get("subject_id"),
         }
-        for cond in meta.get("conditions") or []
+        for cond in conditions
         if isinstance(cond, dict)
     ]
 
@@ -120,11 +133,20 @@ class Results:
         # Checked on each call: the first run may create the directory later.
         if not self.results_dir.is_dir():
             raise ValueError(
-                f"the results directory {self.results_dir} does not exist; "
+                "the configured results directory does not exist; "
                 "start gbench-mcp with --results-dir set to the directory "
                 "gbench writes its runs to"
             )
         return self._index.list_runs()
+
+    def _entry_in(
+        self, entries: List[Dict[str, Any]], run_id: str
+    ) -> Dict[str, Any]:
+        clean = validate_run_id(run_id)
+        for entry in entries:
+            if entry.get("run_id") == clean:
+                return entry
+        raise ValueError(f"no run {clean!r}; list_runs gives the run ids")
 
     def list_runs(
         self,
@@ -158,14 +180,7 @@ class Results:
         }
 
     def _entry(self, run_id: str) -> Dict[str, Any]:
-        clean = validate_run_id(run_id)
-        for entry in self._entries():
-            if entry["run_id"] == clean:
-                return entry
-        raise ValueError(
-            f"no run {run_id!r} in {self.results_dir}; "
-            "list_runs gives the run ids"
-        )
+        return self._entry_in(self._entries(), run_id)
 
     def get_run_summary(
         self,
@@ -176,6 +191,8 @@ class Results:
         """One run's results, failures included, in the common shape."""
         entry = self._entry(run_id)
         meta = entry.get("metadata") or {}
+        if not isinstance(meta, dict):
+            meta = {}
         gbench = meta.get("gbench") or {}
         return {
             **_run_header(entry),
@@ -199,10 +216,11 @@ class Results:
         """
         if len(set(run_ids)) < 2 or len(set(run_ids)) < len(run_ids):
             raise ValueError("compare_runs needs two or more different runs")
-        entries = [self._entry(run_id) for run_id in run_ids]
-        verdict = self._index.compare_runs(run_ids)
+        indexed = self._entries()
+        entries = [self._entry_in(indexed, run_id) for run_id in run_ids]
+        verdict = self._index.compare_runs(run_ids, entries=entries)
         return {
-            "run_ids": run_ids,
+            "run_ids": [entry["run_id"] for entry in entries],
             "comparable": verdict["comparable"],
             "divergences": verdict["divergences"],
             "scaffold_ids": verdict["scaffold_ids"],

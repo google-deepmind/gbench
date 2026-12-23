@@ -169,3 +169,17 @@ def test_a_specdec_entry_leads_with_its_speedup():
 def test_a_specdec_entry_without_a_baseline_has_no_speedup():
     entry = {"overall": {"output_tok_s": 88.0}, "speedup": None}
     assert [m["name"] for m in specdec_metrics(entry)] == ["output_tok_s"]
+
+
+def test_a_withheld_specdec_metric_keeps_its_reason():
+    entry = {
+        "overall": {
+            "output_tok_s": 88.0,
+            "tpot_p50_ms": None,
+            "status_reason": "completions were too short",
+        }
+    }
+    metrics = specdec_metrics(entry)
+    withheld = next(m for m in metrics if m["name"] == "tpot_p50_ms")
+    assert withheld["value"] is None
+    assert withheld["withheld_reason"] == "completions were too short"

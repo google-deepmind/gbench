@@ -104,10 +104,34 @@ async def test_a_bad_argument_is_a_tool_error(tmp_path, tool, arguments, says):
 async def test_reading_writes_nothing(tmp_path):
     _run(tmp_path, "a", 71.0)
     _run(tmp_path, "b", 74.0)
-    before = sorted(tmp_path.rglob("*"))
+    before_paths = sorted(tmp_path.rglob("*"))
+    before_contents = {
+        path.relative_to(tmp_path): path.read_bytes()
+        for path in before_paths
+        if path.is_file()
+    }
     await _call(tmp_path, "list_runs")
     await _call(tmp_path, "compare_runs", run_ids=["a", "b"])
-    assert sorted(tmp_path.rglob("*")) == before
+    after_paths = sorted(tmp_path.rglob("*"))
+    after_contents = {
+        path.relative_to(tmp_path): path.read_bytes()
+        for path in after_paths
+        if path.is_file()
+    }
+    assert after_paths == before_paths
+    assert after_contents == before_contents
+
+
+async def test_run_responses_hide_paths_and_redact_credentials(tmp_path):
+    _run(tmp_path, "a", 71.0)
+    record_path = tmp_path / "a" / "summary.json"
+    data = json.loads(record_path.read_text(encoding="utf-8"))
+    data["models"][0]["error"] = "OPENAI_API_KEY=sk-test-secret-1234567890"
+    record_path.write_text(json.dumps(data), encoding="utf-8")
+    result = await _call(tmp_path, "get_run_summary", run_id="a")
+    payload = json.dumps(_answer(result))
+    assert str(tmp_path) not in payload
+    assert "sk-test-secret-1234567890" not in payload
 
 
 def test_the_type_filter_offers_every_pillar():

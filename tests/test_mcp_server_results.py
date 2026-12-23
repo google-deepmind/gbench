@@ -114,8 +114,54 @@ def test_runs_filter_by_part_of_a_model_name(results):
 
 
 def test_a_missing_results_directory_is_an_error(tmp_path):
-    with pytest.raises(ValueError, match="does not exist"):
+    with pytest.raises(ValueError, match="does not exist") as exc:
         Results(tmp_path / "nope").list_runs()
+    assert str(tmp_path) not in str(exc.value)
+
+
+def test_malformed_run_files_are_ignored_or_reported_as_incomplete(tmp_path):
+    run = tmp_path / "bad-json"
+    run.mkdir()
+    (run / "summary.json").write_text("not json", encoding="utf-8")
+    [listed] = Results(tmp_path).list_runs()["runs"]
+    assert listed["has_summary"] is False
+    assert Results(tmp_path).get_run_summary("bad-json")["records"] == []
+
+
+def test_malformed_nested_summary_and_metadata_are_safe(tmp_path):
+    run = tmp_path / "bad-shape"
+    run.mkdir()
+    (run / "summary.json").write_text(
+        json.dumps({"models": {"unexpected": "shape"}, "failures": None}),
+        encoding="utf-8",
+    )
+    (run / "metadata.json").write_text(
+        json.dumps({"conditions": {"unexpected": "shape"}}), encoding="utf-8"
+    )
+    summary = Results(tmp_path).get_run_summary("bad-shape")
+    assert summary["records"] == []
+    assert summary["conditions"] == []
+
+
+def test_metadata_and_summary_symlinks_outside_results_are_not_read(tmp_path):
+    outside = tmp_path.parent / f"{tmp_path.name}-outside"
+    outside.mkdir()
+    (outside / "metadata.json").write_text(
+        json.dumps({"models": ["secret/model"], "gbench": {"commit": "x"}}),
+        encoding="utf-8",
+    )
+    (outside / "summary.json").write_text(
+        json.dumps({"models": [_eval("private-suite", 99.0)]}),
+        encoding="utf-8",
+    )
+    run = tmp_path / "linked"
+    run.mkdir()
+    (run / "metadata.json").symlink_to(outside / "metadata.json")
+    (run / "summary.json").symlink_to(outside / "summary.json")
+    summary = Results(tmp_path).get_run_summary("linked")
+    assert summary["models"] == []
+    assert summary["records"] == []
+    assert summary["gbench_commit"] is None
 
 
 def test_a_run_without_a_summary_says_so(tmp_path):
@@ -134,6 +180,19 @@ def test_a_run_summary_includes_its_failures(results):
     assert failed["config"]["eval_name"] == "bigcodebench"
     assert failed["metrics"][0]["value"] is None
     assert failed["reason"] == "[INFRA REQUIRED] no image"
+
+
+def test_a_failed_golden_verdict_is_not_a_harness_failure(tmp_path):
+    verdict = {
+        "benchmark_type": "golden",
+        "status": "failed",
+        "accuracy_percent": 90.9,
+        "model_name": "org/model-a",
+    }
+    _write_run(tmp_path, "golden", [verdict])
+    [record] = Results(tmp_path).get_run_summary("golden")["records"]
+    assert record["status"] == "failed"
+    assert record["failed"] is False
 
 
 def test_a_run_summary_gives_the_ids_its_conditions_hold(tmp_path):
@@ -197,6 +256,29 @@ def test_two_models_under_one_scaffold_share_a_row(tmp_path):
     ] == [("a", "org/model-a", 71.0), ("b", "org/b", 74.0)]
 
 
+def test_all_models_for_one_suite_are_kept_in_comparison_rows(tmp_path):
+    records_a = [
+        _eval("mmlu", 71.0, model_name="org/a"),
+        _eval("mmlu", 72.0, model_name="org/b"),
+    ]
+    records_b = [
+        _eval("mmlu", 73.0, model_name="org/a"),
+        _eval("mmlu", 74.0, model_name="org/b"),
+    ]
+    _write_run(tmp_path, "a", records_a)
+    _write_run(tmp_path, "b", records_b)
+    [row] = Results(tmp_path).compare_runs(["a", "b"])["rows"]
+    assert [
+        (cell["run_id"], cell["subject"]["model"], cell["metrics"][0]["value"])
+        for cell in row["cells"]
+    ] == [
+        ("a", "org/a", 71.0),
+        ("a", "org/b", 72.0),
+        ("b", "org/a", 73.0),
+        ("b", "org/b", 74.0),
+    ]
+
+
 def test_every_batch_size_and_format_keeps_its_result(tmp_path):
     for run_id, rate in (("a", 100.0), ("b", 110.0)):
         gguf = _eval("gsm8k", 60.0, format="gguf")
@@ -230,6 +312,20 @@ def test_the_filters_do_not_change_the_verdict(results):
     out = results.compare_runs(runs, name="gsm8k")
     assert len(out["rows"]) == 1
     assert out["comparable"] is False, "bigcodebench failed in one run"
+
+
+def test_compare_reads_the_results_index_once(results, monkeypatch):
+    original = results._index.list_runs
+    calls = 0
+
+    def counted():
+        nonlocal calls
+        calls += 1
+        return original()
+
+    monkeypatch.setattr(results._index, "list_runs", counted)
+    results.compare_runs(["05-01-100000", "05-02-100000"])
+    assert calls == 1
 
 
 @pytest.mark.parametrize(

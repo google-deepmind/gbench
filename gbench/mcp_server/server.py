@@ -81,7 +81,7 @@ def _answer(
     try:
         answer: Dict[str, Any] = redact_secrets(call(**kwargs))
     except ValueError as exc:
-        raise ToolError(str(exc)) from None
+        raise ToolError(redact_secrets(str(exc))) from None
     return answer
 
 

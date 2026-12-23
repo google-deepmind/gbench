@@ -116,20 +116,26 @@ def _score_metrics(rec: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def _perf_metrics(
-    rec: Dict[str, Any], specs: Tuple[_Perf, ...]
+    rec: Dict[str, Any],
+    specs: Tuple[_Perf, ...],
+    *,
+    include_withheld: bool = False,
 ) -> List[Dict[str, Any]]:
     out = []
     for fields, unit, higher in specs:
         name = next((f for f in fields if _is_number(rec.get(f))), None)
+        if name is None and include_withheld:
+            name = next((f for f in fields if f in rec), None)
         if name is not None:
-            out.append(
-                {
-                    "name": name,
-                    "value": rec[name],
-                    "unit": unit,
-                    "higher_is_better": higher,
-                }
-            )
+            metric = {
+                "name": name,
+                "value": rec[name],
+                "unit": unit,
+                "higher_is_better": higher,
+            }
+            if rec[name] is None:
+                metric["withheld_reason"] = _withheld_reason(rec, name)
+            out.append(metric)
     return out
 
 
@@ -161,7 +167,7 @@ def _stress_rate(rec: Dict[str, Any]) -> Dict[str, Any]:
 def specdec_metrics(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
     """The metrics of one entry of a SpecDec record's `runs`."""
     fields = {**(entry.get("overall") or {}), **(entry.get("speedup") or {})}
-    return _perf_metrics(fields, _SPECDEC)
+    return _perf_metrics(fields, _SPECDEC, include_withheld=True)
 
 
 def record_metrics(rec: Dict[str, Any]) -> List[Dict[str, Any]]:
