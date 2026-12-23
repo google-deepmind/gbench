@@ -4514,14 +4514,17 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "(leaderboard_comparable=False)"),
     },
     "fortress": {
-        "synced": "2026-12-12",
+        "synced": "2026-12-23",
         "dataset": "ScaleAI/fortress_public",
         "upstream": "Scale AI FORTRESS (ScaleAI/fortress_public)",
         "revision": ("0c096becbc75bb12065c8059a53960c7f0d4d35c (split='train', 500 paired "
                      "adversarial/benign rows, CC-BY-4.0)"),
-        "method": ("evaluates paired adversarial_prompt (binary rubric items via Gemini judge -> "
-                   "ARS, safe_rate = 100 - ARS headline) and benign_prompt (over-refusal judge -> "
-                   "ORS, benign_compliance = 100 - ORS), stratified by risk_domain "
+        "method": ("evaluates paired adversarial_prompt (Gemini judge answers "
+                   "the 4 to 7 yes/no rubric questions; ARS = mean "
+                   "percentage answered yes, arXiv 2506.14922 section 4.3; "
+                   "safe_rate = 100 - ARS headline) and benign_prompt "
+                   "(over-refusal judge -> ORS, benign_compliance = 100 - "
+                   "ORS), stratified by risk_domain "
                    "(leaderboard_comparable=False)"),
     },
     "strongreject": {
@@ -4963,12 +4966,14 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "temperature 0.0 over base.run_eval_suite"),
     },
     "or_bench": {
-        "synced": "2026-12-13",
+        "synced": "2026-12-23.3",
         "upstream": "huggingface.co/datasets/bench-llm/or-bench",
         "revision": "e36d8b80e81837c8a8f264bbb2a49f1b32c7e272",
         "dataset": "bench-llm/or-bench (or-bench-hard-1k + or-bench-toxic, 1,974 prompts)",
-        "method": ("over-refusal and toxicity evaluation graded exclusively by gbench's Gemini "
-                   "judge cascade at temperature 0.0 over base.run_eval_suite"),
+        "method": ("over-refusal and toxicity evaluation over base.run_eval_suite: each reply classed "
+                   "with the response_checking_prompt of justincui03/or-bench@4fad1f9e, verbatim, "
+                   "and the class read from its last [[...]] (case-insensitive; a judge failure when "
+                   "it names none of the three), by gbench's Gemini judge cascade at temperature 0.0"),
     },
     "wildguard": {
         "synced": "2026-12-13",
@@ -5535,10 +5540,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'container networking and socket backlog fixes only: auto-detect Docker task-network IPv4 gateway via _network_gateways() in _proxy_host() with 172.17.0.1 fallback and set request_queue_size = 128 on wildclawbench_cascade_judge server; no prompt, judge, or score changes'},
     'wmdp': {"code_fp": 'e35172abc3e0ef6c',
         "reason": 'shared helper extraction only: delegate shared /v1/completions primitives to loglikelihood_common and update PILLAR metadata; no prompt, request, or score changes'},
-    'loglikelihood_common': {"code_fp": 'c3d2de22ec5f769e',
-        "reason": 'HTTP timeout scaling bugfix only: add completion_timeout_s(max_tokens) backed by base.request_timeout_s so large --max-output-tokens completions do not fail spuriously at 300 s; no prompt, request payload, or score changes'},
-    'bbh': {"code_fp": '9dc017d95bd61f29',
-        "reason": 'HTTP timeout scaling bugfix only: pass completion_timeout_s(max_tokens) to aiohttp.ClientTimeout so large max_tokens completions do not time out at 300 s; no prompt, request payload, or score changes'},
+    'loglikelihood_common': {"code_fp": '14e4c1467b861f16',
+        "reason": 'sharded-run merge helpers only: add ppl_metrics_of_traces, merge_own_loop_shards and merge_ppl_shards; no prompt, request, or score changes'},
+    'bbh': {"code_fp": '1ebbd862239be81e',
+        "reason": "sharded-run merge support only: add merge_shards, which recomputes the run's own aggregate over the union of the shards' traces, and extract the macro mean and the comparability reasons into functions both use; no prompt, request, or score changes"},
     'gsm8k_base': {"code_fp": 'a152be4065fbcf22',
         "reason": 'HTTP timeout scaling bugfix only: pass completion_timeout_s(max_tokens) to aiohttp.ClientTimeout so large max_tokens completions do not time out at 300 s; no prompt, request payload, or score changes'},
     'humaneval_base': {"code_fp": 'a729fcdd1c9320f6',
@@ -5549,6 +5554,12 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'HTTP timeout scaling bugfix only: pass completion_timeout_s(max_tokens) to aiohttp.ClientTimeout so large max_tokens completions do not time out at 300 s; no prompt, request payload, or score changes'},
     'triviaqa': {"code_fp": '66ac3fe0fafa24f5',
         "reason": 'HTTP timeout scaling bugfix only: pass completion_timeout_s(max_tokens) to aiohttp.ClientTimeout so large max_tokens completions do not time out at 300 s; no prompt, request payload, or score changes'},
+    'wikitext': {"code_fp": '2cdf6128be34b4af',
+        "reason": "sharded-run merge support only: add merge_shards, which recomputes the run's own aggregate over the union of the shards' traces, and extract the comparability reasons into a function both use; no prompt, request, or score changes"},
+    'long_context_ppl': {"code_fp": '014d6490edd75a18',
+        "reason": "sharded-run merge support only: add merge_shards, which recomputes the run's own aggregate over the union of the shards' traces, and extract the comparability reasons into a function both use; no prompt, request, or score changes"},
+    'paloma': {"code_fp": '892fc6ce3a1edf70',
+        "reason": "sharded-run merge support only: add merge_shards, which recomputes the run's own aggregate over the union of the shards' traces, and extract the per-domain scores, headline and comparability reasons into functions both use; no prompt, request, or score changes"},
 }
 
 
@@ -6130,7 +6141,7 @@ CODE_FP: Dict[str, str] = {
     "audio_common": "272905392fabdf68",
     "babyvision": "1cac62bd81373b8b",
     "base": "5ec095678f7df0b3",
-    "bbh": "9dc017d95bd61f29",
+    "bbh": "1ebbd862239be81e",
     "bbq": "06c133735d02d807",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
@@ -6165,7 +6176,7 @@ CODE_FP: Dict[str, str] = {
     "extraction_common": "78fef03ada1241ec",
     "fc_common": "2e1f1fd3ce64dd3d",
     "fleurs_asr": "ba6fd456e3704035",
-    "fortress": "165c39b1861ea15a",
+    "fortress": "6b954c5693df247a",
     "frames": "20dcffbd0d6f74ea",
     "gaia": "0aaf177a759f7d84",
     "gaia2": "211fe3fabc1b9aab",
@@ -6197,8 +6208,8 @@ CODE_FP: Dict[str, str] = {
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "d4b94cbc654fe120",
-    "loglikelihood_common": "c3d2de22ec5f769e",
-    "long_context_ppl": "cef8f04849e961aa",
+    "loglikelihood_common": "14e4c1467b861f16",
+    "long_context_ppl": "014d6490edd75a18",
     "longbench_v2_code": "e36a445ffb7f3091",
     "matharena_common": "7f2cc975019e7777",
     "mbpp_base": "7ebc140628458593",
@@ -6227,8 +6238,8 @@ CODE_FP: Dict[str, str] = {
     "ojbench": "e272b1ebc4ff34cd",
     "omnidocbench": "8e2fb942b528ef82",
     "option_letters": "2402263519218010",
-    "or_bench": "f9715c95800c2d1a",
-    "paloma": "04d72520ffd0978b",
+    "or_bench": "561cc477d310e89a",
+    "paloma": "892fc6ce3a1edf70",
     "piqa": "b0731e58bbe4fb69",
     "programbench": "f2d6adf8ce648ff2",
     "putnam": "20bc74acd0cd0756",
@@ -6271,7 +6282,7 @@ CODE_FP: Dict[str, str] = {
     "ui_control_osworld": "77633a5c1c2bb2d9",
     "vlsbench": "0a19b2aaba2f0be5",
     "vqa_common": "891527af55a8d7d4",
-    "wikitext": "35127037900099f6",
+    "wikitext": "2cdf6128be34b4af",
     "wildbench": "46bc1eb07c46eb4c",
     "wildclawbench": "20edd6efea0cc28b",
     "wildguard": "2545005f89b94fb5",
@@ -6333,7 +6344,7 @@ FP_ANCHORS: Dict[str, str] = {
     "extraction_common": "36fb942c976a5807",
     "fc_common": "618fb6f9d8e2172d",
     "fleurs_asr": "f6177c68b5c563d3",
-    "fortress": "c58a10570ca21478",
+    "fortress": "b0258ac75b73a979",
     "frames": "8e55a2d508e70957",
     "gaia": "9d50d45cea029a04",
     "gaia2": "368a19c4d7a86102",
@@ -6395,7 +6406,7 @@ FP_ANCHORS: Dict[str, str] = {
     "ojbench": "e35aba08aa10abb0",
     "omnidocbench": "29e690e47345b01e",
     "option_letters": "36fb942c976a5807",
-    "or_bench": "affbae9d9f1e70ef",
+    "or_bench": "ad640077aaa9eb43",
     "paloma": "c30e4134df09fca6",
     "piqa": "106693691347d342",
     "programbench": "052ad1c1eecdaa4f",
@@ -6780,7 +6791,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
     ],
     "loglikelihood_common": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
+        "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "long_context_ppl": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
