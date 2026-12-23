@@ -17,7 +17,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -25,6 +27,9 @@ from typing import Any, Dict, List, Optional, Tuple
 from gbench.mcp_server.records import record_status, summarize_record
 from gbench.web.gcs_sync import GcsSyncManager, _is_failed_record
 from gbench.web.security import validate_run_id
+
+_ALIAS_PREFIX = "mcp-id-"
+KEY_PATTERN = re.compile(r"\bsk-[a-z0-9_-]{10,}", re.IGNORECASE)
 
 
 def _records(entry: Dict[str, Any]) -> List[Tuple[Dict[str, Any], bool]]:
@@ -137,7 +142,17 @@ class Results:
                 "start gbench-mcp with --results-dir set to the directory "
                 "gbench writes its runs to"
             )
-        return self._index.list_runs()
+        entries = self._index.list_runs()
+        # Reserve the alias prefix so a later run cannot take a saved ID.
+        public = []
+        for entry in entries:
+            name = entry["run_id"]
+            if name.startswith(_ALIAS_PREFIX) or KEY_PATTERN.search(name):
+                digest = hashlib.sha256(name.encode()).hexdigest()
+                alias = _ALIAS_PREFIX + digest
+                entry = {**entry, "run_id": alias}
+            public.append(entry)
+        return public
 
     def _entry_in(
         self, entries: List[Dict[str, Any]], run_id: str
@@ -174,7 +189,6 @@ class Results:
             )
             rows.append(row)
         return {
-            "results_dir": str(self.results_dir),
             "total": len(rows),
             "runs": rows[offset : offset + limit],
         }

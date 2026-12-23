@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Annotated, Any, Callable, Dict, List, Literal, Optional
 
@@ -27,8 +28,8 @@ from pydantic import Field
 
 import gbench
 from gbench.mcp_server import catalog
-from gbench.mcp_server.results import Results
-from gbench.utils.redaction import redact_secrets
+from gbench.mcp_server.results import KEY_PATTERN, Results
+from gbench.utils.redaction import REDACTED, is_secret_env_name, redact_secrets
 
 INSTRUCTIONS = """\
 Read-only access to gBench: its benchmark catalog, and the results of the runs
@@ -74,14 +75,82 @@ _READ_ONLY = ToolAnnotations(
 )
 
 
+# A saved run may contain credentials from a different host or session.
+_ASSIGNMENT = re.compile(
+    r"""(?P<quote>["']?)\b(?P<name>[A-Za-z_]\w*)(?P=quote)[ \t]*=[ \t]*"""
+)
+# A value may mix bare and quoted fragments. Mask to the end of the line
+# if the saved diagnostic cut off a quoted fragment.
+_VALUE = re.compile(
+    r"""(?:[^\s'"]+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|['"][^\r\n]*)+"""
+)
+_TOKEN = re.compile(
+    r"(\bbearer[ \t]+)[a-z0-9._~+/-]+=*|" + KEY_PATTERN.pattern,
+    re.IGNORECASE,
+)
+
+
+def _redact_text(text: str) -> str:
+    if (
+        "=" not in text
+        and "-" not in text
+        and " " not in text
+        and "\t" not in text
+    ):
+        return text
+    text = _TOKEN.sub(r"\1" + REDACTED, text)
+    if "=" in text:
+        parts: List[str] = []
+        end = 0
+        for match in _ASSIGNMENT.finditer(text):
+            if match.start() < end or not is_secret_env_name(match["name"]):
+                continue
+            value = _VALUE.match(text, match.end())
+            if not value:
+                continue
+            # Token counts in diagnostics are metrics, not credentials.
+            if (
+                match["name"].lower().endswith("_tokens")
+                and value[0].rstrip(",;").isdigit()
+            ):
+                continue
+            parts.extend((text[end : match.end()], REDACTED))
+            end = value.end()
+        if end:
+            text = "".join(parts) + text[end:]
+    return text
+
+
+def _redact_response(value: Any) -> Any:
+    """Mask credential patterns without modifying cached catalog data."""
+    if isinstance(value, str):
+        return _redact_text(value)
+    if isinstance(value, (list, tuple)):
+        return [_redact_response(item) for item in value]
+    if isinstance(value, dict):
+        out = {}
+        for key, item in value.items():
+            name = _redact_text(key) if isinstance(key, str) else key
+            candidate = name
+            count = 1
+            while candidate in out:
+                count += 1
+                candidate = f"{name}#{count}"
+            out[candidate] = _redact_response(item)
+        return out
+    return value
+
+
 def _answer(
     call: Callable[..., Dict[str, Any]], **kwargs: Any
 ) -> Dict[str, Any]:
     """The result without credentials; a bad argument is a tool error."""
     try:
-        answer: Dict[str, Any] = redact_secrets(call(**kwargs))
+        answer: Dict[str, Any] = _redact_response(
+            redact_secrets(call(**kwargs))
+        )
     except ValueError as exc:
-        raise ToolError(redact_secrets(str(exc))) from None
+        raise ToolError(_redact_text(redact_secrets(str(exc)))) from None
     return answer
 
 
