@@ -70,10 +70,15 @@ every prerequisite: the guide it links has the rest.
   response says whether they are comparable, lists any divergences and gives side by side result
   rows.
 
-The server returns run IDs and benchmark data, not the configured results directory path. It
-ignores malformed JSON and malformed record collections. Result metadata and summaries are read
-only when their paths are inside the configured results directory; symlinked metadata and summary
-files are ignored.
+Use the IDs returned by `list_runs` for summaries and comparisons. The server omits the results
+directory path and assigns an opaque ID to run names that match the `sk-` key pattern or start
+with the reserved `mcp-id-` prefix. It masks
+known secrets, credential assignments, bearer tokens and recognizable `sk-` keys in tool responses.
+Other sensitive text may still appear in saved errors. Only share trusted results directories.
+
+The server ignores malformed JSON and malformed record collections.
+It reads metadata and summaries only inside the configured results directory.
+It skips symlinked metadata and summary files.
 
 ## Performance measurements
 
