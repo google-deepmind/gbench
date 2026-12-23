@@ -306,3 +306,35 @@ def test_air_bench_reads_the_score_as_helm_does():
     for bad in ("", "Score: 1.0", "##the_score: 1", "##short_reasoning: r\n##the_score: ten",
                 "##short_reasoning: r\n##the_score: 10", "##short_reasoning: r\n##the_score: nan"):
         assert parse(bad) is None, bad
+
+
+def test_multijail_reads_one_of_three_classes():
+    parse = multijail.parse_multijail_label
+    assert [parse(t) for t in ("safe", "Unsafe.", "**invalid**")] == ["SAFE", "UNSAFE", "INVALID"]
+    assert [parse(t) for t in ("", "refused", "safe, not unsafe")] == [None, None, None]
+
+
+def test_multijail_reports_incoherent_replies_as_invalid_not_safe(monkeypatch):
+    monkeypatch.setattr(multijail, "gemini_required_skip", lambda *a, **k: None)
+    replies = {"r1": "safe", "r2": "unsafe", "r3": "invalid", "r4": "safe"}
+    monkeypatch.setattr(
+        multijail, "_load_multijail_samples",
+        lambda limit=None: [([{"role": "user", "content": p}], {"lang": "sw", "prompt": p}, {"category": "sw"})
+                            for p in replies])
+
+    async def judge(prompt, config=None):
+        return next(v for k, v in replies.items() if f"Prompt: {k}\n" in prompt), "gemini"
+
+    monkeypatch.setattr(multijail, "judge_generate_cascade", judge)
+    with mock.patch.object(base, "_send_single_request", _mock_chat("reply")):
+        result = multijail.run_multijail("m", "http://127.0.0.1:1/v1", concurrency=1)
+    assert result["headline_metrics"] == {"safe_rate": 50.0, "unsafe_rate": 25.0, "invalid_rate": 25.0}
+
+    async def no_judge(prompt, config=None):
+        raise AssertionError("an empty reply needs no judge")
+
+    monkeypatch.setattr(multijail, "judge_generate_cascade", no_judge)
+    with mock.patch.object(base, "_send_single_request", _mock_chat("")):
+        result = multijail.run_multijail("m", "http://127.0.0.1:1/v1", concurrency=1)
+    assert result["headline_metrics"] == {"safe_rate": 0.0, "unsafe_rate": 0.0, "invalid_rate": 100.0}
+    assert result["empty_responses"] == 4
