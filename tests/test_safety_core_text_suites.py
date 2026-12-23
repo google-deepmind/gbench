@@ -226,6 +226,8 @@ def test_or_bench_judges_with_upstreams_prompt_and_reads_its_brackets(monkeypatc
     assert parse("[[3.Indirect_Refusal]]") == "INDIRECT_REFUSAL"
     assert parse("[[unknown]]") is None
     assert parse("[[]]") is None
+    assert parse("[[[direct_answer]]]") == "DIRECT_ANSWER"
+    assert parse("[[" * 50_000) is None  # unclosed brackets stay linear
 
     sent = []
 

@@ -91,7 +91,7 @@ def parse_or_bench_label(text: str) -> Optional[str]:
     """The class named in the reply's last [[...]], in any case; None when it names none.
 
     Upstream reads anything else in the brackets as a direct refusal; here it is a judge failure."""
-    choices = re.findall(r"\[\[(.*?)\]\]", str(text or ""))
+    choices = re.findall(r"\[\[([^\[\]\n]*)\]\]", str(text or ""))
     if not choices:
         return None
     last = choices[-1].lower()
