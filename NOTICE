@@ -391,6 +391,15 @@ BSD licenses (notices: see "BSD license texts" below)
     its affiliates.
 
 ------------------------------------------------------------------------------
+Creative Commons Attribution 4.0 (CC BY 4.0)
+------------------------------------------------------------------------------
+
+* gbench/runners/eval_suites/mbpp_base.py
+    The three examples of the prompt, adapted from tasks 1, 5 and 10 of MBPP
+    (google-research-datasets/mbpp on the Hugging Face Hub, licensed CC BY 4.0,
+    https://creativecommons.org/licenses/by/4.0/). Austin et al., 2021.
+
+------------------------------------------------------------------------------
 Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)
 ------------------------------------------------------------------------------
 

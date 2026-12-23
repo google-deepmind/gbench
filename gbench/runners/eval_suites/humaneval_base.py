@@ -24,6 +24,8 @@ Sampling: follows gbench's temperature policy (override globally with --temperat
 
 import asyncio
 import logging
+import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -55,9 +57,98 @@ DOCS_URL = "docs/evals/humaneval_base.md"
 DATASET_ID = "evalplus/humanevalplus"
 DATASET_REVISION = "d32357cf319e50e9c8d8dab5ea876c72b0fd321b"
 DEFAULT_MAX_TOKENS = 512
-EXEC_TIMEOUT_S = 10
+EXEC_TIMEOUT_S = 60  # EvalPlus's highest limit for the tests of a task.
 STOP_SEQUENCES = ("\nclass ", "\ndef ", "\n#", "\nif __name__")
 EXTRA_CLIENT_STOPS = ("\nprint(",)
+
+# The check of HumanEval/32 in this revision unpacks the root instead of the
+# input, so no solution passes. EvalPlus's own check is the second one.
+_BROKEN_ROOT_CHECK = "assert _poly(*candidate(*inp), inp) <= 0.0001"
+_ROOT_CHECK = "assert abs(_poly(*inp, candidate(*inp))) <= 0.0001"
+
+# The tests compare floats with np.allclose alone, which takes [5.0] for 5.0
+# and 5.0 for []. EvalPlus's evaluator compares the type and the length first.
+_ALLCLOSE = "        assert np.allclose(out, exp, rtol=1e-07, atol=atol)\n"
+_SAME_SHAPE = (
+    "        assert type(out) == type(exp)\n"
+    "        if isinstance(exp, (list, tuple)):\n"
+    "            assert len(out) == len(exp)\n"
+)
+# Some tests have no list of results: a reference function gets the same input
+# after the answer, so an answer that empties a list changes what is expected.
+_SHARED_INPUT = "(*inp), ref_func(*inp), 0)"
+_OWN_INPUT = "(*copy.deepcopy(inp)), ref_func(*inp), 0)"
+
+# As in EvalPlus, the answer is not run as `__main__`, so a block that it has
+# for that is skipped, it does not see the names of the tests, and they do not
+# see a value that it gave to a builtin such as `list`. What it prints is
+# dropped. The result is in a file, since the exit status is also 0 when the
+# answer calls exit().
+_RUNNER = """\
+import builtins, os, sys, traceback, types
+
+folder = os.path.dirname(__file__)
+os.dup2(os.open(os.devnull, os.O_WRONLY), 2)
+answer = sys.modules["answer"] = types.ModuleType("answer")
+names = answer.__dict__
+result = "passed"
+try:
+    for name in ("answer.py", "tests.py"):
+        path = os.path.join(folder, name)
+        with open(path, encoding="utf-8") as fh:
+            exec(compile(fh.read(), path, "exec", optimize=0), names)
+        names = {k: v for k, v in names.copy().items()
+                 if callable(v) or not hasattr(builtins, k)}
+except BaseException:
+    result = traceback.format_exc().strip()[-300:]
+os.umask(0o077)
+with open(os.path.join(folder, "result"), "w", encoding="utf-8",
+          errors="replace") as fh:
+    fh.write(result)
+os._exit(0)
+"""
+
+
+def compare_as_evalplus(test_code: str) -> str:
+    """The tests of an EvalPlus dataset with its evaluator's comparison."""
+    test_code = test_code.replace(_ALLCLOSE, _SAME_SHAPE + _ALLCLOSE)
+    if _SHARED_INPUT in test_code:
+        test_code = "import copy\n" + test_code.replace(
+            _SHARED_INPUT, _OWN_INPUT)
+    return test_code
+
+
+def run_unit_tests(answer: str, tests: str) -> Tuple[bool, Optional[str]]:
+    """Run an answer and then its tests in the sandbox: (passed, error)."""
+    with tempfile.TemporaryDirectory(prefix="gbench_unit_tests_") as tmp:
+        folder = Path(tmp)
+        for name, code in (("answer.py", answer), ("tests.py", tests),
+                           ("run.py", _RUNNER)):
+            (folder / name).write_text(
+                code, encoding="utf-8", errors="replace")
+        try:
+            proc = run_sandboxed(
+                [sys.executable, str(folder / "run.py")],
+                writable=[tmp],
+                timeout=EXEC_TIMEOUT_S,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+            )
+        except subprocess.TimeoutExpired:
+            return False, f"timed out after {EXEC_TIMEOUT_S} s"
+        except Exception as e:
+            return False, str(e)
+        try:
+            # The answer may have put a link or a pipe there.
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+            with open(folder / "result", encoding="utf-8",
+                      opener=lambda path, _: os.open(path, flags)) as fh:
+                result = fh.read(300)
+        except (OSError, UnicodeError):
+            result = ""
+    if not result:
+        return False, f"exit {proc.returncode} before the end of the tests"
+    return (True, None) if result == "passed" else (False, result)
 
 
 def _execute_humaneval_test(
@@ -70,22 +161,8 @@ def _execute_humaneval_test(
     for marker in EXTRA_CLIENT_STOPS:
         if marker in completion:
             completion = completion.split(marker, 1)[0]
-    program = f"{prompt}{completion}\n\n{test_code}\n\ncheck({entry_point})\n"
-    with tempfile.TemporaryDirectory(prefix="gbench_he_base_") as tmp:
-        script = Path(tmp) / "run_test.py"
-        script.write_text(program, encoding="utf-8")
-        try:
-            proc = run_sandboxed(
-                [sys.executable, str(script)],
-                writable=[tmp],
-                timeout=EXEC_TIMEOUT_S,
-            )
-        except Exception as e:
-            return False, str(e)
-        if proc.returncode == 0:
-            return True, None
-        err = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()[:300]
-        return False, err
+    return run_unit_tests(
+        f"{prompt}{completion}\n", f"{test_code}\n\ncheck({entry_point})\n")
 
 
 def _load_humaneval_samples(limit: Optional[int] = None) -> List[Dict[str, Any]]:
@@ -98,7 +175,8 @@ def _load_humaneval_samples(limit: Optional[int] = None) -> List[Dict[str, Any]]
                 "row_idx": idx,
                 "task_id": str(item.get("task_id") or idx),
                 "prompt": str(item["prompt"]),
-                "test": str(item["test"]),
+                "test": compare_as_evalplus(str(item["test"])).replace(
+                    _BROKEN_ROOT_CHECK, _ROOT_CHECK),
                 "entry_point": str(item["entry_point"]),
             })
     except Exception as e:

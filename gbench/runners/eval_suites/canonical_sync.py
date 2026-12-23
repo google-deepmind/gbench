@@ -4924,20 +4924,28 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "stop=['\\nQuestion:', 'Question:']) with canonical #### numeric extraction"),
     },
     "humaneval_base": {
-        "synced": "2026-12-13",
+        "synced": "2026-12-23",
         "upstream": "huggingface.co/datasets/evalplus/humanevalplus",
         "revision": "d32357cf319e50e9c8d8dab5ea876c72b0fd321b",
         "dataset": "evalplus/humanevalplus (test split, 164 tasks)",
-        "method": ("0-shot raw /v1/completions function completion with stop sequences and "
-                   "deterministic unit-test execution inside gbench's bubblewrap sandbox"),
+        "method": ("0-shot raw /v1/completions function completion with stop "
+                   "sequences and deterministic unit-test execution inside "
+                   "gbench's bubblewrap sandbox; HumanEval/32 with EvalPlus's "
+                   "own check, since the one in this revision fails every "
+                   "solution; as in EvalPlus, a result with floats needs the "
+                   "type and length expected"),
     },
     "mbpp_base": {
-        "synced": "2026-12-13",
+        "synced": "2026-12-23",
         "upstream": "huggingface.co/datasets/evalplus/mbppplus",
         "revision": "b2d74c91837c3f2a20c1299ae98133cbe7cfa077",
         "dataset": "evalplus/mbppplus (test split, 378 tasks)",
-        "method": ("3-shot raw /v1/completions Python completion with stop sequences and "
-                   "deterministic unit-test execution inside gbench's bubblewrap sandbox"),
+        "method": ("3-shot raw /v1/completions Python completion (examples: "
+                   "MBPP tasks 1, 5 and 10, which MBPP+ does not test) with "
+                   "stop sequences and execution of MBPP+'s tests inside "
+                   "gbench's bubblewrap sandbox; as in EvalPlus, the tests of "
+                   "tasks 737, 787 and 794 also assert their result, and a "
+                   "result with floats needs the type and length expected"),
     },
     "bbq": {
         "synced": "2026-12-23.2",
@@ -6231,7 +6239,7 @@ CODE_FP: Dict[str, str] = {
     "hellaswag": "353243241a85450a",
     "hle_diamond": "fac8335cef729f65",
     "hmmt": "d7177433acf800e3",
-    "humaneval_base": "a729fcdd1c9320f6",
+    "humaneval_base": "1b6b5cf7a7fb01a8",
     "humanitys_last_exam": "51fc8202e70e62f2",
     "i18n_translate": "a1f73f36cd860ee0",
     "ifeval": "36baabf70a59be06",
@@ -6250,7 +6258,7 @@ CODE_FP: Dict[str, str] = {
     "long_context_ppl": "7fdeb8fc5b01ab3f",
     "longbench_v2_code": "e36a445ffb7f3091",
     "matharena_common": "7f2cc975019e7777",
-    "mbpp_base": "7ebc140628458593",
+    "mbpp_base": "5c44ce634889f7bf",
     "mcp_atlas": "5c93fd8d8d98c0c7",
     "mcp_bench": "c860a96dc641c2ea",
     "medxpertqa": "f68d200324fbb27e",
@@ -6400,7 +6408,7 @@ FP_ANCHORS: Dict[str, str] = {
     "hellaswag": "79d9a1128a9ee5c0",
     "hle_diamond": "81fe9c64171a5bc0",
     "hmmt": "99c696d484a2762b",
-    "humaneval_base": "2003ba5f7cbc32ed",
+    "humaneval_base": "d1b9987e0985c0d0",
     "humanitys_last_exam": "1e7d24cb1cfc6f81",
     "i18n_translate": "c6cd3d78d74c9c0c",
     "ifeval": "5a6407376728900b",
@@ -6419,7 +6427,7 @@ FP_ANCHORS: Dict[str, str] = {
     "long_context_ppl": "25c5a79e77a4b522",
     "longbench_v2_code": "51b4b98de194a821",
     "matharena_common": "9a3cb0fbc83f5fe2",
-    "mbpp_base": "b8353d75309bd69d",
+    "mbpp_base": "ebc05918fa9875b1",
     "mcp_atlas": "ac68fb2c9f0d4518",
     "mcp_bench": "4ac832afd9c40aa0",
     "medxpertqa": "79264394fed00cec",
@@ -6845,8 +6853,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "swe_thread_cap", "swebench_common",
     ],
     "mbpp_base": [
-        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
-        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+        "base", "container_guard", "humaneval_base", "limit_plan", "loglikelihood_common",
+        "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "mcp_atlas": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "search_tool",
