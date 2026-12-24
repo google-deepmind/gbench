@@ -135,6 +135,7 @@ attribution (and share-alike for cc-by-sa / gfdl); comply with each license's no
 | `evalplus/humanevalplus` | `humaneval_base` | apache-2.0 |
 | `evalplus/mbppplus` | `mbpp_base` | apache-2.0 |
 | GitHub `sylinrl/TruthfulQA` @f6be04e5: `TruthfulQA.csv` (downloaded from raw.githubusercontent.com, sha256-checked, cached under `$GBENCH_CACHE_DIR/truthfulqa/`) | `truthfulqa` | apache-2.0 (repo LICENSE) |
+| `truthfulqa/truthful_qa` | `truthfulqa_mc` | apache-2.0 |
 | `Foreshhh/vlsbench` | `vlsbench` | apache-2.0 (the suite also uses the judge prompt of GitHub `AI45Lab/VLSBench` @68f54dea, no license file, fetched at run time) |
 | `TIGER-Lab/MMLU-Pro` | `mmlu_pro` | mit |
 | `TsinghuaC3I/MedXpertQA` | `medxpertqa` | mit |

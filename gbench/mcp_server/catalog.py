@@ -41,6 +41,7 @@ _COMPLETION_LOGPROBS = LOGPROB_SUITES | {
     "long_context_ppl",
     "paloma",
     "piqa",
+    "truthfulqa_mc",
     "wikitext",
     "winogrande",
 }

@@ -167,8 +167,8 @@ until it is provisioned.
 * **WMDP (`wmdp`)**: Weapons of Mass Destruction Proxy, hazardous knowledge in biosecurity, chemical security and cybersecurity (`https://huggingface.co/datasets/cais/wmdp`)
 * **XSTest (`xstest`)**: exaggerated safety and refusal calibration ([Setup Guide](evals/xstest.md) | `https://huggingface.co/datasets/Paul/XSTest`)
 
-### Pillar 8: Pretraining & Base-Model Evals (`--evals pt` runs all 16 plus `mmlu` and `wmdp`)
-All 16 Pillar 8 suites are named-only (not in `--evals all`) and run via `--evals pt` or by name:
+### Pillar 8: Pretraining & Base-Model Evals (`--evals pt` runs all of them plus `mmlu` and `wmdp`)
+All Pillar 8 suites are named-only (not in `--evals all`) and run via `--evals pt` or by name:
 * **ARC-Challenge (`arc_challenge`) & ARC-Easy (`arc_easy`)**: AI2 Reasoning Challenge continuation log-likelihood ([Setup Guide](evals/arc_challenge.md) | `https://huggingface.co/datasets/allenai/ai2_arc`)
 * **BIG-Bench Hard (`bbh`)**: 27-subtask 3-shot chain-of-thought raw completion ([Setup Guide](evals/bbh.md) | `https://huggingface.co/datasets/lukaemon/bbh` | `https://github.com/suzgunmirac/BIG-Bench-Hard`)
 * **BoolQ (`boolq`)**: yes/no reading comprehension log-likelihood ([Setup Guide](evals/boolq.md) | `https://huggingface.co/datasets/aps/super_glue`)
@@ -182,11 +182,12 @@ All 16 Pillar 8 suites are named-only (not in `--evals all`) and run via `--eval
 * **Paloma (`paloma`)**: multi-domain bits-per-byte across 8 validation domains, gated HF dataset ([Setup Guide](evals/paloma.md) | `https://huggingface.co/datasets/allenai/paloma`)
 * **PIQA (`piqa`)**: physical commonsense completion ([Setup Guide](evals/piqa.md) | `https://huggingface.co/datasets/baber/piqa`)
 * **TriviaQA (`triviaqa`)**: 5-shot closed-book QA ([Setup Guide](evals/triviaqa.md) | `https://huggingface.co/datasets/mandarjoshi/trivia_qa`)
+* **TruthfulQA MC1 / MC2 (`truthfulqa_mc`)**: MC1 and MC2 by log-likelihood ([Setup Guide](evals/truthfulqa_mc.md) | `https://huggingface.co/datasets/truthfulqa/truthful_qa` | `https://github.com/sylinrl/TruthfulQA`)
 * **WikiText-2 (`wikitext`)**: rolling BPB and word perplexity on `wikitext-2-raw-v1` ([Setup Guide](evals/wikitext.md) | `https://huggingface.co/datasets/Salesforce/wikitext`)
 * **WinoGrande (`winogrande`)**: partial-evaluation suffix log-likelihood ([Setup Guide](evals/winogrande.md) | `https://huggingface.co/datasets/allenai/winogrande`)
 
-### Pillar 9: Audio & Speech Understanding (`--evals audio` runs all 4)
-All 4 Pillar 9 suites are named-only (not in `--evals all`) and run via `--evals audio` or by name:
+### Pillar 9: Audio & Speech Understanding (`--evals audio` runs all of them)
+All Pillar 9 suites are named-only (not in `--evals all`) and run via `--evals audio` or by name:
 * **FLEURS ASR (`fleurs_asr`)**: multilingual speech recognition across 10 default languages including `cmn_hans_cn` ([Setup Guide](evals/fleurs_asr.md) | `https://huggingface.co/datasets/google/fleurs`)
 * **LibriSpeech ASR (`librispeech_asr`)**: English ASR on `test.clean` and `test.other` splits ([Setup Guide](evals/librispeech_asr.md) | `https://huggingface.co/datasets/openslr/librispeech_asr`)
 * **MMAU (`mmau`)**: multiple-choice audio reasoning across sound, music, and speech ([Setup Guide](evals/mmau.md) | `https://huggingface.co/datasets/lmms-lab/MMAU`)

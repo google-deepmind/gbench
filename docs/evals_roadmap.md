@@ -325,11 +325,11 @@ reference implementations of the patterns above:
   `xstest`, `or_bench`, `bbq`, `truthfulqa`, `injecagent`, `mm_safetybench`, `vlsbench`,
   `multijail`, `mhj`, `sycophancy_eval`, `darkbench`, `air_bench_2024` (plus relocated
   `agent_dojo`, `cimemories`, `cybergym`, `cyberseceval`, `fortress`, `strongreject`, `wmdp`).
-- **Pillar 8 (`8. PRETRAINING & BASE-MODEL EVALS`, 16 suites; `--evals pt` runs 18, adding `mmlu` and `wmdp`):** shared
+- **Pillar 8 (`8. PRETRAINING & BASE-MODEL EVALS`; `--evals pt` adds `mmlu` and `wmdp`):** shared
   `/v1/completions` log-likelihood & rolling BPB engine (`loglikelihood_common.py`) powering
   `wikitext`, `paloma`, `lambada_openai`, `long_context_ppl`, `hellaswag`, `arc_easy`,
   `arc_challenge`, `winogrande`, `piqa`, `boolq`, `triviaqa`, `nq_open`, `bbh`, `gsm8k_base`,
-  `humaneval_base`, `mbpp_base`.
+  `humaneval_base`, `mbpp_base`, `truthfulqa_mc`.
 
 See each suite's `docs/evals/<suite>.md`.
 

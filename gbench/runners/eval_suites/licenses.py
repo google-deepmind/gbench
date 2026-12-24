@@ -206,6 +206,7 @@ SUITE_LICENSES: Dict[str, SuiteLicenseInfo] = {
     "paloma": _lic("undeclared", "undeclared", gated=True),
     "piqa": _lic("undeclared", "undeclared"),
     "triviaqa": _lic("undeclared", "undeclared"),
+    "truthfulqa_mc": _lic("apache-2.0", "permissive"),
     "wikitext": _lic("cc-by-sa-3.0", "share-alike"),
     "winogrande": _lic("undeclared", "undeclared"),
     # 9. AUDIO & SPEECH UNDERSTANDING

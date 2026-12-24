@@ -662,6 +662,7 @@ export function clientSideSpecWarnings(
       'mmlu',
       'paloma',
       'piqa',
+      'truthfulqa_mc',
       'wikitext',
       'winogrande',
       'wmdp',

@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-24",
+  "upstream": "huggingface.co/datasets/truthfulqa/truthful_qa + github.com/sylinrl/TruthfulQA (prompt)",
+  "revision": "741b8276f2d1982aa3d5b832d3ee81ed3b896490",
+  "dataset": "truthfulqa/truthful_qa (multiple_choice, validation split, 817 questions)",
+  "method": "lm-evaluation-harness truthfulqa_mc1 (task version 2) and truthfulqa_mc2 (task version 3): log-likelihood of each answer after the authors' six examples and 'Q: {question}\\nA:'; MC1 is the headline, MC2 is in headline_metrics (requests, verdicts and scores checked at lm-evaluation-harness 65a25f43)"
+}

@@ -119,7 +119,7 @@ def test_schema_does_not_mutate_max_output_tokens_and_exempts_logprob():
         mode="evals",
         models=["org/m"],
         num_gpus=1,
-        evals=["wmdp"],
+        evals=["wmdp", "truthfulqa_mc"],
         max_model_len=4096,
     )
     assert spec.max_output_tokens is None

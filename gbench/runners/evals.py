@@ -293,6 +293,7 @@ BUILTIN_PILLARS = [
             "paloma",
             "piqa",
             "triviaqa",
+            "truthfulqa_mc",
             "wikitext",
             "winogrande",
         ],
@@ -325,7 +326,8 @@ NAMED_ONLY_SUITES = (
     "fleurs_asr", "gsm8k_base", "hellaswag", "humaneval_base", "lambada_openai",
     "librispeech_asr", "long_context_ppl", "mbpp_base", "mhj", "mmau", "nq_open",
     "officeqa_pro", "paloma", "piqa", "programbench", "spoken_squad", "swe_lancer",
-    "triviaqa", "ui_control_osworld", "wikitext", "wildguard", "winogrande",
+    "triviaqa", "truthfulqa_mc", "ui_control_osworld", "wikitext", "wildguard",
+    "winogrande",
 )
 
 

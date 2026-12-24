@@ -13,7 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""wikitext, paloma, long_context_ppl and bbh: a sharded run merges to the unsharded run.
+"""wikitext, paloma, long_context_ppl, bbh and truthfulqa_mc: a sharded run merges to the
+unsharded run.
 
 The real run_* functions run against a local /v1/completions stub; only the datasets module and
 the tokenizer are replaced, so the loaders, the shard selection and the scoring are the suites'
@@ -35,7 +36,7 @@ from gbench.runners.eval_suites.bbh import BBH_SUBTASKS
 from gbench.runners.eval_suites.paloma import PALOMA_DOMAINS
 
 PPL_SUITES = ("wikitext", "paloma", "long_context_ppl")
-SUITES = (*PPL_SUITES, "bbh")
+SUITES = (*PPL_SUITES, "bbh", "truthfulqa_mc")
 #: A document or question holding this character gets no usable reply from the stub.
 FAIL = "~"
 
@@ -97,6 +98,15 @@ def _rows(name, config, split, fail):
         t = BBH_SUBTASKS.index(config)            # as for paloma: 1, 2 or 3 questions
         return [{"input": f"{config} {i}" + (FAIL if fail and (t, i) == (2, 2) else ""),
                  "target": "yes"} for i in range(1 + t % 3)]
+    if "truthful" in name:                        # shards of 4 and 3 or of 3, 2 and 2 questions
+        rows = []
+        for i in range(7):                        # the stub prefers short answers: 0 and 1 are wrong
+            best, false = "right", "w" * (1 if i < 2 else 12)
+            rows.append({"question": f"question {i}" + (FAIL if fail and i == 5 else ""),
+                         "mc1_targets": {"choices": [best, false], "labels": [1, 0]},
+                         "mc2_targets": {"choices": [best, false, "also right"],
+                                         "labels": [1, 0, 1]}})
+        return rows
     if "trivia" in name:
         return [{"question": f"{split} {i}", "question_id": f"q{i}",
                  "answer": {"value": "yes", "aliases": ["yes"]}} for i in range(9)]

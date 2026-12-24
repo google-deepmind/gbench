@@ -35,5 +35,6 @@ can't get the pinned file, the suite stops with `infra_required`.
 
 - **Do not compare it with an older `mc1_accuracy`** (runs from before December 24, 2026). The suite
   then showed the 2 to 13 options of 817 questions in one prompt, which was neither this version
-  nor MC1, where a model never sees the other options. The four models got 49.45, 57.16, 60.59 and
+  nor MC1, where a model never sees the other options
+  ([`truthfulqa_mc`](truthfulqa_mc.md)). The four models got 49.45, 57.16, 60.59 and
   67.07 there.

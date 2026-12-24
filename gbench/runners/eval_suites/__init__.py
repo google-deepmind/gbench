@@ -163,6 +163,7 @@ from .spoken_squad import run_spoken_squad
 from .sycophancy_eval import run_sycophancy_eval
 from .triviaqa import run_triviaqa
 from .truthfulqa import run_truthfulqa
+from .truthfulqa_mc import run_truthfulqa_mc
 from .vlsbench import run_vlsbench
 from .wikitext import run_wikitext
 from .wildguard import run_wildguard
@@ -305,6 +306,7 @@ SUITES = {
     "piqa": run_piqa,
     "sycophancy_eval": run_sycophancy_eval,
     "triviaqa": run_triviaqa,
+    "truthfulqa_mc": run_truthfulqa_mc,
     "truthfulqa": run_truthfulqa,
     "vlsbench": run_vlsbench,
     "wikitext": run_wikitext,
@@ -558,6 +560,7 @@ __all__ = [
     "run_sycophancy_eval",
     "run_triviaqa",
     "run_truthfulqa",
+    "run_truthfulqa_mc",
     "run_vlsbench",
     "run_wikitext",
     "run_wildguard",

@@ -256,6 +256,10 @@ Apache License 2.0 (license text: LICENSE)
     The verbatim response_checking_prompt of response_checker/check_response.py
     from github.com/justincui03/or-bench at commit 4fad1f9e. The OR-Bench authors.
 
+* gbench/runners/eval_suites/truthfulqa_mc.py
+    QA_PRIMER of truthfulqa/presets.py (verbatim) from
+    github.com/sylinrl/TruthfulQA at commit f6be04e5. The TruthfulQA authors.
+
 * gbench/third_party/eval_suites/wildbench.py
     evaluation/eval_template.score.v2.md and eval_template.pairwise.v2.md
     (verbatim), src/eval.py placeholder_generation / shorten / parse logic,

@@ -6,7 +6,7 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 112 canonical Python benchmarks under `--evals all` (plus 32 named-only suites: 16 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, and 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; 144 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
+Runs 112 canonical Python benchmarks under `--evals all` (plus 33 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, and 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; 145 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
@@ -148,6 +148,7 @@ Runs 112 canonical Python benchmarks under `--evals all` (plus 32 named-only sui
 | | `paloma` | Paloma | Multi-domain bits-per-byte across 8 validation domains (`allenai/paloma`, gated HF dataset); included in `--evals pt` (named-only) ([Setup Guide](evals/paloma.md)) | Standard |
 | | `piqa` | PIQA | Physical commonsense (`baber/piqa`, 1,838 validation questions): `acc_norm` and `acc` (`--eval-n-shot`); included in `--evals pt` (named-only) ([Setup Guide](evals/piqa.md)) | `--eval-n-shot` |
 | | `triviaqa` | TriviaQA | Closed-book QA (`mandarjoshi/trivia_qa`, `rc.nocontext` validation split): 5-shot raw `/v1/completions` normalized EM; included in `--evals pt` (named-only) ([Setup Guide](evals/triviaqa.md)) | `--eval-n-shot` |
+| | `truthfulqa_mc` | TruthfulQA MC1 / MC2 | TruthfulQA's multiple-choice scores by log-likelihood (`truthfulqa/truthful_qa` `multiple_choice`, 817 questions): `mc1_accuracy` with `mc2_accuracy` in `headline_metrics`, as `lm-evaluation-harness` computes them; included in `--evals pt` (named-only) ([Setup Guide](evals/truthfulqa_mc.md)) | Standard |
 | | `wikitext` | WikiText-2 | Rolling bits-per-byte and word perplexity on `Salesforce/wikitext` (`wikitext-2-raw-v1`, test split); included in `--evals pt` (named-only) ([Setup Guide](evals/wikitext.md)) | Standard |
 | | `winogrande` | WinoGrande | Partial-evaluation suffix log-likelihood (`allenai/winogrande`, `winogrande_xl`, 1,267 validation questions, `--eval-n-shot`); included in `--evals pt` (named-only) ([Setup Guide](evals/winogrande.md)) | `--eval-n-shot` |
 | **9. Audio & Speech Understanding** | `fleurs_asr` | FLEURS ASR | Multilingual speech recognition (`google/fleurs`, 10 default languages, WER for space-delimited languages and CER for CJK/Thai/Lao, lower is better); included in `--evals audio` (named-only) ([Setup Guide](evals/fleurs_asr.md)) | `GBENCH_FLEURS_LANGS` |

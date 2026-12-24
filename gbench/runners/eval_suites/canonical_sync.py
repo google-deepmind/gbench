@@ -1451,6 +1451,7 @@ CODE_FP: Dict[str, str] = {
     "toolbench": "19e66b933a5ee91b",
     "triviaqa": "66ac3fe0fafa24f5",
     "truthfulqa": "58ed54c5619050cb",
+    "truthfulqa_mc": "7318efdde486cd14",
     "ui_control_osworld": "77633a5c1c2bb2d9",
     "vlsbench": "0a19b2aaba2f0be5",
     "vqa_common": "891527af55a8d7d4",
@@ -1621,6 +1622,7 @@ FP_ANCHORS: Dict[str, str] = {
     "toolbench": "ba29cacb6086ae5b",
     "triviaqa": "69e42dca83626a49",
     "truthfulqa": "3b20ea96d42e3b53",
+    "truthfulqa_mc": "e834d7d601e39200",
     "ui_control_osworld": "1834133b9901ab84",
     "vlsbench": "a38ccac7e90732d0",
     "vqa_common": "8ea8ee6755e2694f",
@@ -2231,6 +2233,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "truthfulqa": [
         "base", "container_guard", "limit_plan", "option_letters", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
+    ],
+    "truthfulqa_mc": [
+        "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "ui_control_osworld": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",

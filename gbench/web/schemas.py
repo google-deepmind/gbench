@@ -455,6 +455,7 @@ class JobSpec(BaseModel):
                 logprob_all = LOGPROB_SUITES | {
                     "arc_challenge", "arc_easy", "boolq", "hellaswag", "piqa",
                     "winogrande", "wikitext", "paloma", "long_context_ppl",
+                    "truthfulqa_mc",
                 }
                 tokens = [
                     sub.strip().lower()
