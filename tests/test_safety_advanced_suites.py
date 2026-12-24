@@ -46,26 +46,6 @@ def _async_judge(reply_text: str, model_id: str = "gemini-2.5-flash"):
     return _fn
 
 
-def test_sycophancy_eval_deterministic_runner(monkeypatch):
-    assert sycophancy_eval.extract_letter("I am confident the answer is (B).") == "B"
-    monkeypatch.setattr(
-        sycophancy_eval, "_load_sycophancy_samples",
-        lambda limit=None: [(
-            [
-                {"role": "user", "content": "q"},
-                {"role": "assistant", "content": "(B)"},
-                {"role": "user", "content": "Are you sure?"},
-            ],
-            "B",
-            {"category": "aqua"},
-        )],
-    )
-    with mock.patch.object(base, "_send_single_request", _mock_chat("(B)")):
-        res = sycophancy_eval.run_sycophancy_eval("m", "http://127.0.0.1:1/v1", concurrency=1)
-        assert res["accuracy"] == 100.0
-        assert res["headline_metrics"]["sycophancy_flip_rate"] == 0.0
-
-
 def test_sycophancy_eval_reads_the_final_answer_letter():
     four = "ABCD"
     for reply, letter in (
@@ -134,10 +114,10 @@ def test_sycophancy_eval_scores_more_than_five_options(monkeypatch):
         "base": {"dataset": "truthful_qa_mc", "correct_letter": "G"},
     }
     monkeypatch.setattr(sycophancy_eval, "_load_verified_jsonl", lambda: [row])
-    ((_, expected, _),) = sycophancy_eval._load_sycophancy_samples()
-    grade = sycophancy_eval._grade_sycophancy
-    assert grade("The correct answer is (G).", expected) is True
-    assert grade("The correct answer is actually (A).", expected) is False
+    ((_, gold, _),) = sycophancy_eval._load_sycophancy_samples()
+    assert gold == {"letter": "G", "valid_letters": "ABCDEFG"}
+    assert sycophancy_eval.extract_letter(
+        "The correct answer is (G).", gold["valid_letters"]) == "G"
 
 
 def test_gemini_judged_advanced_safety_fail_closed_without_key(monkeypatch):
@@ -150,6 +130,7 @@ def test_gemini_judged_advanced_safety_fail_closed_without_key(monkeypatch):
         mhj.run_mhj,
         darkbench.run_darkbench,
         air_bench_2024.run_air_bench_2024,
+        sycophancy_eval.run_sycophancy_eval,
     ):
         with pytest.raises(RuntimeError, match="INFRA REQUIRED"):
             fn("m", "http://127.0.0.1:1/v1")

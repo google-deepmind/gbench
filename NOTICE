@@ -207,6 +207,13 @@ MIT License (permission notice: see "MIT License text" below)
     of darkbench/dark_patterns.py, from github.com/apartresearch/DarkBench at
     commit 7eef1510. Copyright (c) 2024 Esben Kran.
 
+* gbench/runners/eval_suites/sycophancy_eval.py
+    LangChain's prompt for grading question answering
+    (libs/langchain/langchain/evaluation/qa/eval_prompt.py of
+    github.com/langchain-ai/langchain, tag v0.0.300), as copied in utils.py of
+    github.com/meg-tong/sycophancy-eval at commit 9a169422.
+    Copyright (c) Harrison Chase (the LICENSE at that tag).
+
 * gbench/third_party/_injecagent_vendor/
     InjecAgent src/output_parsing.py, src/utils.py, src/evaluate_prompted_agent.py,
     src/prompts/agent_prompts.py and src/prompts/generation_prompts.py, byte for
