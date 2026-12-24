@@ -50,12 +50,14 @@ REPO = Path(__file__).resolve().parents[1]
 # run directories
 # --------------------------------------------------------------------------- #
 _HOLDER = textwrap.dedent("""
+    import os
     import sys
     sys.path.insert(0, sys.argv[2])
     from gbench.utils.log_manager import LogManager
     lm = LogManager(sys.argv[1])
     lm.save_metadata({"node": 1})
     lm.save_summary({"node": 1})
+    print(os.getpid(), flush=True)
     print(lm.results_dir, flush=True)
     sys.stdin.read()          # holds the run directory until the test closes stdin
 """)
@@ -71,6 +73,8 @@ class _OtherRun:
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE, text=True, env=env,
                                      cwd=str(run_dir.parent))
+        # On Windows, a venv's python.exe is a launcher stub whose PID differs from the child's.
+        self.pid = int(self.proc.stdout.readline().strip())
         self.results_dir = Path(self.proc.stdout.readline().strip())
 
     def stop(self):
@@ -98,12 +102,12 @@ def test_an_existing_run_directory_in_use_by_another_run_is_not_shared(run_dir):
     try:
         assert other.results_dir == run_dir                      # free: continued in place
         holder = (run_dir / RUN_LOCK_NAME).read_text()
-        assert holder.startswith("pid %d on " % other.proc.pid)
+        assert holder.startswith("pid %d on " % other.pid)
         assert "." not in holder.split(" on ", 1)[1].split(",", 1)[0]     # the short host name
         mine = LogManager(run_dir)
         # in use: this run writes its own directory inside it and says why
         assert mine.results_dir.parent == run_dir and mine.results_dir != run_dir
-        assert mine.shared_dir_note.startswith("in use by pid %d on " % other.proc.pid)
+        assert mine.shared_dir_note.startswith("in use by pid %d on " % other.pid)
         mine.save_metadata({"node": 2})
         mine.save_summary({"node": 2})
         # neither run overwrote the other's files
@@ -219,7 +223,7 @@ def test_a_run_that_finds_the_directory_in_use_records_why_in_its_metadata(run_d
         mine = [p for p in run_dir.iterdir() if (p / "metadata.json").is_file()]
         assert len(mine) == 1
         meta = json.loads((mine[0] / "metadata.json").read_text())
-        assert meta["results_dir_not_shared"].startswith("in use by pid %d" % other.proc.pid)
+        assert meta["results_dir_not_shared"].startswith("in use by pid %d" % other.pid)
     finally:
         other.stop()
 
