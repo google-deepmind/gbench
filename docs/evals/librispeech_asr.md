@@ -5,7 +5,7 @@ Evaluates English automatic speech recognition on `openslr/librispeech_asr` (`cl
 ## Details
 
 - **Pillar**: `9. AUDIO & SPEECH UNDERSTANDING` (named-only; included in `--evals audio`)
-- **Dataset**: `openslr/librispeech_asr` (`cc-by-4.0`, ungated)
+- **Dataset**: `openslr/librispeech_asr` at revision `71cacbfb` (`cc-by-4.0`, ungated). The first run downloads the two test sets (0.7 GB).
 - **Input format**: 16 kHz mono 16-bit PCM WAV sent as OpenAI/vLLM `input_audio` content parts
 - **Metric**: Normalized corpus Word Error Rate (WER %, lower is better). Reports `test_clean_wer_pct`, `test_other_wer_pct`, and their unweighted average `avg_wer_pct`.
 - **Prerequisites**: `pip install -e ".[evals]"` (provides `soundfile` for FLAC decoding) and an audio-capable endpoint (verified up front with a 0.1 s silent WAV capability probe; text-only or vision-only endpoints fail closed with `infra_required`).
