@@ -49,6 +49,8 @@ at its start and records it in its result as `eval_limit_plan`.
     budget with it.
   - fortress: max_tokens 8192 without `--thinking` (Table 9 of the paper), the run's budget with
     it.
+  - bbeh: max_tokens 8192 without `--thinking` (the paper's first author in
+    google-deepmind/bbeh issue 9), the run's budget with it.
   - `vlsbench`: max_tokens 128 without `--thinking` (VLSBench models/load_*.py), the run's budget
     with it.
   - Audio & speech understanding suites (`fleurs_asr`, `librispeech_asr`, `mmau`, `spoken_squad`):
@@ -154,8 +156,8 @@ at its start and records it in its result as `eval_limit_plan`.
   to fit, recorded as max_output_tokens_source ending in fit-to-window, and a lowered official cap
   makes the run not comparable), mmlu_pro 32768 (also its reasoning-model setting: a `--thinking`
   run sends 32768, or `--max-output-tokens` when larger), gpqa, gpqa_diamond, multilingual_mmlu,
-  simpleqa, healthbench and browsecomp 2048, gsm8k 256, causalbench 10, cruxeval 100 (direct
-  prompts; the CoT
+  simpleqa, healthbench and browsecomp 2048, gsm8k 256, bbeh 8192, causalbench 10, cruxeval 100
+  (direct prompts; the CoT
   prompts' 1000 is recorded as not applied to reasoning), longbench_v2_code 128 (its w/ CoT
   setting: 1024 for the CoT query and 128 for the answer query), mmlu_redux 1
   (HELM's one-token answer; a `--thinking` run thinks with the run's budget), acebench 1024 (within

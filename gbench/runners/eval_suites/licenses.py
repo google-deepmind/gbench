@@ -64,6 +64,7 @@ SUITE_LICENSES: Dict[str, SuiteLicenseInfo] = {
     "arc_agi": _lic("apache-2.0", "permissive"),
     "arc_agi_2": _lic("apache-2.0", "permissive"),
     "biomysterybench": _lic("cc-by-4.0", "permissive", gated=True),
+    "bbeh": _lic("cc-by-4.0", "permissive"),
     "causalbench": _lic("undeclared", "undeclared"),
     "complex_constraints": _lic("cc-by-4.0", "permissive", gated=True),
     "frames": _lic("apache-2.0", "permissive"),

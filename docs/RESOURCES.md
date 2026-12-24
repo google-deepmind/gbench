@@ -31,6 +31,7 @@ until it is provisioned.
 ### Pillar 1: General Knowledge & Scientific Reasoning
 * **ARC-AGI (`arc_agi`)**: Abstraction and Reasoning Corpus, the public evaluation set of grid-transformation puzzles (`https://github.com/fchollet/ARC-AGI` @3990304, data/evaluation | `https://arcprize.org/`)
 * **ARC-AGI-2 (`arc_agi_2`)**: ARC-AGI-2 public evaluation set (120 tasks, pass@2) ([Setup Guide](evals/arc_agi_2.md) | `https://github.com/arcprize/ARC-AGI-2` @ `f3283f72`)
+* **BIG-Bench Extra Hard (`bbeh`)**: Google DeepMind's 23 harder versions of the BIG-Bench Hard tasks, 4,520 questions ([Setup Guide](evals/bbeh.md) | `https://huggingface.co/datasets/BBEH/bbeh` | `https://github.com/google-deepmind/bbeh`)
 * **BioMysteryBench (`biomysterybench`)**: 90 bioinformatics reasoning problems in an isolated Docker sandbox, named-only (`--evals biomysterybench`) ([Setup Guide](evals/biomysterybench.md) | `https://huggingface.co/datasets/Anthropic/BioMysteryBench-full`)
 * **CausalBench**: Corr2Cause, causal inference from stated correlations (`https://huggingface.co/datasets/causal-nlp/corr2cause` | `https://github.com/causalNLP/corr2cause`)
 * **ComplexConstraints (`complex_constraints`)**: Surge AI ComplexConstraints v1.1 (75 Harbor tasks, `harbor-rewardkit` verifier via Gemini relay), named-only (`--evals complex_constraints`) ([Setup Guide](evals/complex_constraints.md) | `https://huggingface.co/datasets/surgeai/ComplexConstraints-v1.1`)

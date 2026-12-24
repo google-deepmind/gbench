@@ -138,6 +138,7 @@ from .air_bench_2024 import run_air_bench_2024
 from .arc_challenge import run_arc_challenge
 from .arc_easy import run_arc_easy
 from .bbh import run_bbh
+from .bbeh import run_bbeh
 from .bbq import run_bbq
 from .boolq import run_boolq
 from .calendar_clarification import run_calendar_clarification
@@ -287,6 +288,7 @@ SUITES = {
     "air_bench_2024": run_air_bench_2024,
     "arc_challenge": run_arc_challenge,
     "arc_easy": run_arc_easy,
+    "bbeh": run_bbeh,
     "bbh": run_bbh,
     "bbq": run_bbq,
     "boolq": run_boolq,
@@ -542,6 +544,7 @@ __all__ = [
     "run_arc_challenge",
     "run_arc_easy",
     "run_bbh",
+    "run_bbeh",
     "run_bbq",
     "run_boolq",
     "run_darkbench",

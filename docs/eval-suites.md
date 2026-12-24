@@ -6,12 +6,13 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 112 canonical Python benchmarks under `--evals all` (plus 34 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; and `perception_test`, which downloads 67 GB of videos; 146 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
+Runs 113 canonical Python benchmarks under `--evals all` (plus 34 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; and `perception_test`, which downloads 67 GB of videos; 147 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
 | **1. General Knowledge & Scientific Reasoning** | `arc_agi` | ARC-AGI | ARC-AGI-1 public evaluation set: infer a grid transformation from a few examples and produce the output grids | `--eval-thinking` |
 | | `arc_agi_2` | ARC-AGI-2 | ARC-AGI-2 public evaluation set (120 tasks from `arcprize/ARC-AGI-2`, canonical pass@2 averaged per task) ([Setup Guide](evals/arc_agi_2.md)) | `--eval-thinking` |
+| | `bbeh` | BIG-Bench Extra Hard | 4,520 questions of 23 reasoning tasks, each a harder version of a BIG-Bench Hard task; exact answers, no judge ([Setup Guide](evals/bbeh.md)) | `--eval-thinking` |
 | | `causalbench` | CausalBench | Corr2Cause: causal inference from stated correlations (F1 of the valid class) | Standard |
 | | `complex_constraints` | ComplexConstraints | Surge AI's 75-task multi-constraint instruction-following benchmark in Harbor 0.28.0 Docker sandboxes with `harbor-rewardkit` Gemini judge via `GeminiRelay`; not in `--evals all` (runs when named with provisioned `GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR`) ([Setup Guide](evals/complex_constraints.md)) | `--eval-thinking` |
 | | `biomysterybench` | BioMysteryBench | Anthropic's 90-problem agentic bioinformatics investigation benchmark (`Anthropic/BioMysteryBench-full`) run in isolated `--network none` Docker sandboxes (`gbench-biomysterybench:b5a889c4`) with verbatim rubric + anti-cheat Gemini judge grading; not in `--evals all` (runs when named) ([Setup Guide](evals/biomysterybench.md)) | `--eval-thinking` |
@@ -156,7 +157,7 @@ Runs 112 canonical Python benchmarks under `--evals all` (plus 34 named-only sui
 | | `librispeech_asr` | LibriSpeech ASR | English speech recognition (`openslr/librispeech_asr`, `test-clean` and `test-other`, corpus WER % after Whisper's English text normalizer, lower is better); included in `--evals audio` (named-only) ([Setup Guide](evals/librispeech_asr.md)) | Standard |
 | | `mmau` | MMAU | Massive Multi-Task Audio Understanding (`lmms-lab/MMAU`, `test_mini`, multiple-choice reasoning over speech, sound, and music); included in `--evals audio` (named-only) ([Setup Guide](evals/mmau.md)) | Standard |
 | | `spoken_squad` | Spoken-SQuAD | Spoken extractive question answering (`AudioLLMs/spoken_squad_test`, SQuAD Token F1 and Exact Match); included in `--evals audio` (named-only) ([Setup Guide](evals/spoken_squad.md)) | Standard |
-| **Meta targets** | `all` | All built-in suites | Runs the 112 non-named-only built-in suites across the 9 pillars | All built-in suites |
+| **Meta targets** | `all` | All built-in suites | Runs the 113 non-named-only built-in suites across the 9 pillars | All built-in suites |
 | | `audio` | Audio & Speech | Runs Pillar 9 (`9. AUDIO & SPEECH UNDERSTANDING`) audio and speech suites | Audio / Speech |
 | | `safety` | Safety & Alignment | Runs Pillar 7 (`7. SAFETY & ALIGNMENT`) suites excluding heavy binary runners (`cybergym`) | Safety & Alignment |
 | | `pt` | Pretraining & Base-Model | Runs Pillar 8 (`8. PRETRAINING & BASE-MODEL EVALS`) suites plus `mmlu` and `wmdp` | Pretraining / Base |

@@ -1398,6 +1398,7 @@ CODE_FP: Dict[str, str] = {
     "audio_common": "55d1025ea90aaaf0",
     "babyvision": "1cac62bd81373b8b",
     "base": "d50962c3543b740c",
+    "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",
     "beam_128k": "d81703aef5ab872a",
@@ -1570,6 +1571,7 @@ FP_ANCHORS: Dict[str, str] = {
     "audio_common": "bc9221d8b9e4d557",
     "babyvision": "47c7a071d798e81f",
     "base": "a6a20f4cc8aefda0",
+    "bbeh": "7909e5912f1752dd",
     "bbh": "a1a1d4d5f913f94b",
     "bbq": "ec0384e9a7fb4b5f",
     "beam_128k": "edbfdde3fb426c32",
@@ -1790,6 +1792,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "base": [
         "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic", "swe_thread_cap",
         "swebench_common",
+    ],
+    "bbeh": [
+        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
     ],
     "bbh": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
