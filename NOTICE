@@ -96,6 +96,12 @@ MIT License (permission notice: see "MIT License text" below)
     used by beam_128k.py. Copyright (c) 2023 Stefano Baccianella. The MIT
     permission notice is also kept in the directory's LICENSE file.
 
+* gbench/third_party/_whisper_vendor/
+    whisper/normalizers/ (__init__.py, basic.py, english.py and english.json)
+    from github.com/openai/whisper v20250625 (commit 31243bad), verbatim, used
+    by librispeech_asr.py. Copyright (c) 2022 OpenAI. The MIT permission notice
+    is also kept in the directory's LICENSE file.
+
 * gbench/third_party/eval_suites/api_bank.py
     Prompt templates from api-bank/evaluator.py in
     github.com/AlibabaResearch/DAMO-ConvAI at commit f30ccf22.

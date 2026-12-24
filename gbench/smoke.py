@@ -447,6 +447,9 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
             _mod("harmbench_copyright").require_packages
         ),
         "i18n_translate": lambda _u: _i18n_translate(),
+        "librispeech_asr": lambda _u: _call_tuple(
+            _mod("librispeech_asr").check_normalizer
+        ),
     })
     return reg
 

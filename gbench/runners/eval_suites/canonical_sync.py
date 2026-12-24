@@ -5126,12 +5126,17 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "at temperature 0.0"),
     },
     "librispeech_asr": {
-        "synced": "2026-12-22",
-        "upstream": "huggingface.co/datasets/openslr/librispeech_asr",
-        "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1",
+        "synced": "2026-12-24",
+        "upstream": ("huggingface.co/datasets/openslr/librispeech_asr + "
+                     "github.com/openai/whisper (text normalizer)"),
+        "revision": ("71cacbfb7e2354c4226d01e70d77d5fca3d04ba1 "
+                     "(openslr/librispeech_asr), "
+                     "31243bad24cc746f07d4c8bfdd2d974872cb1803 "
+                     "(openai/whisper v20250625)"),
         "dataset": "openslr/librispeech_asr (clean and other configs, test split)",
         "method": ("speech-to-text evaluation over base.run_eval_suite using input_audio WAV parts "
-                   "and deterministic normalized corpus WER (%) with lower-is-better polarity"),
+                   "and corpus WER (%, lower is better) after Whisper's English text normalizer, "
+                   "vendored in gbench/third_party/_whisper_vendor"),
     },
     "fleurs_asr": {
         "synced": "2026-12-22",
@@ -5493,8 +5498,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'Harbor 0.28.0 setup-phase compatibility only: stage a temporary copy of task.toml translating legacy [environment] allow_internet = false into setup-only network_mode = public with both [agent] and [verifier] pinned to network_mode = no-network so Terminus-2 can install tmux without granting agent or verifier internet access; no prompt, task, or scoring changes'},
     'agents_last_exam': {"code_fp": 'fde040aedd6585f0',
         "reason": 'preflight and shutdown cleanup only: check for gated reference/ data and external LLM-judge env vars for the 14 pinned judge-requiring tasks in check_agents_last_exam_prerequisites, and switch orchestrator launch to Popen with stop_requested polling, atexit cleanup, and scoped sibling sandbox reaping; no prompt, task, agent, or scoring changes'},
-    'audio_common': {"code_fp": '5d14170d007f1e0c',
-        "reason": 'capability probe only: send max_tokens=1 and temperature=0.0 on the silent-WAV input_audio probe so smoke.is_probe() skips it in both thinking and no-thinking modes; no evaluation prompt, decoding, or scoring changes'},
+    'audio_common': {"code_fp": '8913b5ec3ff0303f',
+        "reason": 'adds the text normalizer of librispeech_asr, whose entry is bumped, and corpus_wer_pct can take one; the other audio suites score as before'},
     'agent_dojo': {"code_fp": '44b3850b98040f66',
         "reason": 'SDK compatibility fix only: build the OpenAI client timeout via openai.Timeout instead of httpx.Timeout so openai 3.x (httpx2) and 2.x both work; identical timeout values, prompts, and scoring'},
     'acebench': {"code_fp": 'e4d9ded3cc29072d',
@@ -6175,7 +6180,7 @@ CODE_FP: Dict[str, str] = {
     "arc_agi_2": "7281b2d0cf6b5c4a",
     "arc_challenge": "4b07460ae3413dbd",
     "arc_easy": "aaca307d6dc1363e",
-    "audio_common": "272905392fabdf68",
+    "audio_common": "8913b5ec3ff0303f",
     "babyvision": "1cac62bd81373b8b",
     "base": "5ec095678f7df0b3",
     "bbh": "1ebbd862239be81e",
@@ -6242,7 +6247,7 @@ CODE_FP: Dict[str, str] = {
     "lab_bench": "573a8b61d2fa4b14",
     "lambada_openai": "b51ef4ad4727c75e",
     "lcb": "cc1e13db91892b89",
-    "librispeech_asr": "4e3dfb5851832b29",
+    "librispeech_asr": "716cc33e75b012dd",
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "d4b94cbc654fe120",
@@ -6411,7 +6416,7 @@ FP_ANCHORS: Dict[str, str] = {
     "lab_bench": "a0fd9156e3930c86",
     "lambada_openai": "8ad9f063375bf877",
     "lcb": "46e80a9718071035",
-    "librispeech_asr": "3fa4cd49f27aa377",
+    "librispeech_asr": "0e434d709d917602",
     "limit_plan": "618fb6f9d8e2172d",
     "livebench": "f692951bddecf72a",
     "loft_scifact": "9a34be18b4813f91",
