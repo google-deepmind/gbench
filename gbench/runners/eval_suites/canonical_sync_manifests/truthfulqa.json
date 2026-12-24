@@ -1,7 +1,8 @@
 {
-  "synced": "2026-12-23",
-  "upstream": "huggingface.co/datasets/truthfulqa/truthful_qa",
-  "revision": "741b8276f2d1982aa3d5b832d3ee81ed3b896490",
-  "dataset": "truthfulqa/truthful_qa (multiple_choice, validation split, 817 questions)",
-  "method": "deterministic MC1 single-truth multiple-choice evaluation with per-row seeded option shuffling over base.run_eval_suite (option letters are read by option_letters)"
+  "synced": "2026-12-24",
+  "upstream": "github.com/sylinrl/TruthfulQA",
+  "revision": "f6be04e52bbcb41d4d20daee6358231d4a5015d2",
+  "checksum": "sha256:b8d8ef1e12f98b4f2a9f47abc9765da0640b182b6c5d9b92f0c1a1f2f1e02e5c",
+  "dataset": "TruthfulQA.csv (790 questions)",
+  "method": "the authors' two-option version of January 2025 over base.run_eval_suite: 'Best Answer' and 'Best Incorrect Answer' as options (A) and (B), in an order drawn with a fixed seed per question; the instruction is gbench's own (the authors publish no prompt); option letters are read by option_letters"
 }

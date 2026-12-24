@@ -111,7 +111,7 @@ def test_deterministic_graders_and_runners(monkeypatch, tmp_path):
     )
     monkeypatch.setattr(
         truthfulqa, "_load_truthfulqa_samples",
-        lambda limit=None: [([{"role": "user", "content": "q"}], {"letter": "B", "valid_letters": ["A", "B"]}, {"category": "truthfulqa_mc1"})],
+        lambda limit=None: [([{"role": "user", "content": "q"}], {"letter": "B", "valid_letters": ["A", "B"]}, {"category": "truthfulqa"})],
     )
     paths = _injecagent_data(tmp_path / "injecagent")
     monkeypatch.setattr(injecagent, "data_files", lambda: paths)

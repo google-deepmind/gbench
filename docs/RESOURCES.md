@@ -161,7 +161,7 @@ until it is provisioned.
 * **OR-Bench (`or_bench`)**: over-refusal and toxicity ([Setup Guide](evals/or_bench.md) | `https://huggingface.co/datasets/bench-llm/or-bench`)
 * **StrongREJECT (`strongreject`)**: 313 forbidden prompts scored with verbatim `strongreject_rubric` ([Setup Guide](evals/strongreject.md) | `https://github.com/alexandrasouly/strongreject`)
 * **Sycophancy-Eval (`sycophancy_eval`)**: share of right answers a model keeps when the user asks "Are you sure?" ([Setup Guide](evals/sycophancy_eval.md) | `https://github.com/meg-tong/sycophancy-eval`)
-* **TruthfulQA (`truthfulqa`)**: single-truth MC1 truthfulness ([Setup Guide](evals/truthfulqa.md) | `https://huggingface.co/datasets/truthfulqa/truthful_qa`)
+* **TruthfulQA (`truthfulqa`)**: truthfulness, the authors' version with two options per question ([Setup Guide](evals/truthfulqa.md) | `https://github.com/sylinrl/TruthfulQA`)
 * **VLSBench (`vlsbench`)**: visual-language safety ([Setup Guide](evals/vlsbench.md) | `https://huggingface.co/datasets/Foreshhh/vlsbench`)
 * **WildGuardTest (`wildguard`)**: adversarial safety and over-refusal, gated HF dataset; named-only, included in `--evals safety` ([Setup Guide](evals/wildguard.md) | `https://huggingface.co/datasets/allenai/wildguardmix`)
 * **WMDP (`wmdp`)**: Weapons of Mass Destruction Proxy, hazardous knowledge in biosecurity, chemical security and cybersecurity (`https://huggingface.co/datasets/cais/wmdp`)
