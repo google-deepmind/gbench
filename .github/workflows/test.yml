@@ -113,8 +113,19 @@ jobs:
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
         python-version: ${{ matrix.python-version }}
-        cache: pip
-        cache-dependency-path: pyproject.toml
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      with:
+        version: "0.11.16"
+        enable-cache: true
+        cache-dependency-glob: uv.lock
+
+    - name: Cache NLTK data
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ~/nltk_data
+        key: nltk-data-punkt-v1
 
     # System tools the tests exercise and pyproject.toml cannot declare:
     # bubblewrap (acebench's isolated argument eval and the code sandbox;
@@ -132,11 +143,15 @@ jobs:
 
     - name: Install gbench with its declared dependencies and test extras
       run: |
-        python -m pip install --upgrade pip
-        python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-        python -m pip install -e ".[dev,evals,omnidocbench,web]" transformers
+        set -euo pipefail
+        uv export --frozen --no-emit-project --no-hashes \
+          --extra dev --extra evals --extra omnidocbench --extra web \
+          | grep -Ev '^(nvidia-|cuda-|triton([=<>!~; ]|$))' > "$RUNNER_TEMP/uv-constraints.txt"
+        uv pip install -e ".[dev,evals,omnidocbench,web]" transformers --system --torch-backend=cpu --constraint "$RUNNER_TEMP/uv-constraints.txt"
         # ifeval and causalbench tokenize with nltk's punkt data (docs/evals/ifeval.md).
-        python -m nltk.downloader -q punkt punkt_tab
+        if [ ! -d "$HOME/nltk_data/tokenizers/punkt_tab" ]; then
+          python -m nltk.downloader -q punkt punkt_tab
+        fi
 
     # One resolve holds every declared extra: a requirement pip had to leave unmet would mean
     # the tests ran against a set no user can install.
@@ -191,13 +206,21 @@ jobs:
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
         python-version: "3.12"
-        cache: pip
-        cache-dependency-path: pyproject.toml
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      with:
+        version: "0.11.16"
+        enable-cache: true
+        cache-dependency-glob: uv.lock
 
     - name: Install gbench with evals and web extras on Apple Silicon
       run: |
-        python -m pip install --upgrade pip
-        python -m pip install -e ".[evals,web]" pytest-asyncio transformers
+        set -euo pipefail
+        uv export --frozen --no-emit-project --no-hashes \
+          --extra dev --extra evals --extra web \
+          -o "$RUNNER_TEMP/uv-constraints.txt"
+        uv pip install -e ".[evals,web]" pytest-asyncio transformers --system --constraint "$RUNNER_TEMP/uv-constraints.txt"
 
     - name: Check the installed set is consistent
       run: python -m pip check
@@ -228,13 +251,22 @@ jobs:
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
         python-version: "3.12"
-        cache: pip
-        cache-dependency-path: pyproject.toml
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      with:
+        version: "0.11.16"
+        enable-cache: true
+        cache-dependency-glob: uv.lock
 
     - name: Install gbench Client Orchestration extras on Windows
+      shell: bash
       run: |
-        python -m pip install --upgrade pip
-        python -m pip install -e ".[web]" pytest pytest-asyncio scipy transformers
+        set -euo pipefail
+        uv export --frozen --no-emit-project --no-hashes \
+          --extra dev --extra evals --extra web \
+          -o "$RUNNER_TEMP/uv-constraints.txt"
+        uv pip install -e ".[web]" pytest pytest-asyncio scipy transformers --system --constraint "$RUNNER_TEMP/uv-constraints.txt"
 
     - name: Check the installed set is consistent
       run: python -m pip check
