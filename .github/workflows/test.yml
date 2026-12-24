@@ -217,10 +217,15 @@ jobs:
     - name: Install gbench with evals and web extras on Apple Silicon
       run: |
         set -euo pipefail
+        uv venv --seed "$RUNNER_TEMP/venv"
+        echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
         uv export --frozen --no-emit-project --no-hashes \
           --extra dev --extra evals --extra web \
           -o "$RUNNER_TEMP/uv-constraints.txt"
-        uv pip install -e ".[evals,web]" pytest-asyncio transformers --system --constraint "$RUNNER_TEMP/uv-constraints.txt"
+        # Use pip here (still constrained by uv.lock): uv's extractor rejects
+        # multi-swe-bench==1.1.2's upstream wheel on macOS for a duplicate ZIP entry.
+        "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip
+        "$RUNNER_TEMP/venv/bin/python" -m pip install -e ".[evals,web]" pytest-asyncio transformers -c "$RUNNER_TEMP/uv-constraints.txt"
 
     - name: Check the installed set is consistent
       run: python -m pip check
@@ -263,10 +268,14 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
+        # Use an isolated venv so runner-preinstalled packages (such as pipx)
+        # do not conflict with uv.lock's filelock/packaging pins during pip check.
+        uv venv --seed "$RUNNER_TEMP/venv"
+        printf '%s\n' "${RUNNER_TEMP}\\venv\\Scripts" >> "$GITHUB_PATH"
         uv export --frozen --no-emit-project --no-hashes \
           --extra dev --extra evals --extra web \
           -o "$RUNNER_TEMP/uv-constraints.txt"
-        uv pip install -e ".[web]" pytest pytest-asyncio scipy transformers --system --constraint "$RUNNER_TEMP/uv-constraints.txt"
+        uv pip install -e ".[web]" pytest pytest-asyncio scipy transformers --python "$RUNNER_TEMP/venv/Scripts/python.exe" --constraint "$RUNNER_TEMP/uv-constraints.txt"
 
     - name: Check the installed set is consistent
       run: python -m pip check
