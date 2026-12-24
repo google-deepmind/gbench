@@ -1613,8 +1613,6 @@ def _normalized_shard(config: ConfigLike) -> Optional[str]:
     """The run's shard as the suites read it (``config.shard``, else ``GBENCH_SHARD``), in its
     normalized I/N form; None for the whole set, a 1/1 shard included. A malformed value raises
     ValueError, as it does for the suites: the run cannot start with it."""
-    import os
-
     from ..runners.eval_suites.sampling import parse_shard
 
     raw = getattr(config, "shard", None) or (os.environ.get("GBENCH_SHARD") or "").strip()

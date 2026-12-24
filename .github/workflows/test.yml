@@ -59,6 +59,41 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Fast fail-early checks (lint, workflow/Dockerfile policies, license headers,
+  # Markdown links and documented --max-output-tokens). Installs only tiny pure-Python
+  # tools so contributors get feedback in under a minute instead of waiting for pytest.
+  fast-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: "3.12"
+
+    - name: Install lightweight lint and test tools
+      run: python -m pip install --quiet pytest pyyaml packaging ruff
+
+    - name: Run ruff bug-catching checks
+      run: |
+        python -m ruff check --select F821 gbench/
+        python -m ruff check --exclude gbench/third_party --select F,E9,E71,E72,W605 --ignore F401,F541,F841 gbench/
+
+    - name: Run fast stdlib policy and doc checks
+      run: |
+        python -m pytest --noconftest -q -p no:cacheprovider \
+          tests/test_markdown_links.py \
+          tests/test_cli_dockerfile.py \
+          tests/test_dockerfile_nonroot_permissions.py \
+          tests/test_dependency_policy.py \
+          tests/test_repo_gates_and_shared_docs.py::test_the_shipping_code_carries_the_license_header \
+          tests/test_run_directories_merge_and_license_headers.py::test_every_test_file_carries_the_license_header \
+          -k "not (test_dependency_policy and not (workflow or python_legs))"
+
   pytest:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -257,19 +292,20 @@ jobs:
   # stops being enforced.
   unit-tests:
     if: always()
-    needs: [pytest, pytest-macos, pytest-windows, web-frontend]
+    needs: [fast-checks, pytest, pytest-macos, pytest-windows, web-frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
     - name: Verify unit tests passed
       env:
+        FAST_CHECKS_RESULT: ${{ needs.fast-checks.result }}
         PYTEST_RESULT: ${{ needs.pytest.result }}
         PYTEST_MACOS_RESULT: ${{ needs.pytest-macos.result }}
         PYTEST_WINDOWS_RESULT: ${{ needs.pytest-windows.result }}
         WEB_FRONTEND_RESULT: ${{ needs.web-frontend.result }}
       run: |
-        if [ "$PYTEST_RESULT" != "success" ] || [ "$PYTEST_MACOS_RESULT" != "success" ] || [ "$PYTEST_WINDOWS_RESULT" != "success" ] || [ "$WEB_FRONTEND_RESULT" != "success" ]; then
-          echo "Unit tests did not pass: pytest=$PYTEST_RESULT pytest-macos=$PYTEST_MACOS_RESULT pytest-windows=$PYTEST_WINDOWS_RESULT web-frontend=$WEB_FRONTEND_RESULT"
+        if [ "$FAST_CHECKS_RESULT" != "success" ] || [ "$PYTEST_RESULT" != "success" ] || [ "$PYTEST_MACOS_RESULT" != "success" ] || [ "$PYTEST_WINDOWS_RESULT" != "success" ] || [ "$WEB_FRONTEND_RESULT" != "success" ]; then
+          echo "Unit tests did not pass: fast-checks=$FAST_CHECKS_RESULT pytest=$PYTEST_RESULT pytest-macos=$PYTEST_MACOS_RESULT pytest-windows=$PYTEST_WINDOWS_RESULT web-frontend=$WEB_FRONTEND_RESULT"
           exit 1
         fi
-        echo "Unit tests (Linux, macOS, Windows) and web frontend checks passed."
+        echo "Fast checks, unit tests (Linux, macOS, Windows), and web frontend checks passed."

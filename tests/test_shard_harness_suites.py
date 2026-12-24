@@ -21,7 +21,6 @@ owns are recorded as not applied, the endpoint key is read once (VLLM_API_KEY, e
 OPENAI_API_KEY) and never enters a container, and the pinned sources are checked. Docker, the
 network and Gemini are stubbed; nothing is written outside tmp."""
 
-import glob
 import json
 import os
 import re
@@ -65,55 +64,9 @@ def _clean_env(monkeypatch):
 
 # =========================================================================== #
 # Documented run commands carry the required --max-output-tokens
+# (moved to tests/test_markdown_links.py so fast-checks runs it without gbench)
 # =========================================================================== #
-def _doc_commands(text):
-    """(line, command) for every command line in the fenced code blocks of `text`, backslash
-    continuations joined. A fence opens on a line of three or more backticks whose info string
-    holds no backtick and closes on a line of at least as many backticks and nothing else (the
-    CommonMark rules), so prose such as "```<lang> hint line (`re.findall(...)`)" is not a fence."""
-    out, fence, buf, start = [], "", "", 0
-    for i, line in enumerate(text.splitlines(), 1):
-        if not fence:
-            m = re.match(r"^\s*(`{3,})[^`]*$", line)
-            if m:
-                fence, buf = m.group(1), ""
-            continue
-        m = re.match(r"^\s*(`{3,})\s*$", line)
-        if m and len(m.group(1)) >= len(fence):
-            fence, buf = "", ""
-            continue
-        part = line.rstrip().strip()
-        if buf:
-            buf += " " + part
-        else:
-            buf, start = part, i
-        if buf.endswith("\\"):
-            buf = buf[:-1]
-            continue
-        out.append((start, buf))
-        buf = ""
-    return out
-
-
-def test_every_documented_eval_command_passes_max_output_tokens():
-    files = (sorted(glob.glob(str(REPO / "docs" / "**" / "*.md"), recursive=True))
-             + [str(REPO / "README.md")]
-             + sorted(glob.glob(str(REPO / "examples" / "**" / "*.md"), recursive=True)))
-    missing = []
-    for path in files:
-        if ".bak" in path:
-            continue
-        for line, cmd in _doc_commands(Path(path).read_text(encoding="utf-8")):
-            cmd = re.sub(r"\s#.*$", "", cmd)
-            if not re.search(r"(?:^|[\s;&|(])gbench\s", " " + cmd):
-                continue
-            if not re.search(r"--evals(-only)?\b|--eval-custom-jsonl", cmd):
-                continue
-            if re.search(r"--help\b|--dry-run\b|--list\b|--merge\b|--doctor\b", cmd):
-                continue
-            if "--max-output-tokens" not in cmd:
-                missing.append(f"{os.path.relpath(path, REPO)}:{line}: {cmd[:100]}")
-    assert not missing, "\n".join(missing)
+from test_markdown_links import _doc_commands  # noqa: E402, F401
 
 
 # =========================================================================== #
