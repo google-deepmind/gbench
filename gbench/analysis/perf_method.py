@@ -64,7 +64,10 @@ METHODOLOGY_COMPONENTS: Dict[str, int] = {
     # 2: serving input_length_actual is the median over iterations (+ template tokens),
     # ignore_eos_honored is observed (n/N requests reached max_tokens), per-request
     # samples saved, honest multimodal banner.
-    "reporting": 2,
+    # 3: a stream that answers HTTP 200 and then reports a failed generation (a
+    # finish_reason of abort or error, or a top-level error event) counts as failed,
+    # not completed, in serving, stress and speculative decoding (#169).
+    "reporting": 3,
     # SpecDec only (serving and stress version their request content as "payload").
     # 2: on vLLM a cache_salt per sweep point, and another for its warmup, so no point is
     # measured on the prefixes an earlier point or the warmup cached.
