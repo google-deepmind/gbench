@@ -6,7 +6,7 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 112 canonical Python benchmarks under `--evals all` (plus 33 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, and 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; 145 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
+Runs 112 canonical Python benchmarks under `--evals all` (plus 34 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; and `perception_test`, which downloads 67 GB of videos; 146 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
@@ -108,6 +108,7 @@ Runs 112 canonical Python benchmarks under `--evals all` (plus 33 named-only sui
 | | `infographicvqa` | InfographicVQA | Question answering over infographics, 2,801 validation questions (original image bytes) | `--eval-max-soft-tokens` |
 | | `mmmu_pro` | MMMU-Pro | Standard-10 + Vision settings, CoT + Direct (official MMMU-Pro prompts and parser) | `--eval-thinking`, `--eval-max-soft-tokens` |
 | | `omnidocbench` | OmniDocBench v1.6 | Document page parsing to Markdown, with tables as HTML and formulas as LaTeX | Standard |
+| | `perception_test` | Perception Test | Google DeepMind's Perception Test (validation split): 19,140 questions with three options each about 5,260 short videos, sent as `video_url` parts; `GBENCH_PERCEPTION_TEST_FRAMES=N` sends N frames as images instead; not in `--evals all` (67 GB of videos; runs when named) ([Setup Guide](evals/perception_test.md)) | Standard |
 | | `screenspot` | ScreenSpot V2 | ScreenSpot-v2 (official OS-Copilot release) with a gBench mouse-click tool prompt: click accuracy plus the six Mobile/Desktop/Web x Text/Icon cells (not leaderboard-comparable: gBench prompt); a local ScreenSpot-Pro dir only when GBENCH_SCREENSPOT_DATA_DIR names one ([Setup Guide](evals/screenspot.md)) | `--eval-max-soft-tokens` |
 | | `screenspot_pointing` | ScreenSpot-v2 pointing prompt | ScreenSpot-v2 (official OS-Copilot release) with a gBench text-pointing prompt: click accuracy plus the six Mobile/Desktop/Web x Text/Icon cells (not leaderboard-comparable: gBench prompt; renamed from `semantic_keypoint`) | `--eval-max-soft-tokens` |
 | | `screenspot_pro` | ScreenSpot-Pro | 1,581 high-resolution professional GUI grounding targets across 26 desktop apps (6 groups x 2 `ui_type`), gBench `Point: (x, y)` prompt & click-in-bbox accuracy ([Setup Guide](evals/screenspot_pro.md)) | `--eval-max-soft-tokens` |

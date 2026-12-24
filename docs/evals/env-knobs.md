@@ -233,8 +233,8 @@ at its start and records it in its result as `eval_limit_plan`.
   docvqa, infographicvqa, textvqa, coco_caption, charxiv, mmmu_pro, medxpertqa (both turns),
   wildbench, omnidocbench, simpleqa, browsecomp, healthbench, humanitys_last_exam, frames,
   imo_answer_bench, aa_lcr, beam_128k, loft_scifact,
-  screenspot, screenspot_pointing, ruler, i18n_translate, bundled_detection, facts_grounding and
-  putnam_formal count
+  screenspot, screenspot_pointing, ruler, i18n_translate, bundled_detection, facts_grounding,
+  perception_test and putnam_formal count
   every reply cut off by the run's token budget rather than at an official cap
   (`replies_cut_off_by_budget`; `replies_cut_off_in_reasoning` for those with no answer after
   reasoning) and report such a run as not comparable. copilot_bench_swe, swe_bench_multilingual,
@@ -1468,6 +1468,9 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
 - mmmu_pro: `GBENCH_MMMU_PRO_PROMPT` (`both` default, `cot`, `direct`): prompt modes to run. MMMU-Pro
   reports the higher of CoT and Direct per setting, so a single mode is flagged not
   leaderboard-comparable.
+- perception_test: `GBENCH_PERCEPTION_TEST_FRAMES` (unset by default: the endpoint gets the video
+  file): send this many evenly spaced frames of each video as images, for a model without video
+  input.
 - screenspot: `GBENCH_SCREENSPOT_DATA_DIR` (legacy alias `SCREENSPOT_PRO_DATA_DIR`): a local
   ScreenSpot-Pro data dir to score instead of the official ScreenSpot-v2 release; a named dir
   without `annotations/` and `images/` is a hard error (no silent switch back). The result records

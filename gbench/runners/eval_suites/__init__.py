@@ -103,6 +103,7 @@ from .nexusraven_api_eval import run_nexusraven_api_eval
 from .ojbench import run_ojbench
 from .officeqa_pro import run_officeqa_pro
 from .omnidocbench import run_omnidocbench
+from .perception_test import run_perception_test
 from .programbench import run_programbench
 from .putnam import run_putnam
 from .putnam_formal import run_putnam_formal
@@ -252,6 +253,7 @@ SUITES = {
     "ojbench": run_ojbench,
     "officeqa_pro": run_officeqa_pro,
     "omnidocbench": run_omnidocbench,
+    "perception_test": run_perception_test,
     "programbench": run_programbench,
     "putnam": run_putnam,
     "putnam_formal": run_putnam_formal,
@@ -504,6 +506,7 @@ __all__ = [
     "run_ojbench",
     "run_officeqa_pro",
     "run_omnidocbench",
+    "run_perception_test",
     "run_programbench",
     "run_putnam",
     "run_putnam_formal",

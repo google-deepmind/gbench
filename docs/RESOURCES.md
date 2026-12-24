@@ -16,7 +16,7 @@ suites' recovery of text a server parser removed uses vLLM's `return_token_ids` 
 
 ## 3. Academic and domain evaluation suites
 
-Canonical suites run in `--evals all`; additional named-only suites (Pillar 8 base-model pretraining suites in `--evals pt`, Pillar 9 audio and speech suites in `--evals audio`, gated Pillar 7 safety suites in `--evals safety`, and host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`) are registered and run when named explicitly (plus `custom_jsonl`), and deregistered suites remain listed as roadmap entries. Every suite's current count, pinned dataset revision, upstream source, and setup instructions live in [docs/eval-suites.md](eval-suites.md) and [docs/evals/](evals/).
+Canonical suites run in `--evals all`; additional named-only suites (Pillar 8 base-model pretraining suites in `--evals pt`, Pillar 9 audio and speech suites in `--evals audio`, gated Pillar 7 safety suites in `--evals safety`, host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; and `perception_test`, which downloads 67 GB of videos) are registered and run when named explicitly (plus `custom_jsonl`), and deregistered suites remain listed as roadmap entries. Every suite's current count, pinned dataset revision, upstream source, and setup instructions live in [docs/eval-suites.md](eval-suites.md) and [docs/evals/](evals/).
 
 > **Dataset licenses, gated access, and redistribution:** see
 > [THIRD_PARTY_DATASETS.md](THIRD_PARTY_DATASETS.md). gbench pulls each dataset at runtime from its
@@ -137,6 +137,7 @@ until it is provisioned.
 * **InfographicVQA**: question answering over infographics (`https://huggingface.co/datasets/lmms-lab-encoder/DocVQA` (config InfographicVQA))
 * **MMMU Pro**: multimodal multidisciplinary reasoning, Standard-10 and Vision settings (`https://huggingface.co/datasets/MMMU/MMMU_Pro`)
 * **OmniDocBench v1.6**: document page parsing to Markdown, with tables as HTML and formulas as LaTeX (`https://huggingface.co/datasets/opendatalab/OmniDocBench`)
+* **Perception Test (`perception_test`)**: Google DeepMind's multiple-choice questions about short videos (validation split), named-only ([Setup Guide](evals/perception_test.md) | `https://github.com/google-deepmind/perception_test`)
 * **ScreenSpot V2 (`screenspot`)**: GUI grounding with a mouse-click tool on the official ScreenSpot-v2 release ([Setup Guide](evals/screenspot.md) | `https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2`)
 * **ScreenSpot-Pro (`screenspot_pro`)**: high-resolution professional GUI grounding (1,581 targets across 6 application groups) ([Setup Guide](evals/screenspot_pro.md) | `https://huggingface.co/datasets/likaixin/ScreenSpot-Pro`)
 * **ScreenSpot-v2 pointing prompt (`screenspot_pointing`, renamed from `semantic_keypoint`)**: ScreenSpot-v2 (official release) with a gbench pointing prompt ([Setup Guide](evals/screenspot_pointing.md) | `https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2`)

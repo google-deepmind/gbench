@@ -205,13 +205,13 @@ gbench commit; otherwise it writes its own `<timestamp>` directory too (`results
   corpus or macro metric, or its fields need recomputing (`acebench`, `agent_dojo`,
   `agents_last_exam`, `aider_polyglot`, `amc_aime`, `bbq`, `bfcl_v4_agentic`, `browsecomp`,
   `chartography`, `coco_caption`, `codeforces`, `complex_constraints`, `complexfuncbench`,
-  `cybergym`, `deepswe`, `facts_grounding`, `fortress`, `gaia2`, `gdpval`, `gpqa`,
-  `gpqa_diamond`, `healthbench`, `injecagent`, `lcb`, `livebench`, `mmlu`, `mmlu_redux`,
-  `mobilegym`, `mobilegym_pp`, `multipl_e`, `omnidocbench`, `programbench`, `scicode`,
+  `cybergym`, `deepswe`, `facts_grounding`, `fortress`, `gaia2`, `gdpval`, `gpqa`, `gpqa_diamond`,
+  `healthbench`, `injecagent`, `lcb`, `livebench`, `mmlu`, `mmlu_redux`, `mobilegym`,
+  `mobilegym_pp`, `multipl_e`, `omnidocbench`, `perception_test`, `programbench`, `scicode`,
   `simpleqa`, `simpleqa_verified`, `skillsbench`, `swe_atlas_qna`, `sycophancy_eval`, `tau2`,
   `tau3`, `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `toolbench`,
-  `ui_control_osworld`, `vlsbench`, `wildclawbench`, and the `pt` suites `bbh`,
-  `long_context_ppl`, `paloma`, `truthfulqa_mc` and `wikitext`, whose
+  `ui_control_osworld`, `vlsbench`, `wildclawbench`, and the `pt` suites `bbh`, `long_context_ppl`,
+  `paloma`, `truthfulqa_mc` and `wikitext`, whose
   bits per byte, perplexities, macro means and MC2 are recomputed from the merged traces, never
   averaged over shards: `lcb` recomputes every LiveCodeBench field from the stored verdicts,
   `codeforces` its coverage and `amc_aime` its components; `livebench` refuses a question found

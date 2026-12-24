@@ -22,6 +22,7 @@ progress logging, error retries, and standardized metric calculations.
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextvars
 import functools
 import hashlib
@@ -30,6 +31,7 @@ import inspect
 import itertools
 import json
 import logging
+import mimetypes
 import os
 import random
 import re
@@ -1641,15 +1643,26 @@ def _may_pass(error: Exception) -> bool:
         error, (*dropped, TimeoutError, http.client.IncompleteRead))
 
 
-def download(url: str, timeout: float, path: Optional[str] = None) -> bytes:
+def download(url: str, timeout: float, path: Optional[str] = None,
+             part: Optional[Tuple[int, int]] = None) -> bytes:
     """The bytes of a pinned upstream file, or b"" after writing them to
-    `path`. Tried again after an HTTP error in _TRANSIENT_HTTP_CODES, a dropped
-    connection, a body that is cut short, and a server that sends nothing for
-    `timeout` seconds."""
+    `path`. `part` (start, size) gets only these bytes of the file. Tried again
+    after an HTTP error in _TRANSIENT_HTTP_CODES, a dropped connection, a body
+    that is cut short, and a server that sends nothing for `timeout`
+    seconds."""
     delays = iter(_FETCH_RETRY_DELAYS)
     while True:
+        request: Any = url
+        if part:
+            # A new one for each try: behind a proxy, urlopen changes it.
+            start, size = part
+            request = urllib.request.Request(
+                url, headers={"Range": f"bytes={start}-{start + size - 1}"})
         try:
-            with urllib.request.urlopen(url, timeout=timeout) as response:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                if part and response.status != 206:
+                    raise ValueError("the server sends the whole file, not "
+                                     "the part")
                 if path is None:
                     return response.read()
                 with open(path, "wb") as file:
@@ -2097,6 +2110,7 @@ RUN_SHAPING_SUITE_ENV: Dict[str, Dict[str, str]] = {
                             "GBENCH_TB_SALVAGE_PATCH": "prompt"},
     "graphwalks": {"GBENCH_GRAPHWALKS_MAX_CHARS": "dataset"},
     "zerobench": {"GBENCH_ZEROBENCH_SPLIT": "dataset"},
+    "perception_test": {"GBENCH_PERCEPTION_TEST_FRAMES": "prompt"},
     "toolbench": {"GBENCH_TOOLBENCH_GROUPS": "dataset", "GBENCH_TOOLBENCH_METHOD": "prompt",
                   "GBENCH_TOOLBENCH_EVAL_TIMES": "scoring", "GBENCH_TOOLBENCH_REFERENCE": "scoring",
                   "GBENCH_TOOLBENCH_REFERENCE_DIR": "scoring",
@@ -3288,9 +3302,10 @@ def strip_thinking_tags(text: Optional[str]) -> str:
 
 
 def _is_bulky_data_uri(value: Any) -> bool:
-    """An inline image or audio data URI too long to keep verbatim in a trace."""
-    return (isinstance(value, str) and len(value) > 64
-            and (value.startswith("data:image/") or value.startswith("data:audio/")))
+    """An inline image, audio or video data URI too long to keep verbatim in
+    a trace."""
+    return (isinstance(value, str) and len(value) > 64 and value.startswith(
+        ("data:image/", "data:audio/", "data:video/")))
 
 
 def _sanitize_for_trace(obj: Any) -> Any:
@@ -3318,6 +3333,8 @@ def _sanitize_for_trace(obj: Any) -> Any:
         return [_sanitize_for_trace(item) for item in obj]
     elif isinstance(obj, tuple):
         return tuple(_sanitize_for_trace(item) for item in obj)
+    elif isinstance(obj, MediaFile):
+        return os.path.basename(obj)
     elif _is_bulky_data_uri(obj):
         return obj[:48] + "..."
     return obj
@@ -3879,6 +3896,37 @@ def chat_payload(model_name: str, messages: List[Dict[str, Any]],
     return payload
 
 
+class MediaFile(str):
+    """The path of a local image or video, as the `url` of an `image_url` or
+    `video_url` part. The endpoint gets the file as a data URI. It is read
+    when its request is sent, so a run has only the files of its open requests
+    in memory. A trace has the file's name, and `request_sha256` the path, so
+    a file with other content needs another path."""
+
+
+def _has_media_file(messages: List[Dict[str, Any]]) -> bool:
+    """True when the URL of a part is a `MediaFile`."""
+    parts = [part for m in messages if isinstance(m, dict)
+             and isinstance(m.get("content"), list) for part in m["content"]]
+    return any(isinstance(value, dict)
+               and isinstance(value.get("url"), MediaFile)
+               for part in parts if isinstance(part, dict)
+               for value in part.values())
+
+
+def _with_media_inline(value: Any) -> Any:
+    """`value` with a data URI in place of every `MediaFile`."""
+    if isinstance(value, MediaFile):
+        with open(value, "rb") as fh:
+            data = base64.b64encode(fh.read()).decode("ascii")
+        return f"data:{mimetypes.guess_type(value)[0]};base64,{data}"
+    if isinstance(value, dict):
+        return {k: _with_media_inline(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_with_media_inline(v) for v in value]
+    return value
+
+
 def request_sha256(payload: Dict[str, Any]) -> str:
     """The identity of a chat request: the SHA-256 of its JSON as it is sent. Keys keep their
     order (a tool schema's order reaches the prompt) and nothing is normalized: a request that
@@ -3967,8 +4015,12 @@ async def _send_single_request(
         attempt, context_retries = 0, 0
         while attempt < 3:
             try:
+                body = payload
+                if _has_media_file(messages):
+                    body = {**payload, "messages": await asyncio.to_thread(
+                        _with_media_inline, messages)}
                 sent_at = time.monotonic()
-                async with session.post(api_url, json=payload) as resp:
+                async with session.post(api_url, json=body) as resp:
                     if resp.status == 200:
                         data = await resp.json()
                         elapsed = max(1e-3, time.monotonic() - sent_at)

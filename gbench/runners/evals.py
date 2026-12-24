@@ -243,6 +243,7 @@ BUILTIN_PILLARS = [
             "infographicvqa",
             "mmmu_pro",
             "omnidocbench",
+            "perception_test",
             "screenspot",
             "screenspot_pointing",
             "screenspot_pro",
@@ -325,9 +326,9 @@ NAMED_ONLY_SUITES = (
     "boolq", "chartography", "complex_constraints", "cybergym", "deepswe",
     "fleurs_asr", "gsm8k_base", "hellaswag", "humaneval_base", "lambada_openai",
     "librispeech_asr", "long_context_ppl", "mbpp_base", "mhj", "mmau", "nq_open",
-    "officeqa_pro", "paloma", "piqa", "programbench", "spoken_squad", "swe_lancer",
-    "triviaqa", "truthfulqa_mc", "ui_control_osworld", "wikitext", "wildguard",
-    "winogrande",
+    "officeqa_pro", "paloma", "perception_test", "piqa", "programbench",
+    "spoken_squad", "swe_lancer", "triviaqa", "truthfulqa_mc",
+    "ui_control_osworld", "wikitext", "wildguard", "winogrande",
 )
 
 

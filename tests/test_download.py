@@ -40,8 +40,9 @@ def server(monkeypatch):
 
     class Handler(socketserver.BaseRequestHandler):
         def handle(self):
-            self.request.recv(65536)
-            self.request.sendall(replies.pop(0))
+            request = self.request.recv(65536)
+            reply = replies.pop(0)
+            self.request.sendall(reply(request) if callable(reply) else reply)
 
     monkeypatch.setenv("no_proxy", "127.0.0.1")
     monkeypatch.setattr(base.time, "sleep", waits.append)
@@ -65,6 +66,40 @@ def test_a_failure_that_can_pass_is_tried_again(
     data = base.download(url, timeout=10, path=path)
     assert (Path(path).read_bytes() if to_disk else data) == b"the file"
     assert waits == [1, 2] and not replies
+
+
+def _part(request):
+    """The bytes of the file that the request asks for."""
+    first, last = map(int, re.search(
+        rb"\r\nRange: bytes=(\d+)-(\d+)\r\n", request).groups())
+    data = b"the file"[first:last + 1]
+    return (b"HTTP/1.1 206 x\r\nContent-Length: %d\r\n\r\n" % len(data)
+            + data)
+
+
+def test_a_part_of_a_file(server):
+    url, replies, waits = server
+    replies += [_error(503), _part]
+    assert base.download(url, timeout=10, part=(4, 3)) == b"fil"
+    assert waits == [1] and not replies
+    # A server that ignores the range would send a large file whole.
+    replies += [FILE, _part]
+    with pytest.raises(ValueError, match="the whole file"):
+        base.download(url, timeout=10, part=(4, 3))
+    assert waits == [1] and replies == [_part]
+
+
+def test_a_part_behind_a_proxy(server, monkeypatch):
+    # urlopen changes the request there: used again, it goes to port 80.
+    url, replies, waits = server
+    targets = []
+    replies += [lambda sent: targets.append(sent.split()[1]) or b""] * 4
+    monkeypatch.setenv("https_proxy", url)
+    monkeypatch.setenv("no_proxy", "")
+    monkeypatch.setattr(base.urllib.request, "_opener", None)
+    with pytest.raises(URLError):
+        base.download("https://a.test/f", timeout=10, part=(4, 3))
+    assert targets == [b"a.test:443"] * 4 and waits == [1, 2, 4]
 
 
 def test_the_last_failure_is_raised(server):

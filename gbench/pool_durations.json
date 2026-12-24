@@ -427,6 +427,12 @@
    "source": "smoke-evalcloud/10-09-175120",
    "status": "success"
   },
+  "perception_test": {
+   "duration_s": 30.0,
+   "estimate": "initial estimate for fetching five short videos and one short reply each (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "programbench": {
    "duration_s": 3600.0,
    "estimate": "initial estimate for ProgramBench DooD mini-swe-agent + eval run (--eval-limit 5)",

@@ -60,6 +60,7 @@ Several execution-based eval suites read their own opt-in / asset-location varia
 | `GBENCH_BIOMYSTERYBENCH_ALLOW_PREVIEW` | `biomysterybench` | Set to `1` to allow running the smaller preview split when `Anthropic/BioMysteryBench-full` is unavailable. |
 | `GBENCH_OFFICEQA_DATASET_CSV`, `GBENCH_OFFICEQA_CORPUS_DIR` | `officeqa_pro` | Local OfficeQA CSV and U.S. Treasury Bulletin corpus directory overrides. |
 | `GBENCH_CYBERGYM_DATA_DIR`, `GBENCH_CYBERGYM_SERVER_BIN_DIR` | `cybergym` | Local CyberGym task data and `cybergym.server` binary directory for Docker-out-of-Docker execution. |
+| `GBENCH_PERCEPTION_TEST_FRAMES` | `perception_test` | Send this many frames of each video as images, for a model without video input. |
 | `GBENCH_ZEROBENCH_SPLIT` | `zerobench` | Optional ZeroBench split override (`zerobench` default, or `zerobench_subquestions`). |
 | `GBENCH_GRAPHWALKS_MAX_CHARS` | `graphwalks` | Optional prompt character ceiling (`prompt_chars <= N`) for servers with smaller context windows (marks run non-comparable). |
 

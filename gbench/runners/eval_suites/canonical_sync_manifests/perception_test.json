@@ -1,0 +1,8 @@
+{
+  "synced": "2026-12-24",
+  "upstream": "Perception Test (arXiv 2305.13786, github.com/google-deepmind/perception_test, Apache-2.0: baselines/mc_vqa.ipynb), multiple-choice task; prompt of lmms-eval's perceptiontest_val_mc",
+  "revision": "1298b37b7e1fddc5a7a5353140415af5f41d90b3",
+  "checksum": "sha256:3f3ebb388b042e35d5c07fa6e2404d78feb63e4e477740948fc92dfc83c480ad (mc_question_valid_annotations.zip)",
+  "dataset": "the authors' bucket dm-perception-test, validation split (19,140 questions about 5,260 videos, CC-BY-4.0), each file at one generation",
+  "method": "the video as a video_url part (GBENCH_PERCEPTION_TEST_FRAMES=N: N evenly spaced frames as images), cut at the frame of cut_frame_mapping_valid.json; question, options A to C and lmms-eval's instruction; option_letters.extract_letter, no letter -> wrong; top-1 accuracy, and by area (through the tags), reasoning and skill as in the notebook (leaderboard_comparable=False: the leaderboard uses the test split)"
+}

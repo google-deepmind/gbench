@@ -482,11 +482,12 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ("sends the endpoint's key with the agent conversations "
                    '(base.endpoint_api_key), an HTTP header only; no '
                    'prompt, sampling or scoring changes')},
-    'base': {"code_fp": 'ba334f10ae90f148',
-        "reason": ('adds download, which gets a pinned upstream file and tries '
-                   'again after HTTP 429 or 5xx, a dropped connection '
-                   'or a timeout; no request to a model, reply or '
-                   'score changes')},
+    'base': {"code_fp": 'd50962c3543b740c',
+        "reason": ('opt-in only (perception_test): a part whose URL is a '
+                   'MediaFile gets the file as a data URI when its request is '
+                   'sent, and a trace has its name; a trace also shortens '
+                   'data:video/ URIs; download can get a part of a file; no '
+                   'other request, reply or score changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -1344,7 +1345,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "55d1025ea90aaaf0",
     "babyvision": "1cac62bd81373b8b",
-    "base": "ba334f10ae90f148",
+    "base": "d50962c3543b740c",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",
     "beam_128k": "d81703aef5ab872a",
@@ -1446,6 +1447,7 @@ CODE_FP: Dict[str, str] = {
     "option_letters": "2402263519218010",
     "or_bench": "561cc477d310e89a",
     "paloma": "075e6e9e65c09f9e",
+    "perception_test": "e934bb64b8a9dd63",
     "piqa": "b0731e58bbe4fb69",
     "programbench": "f2d6adf8ce648ff2",
     "putnam": "20bc74acd0cd0756",
@@ -1617,6 +1619,7 @@ FP_ANCHORS: Dict[str, str] = {
     "option_letters": "36fb942c976a5807",
     "or_bench": "ad640077aaa9eb43",
     "paloma": "20979b44c38ddaed",
+    "perception_test": "8da78980e833e619",
     "piqa": "106693691347d342",
     "programbench": "052ad1c1eecdaa4f",
     "putnam": "a6e0f63cbce722e4",
@@ -2123,6 +2126,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "paloma": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "perception_test": [
+        "base", "container_guard", "limit_plan", "metrics", "option_letters", "sampling",
+        "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "piqa": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
