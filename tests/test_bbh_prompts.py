@@ -122,7 +122,7 @@ def test_a_prompt_file_is_verified_and_cached(monkeypatch, tmp_path):
         asked.append(url)
         return io.BytesIO(right)
 
-    monkeypatch.setattr(bbh.urllib.request, "urlopen", serve)
+    monkeypatch.setattr("urllib.request.urlopen", serve)
     cached = tmp_path / "bbh" / "navigate.txt"
     for _ in range(2):      # the second time from the cache
         assert bbh._prompt_file("navigate") == right.decode()
@@ -148,7 +148,7 @@ def test_without_the_authors_prompt_nothing_is_asked(monkeypatch, tmp_path, repl
             raise reply
         return io.BytesIO(reply)
 
-    monkeypatch.setattr(bbh.urllib.request, "urlopen", serve)
+    monkeypatch.setattr("urllib.request.urlopen", serve)
     with pytest.raises(RuntimeError, match=f"INFRA REQUIRED.*{message}"):
         bbh._prompt_file("navigate")
     assert not (tmp_path / "bbh").exists()

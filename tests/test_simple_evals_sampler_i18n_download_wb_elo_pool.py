@@ -236,6 +236,8 @@ def test_simple_evals_docs_state_max_tokens_and_the_grader_settings():
 # i18n_translate: the WMT19 download never ends the process
 # --------------------------------------------------------------------------- #
 class _Resp(io.BytesIO):
+    length = 0            # no byte missing
+
     def __enter__(self):
         return self
 
@@ -274,14 +276,14 @@ def fake_wmt19(tmp_path, monkeypatch):
 def test_a_failed_download_is_infra_required_not_a_process_exit(monkeypatch):
     def _offline(*a, **k):
         raise urllib.error.URLError("network unreachable")
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen", _offline)
+    monkeypatch.setattr("urllib.request.urlopen", _offline)
     with pytest.raises(RuntimeError, match=r"^\[INFRA REQUIRED\] i18n_translate") as err:
         i18n_translate.run_i18n_translate("m", "http://x/v1", 1)
     assert "data.statmt.org/wmt19/translation-task/test.tgz" in str(err.value)
 
 
 def test_a_download_with_another_checksum_raises_and_is_not_cached(monkeypatch):
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen",
+    monkeypatch.setattr("urllib.request.urlopen",
                         lambda *a, **k: _Resp(b"not the wmt19 tarball"))
     with pytest.raises(RuntimeError, match="expected 5ef66d76") as err:
         i18n_translate._wmt19_dataset()
@@ -297,7 +299,7 @@ def test_the_download_uses_a_timeout(monkeypatch, fake_wmt19):
     def _urlopen(url, timeout=None):
         seen["url"], seen["timeout"] = url, timeout
         return _Resp(data)
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen", _urlopen)
+    monkeypatch.setattr("urllib.request.urlopen", _urlopen)
     samples = i18n_translate._load_i18n_translate_samples()
     assert seen == {"url": "https://data.statmt.org/wmt19/translation-task/test.tgz",
                     "timeout": i18n_translate.DOWNLOAD_TIMEOUT_S}
@@ -312,7 +314,7 @@ def test_a_tarball_that_was_never_extracted_is_extracted(monkeypatch, fake_wmt19
 
     def _no_network(*a, **k):
         raise AssertionError("no download expected")
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen", _no_network)
+    monkeypatch.setattr("urllib.request.urlopen", _no_network)
     samples = i18n_translate._load_i18n_translate_samples()
     assert len(samples) == 38
     # sacrebleu yields reference lines as read (BLEU rstrips them, chrF ignores whitespace)
@@ -324,14 +326,14 @@ def test_a_cached_tarball_with_another_checksum_is_fetched_again(monkeypatch, fa
     data, raw = fake_wmt19
     raw.mkdir(parents=True)
     (raw / "wmt19.test.tgz").write_bytes(data[:100])        # cut short
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen", lambda *a, **k: _Resp(data))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _Resp(data))
     assert len(i18n_translate._load_i18n_translate_samples()) == 38
     assert (raw / "wmt19.test.tgz").read_bytes() == data
 
 
 def test_a_text_file_cut_short_is_rebuilt(monkeypatch, fake_wmt19):
     data, raw = fake_wmt19
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen", lambda *a, **k: _Resp(data))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _Resp(data))
     first = i18n_translate._load_i18n_translate_samples()
     src = raw.parent / "wmt19.de-en.src"
     src.write_text("only one line\n", encoding="utf-8")
@@ -340,7 +342,7 @@ def test_a_text_file_cut_short_is_rebuilt(monkeypatch, fake_wmt19):
 
 def test_a_sacrebleu_exit_becomes_an_exception(monkeypatch, fake_wmt19):
     data, raw = fake_wmt19
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen", lambda *a, **k: _Resp(data))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _Resp(data))
     dataset = i18n_translate._wmt19_dataset()
 
     def _exit(*a, **k):

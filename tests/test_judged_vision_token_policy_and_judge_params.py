@@ -517,6 +517,7 @@ def test_simpleqa_no_think_cap_is_the_official_cap_and_is_recorded(monkeypatch):
 # i18n_translate: one process at a time on the WMT19 cache; redone extractions
 # --------------------------------------------------------------------------- #
 class _SlowResp(io.BytesIO):
+    length = 0            # no byte missing
     delay = 0.0
 
     def __enter__(self):
@@ -565,7 +566,7 @@ def test_two_cold_cache_loaders_do_not_race(monkeypatch, small_wmt19):
         resp.delay = 0.05
         return resp
 
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen", _urlopen)
+    monkeypatch.setattr("urllib.request.urlopen", _urlopen)
     out = {}
 
     def _load(tag):
@@ -586,7 +587,7 @@ def test_two_cold_cache_loaders_do_not_race(monkeypatch, small_wmt19):
 
 def test_an_extraction_cut_short_is_redone(monkeypatch, small_wmt19):
     data, raw = small_wmt19
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen",
+    monkeypatch.setattr("urllib.request.urlopen",
                         lambda *a, **k: _SlowResp(data))
     first = i18n_translate._load_i18n_translate_samples()
     marker = Path(i18n_translate._extracted_marker(str(raw)))
@@ -603,7 +604,7 @@ def test_an_extraction_cut_short_is_redone(monkeypatch, small_wmt19):
 
 def test_a_short_sgml_under_a_complete_marker_is_extracted_again(monkeypatch, small_wmt19):
     data, raw = small_wmt19
-    monkeypatch.setattr(i18n_translate.urllib.request, "urlopen",
+    monkeypatch.setattr("urllib.request.urlopen",
                         lambda *a, **k: _SlowResp(data))
     first = i18n_translate._load_i18n_translate_samples()
     from sacrebleu.dataset import DATASETS

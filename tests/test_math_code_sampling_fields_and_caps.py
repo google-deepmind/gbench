@@ -424,7 +424,7 @@ def _use_fixture(monkeypatch):
         def read(self):
             return _FIXTURE
 
-    monkeypatch.setattr(M.urllib.request, "urlopen", lambda url, timeout=None: _Resp())
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _Resp())
 
 
 def test_multipl_e_scores_parse_failures_like_upstream_and_empty_replies_apart(monkeypatch):

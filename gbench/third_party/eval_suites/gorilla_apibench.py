@@ -46,9 +46,9 @@ import importlib.util
 import json
 import logging
 import os
-import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
-from .base import OfficialSampling, gbench_cache_dir, run_eval_suite, strip_thinking_tags
+from .base import (OfficialSampling, download, gbench_cache_dir, run_eval_suite,
+                   strip_thinking_tags)
 from .metrics import scorable_traces
 from .sampling import parse_shard, stratified_sample
 from .fc_common import base_suite_plan, run_attempts
@@ -347,8 +347,7 @@ def _questions_file(rel: str, blob: str) -> str:
                 return path
     url = _QUESTIONS_URL.format(commit=GORILLA_COMMIT, rel=rel)
     try:
-        with urllib.request.urlopen(url, timeout=60) as r:
-            data = r.read()
+        data = download(url, timeout=60)
     except Exception as e:
         raise infra_required("gorilla_apibench", f"the question file {url} could not be "
                              f"downloaded ({e}).", DOCS_URL) from e

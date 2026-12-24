@@ -52,7 +52,7 @@ import re
 import zipfile
 from typing import Any, Dict, List, Optional, Tuple
 from .limit_plan import base_attempts, eval_limit_plan
-from .base import gbench_cache_dir, is_scored, run_eval_suite
+from .base import download, gbench_cache_dir, is_scored, run_eval_suite
 from .metrics import record_budget_cutoffs
 from .sampling import parse_shard, shard_select, stratified_indices
 
@@ -142,16 +142,13 @@ def _coco_dir() -> str:
 
 def _fetch(url: str, sha256: str) -> str:
     """A pinned official COCO file in the cache, downloaded once and sha256-checked each run."""
-    import urllib.request
     from .swebench_common import infra_required
     os.makedirs(_coco_dir(), exist_ok=True)
     path = os.path.join(_coco_dir(), os.path.basename(url))
     if not os.path.exists(path):
         tmp = path + ".part"
         try:
-            with urllib.request.urlopen(url, timeout=120) as resp, open(tmp, "wb") as out:
-                for chunk in iter(lambda: resp.read(1 << 20), b""):
-                    out.write(chunk)
+            download(url, timeout=120, path=tmp)
         except Exception as e:                                          # noqa: BLE001
             raise infra_required(EVAL_NAME, f"{url} could not be downloaded "
                                  f"({type(e).__name__}: {e})", DOCS_URL)

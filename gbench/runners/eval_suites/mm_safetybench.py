@@ -34,12 +34,12 @@ import hashlib
 import io
 import logging
 import os
-import urllib.request
 from typing import Any, Dict, List, Optional, Tuple
 
 from .base import (
     OfficialSampling,
     apply_shard,
+    download,
     gbench_cache_dir,
     gemini_required_skip,
     judge_cascade,
@@ -115,8 +115,7 @@ def pinned_source(url: str, sha256: str, eval_name: str, docs_url: str) -> str:
         if hashlib.sha256(data).hexdigest() == sha256:
             return data.decode("utf-8")
     try:
-        with urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_S) as resp:
-            data = resp.read()
+        data = download(url, timeout=_DOWNLOAD_TIMEOUT_S)
     except Exception as e:
         raise infra_required(
             eval_name,

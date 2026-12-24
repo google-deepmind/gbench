@@ -573,10 +573,10 @@ def test_loft_recall_at_1_with_the_id_mapping():
 def test_loft_bundle_hash_mismatch_is_a_hard_error(monkeypatch, tmp_path):
     monkeypatch.setattr(L, "_CACHE_DIR", str(tmp_path))
 
-    def fake_retrieve(url, dest):
-        with open(dest, "wb") as f:
+    def fake_download(url, timeout, path):
+        with open(path, "wb") as f:
             f.write(b"not the pinned bundle")
-    monkeypatch.setattr(L.urllib.request, "urlretrieve", fake_retrieve)
+    monkeypatch.setattr(L, "download", fake_download)
     with pytest.raises(RuntimeError, match=L._SCIFACT_SHA256):
         L._ensure_scifact("128k")
 

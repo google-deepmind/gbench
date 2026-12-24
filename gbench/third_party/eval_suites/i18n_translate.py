@@ -57,10 +57,9 @@ import hashlib
 import logging
 import os
 import tarfile
-import urllib.request
 from collections import Counter
 from typing import Any, Dict, Iterator, List, Optional, Tuple
-from .base import apply_shard, gbench_cache_dir, is_scored, run_eval_suite
+from .base import apply_shard, download, gbench_cache_dir, is_scored, run_eval_suite
 from .metrics import record_budget_cutoffs
 from .sampling import stratified_sample, presharded_for_base
 from .fc_common import base_suite_plan, run_attempts
@@ -120,10 +119,7 @@ def _download_test_tarball(url: str, tarball: str) -> None:
     sha256 raises RuntimeError and is left as the `.part` file, so the cache never holds it."""
     part = tarball + ".part"
     try:
-        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_S) as resp, \
-                open(part, "wb") as out:
-            for chunk in iter(lambda: resp.read(1 << 20), b""):
-                out.write(chunk)
+        download(url, timeout=DOWNLOAD_TIMEOUT_S, path=part)
     except Exception as e:                                              # noqa: BLE001
         raise infra_required(EVAL_NAME, f"the WMT19 test sets ({url}) could not be downloaded "
                              f"({type(e).__name__}: {e})", _DOCS_URL)

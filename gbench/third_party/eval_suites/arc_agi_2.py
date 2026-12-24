@@ -42,8 +42,8 @@ from .arc_agi import (OFFICIAL_SAMPLING, _CANONICAL_ATTEMPTS, _DOWNLOAD_TIMEOUT_
                       _RETRY_ATTEMPTS, _cut_off, _eval_arc_agi, _evaluation_files, _for_base,
                       _git_tree_id, _grid_ok, _read_cache, _retry_failed_tries, _score_per_task,
                       _write_cache)
-from .base import (answer_in_thinking_fields, apply_shard, gbench_cache_dir, is_scored,
-                   run_eval_suite, strip_thinking_tags)
+from .base import (answer_in_thinking_fields, apply_shard, download, gbench_cache_dir,
+                   is_scored, run_eval_suite, strip_thinking_tags)
 from .limit_plan import eval_limit_plan
 from .sampling import stratified_sample
 from .swebench_common import infra_required
@@ -67,9 +67,7 @@ def _cache_dir() -> str:
 
 
 def _download_tarball() -> bytes:
-    import urllib.request
-    with urllib.request.urlopen(_ARC2_TARBALL_URL, timeout=_DOWNLOAD_TIMEOUT_S) as resp:
-        return resp.read()
+    return download(_ARC2_TARBALL_URL, timeout=_DOWNLOAD_TIMEOUT_S)
 
 
 def _official_evaluation_files() -> Dict[str, bytes]:

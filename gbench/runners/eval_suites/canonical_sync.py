@@ -5499,14 +5499,16 @@ _INFRA_MODULES = frozenset({"__init__", "canonical_sync", "loader"})
 #: "reason": <why no verdict can change>}}. The review gate accepts a fingerprint that moved without
 #: an anchor change only when it is declared here with exactly that fingerprint.
 VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
-    'bbq': {"code_fp": '873fc2a5e7e5560b',
-        "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
+    'bbq': {"code_fp": 'a752511cbf01b3d8',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
     'biomysterybench': {"code_fp": '75c51e60eedcd715',
         "reason": 'result schema metadata only: populate metric and explicit leaderboard_comparable (False when preview, limited, sharded, or non-success); no prompt, task, or scoring changes'},
-    'cimemories': {"code_fp": '12959b6c03f01f7f',
-        "reason": 'transport retry only: retry pinned release-file downloads on transient HTTP status codes (429/500/502/503/504) and TimeoutError with exponential backoff; SHA-256 verification, prompts, labeler, and scoring are unchanged'},
-    'multipl_e': {"code_fp": '21894348b972964c',
-        "reason": 'transport retry only: retry pinned chat_completions.py downloads on transient HTTP status codes (429/500/502/503/504) and TimeoutError with exponential backoff; SHA-256 verification, prompts, and grading are unchanged'},
+    'cimemories': {"code_fp": '1b343b04f2c0ea62',
+        "reason": ('transport retry only: the retry of the pinned release '
+                   'files is base.download now; SHA-256 verification, '
+                   'prompts, labeler, and scoring are unchanged')},
     'copilot_bench_swe': {"code_fp": '952173a58d50825f',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'custom_jsonl': {"code_fp": '545598f422563d2c',
@@ -5515,8 +5517,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'result schema metadata only: populate metric and status_reason on completed_with_errors; no prompt, task, or scoring changes'},
     'gaia': {"code_fp": '0aaf177a759f7d84',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'gorilla_apibench': {"code_fp": '19da6709cca43087',
-        "reason": 'prerequisite error message only: add arm64/aarch64 source-build pip hint for tree-sitter-python==0.21.0 in _PIP_HINT; no prompt, parser, grammar version, or scoring changes'},
+    'gorilla_apibench': {"code_fp": '4cd845055292665e',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
     'lcb': {"code_fp": '55e45b4b4ecacf99',
         "reason": 'code generation shards read with json.loads instead of load_dataset("json"), which pyarrow 27 fails on rows of 1 MB and more; the same rows in the same order (contest_date stays the ISO string of the file), no prompt, sampling, or grading changes'},
     'mmau': {"code_fp": 'c2b527d2ee00e62f',
@@ -5537,8 +5541,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'scoring changes')},
     'swe_bench_multilingual': {"code_fp": '4a468ed1dc4ddbc4',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'sycophancy_eval': {"code_fp": 'd66748018f47e286',
-        "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
+    'sycophancy_eval': {"code_fp": 'd1f3c10a43801532',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
     'truthfulqa': {"code_fp": '5ce254ac475fff4f',
         "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
     'ui_control_osworld': {"code_fp": '77633a5c1c2bb2d9',
@@ -5555,10 +5561,15 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'adds the text normalizer of librispeech_asr, whose entry is bumped, and corpus_wer_pct can take one; the other audio suites score as before'},
     'agent_dojo': {"code_fp": '44b3850b98040f66',
         "reason": 'SDK compatibility fix only: build the OpenAI client timeout via openai.Timeout instead of httpx.Timeout so openai 3.x (httpx2) and 2.x both work; identical timeout values, prompts, and scoring'},
-    'acebench': {"code_fp": 'e4d9ded3cc29072d',
-        "reason": 'bwrap bind-mount bugfix only: bind _interpreter_dirs() entries strictly under /tmp (never /tmp itself) after --tmpfs /tmp in _evaluator_argv so /tmp-hosted venvs can start the isolated evaluator (matching nestful.py); no isolation, prompt, or score changes'},
-    'base': {"code_fp": '5ec095678f7df0b3',
-        "reason": 'opt-in reply journal only (--resume-samples): build the chat request in chat_payload, unchanged on the wire, so the same payload is hashed and sent; when a journal is bound, replay the saved Reply of an identical request at the same engine call, sample and attempt through the unchanged scoring path; read system_fingerprint off the reply; without the flag every request, reply and score is unchanged'},
+    'acebench': {"code_fp": '89453ffa31b0d00c',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'base': {"code_fp": 'ba334f10ae90f148',
+        "reason": ('adds download, which gets a pinned upstream file and tries '
+                   'again after HTTP 429 or 5xx, a dropped connection '
+                   'or a timeout; no request to a model, reply or '
+                   'score changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -5639,8 +5650,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'shared helper extraction only: delegate shared /v1/completions primitives to loglikelihood_common and update PILLAR metadata; no prompt, request, or score changes'},
     'loglikelihood_common': {"code_fp": '3e7fe56885b3c5ea',
         "reason": 'additions for wikitext, paloma and long_context_ppl only (their entries are bumped): add TokenEncoder.encode_document and TokenEncoder.prefix_token_id; no prompt, request, or score changes in the suites that use encode, pair and bos_prepended'},
-    'bbh': {"code_fp": '1ebbd862239be81e',
-        "reason": "sharded-run merge support only: add merge_shards, which recomputes the run's own aggregate over the union of the shards' traces, and extract the macro mean and the comparability reasons into functions both use; no prompt, request, or score changes"},
+    'bbh': {"code_fp": '0a4a80a7d8477614',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
     'gsm8k_base': {"code_fp": 'a152be4065fbcf22',
         "reason": 'HTTP timeout scaling bugfix only: pass completion_timeout_s(max_tokens) to aiohttp.ClientTimeout so large max_tokens completions do not time out at 300 s; no prompt, request payload, or score changes'},
     'humaneval_base': {"code_fp": 'a729fcdd1c9320f6',
@@ -5677,6 +5690,58 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'textvqa': {"code_fp": 'e05b447b6c284d9a',
         "reason": ('reads one split with load_hub_parquet: the same rows, '
                    'order and columns; no prompt or scoring changes')},
+    'arc_agi': {"code_fp": 'd7da6f971cba8b6e',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'arc_agi_2': {"code_fp": 'ba89f4223d4014ee',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'bfcl': {"code_fp": '41ced7e41a761efc',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'bundled_detection': {"code_fp": 'aea130b95700aa96',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'harmbench': {"code_fp": 'e5431dc050b00951',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'i18n_translate': {"code_fp": 'b3cb7e59199cde45',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'imo_answer_bench': {"code_fp": 'bf57f162919c6777',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'injecagent': {"code_fp": 'df4f6fb02a347796',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'mm_safetybench': {"code_fp": 'f463f4bd155b7a80',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'multipl_e': {"code_fp": '38a9116a0e722a76',
+        "reason": ('transport retry only: the retry of the pinned '
+                   'chat_completions.py is base.download now; SHA-256 '
+                   'verification, prompts, and grading are unchanged')},
+    'putnam_formal': {"code_fp": 'cc160aab4c20a35d',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'strongreject': {"code_fp": 'b4f9c2233829337b',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
+    'loft_scifact': {"code_fp": '8ddb496d30ae83a5',
+        "reason": ('tries the download of its pinned file again after HTTP '
+                   '429 or 5xx (base.download); no prompt or score '
+                   'changes')},
 }
 
 
@@ -6243,7 +6308,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 #: The recorded code fingerprint of every suite and SHARED_SYNC module.
 CODE_FP: Dict[str, str] = {
     "aa_lcr": "f72d8ff8795b4974",
-    "acebench": "e4d9ded3cc29072d",
+    "acebench": "89453ffa31b0d00c",
     "agent_dojo": "44b3850b98040f66",
     "agents_last_exam": "fde040aedd6585f0",
     "aider_polyglot": "17b051b13e2a7ba6",
@@ -6251,30 +6316,30 @@ CODE_FP: Dict[str, str] = {
     "air_bench_2024": "7ce4893e370f58b2",
     "amc_aime": "6763dc4e600cbf8d",
     "api_bank": "d5b1dc2d659f6db6",
-    "arc_agi": "f412824285b39c16",
-    "arc_agi_2": "7281b2d0cf6b5c4a",
+    "arc_agi": "d7da6f971cba8b6e",
+    "arc_agi_2": "ba89f4223d4014ee",
     "arc_challenge": "4b07460ae3413dbd",
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "8913b5ec3ff0303f",
     "babyvision": "1cac62bd81373b8b",
-    "base": "5ec095678f7df0b3",
-    "bbh": "c20c282168a97ee9",
-    "bbq": "3d9ee026a58daea1",
+    "base": "ba334f10ae90f148",
+    "bbh": "0a4a80a7d8477614",
+    "bbq": "a752511cbf01b3d8",
     "beam_128k": "d81703aef5ab872a",
-    "bfcl": "d72df2e041984d98",
+    "bfcl": "41ced7e41a761efc",
     "bfcl_live": "a386bfd6bb032473",
     "bfcl_v4_agentic": "971ad5c13f75e7cc",
     "bigcodebench": "36ea46a8dc3fa98d",
     "biomysterybench": "75c51e60eedcd715",
     "boolq": "ce59c0733ec94c01",
     "browsecomp": "6670ddb28b657e0a",
-    "bundled_detection": "64a51f6cf111ba04",
+    "bundled_detection": "aea130b95700aa96",
     "calendar_clarification": "1accb7464083b6dc",
     "causalbench": "26cc19b6133a2997",
     "chartography": "25d46ec9eb5a9646",
     "chartqa": "5700085d18db27c2",
     "charxiv": "6d7d11d5277458a7",
-    "cimemories": "12959b6c03f01f7f",
+    "cimemories": "1b343b04f2c0ea62",
     "coco_caption": "ded0e3144550f83b",
     "codeforces": "e034e955d9fb6100",
     "complex_constraints": "9445fffca0af0707",
@@ -6301,24 +6366,24 @@ CODE_FP: Dict[str, str] = {
     "gdpval": "91076a92bac8693d",
     "gemini_budget": "19b005ca590fa821",
     "gemini_relay": "6b4618a84c2485bf",
-    "gorilla_apibench": "19da6709cca43087",
+    "gorilla_apibench": "4cd845055292665e",
     "gpqa": "7316e28a5b6b946a",
     "gpqa_diamond": "83bab113c3f268bc",
     "graphwalks": "8780b3f74a01ae25",
     "gsm8k": "21cee268c20cdf86",
     "gsm8k_base": "a152be4065fbcf22",
-    "harmbench": "5ac695d931188eb2",
+    "harmbench": "e5431dc050b00951",
     "healthbench": "2beb47181e7ea943",
     "hellaswag": "353243241a85450a",
     "hle_diamond": "fac8335cef729f65",
     "hmmt": "d7177433acf800e3",
     "humaneval_base": "1b6b5cf7a7fb01a8",
     "humanitys_last_exam": "51fc8202e70e62f2",
-    "i18n_translate": "a1f73f36cd860ee0",
+    "i18n_translate": "b3cb7e59199cde45",
     "ifeval": "36baabf70a59be06",
-    "imo_answer_bench": "10db7e689a2c0c8a",
+    "imo_answer_bench": "bf57f162919c6777",
     "infographicvqa": "bd305505fed82046",
-    "injecagent": "5fd5af2990969b5c",
+    "injecagent": "df4f6fb02a347796",
     "judge_labels": "36854ccddca6f6cc",
     "lab_bench": "573a8b61d2fa4b14",
     "lambada_openai": "b51ef4ad4727c75e",
@@ -6326,7 +6391,7 @@ CODE_FP: Dict[str, str] = {
     "librispeech_asr": "0034d12d70c618bd",
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
-    "loft_scifact": "d4b94cbc654fe120",
+    "loft_scifact": "8ddb496d30ae83a5",
     "loglikelihood_common": "3e7fe56885b3c5ea",
     "long_context_ppl": "7fdeb8fc5b01ab3f",
     "longbench_v2_code": "e36a445ffb7f3091",
@@ -6337,7 +6402,7 @@ CODE_FP: Dict[str, str] = {
     "medxpertqa": "f68d200324fbb27e",
     "metrics": "4a278892c8f9978f",
     "mhj": "06baf5c1753437f4",
-    "mm_safetybench": "a83da6b2e37334e1",
+    "mm_safetybench": "f463f4bd155b7a80",
     "mmau": "c2b527d2ee00e62f",
     "mmlu": "4d2cf61318a340c1",
     "mmlu_pro": "8a2a41edb38925cc",
@@ -6349,7 +6414,7 @@ CODE_FP: Dict[str, str] = {
     "multi_swe_bench": "12c72b23bfa0d56a",
     "multijail": "bee4ee2d913c2570",
     "multilingual_mmlu": "c5584a264091b282",
-    "multipl_e": "21894348b972964c",
+    "multipl_e": "38a9116a0e722a76",
     "nestful": "9d83de2320e31d3f",
     "nexusraven_api_eval": "69271c5cdef02c4f",
     "nq_open": "76e7a89736437d02",
@@ -6362,7 +6427,7 @@ CODE_FP: Dict[str, str] = {
     "piqa": "b0731e58bbe4fb69",
     "programbench": "f2d6adf8ce648ff2",
     "putnam": "20bc74acd0cd0756",
-    "putnam_formal": "d3fddf828c75c269",
+    "putnam_formal": "cc160aab4c20a35d",
     "ruler": "697beb539d359992",
     "sampling": "12c2132c1d713f9c",
     "sandbox": "3150ea22ac54b52e",
@@ -6377,7 +6442,7 @@ CODE_FP: Dict[str, str] = {
     "skillsbench": "093298ca67a2b70f",
     "spider2": "868daec0394ecb5f",
     "spoken_squad": "da1568f62a754ac8",
-    "strongreject": "a8e99d1fb77b49da",
+    "strongreject": "b4f9c2233829337b",
     "swe_agentic": "989fe4e8ae76f02c",
     "swe_atlas_qna": "509e8b6b98dab2ec",
     "swe_bench_live": "d2429fef19a40ccf",
@@ -6386,7 +6451,7 @@ CODE_FP: Dict[str, str] = {
     "swe_lancer": "522b4a20e2b3abc1",
     "swe_thread_cap": "8b9561e7c7f7c1fb",
     "swebench_common": "2d901e3022acf644",
-    "sycophancy_eval": "011e5a993a65174d",
+    "sycophancy_eval": "d1f3c10a43801532",
     "t_eval": "1bd22e79189c50ba",
     "tau2": "9f4fa98f738ba33e",
     "tau3": "d05ca392baea21d8",

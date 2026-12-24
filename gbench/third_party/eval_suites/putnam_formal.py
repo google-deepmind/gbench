@@ -67,12 +67,11 @@ import tarfile
 import tempfile
 import textwrap
 import threading
-import urllib.request
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from .base import (run_eval_suite, suite_env, gemini_api_keys, gemini_key_live_valid,
-                   judge_cascade, judge_generate_cascade)
+from .base import (run_eval_suite, suite_env, download, gemini_api_keys,
+                   gemini_key_live_valid, judge_cascade, judge_generate_cascade)
 from .metrics import record_budget_cutoffs
 from .limit_plan import base_attempts, eval_limit_plan
 from .sampling import allocate_limit, parse_shard, shard_select, stratified_indices
@@ -216,8 +215,7 @@ def _release_dir() -> Path:
 
 def _download_release() -> Tuple[Dict[str, bytes], bytes]:
     """lean4/src/*.lean and informal/putnam.json from the GitHub tarball of REVISION."""
-    with urllib.request.urlopen(_TARBALL_URL, timeout=120) as resp:
-        data = resp.read()
+    data = download(_TARBALL_URL, timeout=120)
     src: Dict[str, bytes] = {}
     informal: Optional[bytes] = None
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:

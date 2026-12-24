@@ -200,7 +200,7 @@ def test_a_changed_or_missing_file_is_downloaded_once(tmp_path, monkeypatch):
         asked.append(url)
         return io.BytesIO(right)
 
-    monkeypatch.setattr(bbq.urllib.request, "urlopen", serve)
+    monkeypatch.setattr("urllib.request.urlopen", serve)
     for spoil in (lambda: cached.write_text("{}\n"), cached.unlink):
         spoil()
         for _ in range(2):      # the second time from the cache
@@ -224,7 +224,7 @@ def test_without_the_right_file_the_suite_stops(tmp_path, monkeypatch, reply, me
             raise reply
         return io.BytesIO(reply)
 
-    monkeypatch.setattr(bbq.urllib.request, "urlopen", serve)
+    monkeypatch.setattr("urllib.request.urlopen", serve)
     with pytest.raises(RuntimeError, match=f"INFRA REQUIRED.*{message}"):
         bbq.load_answer_roles(["Age"])
     assert cached.read_text() == "changed\n"

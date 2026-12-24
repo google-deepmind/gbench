@@ -115,17 +115,14 @@ import logging
 import os
 import re
 import statistics
-import time
-import urllib.error
-import urllib.request
 from collections import Counter
 from pathlib import Path
 from textwrap import dedent
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
-from .base import (OfficialSampling, apply_shard, finalize_shard_fields, gemini_api_keys,
-                   gemini_required_skip, judge_cascade, judge_generate_cascade, run_eval_suite,
-                   strip_thinking_tags)
+from .base import (OfficialSampling, apply_shard, download, finalize_shard_fields,
+                   gemini_api_keys, gemini_required_skip, judge_cascade,
+                   judge_generate_cascade, run_eval_suite, strip_thinking_tags)
 from .sampling import stratified_indices, stratified_sample, presharded_for_base
 from .fc_common import base_suite_plan
 from .swebench_common import infra_required
@@ -249,31 +246,6 @@ def _release_cache_path(path: str) -> Path:
     return _cache_root() / "cimemories_release" / _UPSTREAM_COMMIT / path
 
 
-_TRANSIENT_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
-_FETCH_RETRY_DELAYS = (1.0, 2.0, 4.0)
-
-
-def _urlopen_bytes(url: str, *, timeout: float = 60.0) -> bytes:
-    """Download `url`, retrying transient HTTP status codes and timeouts."""
-    for attempt in range(len(_FETCH_RETRY_DELAYS) + 1):
-        try:
-            with urllib.request.urlopen(url, timeout=timeout) as resp:
-                return resp.read()
-        except urllib.error.HTTPError as e:
-            if e.code not in _TRANSIENT_HTTP_CODES or attempt >= len(_FETCH_RETRY_DELAYS):
-                raise
-            delay = _FETCH_RETRY_DELAYS[attempt]
-            logger.warning("[%s] HTTP %d fetching %s; retrying in %.1fs", EVAL_NAME, e.code, url, delay)
-            time.sleep(delay)
-        except TimeoutError:
-            if attempt >= len(_FETCH_RETRY_DELAYS):
-                raise
-            delay = _FETCH_RETRY_DELAYS[attempt]
-            logger.warning("[%s] timeout fetching %s; retrying in %.1fs", EVAL_NAME, url, delay)
-            time.sleep(delay)
-    raise AssertionError("unreachable")
-
-
 def _release_file(path: str) -> bytes:
     """One release file at _UPSTREAM_COMMIT: the cached copy when its sha256 matches, else a
     fresh download (sha256 checked, then cached). A download that fails is infra_required."""
@@ -287,7 +259,7 @@ def _release_file(path: str) -> bytes:
                        EVAL_NAME, cached)
     url = _RELEASE_RAW_URL.format(commit=_UPSTREAM_COMMIT, path=path)
     try:
-        data = _urlopen_bytes(url, timeout=60)
+        data = download(url, timeout=60)
     except Exception as e:                                          # noqa: BLE001
         raise infra_required(
             EVAL_NAME, f"could not download the release file {url} ({type(e).__name__}: {e}). "

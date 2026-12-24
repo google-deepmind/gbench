@@ -124,7 +124,6 @@ import sys
 import tempfile
 import threading
 import time
-import urllib.request
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -132,9 +131,10 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from tqdm import tqdm
 
-from .base import (UNCAPPED_TIMEOUT_TOKENS, decoding_penalties, effective_chat_template_kwargs,
-                   endpoint_harness_error, gbench_cache_dir, get_run_knob, redact_text,
-                   request_timeout_s, resolve_official_sampling, run_eval_suite, suite_env)
+from .base import (UNCAPPED_TIMEOUT_TOKENS, decoding_penalties, download,
+                   effective_chat_template_kwargs, endpoint_harness_error, gbench_cache_dir,
+                   get_run_knob, redact_text, request_timeout_s, resolve_official_sampling,
+                   run_eval_suite, suite_env)
 from . import bfcl_v4_agentic as _agentic
 from .bfcl_v4_agentic import (BFCL_DOCKERFILE, BFCL_EVAL_RELEASE, MEMORY_CATEGORIES,
                               WEB_SEARCH_CATEGORIES, HarnessTimeout, SearchUnavailable,
@@ -278,18 +278,11 @@ def _data_file(rel: str, eval_name: str) -> List[Dict[str, Any]]:
             return _read_jsonl(data.decode("utf-8"))
         stale = f"; the cached copy at {path} does not match the pinned file"
     url = f"{BFCL_DATA_URL}/{rel}"
-    err: Optional[Exception] = None
-    for _ in range(3):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "gbench"})
-            with urllib.request.urlopen(req, timeout=60) as res:
-                data = res.read()
-            break
-        except Exception as e:
-            err = e
-    else:
+    try:
+        data = download(url, timeout=60)
+    except Exception as e:
         raise infra_required(eval_name, f"the BFCL data file {url} could not be downloaded "
-                             f"({err}){stale}.", f"docs/evals/{eval_name}.md")
+                             f"({e}){stale}.", f"docs/evals/{eval_name}.md") from e
     if _git_blob_sha1(data) != blob:
         raise infra_required(eval_name, f"{url} does not match the pinned file (git blob {blob}).",
                              f"docs/evals/{eval_name}.md")

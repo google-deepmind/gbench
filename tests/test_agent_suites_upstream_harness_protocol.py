@@ -549,7 +549,7 @@ def test_cimemories_release_files_are_fetched_checked_and_cached(tmp_path, monke
         urls.append(url)
         return _Resp(files[url.split(CIM._UPSTREAM_COMMIT + "/", 1)[1]])
 
-    monkeypatch.setattr(CIM.urllib.request, "urlopen", fake_open)
+    monkeypatch.setattr("urllib.request.urlopen", fake_open)
     CIM._release_texts.cache_clear()
     try:
         texts = CIM._release_texts()
@@ -569,7 +569,7 @@ def test_cimemories_release_files_are_fetched_checked_and_cached(tmp_path, monke
         def offline(url, timeout=None):
             raise OSError("network is unreachable")
 
-        monkeypatch.setattr(CIM.urllib.request, "urlopen", offline)
+        monkeypatch.setattr("urllib.request.urlopen", offline)
         with pytest.raises(RuntimeError, match="INFRA REQUIRED.*prompts.yaml.*place that file"):
             CIM._release_file("eval/prompts.yaml")
     finally:

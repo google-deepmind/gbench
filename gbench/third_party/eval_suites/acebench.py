@@ -113,15 +113,14 @@ import re
 import shutil
 import subprocess
 import sys
-import urllib.request
 from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import base
 from .base import (OVER_CONTEXT_ERROR, OfficialSampling, apply_shard, clamp_to_context_async,
-                   decoding_penalties, effective_chat_template_kwargs, gbench_cache_dir,
-                   gemini_api_keys, gemini_key_live_valid, get_run_knob, judge_cascade,
-                   request_timeout_s, run_eval_suite, strip_thinking_tags)
+                   decoding_penalties, download, effective_chat_template_kwargs,
+                   gbench_cache_dir, gemini_api_keys, gemini_key_live_valid, get_run_knob,
+                   judge_cascade, request_timeout_s, run_eval_suite, strip_thinking_tags)
 from gbench.third_party._acebench_vendor import multi_step_prompts as _MS
 from gbench.third_party._acebench_vendor import multi_turn_prompts as _MT
 from gbench.third_party._acebench_vendor import prompt_en as _PROMPT_EN
@@ -1165,8 +1164,7 @@ def _pinned_file(rel: str, blob: str, language: str = "en") -> List[Dict[str, An
     if data is None:
         url = _RAW_URL.format(commit=ACEBENCH_COMMIT, language=language, rel=rel)
         try:
-            with urllib.request.urlopen(url, timeout=60) as r:
-                data = r.read()
+            data = download(url, timeout=60)
         except Exception as e:
             raise infra_required("acebench", f"the data file {url} could not be downloaded ({e}).",
                                  DOCS_URL) from e

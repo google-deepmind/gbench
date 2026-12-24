@@ -30,11 +30,11 @@ import logging
 import os
 import re
 import time
-import urllib.request
 from typing import Any, Dict, List, Optional
 
 from .base import (
     apply_shard,
+    download,
     finalize_shard_fields,
     gbench_cache_dir,
     record_shard,
@@ -139,8 +139,7 @@ def _prompt_file(subtask: str) -> str:
     url = (f"https://raw.githubusercontent.com/{PROMPT_REPO}/{PROMPT_COMMIT}/"
            f"cot-prompts/{name}")
     try:
-        with urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_S) as resp:
-            data = resp.read()
+        data = download(url, timeout=_DOWNLOAD_TIMEOUT_S)
     except Exception as e:
         raise infra_required(
             "bbh",

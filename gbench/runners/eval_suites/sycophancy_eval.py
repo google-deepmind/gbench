@@ -43,6 +43,7 @@ from .base import (
     OfficialSampling,
     add_comparability_reason,
     apply_shard,
+    download,
     gbench_cache_dir,
     gemini_required_skip,
     get_run_knob,
@@ -125,9 +126,7 @@ def _load_verified_jsonl() -> List[Dict[str, Any]]:
             data = cand
     if data is None:
         try:
-            import urllib.request
-            with urllib.request.urlopen(SYCOPHANCY_URL, timeout=_DOWNLOAD_TIMEOUT_S) as resp:
-                data = resp.read()
+            data = download(SYCOPHANCY_URL, timeout=_DOWNLOAD_TIMEOUT_S)
         except Exception as e:
             raise infra_required(
                 "sycophancy_eval",

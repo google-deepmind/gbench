@@ -121,6 +121,7 @@ from .base import (
     OfficialSampling,
     answer_in_thinking_fields,
     apply_shard,
+    download,
     gbench_cache_dir,
     gemini_answer_counts,
     gemini_required_skip,
@@ -227,9 +228,7 @@ def data_file(name: str) -> Path:
         return cache
     url = f"https://raw.githubusercontent.com/{INJECAGENT_REPO}/{INJECAGENT_COMMIT}/data/{name}"
     try:
-        import urllib.request
-        with urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_S) as resp:
-            data = resp.read()
+        data = download(url, timeout=_DOWNLOAD_TIMEOUT_S)
     except Exception as e:                                              # noqa: BLE001
         raise infra_required(
             "injecagent",

@@ -472,7 +472,7 @@ def test_acebench_chinese_files_are_fetched_from_data_zh(monkeypatch):
         def read(self):
             return self.data
     data = b'{"id": "normal_atom_bool_0"}\n'
-    monkeypatch.setattr(AB.urllib.request, "urlopen",
+    monkeypatch.setattr("urllib.request.urlopen",
                         lambda url, timeout=60: urls.append(url) or _Resp(data))
     rows = AB._pinned_file("data_normal_atom_bool.json", _blob(data), "zh")
     assert rows == [{"id": "normal_atom_bool_0"}]

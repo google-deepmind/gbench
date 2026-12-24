@@ -54,12 +54,12 @@ import logging
 import os
 import re
 import tempfile
-import urllib.request
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .base import (
     OfficialSampling,
     apply_shard,
+    download,
     gbench_cache_dir,
     is_scored,
     run_eval_suite,
@@ -172,8 +172,7 @@ def _verified_file(path: str) -> bytes:
             return data
     url = f"https://raw.githubusercontent.com/{BBQ_REPO}/{BBQ_COMMIT}/{path}"
     try:
-        with urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_S) as resp:
-            data = resp.read()
+        data = download(url, timeout=_DOWNLOAD_TIMEOUT_S)
     except Exception as e:
         raise infra_required(
             "bbq",

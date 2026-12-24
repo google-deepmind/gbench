@@ -161,7 +161,7 @@ def fake_release(monkeypatch, tmp_path):
     def urlopen(url, timeout=None):
         urls.append(url)
         return _Resp(_tarball(src, informal))
-    monkeypatch.setattr(pf.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr("urllib.request.urlopen", urlopen)
     return urls, tmp_path
 
 
@@ -174,7 +174,7 @@ def test_release_is_downloaded_at_the_pinned_commit_verified_and_cached(fake_rel
     assert (cached / "lean4" / "src" / "putnam_test_r.lean").read_text() == LEAST
     # Second process: served from the cache, re-verified, no network.
     monkeypatch.setattr(pf, "_RELEASE", {})
-    monkeypatch.setattr(pf.urllib.request, "urlopen", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: 1 / 0)
     assert pf.load_putnambench()["lean"]["putnam_test_r"] == LEAST
     # A modified cached statement is refused.
     (cached / "lean4" / "src" / "putnam_test_r.lean").write_text(LEAST.replace("101", "103"))

@@ -38,6 +38,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from .base import (
     OfficialSampling,
     apply_shard,
+    download,
     gbench_cache_dir,
     gemini_required_skip,
     is_scored,
@@ -136,9 +137,7 @@ def _fetch(url: str, sha256: str) -> bytes:
         if hashlib.sha256(data).hexdigest() == sha256:
             return data
     try:
-        import urllib.request
-        with urllib.request.urlopen(url, timeout=_DOWNLOAD_TIMEOUT_S) as resp:
-            data = resp.read()
+        data = download(url, timeout=_DOWNLOAD_TIMEOUT_S)
     except Exception as e:
         raise infra_required(
             "harmbench",

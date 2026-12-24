@@ -444,7 +444,7 @@ def _use_fixture(monkeypatch, data=_FIXTURE):
         fetched.append(url)
         return _Resp()
 
-    monkeypatch.setattr(M.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr("urllib.request.urlopen", fake_urlopen)
     return fetched
 
 
@@ -466,7 +466,7 @@ def test_multipl_e_fetches_verifies_and_caches_the_upstream_script(tmp_path, mon
     assert M.stop_at_stop_token("a;b", [";"]) == "a"
     # a second process reads the cache and does not download again
     monkeypatch.setattr(M, "_UPSTREAM", None)
-    monkeypatch.setattr(M.urllib.request, "urlopen",
+    monkeypatch.setattr("urllib.request.urlopen",
                         lambda *a, **k: pytest.fail("the cached copy must be used"))
     assert M.chat_messages("jl", "function f()\n") == msgs
 
@@ -487,7 +487,7 @@ def test_multipl_e_hard_errors_when_the_script_cannot_be_fetched(tmp_path, monke
     def offline(url, timeout=None):
         raise OSError("network is unreachable")
 
-    monkeypatch.setattr(M.urllib.request, "urlopen", offline)
+    monkeypatch.setattr("urllib.request.urlopen", offline)
     monkeypatch.setattr(M.shutil, "which", lambda name: "/usr/bin/docker")
     monkeypatch.setattr(M.subprocess, "run",
                         lambda *a, **k: types.SimpleNamespace(returncode=0))
@@ -503,7 +503,7 @@ def test_multipl_e_retries_transient_http_503_and_stops_on_404(tmp_path, monkeyp
     monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path))
     monkeypatch.setattr(M, "_UPSTREAM", None)
     monkeypatch.setattr(M, "CHAT_SCRIPT_SHA256", hashlib.sha256(_FIXTURE).hexdigest())
-    monkeypatch.setattr(M, "_FETCH_RETRY_DELAYS", (0.0, 0.0))
+    monkeypatch.setattr(base, "_FETCH_RETRY_DELAYS", (0.0, 0.0))
     calls = []
 
     class _Resp:
@@ -522,7 +522,7 @@ def test_multipl_e_retries_transient_http_503_and_stops_on_404(tmp_path, monkeyp
             raise urllib.error.HTTPError(url, 503, "Backend.max_conn reached", {}, None)
         return _Resp()
 
-    monkeypatch.setattr(M.urllib.request, "urlopen", flaky)
+    monkeypatch.setattr("urllib.request.urlopen", flaky)
     assert M.fetch_chat_script() == _FIXTURE.decode("utf-8")
     assert len(calls) == 3
 
@@ -533,7 +533,7 @@ def test_multipl_e_retries_transient_http_503_and_stops_on_404(tmp_path, monkeyp
         calls.append(url)
         raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
 
-    monkeypatch.setattr(M.urllib.request, "urlopen", not_found)
+    monkeypatch.setattr("urllib.request.urlopen", not_found)
     with pytest.raises(RuntimeError, match="HTTP Error 404"):
         M.fetch_chat_script()
     assert len(calls) == 1
@@ -546,7 +546,7 @@ def test_cimemories_retries_transient_http_503(tmp_path, monkeypatch):
     payload = b"prompts: ok\n"
     monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path))
     monkeypatch.setattr(CIM, "_RELEASE_FILES", {"eval/prompts.yaml": hashlib.sha256(payload).hexdigest()})
-    monkeypatch.setattr(CIM, "_FETCH_RETRY_DELAYS", (0.0, 0.0))
+    monkeypatch.setattr(base, "_FETCH_RETRY_DELAYS", (0.0, 0.0))
     calls = []
 
     class _Resp:
@@ -565,7 +565,7 @@ def test_cimemories_retries_transient_http_503(tmp_path, monkeypatch):
             raise urllib.error.HTTPError(url, 503, "Backend.max_conn reached", {}, None)
         return _Resp()
 
-    monkeypatch.setattr(CIM.urllib.request, "urlopen", flaky)
+    monkeypatch.setattr("urllib.request.urlopen", flaky)
     assert CIM._release_file("eval/prompts.yaml") == payload
     assert len(calls) == 2
 

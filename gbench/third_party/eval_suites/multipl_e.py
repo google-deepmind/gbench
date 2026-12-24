@@ -98,15 +98,12 @@ import shutil
 import subprocess
 import tempfile
 import threading
-import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 from .metrics import budget_cutoffs
 from .limit_plan import eval_limit_plan
 from .sampling import stratified_sample, presharded_for_base
-from .base import (OFFICIAL_SAMPLING_PARAM_KEYS, OfficialSampling, apply_shard,
+from .base import (OFFICIAL_SAMPLING_PARAM_KEYS, OfficialSampling, apply_shard, download,
                    finalize_shard_fields, gbench_cache_dir, is_scored, resolve_token_budget,
                    run_eval_suite, strip_thinking_tags)
 from .swebench_common import infra_required
@@ -233,31 +230,6 @@ def chat_script_cache_path() -> Path:
     return Path(gbench_cache_dir()) / "multipl_e" / f"chat_completions-{UPSTREAM_COMMIT[:12]}.py"
 
 
-_TRANSIENT_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
-_FETCH_RETRY_DELAYS = (1.0, 2.0, 4.0)
-
-
-def _urlopen_bytes(url: str, *, timeout: float = 60.0) -> bytes:
-    """Download `url`, retrying transient HTTP status codes and timeouts."""
-    for attempt in range(len(_FETCH_RETRY_DELAYS) + 1):
-        try:
-            with urllib.request.urlopen(url, timeout=timeout) as resp:
-                return resp.read()
-        except urllib.error.HTTPError as e:
-            if e.code not in _TRANSIENT_HTTP_CODES or attempt >= len(_FETCH_RETRY_DELAYS):
-                raise
-            delay = _FETCH_RETRY_DELAYS[attempt]
-            logger.warning("multipl_e: HTTP %d fetching %s; retrying in %.1fs", e.code, url, delay)
-            time.sleep(delay)
-        except TimeoutError:
-            if attempt >= len(_FETCH_RETRY_DELAYS):
-                raise
-            delay = _FETCH_RETRY_DELAYS[attempt]
-            logger.warning("multipl_e: timeout fetching %s; retrying in %.1fs", url, delay)
-            time.sleep(delay)
-    raise AssertionError("unreachable")
-
-
 def fetch_chat_script() -> str:
     """chat_completions.py at UPSTREAM_COMMIT: from the cache if its sha256 matches, else
     downloaded, checked and cached. Raises RuntimeError naming what failed."""
@@ -269,7 +241,7 @@ def fetch_chat_script() -> str:
         logger.warning("multipl_e: cached %s does not match the pinned sha256; fetching it again",
                        path)
     try:
-        data = _urlopen_bytes(CHAT_SCRIPT_URL, timeout=60)
+        data = download(CHAT_SCRIPT_URL, timeout=60)
     except Exception as e:                                              # noqa: BLE001
         raise RuntimeError(f"multipl_e: could not download {CHAT_SCRIPT_URL} ({e}). The suite "
                            f"needs network access to github.com for this one file, or a copy "

@@ -52,12 +52,11 @@ import logging
 import os
 import re
 import tempfile
-import urllib.request
 import zipfile
 from typing import Any, Dict, List, Optional, Tuple
 from .limit_plan import base_attempts, eval_limit_plan
-from .base import (OfficialSampling, apply_shard, finalize_shard_fields, gbench_cache_dir,
-                   run_eval_suite)
+from .base import (OfficialSampling, apply_shard, download, finalize_shard_fields,
+                   gbench_cache_dir, run_eval_suite)
 from .metrics import record_budget_cutoffs
 from .sampling import stratified_sample, presharded_for_base
 from .swebench_common import infra_required
@@ -144,7 +143,7 @@ def _ensure_scifact(context_length: str) -> str:
         fd, tmp = tempfile.mkstemp(dir=cache_dir, suffix=".zip.part")
         os.close(fd)
         try:
-            urllib.request.urlretrieve(_SCIFACT_URL, tmp)
+            download(_SCIFACT_URL, timeout=60, path=tmp)
         except Exception as e:
             raise infra_required(EVAL_NAME, f"could not download {_SCIFACT_URL} ({e}).",
                                  DOCS_URL) from e

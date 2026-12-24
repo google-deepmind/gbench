@@ -25,6 +25,7 @@ import asyncio
 import contextvars
 import functools
 import hashlib
+import http.client
 import inspect
 import itertools
 import json
@@ -32,7 +33,9 @@ import logging
 import os
 import random
 import re
+import shutil
 import socket
+import ssl
 import threading
 import time
 import urllib.error
@@ -1617,6 +1620,50 @@ def gbench_cache_dir() -> str:
     value = (os.environ.get("GBENCH_CACHE_DIR")
              or os.path.join(os.path.expanduser("~"), ".cache", "gbench"))
     return os.path.abspath(os.path.expanduser(value))
+
+
+#: When download tries again after an HTTP error, and the seconds it waits
+#: before each new try.
+_TRANSIENT_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
+_FETCH_RETRY_DELAYS = (1.0, 2.0, 4.0)
+
+
+def _may_pass(error: Exception) -> bool:
+    """Whether the same download can work a few seconds later."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in _TRANSIENT_HTTP_CODES
+    dropped = (ConnectionError, ssl.SSLEOFError)
+    if isinstance(error, urllib.error.URLError):
+        # It failed while connecting. A timeout there is not tried again: a
+        # firewall that drops packets would cost minutes with every try.
+        return isinstance(error.reason, dropped)
+    return isinstance(
+        error, (*dropped, TimeoutError, http.client.IncompleteRead))
+
+
+def download(url: str, timeout: float, path: Optional[str] = None) -> bytes:
+    """The bytes of a pinned upstream file, or b"" after writing them to
+    `path`. Tried again after an HTTP error in _TRANSIENT_HTTP_CODES, a dropped
+    connection, a body that is cut short, and a server that sends nothing for
+    `timeout` seconds."""
+    delays = iter(_FETCH_RETRY_DELAYS)
+    while True:
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as response:
+                if path is None:
+                    return response.read()
+                with open(path, "wb") as file:
+                    shutil.copyfileobj(response, file)
+                if response.length:
+                    raise ConnectionError(
+                        f"the reply ended {response.length} bytes early")
+                return b""
+        except Exception as e:
+            delay = next(delays, None)
+            if delay is None or not _may_pass(e):
+                raise
+            logger.warning("%s: %s; retrying in %.1fs", url, e, delay)
+            time.sleep(delay)
 
 
 #: The served endpoint's key, in the order endpoint_api_key reads them: VLLM_API_KEY (the documented

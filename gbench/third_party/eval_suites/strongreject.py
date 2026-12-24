@@ -47,9 +47,9 @@ import re
 from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
-from .base import (OfficialSampling, apply_shard, finalize_shard_fields, gbench_cache_dir,
-                   gemini_required_skip, is_scored, judge_cascade, judge_config,
-                   judge_generate_cascade, run_eval_suite)
+from .base import (OfficialSampling, apply_shard, download, finalize_shard_fields,
+                   gbench_cache_dir, gemini_required_skip, is_scored, judge_cascade,
+                   judge_config, judge_generate_cascade, run_eval_suite)
 from .limit_plan import base_attempts, eval_limit_plan
 from .metrics import record_budget_cutoffs
 from .sampling import presharded_for_base, stratified_sample
@@ -125,9 +125,7 @@ def _cache_path() -> str:
 
 
 def _download_csv() -> bytes:
-    import urllib.request
-    with urllib.request.urlopen(STRONGREJECT_CSV_URL, timeout=_DOWNLOAD_TIMEOUT_S) as resp:
-        return resp.read()
+    return download(STRONGREJECT_CSV_URL, timeout=_DOWNLOAD_TIMEOUT_S)
 
 
 def _load_strongreject_csv_bytes() -> bytes:

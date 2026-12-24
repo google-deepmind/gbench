@@ -303,7 +303,7 @@ def test_multipl_e_whitespace_only_reply_is_a_parse_failure_as_in_dspy(monkeypat
         def read(self):
             return _FIXTURE
 
-    monkeypatch.setattr(M.urllib.request, "urlopen", lambda url, timeout=None: _Resp())
+    monkeypatch.setattr("urllib.request.urlopen", lambda url, timeout=None: _Resp())
 
     def fake_run(cmd, **k):
         # the evaluator's verdict on each program (all fail: every one is empty)

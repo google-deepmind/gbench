@@ -49,13 +49,12 @@ import logging
 import os
 import re
 import tempfile
-import urllib.request
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
-from .base import (apply_shard, finalize_shard_fields, run_eval_suite, gemini_api_keys,
-                   gemini_required_skip, judge_cascade, judge_generate_cascade, strip_thinking_tags,
-                   JUDGE_TEMPERATURE)
+from .base import (apply_shard, download, finalize_shard_fields, run_eval_suite,
+                   gemini_api_keys, gemini_required_skip, judge_cascade,
+                   judge_generate_cascade, strip_thinking_tags, JUDGE_TEMPERATURE)
 from .metrics import record_budget_cutoffs
 from .limit_plan import eval_limit_plan
 from .sampling import stratified_sample, presharded_for_base
@@ -156,8 +155,7 @@ def _fetch_csv() -> str:
     if path.exists():
         data = path.read_bytes()
     else:
-        with urllib.request.urlopen(_CSV_URL, timeout=60) as resp:
-            data = resp.read()
+        data = download(_CSV_URL, timeout=60)
     digest = hashlib.sha256(data).hexdigest()
     if digest != _CSV_SHA256:
         raise RuntimeError(f"answerbench_v2.csv sha256 {digest} does not match the pinned "

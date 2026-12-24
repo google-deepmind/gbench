@@ -758,7 +758,7 @@ def test_bfcl_harness_with_other_agentic_categories_is_refused(monkeypatch, tmp_
     monkeypatch.setattr(BFCL, "_agentic_categories", lambda: ["memory_kv", "web_search_v2"])
     # the mapping is read in the harness image (its probe, run here in this process)
     monkeypatch.setenv("GBENCH_BFCL_PROJECT_ROOT", str(tmp_path))
-    monkeypatch.setattr(BFCL.urllib.request, "urlopen", lambda *a, **k: _Ok())
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _Ok())
     monkeypatch.setattr(BFCL, "image_problem", lambda: None)
     monkeypatch.setattr(BFCL, "run_in_image", lambda *a, **k: {
         **BFCL.image_probe(), "release": BFCL.BFCL_EVAL_RELEASE, "agentic_mismatch": None})

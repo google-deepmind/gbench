@@ -358,7 +358,7 @@ def test_missing_data_is_a_hard_infra_error(tmp_path, monkeypatch):
 
     def _offline(*a, **k):
         raise OSError("network unreachable")
-    monkeypatch.setattr(bfcl.urllib.request, "urlopen", _offline)
+    monkeypatch.setattr("urllib.request.urlopen", _offline)
     with pytest.raises(RuntimeError, match=r"\[INFRA REQUIRED\] bfcl_live.*docs/evals/bfcl_live\.md"):
         bfcl.load_bfcl_entries(["live_simple"], "bfcl_live")
     assert not list(tmp_path.rglob("*.json"))          # nothing partial was cached
@@ -516,19 +516,19 @@ def test_a_tampered_cached_file_is_never_scored(bfcl_cache, monkeypatch):
     def _offline(*a, **k):
         calls.append(a)
         raise OSError("network unreachable")
-    monkeypatch.setattr(bfcl.urllib.request, "urlopen", _offline)
+    monkeypatch.setattr("urllib.request.urlopen", _offline)
     with pytest.raises(RuntimeError, match=r"\[INFRA REQUIRED\] bfcl.*does not match the pinned file"):
         bfcl.load_bfcl_entries(["simple_python"], "bfcl")
     assert calls, "a mismatching cache must be fetched again, not read"
     # online: the pinned bytes replace the tampered copy
-    monkeypatch.setattr(bfcl.urllib.request, "urlopen", lambda *a, **k: _Resp(good))
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: _Resp(good))
     entries = bfcl.load_bfcl_entries(["simple_python"], "bfcl")
     assert entries[0]["ground_truth"] == WEATHER_GT and target.read_bytes() == good
 
 
 def test_a_download_that_does_not_match_the_pin_is_a_hard_infra_error(tmp_path, monkeypatch):
     monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path))
-    monkeypatch.setattr(bfcl.urllib.request, "urlopen",
+    monkeypatch.setattr("urllib.request.urlopen",
                         lambda *a, **k: _Resp(b'{"id": "live_relevance_0", "question": [], "function": []}\n'))
     with pytest.raises(RuntimeError, match=r"\[INFRA REQUIRED\] bfcl_live.*does not match"):
         bfcl.load_bfcl_entries(["live_relevance"], "bfcl_live")

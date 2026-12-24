@@ -72,8 +72,8 @@ import tempfile
 import time
 from typing import Any, Dict, List, Optional, Tuple, Union
 from pydantic import TypeAdapter, ValidationError
-from .base import (OfficialSampling, answer_in_thinking_fields, apply_shard, gbench_cache_dir,
-                   is_scored, run_eval_suite, strip_thinking_tags)
+from .base import (OfficialSampling, answer_in_thinking_fields, apply_shard, download,
+                   gbench_cache_dir, is_scored, run_eval_suite, strip_thinking_tags)
 from .limit_plan import eval_limit_plan
 from .sampling import parse_shard, stratified_sample
 from .swebench_common import infra_required
@@ -144,9 +144,7 @@ def _cache_dir() -> str:
 
 
 def _download_tarball() -> bytes:
-    import urllib.request
-    with urllib.request.urlopen(_ARC_TARBALL_URL, timeout=_DOWNLOAD_TIMEOUT_S) as resp:
-        return resp.read()
+    return download(_ARC_TARBALL_URL, timeout=_DOWNLOAD_TIMEOUT_S)
 
 
 def _evaluation_files(tarball: bytes) -> Dict[str, bytes]:
