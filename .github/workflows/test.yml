@@ -127,6 +127,12 @@ jobs:
         path: ~/nltk_data
         key: nltk-data-punkt-v1
 
+    - name: Cache SHA-256-verified seed files for unit tests
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: ~/.cache/gbench-ci-seed
+        key: gbench-ci-seed-${{ hashFiles('gbench/third_party/eval_suites/multipl_e.py', 'gbench/third_party/eval_suites/cimemories.py') }}
+
     # System tools the tests exercise and pyproject.toml cannot declare:
     # bubblewrap (acebench's isolated argument eval and the code sandbox;
     # Ubuntu 24.04 restricts the unprivileged user namespaces it needs
@@ -169,6 +175,16 @@ jobs:
         fi
         tail -n 1 "$log"
 
+    - name: Seed pinned upstream test files once (with retry)
+      run: |
+        export GBENCH_CACHE_DIR="$HOME/.cache/gbench-ci-seed"
+        python - <<'PY'
+        from gbench.runners.eval_suites import cimemories, multipl_e
+        multipl_e.fetch_chat_script()
+        for rel in cimemories._RELEASE_FILES:
+            cimemories._release_file(rel)
+        PY
+
     - name: Run unit tests
       # testpaths in pyproject.toml scopes collection to tests/, so
       # nothing under gbench/golden_dataset/ is run. ci_skip_gate
@@ -176,6 +192,7 @@ jobs:
       # missing declared dependency; -rs lists every skip and its reason.
       env:
         PYTHONPATH: scripts
+        GBENCH_TEST_CACHE_SEED: ~/.cache/gbench-ci-seed
       run: python -m pytest -n auto --dist worksteal -p ci_skip_gate --skip-gate-extras dev,evals,omnidocbench,web -rs -p no:cacheprovider
 
     - name: Verify bubblewrap sandbox tests run unskipped

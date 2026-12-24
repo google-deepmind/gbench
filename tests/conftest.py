@@ -25,6 +25,7 @@ bwrap and sets `bwrap`) untouched.
 """
 
 import os
+import shutil
 
 os.environ.setdefault("GBENCH_SANDBOX", "none")
 
@@ -126,6 +127,13 @@ def _isolate_gbench_cache(tmp_path_factory, monkeypatch):
     specific directory still sets its own value.
     """
     root = tmp_path_factory.mktemp("gbench_cache")
+    seed = os.environ.get("GBENCH_TEST_CACHE_SEED")
+    if seed:
+        seed_path = os.path.expanduser(seed)
+        if os.path.isdir(seed_path):
+            # Copy read-only pre-seeded files into each test's isolated directory so parallel
+            # workers do not burst the same upstream URLs while keeping writes strictly isolated.
+            shutil.copytree(seed_path, root, dirs_exist_ok=True)
     monkeypatch.setenv("GBENCH_CACHE_DIR", str(root))
     # The endpoint lock (utils.endpoint_lock) lives under GBENCH_CACHE_DIR; the key a run
     # exports to its children must not leak from one test into the next.

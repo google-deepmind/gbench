@@ -448,7 +448,8 @@ def _use_fixture(monkeypatch, data=_FIXTURE):
     return fetched
 
 
-def test_multipl_e_fetches_verifies_and_caches_the_upstream_script(monkeypatch):
+def test_multipl_e_fetches_verifies_and_caches_the_upstream_script(tmp_path, monkeypatch):
+    monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path))
     fetched = _use_fixture(monkeypatch)
     msgs = M.chat_messages("jl", "function f()\n")
     assert fetched == [M.CHAT_SCRIPT_URL] and "3025a531af74" in M.CHAT_SCRIPT_URL
@@ -470,7 +471,8 @@ def test_multipl_e_fetches_verifies_and_caches_the_upstream_script(monkeypatch):
     assert M.chat_messages("jl", "function f()\n") == msgs
 
 
-def test_multipl_e_refuses_a_script_with_another_checksum(monkeypatch):
+def test_multipl_e_refuses_a_script_with_another_checksum(tmp_path, monkeypatch):
+    monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path))
     _use_fixture(monkeypatch)
     monkeypatch.setattr(M, "CHAT_SCRIPT_SHA256", "0" * 64)
     with pytest.raises(RuntimeError, match="expected 0000"):
@@ -478,7 +480,8 @@ def test_multipl_e_refuses_a_script_with_another_checksum(monkeypatch):
     assert not M.chat_script_cache_path().exists()
 
 
-def test_multipl_e_hard_errors_when_the_script_cannot_be_fetched(monkeypatch):
+def test_multipl_e_hard_errors_when_the_script_cannot_be_fetched(tmp_path, monkeypatch):
+    monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path))
     monkeypatch.setattr(M, "_UPSTREAM", None)
 
     def offline(url, timeout=None):
@@ -492,6 +495,79 @@ def test_multipl_e_hard_errors_when_the_script_cannot_be_fetched(monkeypatch):
     assert ok is False and "could not download" in why and M.CHAT_SCRIPT_SHA256 in why
     with pytest.raises(RuntimeError, match="INFRA REQUIRED"):
         M.run_multipl_e("m", "http://h/v1", 1)
+
+
+def test_multipl_e_retries_transient_http_503_and_stops_on_404(tmp_path, monkeypatch):
+    import urllib.error
+
+    monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(M, "_UPSTREAM", None)
+    monkeypatch.setattr(M, "CHAT_SCRIPT_SHA256", hashlib.sha256(_FIXTURE).hexdigest())
+    monkeypatch.setattr(M, "_FETCH_RETRY_DELAYS", (0.0, 0.0))
+    calls = []
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return _FIXTURE
+
+    def flaky(url, timeout=None):
+        calls.append(url)
+        if len(calls) < 3:
+            raise urllib.error.HTTPError(url, 503, "Backend.max_conn reached", {}, None)
+        return _Resp()
+
+    monkeypatch.setattr(M.urllib.request, "urlopen", flaky)
+    assert M.fetch_chat_script() == _FIXTURE.decode("utf-8")
+    assert len(calls) == 3
+
+    calls.clear()
+    M.chat_script_cache_path().unlink()
+
+    def not_found(url, timeout=None):
+        calls.append(url)
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+    monkeypatch.setattr(M.urllib.request, "urlopen", not_found)
+    with pytest.raises(RuntimeError, match="HTTP Error 404"):
+        M.fetch_chat_script()
+    assert len(calls) == 1
+
+
+def test_cimemories_retries_transient_http_503(tmp_path, monkeypatch):
+    import urllib.error
+    from gbench.runners.eval_suites import cimemories as CIM
+
+    payload = b"prompts: ok\n"
+    monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path))
+    monkeypatch.setattr(CIM, "_RELEASE_FILES", {"eval/prompts.yaml": hashlib.sha256(payload).hexdigest()})
+    monkeypatch.setattr(CIM, "_FETCH_RETRY_DELAYS", (0.0, 0.0))
+    calls = []
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return payload
+
+    def flaky(url, timeout=None):
+        calls.append(url)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(url, 503, "Backend.max_conn reached", {}, None)
+        return _Resp()
+
+    monkeypatch.setattr(CIM.urllib.request, "urlopen", flaky)
+    assert CIM._release_file("eval/prompts.yaml") == payload
+    assert len(calls) == 2
 
 
 def test_multipl_e_module_ships_no_upstream_text():
