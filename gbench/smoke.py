@@ -84,10 +84,12 @@ GEMINI_SUITES = frozenset({
     "aa_lcr", "acebench", "babyvision", "beam_128k", "bfcl_v4_agentic", "biomysterybench",
     "browsecomp",
     "chartography", "charxiv", "cimemories", "complex_constraints", "complexfuncbench",
-    "deepsearch_qa", "fortress", "frames", "gaia", "gaia2", "gdpval", "healthbench",
+    "deepsearch_qa", "facts_grounding",
+    "fortress", "frames", "gaia", "gaia2", "gdpval", "healthbench",
     "hle_diamond", "humanitys_last_exam", "imo_answer_bench", "injecagent", "mcp_atlas",
     "mcp_bench", "putnam", "putnam_formal", "simpleqa", "simpleqa_verified", "strongreject",
-    "swe_atlas_qna", "tau2", "tau3", "toolbench", "wildbench", "wildclawbench"})
+    "swe_atlas_qna", "sycophancy_eval", "tau2", "tau3", "toolbench", "wildbench",
+    "wildclawbench"})
 
 #: Suites scored from log-probabilities: temperature 0.0 and no thinking whatever the run's mode
 #: (each records it: temperature_note, thinking_not_applied_reason).
@@ -447,6 +449,9 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
             _mod("harmbench_copyright").require_packages
         ),
         "i18n_translate": lambda _u: _i18n_translate(),
+        "librispeech_asr": lambda _u: _call_tuple(
+            _mod("librispeech_asr").check_normalizer
+        ),
     })
     return reg
 

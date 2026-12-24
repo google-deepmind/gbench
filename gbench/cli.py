@@ -826,6 +826,12 @@ raised, an unreachable endpoint): not a verdict on the model.
     )
 
     parser.add_argument(
+        "--doctor",
+        action="store_true",
+        help="Report environment and suite readiness without running benchmarks.",
+    )
+
+    parser.add_argument(
         "--version",
         "-v",
         action="version",
@@ -1230,8 +1236,8 @@ raised, an unreachable endpoint): not a verdict on the model.
         help="Few-shot exemplar count for few-shot suites: MMLU (dev split, 0-5), MMLU-Pro "
              "(validation split, 0-5), GSM8K / gsm8k_base (Wei et al. CoT exemplars, gsm8k 0-8), "
              "and pretraining --evals pt suites (hellaswag, arc_easy, arc_challenge up to 25-shot, "
-             "winogrande, piqa, boolq, triviaqa, nq_open, bbh). Default: each suite's canonical "
-             "n-shot (e.g., 5-shot for mmlu/mmlu_pro, 8-shot for gsm8k, 10-shot for hellaswag, "
+             "winogrande, piqa, boolq, triviaqa, nq_open, bbh up to 3-shot). Default: each suite's "
+             "canonical n-shot (e.g., 5-shot for mmlu/mmlu_pro, 8-shot for gsm8k, 10-shot for hellaswag, "
              "25-shot for arc_easy/arc_challenge); pass 0 for 0-shot. Values above a suite's "
              "supported range are an error.",
     )
@@ -2688,6 +2694,13 @@ def main(argv: Optional[list[str]] = None):
     if (argv is None and len(sys.argv) == 1) or (argv is not None and len(argv) == 0):
         parser.print_help()
         return 0
+
+    if getattr(args, "doctor", False):
+        from .doctor import run_doctor
+        return run_doctor(
+            evals=args.evals,
+            results_dir=args.results_dir,
+        )
 
     # List plugins mode (independent of any benchmark execution)
     if getattr(args, "list_what", None):

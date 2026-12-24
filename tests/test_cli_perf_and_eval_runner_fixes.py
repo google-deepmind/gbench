@@ -614,6 +614,7 @@ def test_smoke_registry_covers_in_process_scorer_packages(monkeypatch):
         "agent_dojo",
         "bundled_detection",
         "i18n_translate",
+        "librispeech_asr",
     ):
         assert name in reg
     from gbench.runners.eval_suites import t_eval

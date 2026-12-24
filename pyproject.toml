@@ -217,7 +217,9 @@ evals = [
     # checks both at run time).
     "networkx",
     # hmmt / aime -> the vendored MathArena parser imports regex (with loguru above).
+    # librispeech_asr -> Whisper's vendored text normalizers import regex and more_itertools.
     "regex",
+    "more-itertools",
     # i18n_translate -> imports portalocker directly for its cache lock (the library sacreBLEU's
     # downloader locks with).
     "portalocker",
@@ -311,6 +313,9 @@ gbench = [
     "third_party/_json_repair_vendor/LICENSE",
     "third_party/_scicode_vendor/LICENSE",
     "third_party/_teval_vendor/LICENSE",
+    # Whisper's text normalizers, vendored MIT, with the spelling table that they read.
+    "third_party/_whisper_vendor/LICENSE",
+    "third_party/_whisper_vendor/english.json",
     # Web UI compiled frontend bundle (gbench/web/static).
     "web/static/*",
     "web/static/**/*",

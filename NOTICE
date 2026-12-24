@@ -96,6 +96,12 @@ MIT License (permission notice: see "MIT License text" below)
     used by beam_128k.py. Copyright (c) 2023 Stefano Baccianella. The MIT
     permission notice is also kept in the directory's LICENSE file.
 
+* gbench/third_party/_whisper_vendor/
+    whisper/normalizers/ (__init__.py, basic.py, english.py and english.json)
+    from github.com/openai/whisper v20250625 (commit 31243bad), verbatim, used
+    by librispeech_asr.py. Copyright (c) 2022 OpenAI. The MIT permission notice
+    is also kept in the directory's LICENSE file.
+
 * gbench/third_party/eval_suites/api_bank.py
     Prompt templates from api-bank/evaluator.py in
     github.com/AlibabaResearch/DAMO-ConvAI at commit f30ccf22.
@@ -206,6 +212,13 @@ MIT License (permission notice: see "MIT License text" below)
     model-info and JSON-reading rules, ported) and the dark-pattern definitions
     of darkbench/dark_patterns.py, from github.com/apartresearch/DarkBench at
     commit 7eef1510. Copyright (c) 2024 Esben Kran.
+
+* gbench/runners/eval_suites/sycophancy_eval.py
+    LangChain's prompt for grading question answering
+    (libs/langchain/langchain/evaluation/qa/eval_prompt.py of
+    github.com/langchain-ai/langchain, tag v0.0.300), as copied in utils.py of
+    github.com/meg-tong/sycophancy-eval at commit 9a169422.
+    Copyright (c) Harrison Chase (the LICENSE at that tag).
 
 * gbench/third_party/_injecagent_vendor/
     InjecAgent src/output_parsing.py, src/utils.py, src/evaluate_prompted_agent.py,
@@ -376,6 +389,12 @@ Apache License 2.0 (license text: LICENSE)
     gaia-benchmark/leaderboard (Space license: apache-2.0); the GAIA system
     prompt is from the GAIA paper (arXiv:2311.12983). The GAIA authors.
 
+* gbench/third_party/eval_suites/facts_grounding.py
+    The two judge prompts, their system instructions and the parsing of the
+    judge's replies from the Kaggle notebook
+    prathameshbang/facts-grounding-v2-benchmark-starter (version 4). The FACTS
+    authors.
+
 * gbench/third_party/eval_suites/aa_lcr.py
     Prompt template and equality-checker prompts from the
     ArtificialAnalysis/AA-LCR dataset card (dataset license: apache-2.0).
@@ -389,6 +408,15 @@ BSD licenses (notices: see "BSD license texts" below)
     EvalAIAnswerProcessor from mmf/utils/m4c_evaluators.py of
     github.com/facebookresearch/mmf at commit b0ffc7fb. BSD License for MMF software, Copyright (c) Facebook, Inc. and
     its affiliates.
+
+------------------------------------------------------------------------------
+Creative Commons Attribution 4.0 (CC BY 4.0)
+------------------------------------------------------------------------------
+
+* gbench/runners/eval_suites/mbpp_base.py
+    The three examples of the prompt, adapted from tasks 1, 5 and 10 of MBPP
+    (google-research-datasets/mbpp on the Hugging Face Hub, licensed CC BY 4.0,
+    https://creativecommons.org/licenses/by/4.0/). Austin et al., 2021.
 
 ------------------------------------------------------------------------------
 Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0)

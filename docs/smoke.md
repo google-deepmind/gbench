@@ -1,7 +1,43 @@
 # Preflight, smoke test and parallel suites
 
-Three flags for running a large sweep (all 111 `--evals all` suites, or any `--evals` selection)
+
+Three flags for running a large sweep (all 112 `--evals all` suites, or any `--evals` selection)
 against one served model:
+
+## Read-only environment diagnostics
+
+Use `gbench --doctor` to inspect the local environment before running benchmarks.
+
+The command reports:
+
+- Operating system, Python version and gbench version.
+- Availability and versions of declared core dependencies.
+- Optional serving components, including vLLM, SGLang and PyTorch.
+- Visible accelerators when PyTorch is installed and supports detection.
+- Docker CLI availability, without contacting the Docker daemon.
+- Free disk space available for the configured results directory.
+- Selected evaluation suite names and aliases, when `--evals` is supplied.
+
+Run the basic environment check:
+
+```bash
+gbench --doctor
+```
+
+Validate selected evaluation suites:
+
+```bash
+gbench --doctor --evals safety
+gbench --doctor --evals audio
+gbench --doctor --evals pt
+gbench --doctor --evals all
+```
+
+The `--evals` option uses gBench's existing suite-name resolution and built-in suite registry. Renamed suites are recognized, and unknown or planned suites are reported.
+
+Core dependency failures and invalid suite selections are reported as issues. Optional serving components are informational and are not required for a successful environment check.
+
+`--doctor` is read-only: it does not run benchmarks, start servers, download models, contact the Docker daemon or make network requests. It does not replace `--preflight`, which performs suite-specific prerequisite checks and may inspect local resources.
 
 | Flag | What it does | Calls the model | Typical wall time |
 |---|---|---|---|
@@ -84,8 +120,9 @@ Per suite:
 - Python-package and tokenizer-data checks for in-process scorers: `t_eval`
   (`sentence-transformers`, `networkx`), `causalbench` (`nltk` and `punkt` data),
   `ifeval` (`langdetect`, `nltk` and `punkt` data), `agent_dojo` (`agentdojo`),
-  `bundled_detection` (`pycocotools`), `harmbench` (`spacy`, `datasketch`), and
-  `i18n_translate` (`sacrebleu`, `portalocker`).
+  `bundled_detection` (`pycocotools`), `harmbench` (`spacy`, `datasketch`),
+  `i18n_translate` (`sacrebleu`, `portalocker`), and `librispeech_asr` (`regex`,
+  `more-itertools`).
 - The suites that use the Gemini cascade: the key is set (presence only; the suites whose own check
   validates the key with the Gemini API's model list do so, which spends no generation quota).
 - `swe_bench_live`'s Windows tab needs a Windows host: on Linux it is listed as a note, because the

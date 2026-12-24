@@ -94,9 +94,9 @@ def _rows(name, config, split, fail):
         return [{"text": f"{config} " + _text(d + i, fail and (d, i) == (2, 2))}
                 for i in range(1 + d % 3)]
     if "bbh" in name:
-        t = BBH_SUBTASKS.index(config)            # the first 3 rows are the exemplars
-        return [{"input": f"{config} {i}" + (FAIL if fail and (t, i) == (2, 5) else ""),
-                 "target": "yes"} for i in range(4 + t % 3)]
+        t = BBH_SUBTASKS.index(config)            # as for paloma: 1, 2 or 3 questions
+        return [{"input": f"{config} {i}" + (FAIL if fail and (t, i) == (2, 2) else ""),
+                 "target": "yes"} for i in range(1 + t % 3)]
     if "trivia" in name:
         return [{"question": f"{split} {i}", "question_id": f"q{i}",
                  "answer": {"value": "yes", "aliases": ["yes"]}} for i in range(9)]
@@ -118,6 +118,9 @@ def run(monkeypatch):
         module = importlib.import_module(f"gbench.runners.eval_suites.{suite}")
         if hasattr(module, "load_tokenizer"):
             monkeypatch.setattr(module, "load_tokenizer", lambda *a, **k: _Tokenizer())
+        if suite == "bbh":
+            monkeypatch.setattr(module, "_prompt_file",
+                                lambda subtask: f"-\n-----\nAbout {subtask}.")
         if shard:
             monkeypatch.setenv("GBENCH_SHARD", shard)
         else:

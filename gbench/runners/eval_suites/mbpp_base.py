@@ -23,11 +23,8 @@ Sampling: follows gbench's temperature policy (override globally with --temperat
 
 import asyncio
 import logging
-import sys
-import tempfile
 import time
-from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from .base import (
     apply_shard,
@@ -36,6 +33,7 @@ from .base import (
     resolve_temperature,
     sample_key,
 )
+from .humaneval_base import compare_as_evalplus, run_unit_tests
 from .limit_plan import eval_limit_plan
 from .loglikelihood_common import (
     completion_timeout_s,
@@ -43,7 +41,7 @@ from .loglikelihood_common import (
     shard_label,
 )
 from .sampling import limit_dataset
-from .sandbox import run_sandboxed, sandbox_skip_reason
+from .sandbox import sandbox_skip_reason
 from .swebench_common import infra_required
 
 logger = logging.getLogger(__name__)
@@ -54,31 +52,53 @@ DOCS_URL = "docs/evals/mbpp_base.md"
 DATASET_ID = "evalplus/mbppplus"
 DATASET_REVISION = "b2d74c91837c3f2a20c1299ae98133cbe7cfa077"
 DEFAULT_MAX_TOKENS = 512
-EXEC_TIMEOUT_S = 10
 STOP_SEQUENCES = ("\n[DONE]", "\n# ", '\n"""', "\nassert ")
 
+# In this revision the check of tasks 737, 787 and 794 ends with this line. It
+# compares but asserts nothing, so any code that runs would pass. EvalPlus's
+# evaluator asserts the result.
+_UNASSERTED = "        exact_match = exp == (out is not None)\n"
+_ASSERTED = _UNASSERTED + "    assert exact_match\n"
+
+# MBPP's prompt split is tasks 1 to 10, and MBPP+ tests all of them but 1, 5
+# and 10. So these three are the examples (code adapted from MBPP, CC BY 4.0).
 _MBPP_3SHOT_PREFIX = (
-    '"""Write a function to find the similar elements from the given two tuple lists.\n'
-    'assert set(similar_elements((3, 4, 5, 6),(5, 7, 4, 10))) == set((4, 5))\n"""\n'
-    'def similar_elements(test_tup1, test_tup2):\n'
-    '    return tuple(set(test_tup1) & set(test_tup2))\n'
+    '"""Write a function to find the minimum cost path to reach (m, n) from '
+    '(0, 0) for the given cost matrix cost[][] and a position (m, n) in '
+    'cost[][].\n'
+    'assert min_cost([[1, 2, 3], [4, 8, 2], [1, 5, 3]], 2, 2) == 8\n"""\n'
+    'def min_cost(cost, m, n):\n'
+    '    tc = [[0] * (n + 1) for _ in range(m + 1)]\n'
+    '    tc[0][0] = cost[0][0]\n'
+    '    for i in range(1, m + 1):\n'
+    '        tc[i][0] = tc[i - 1][0] + cost[i][0]\n'
+    '    for j in range(1, n + 1):\n'
+    '        tc[0][j] = tc[0][j - 1] + cost[0][j]\n'
+    '    for i in range(1, m + 1):\n'
+    '        for j in range(1, n + 1):\n'
+    '            tc[i][j] = cost[i][j] + min(\n'
+    '                tc[i - 1][j - 1], tc[i - 1][j], tc[i][j - 1])\n'
+    '    return tc[m][n]\n'
     '[DONE]\n\n'
-    '"""Write a python function to identify non-prime numbers.\n'
-    'assert is_not_prime(2) == False\n"""\n'
-    'import math\n'
-    'def is_not_prime(n):\n'
-    '    if n < 2:\n'
-    '        return True\n'
-    '    for i in range(2, int(math.sqrt(n)) + 1):\n'
-    '        if n % i == 0:\n'
-    '            return True\n'
-    '    return False\n'
+    '"""Write a function to find the number of ways to fill it with 2 x 1 '
+    'dominoes for the given 3 x n board.\n'
+    'assert count_ways(2) == 3\n"""\n'
+    'def count_ways(n):\n'
+    '    A = [0] * (n + 1)\n'
+    '    B = [0] * (n + 1)\n'
+    '    A[0] = 1\n'
+    '    B[1] = 1\n'
+    '    for i in range(2, n + 1):\n'
+    '        A[i] = A[i - 2] + 2 * B[i - 1]\n'
+    '        B[i] = A[i - 1] + B[i - 2]\n'
+    '    return A[n]\n'
     '[DONE]\n\n'
-    '"""Write a function to find the n largest integers from a given list of numbers.\n'
-    'assert heap_queue_largest([25, 35, 22, 85, 14, 65, 75, 22, 58], 3) == [85, 75, 65]\n"""\n'
-    'import heapq as hq\n'
-    'def heap_queue_largest(nums, n):\n'
-    '    return hq.nlargest(n, nums)\n'
+    '"""Write a function to get the n smallest items from a dataset.\n'
+    'assert small_nnum([10, 20, 50, 70, 90, 20, 50, 40, 60, 80, 100], 2) == '
+    '[10, 20]\n"""\n'
+    'import heapq\n'
+    'def small_nnum(list1, n):\n'
+    '    return heapq.nsmallest(n, list1)\n'
     '[DONE]\n\n'
 )
 
@@ -87,31 +107,6 @@ def _format_mbpp_prompt(prompt_text: str, test_list: List[str]) -> str:
     first_assert = test_list[0].strip() if test_list else ""
     body = f'"""{prompt_text.strip()}\n{first_assert}\n"""\n'
     return _MBPP_3SHOT_PREFIX + body
-
-
-def _execute_mbpp_test(
-    completion: str,
-    test_imports: List[str],
-    test_list: List[str],
-) -> Tuple[bool, Optional[str]]:
-    imports = "\n".join(str(x) for x in test_imports if str(x).strip())
-    tests = "\n".join(str(x) for x in test_list if str(x).strip())
-    program = f"{imports}\n{completion}\n\n{tests}\n"
-    with tempfile.TemporaryDirectory(prefix="gbench_mbpp_base_") as tmp:
-        script = Path(tmp) / "run_test.py"
-        script.write_text(program, encoding="utf-8")
-        try:
-            proc = run_sandboxed(
-                [sys.executable, str(script)],
-                writable=[tmp],
-                timeout=EXEC_TIMEOUT_S,
-            )
-        except Exception as e:
-            return False, str(e)
-        if proc.returncode == 0:
-            return True, None
-        err = (proc.stderr or proc.stdout or f"exit {proc.returncode}").strip()[:300]
-        return False, err
 
 
 def _load_mbpp_samples(limit: Optional[int] = None) -> List[Dict[str, Any]]:
@@ -125,8 +120,9 @@ def _load_mbpp_samples(limit: Optional[int] = None) -> List[Dict[str, Any]]:
                 "row_idx": idx,
                 "task_id": str(item.get("task_id") or idx),
                 "prompt": _format_mbpp_prompt(str(item.get("prompt") or ""), test_list),
-                "test_imports": list(item.get("test_imports") or []),
-                "test_list": test_list,
+                # MBPP+'s own tests; test_list has only MBPP's.
+                "test": compare_as_evalplus(str(item["test"])).replace(
+                    _UNASSERTED, _ASSERTED),
             })
     except Exception as e:
         raise RuntimeError(f"Could not load dataset for mbpp_base: {e}") from e
@@ -212,9 +208,8 @@ def run_mbpp_base(
         if res["status"] != "OK":
             passed, exec_err = False, res["error"]
         else:
-            passed, exec_err = _execute_mbpp_test(
-                res["text"] or "", sample["test_imports"], sample["test_list"]
-            )
+            passed, exec_err = run_unit_tests(
+                f"{res['text'] or ''}\n", sample["test"])
         trace = {
             "sample_idx": idx,
             "category": "mbpp_base",
@@ -239,7 +234,7 @@ def run_mbpp_base(
     n_scored = total - failed
     acc = round(correct / n_scored * 100.0, 2) if n_scored else None
     status, status_reason, harness_kinds = own_loop_status(traces)
-    noncanon = []
+    noncanon = ["3-shot prompt (EvalPlus's leaderboard gives no examples)"]
     if limit:
         noncanon.append(f"--eval-limit subset ({total} of 378 tasks)")
     if failed:

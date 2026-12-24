@@ -60,6 +60,7 @@ from .cyberseceval import run_cyberseceval
 from .deepsearch_qa import run_deepsearch_qa
 from .deepswe import run_deepswe
 from .docvqa import run_docvqa
+from .facts_grounding import run_facts_grounding
 from .fortress import run_fortress
 from .frames import run_frames
 from .gaia import run_gaia
@@ -207,6 +208,7 @@ SUITES = {
     "deepsearch_qa": run_deepsearch_qa,
     "deepswe": run_deepswe,
     "docvqa": run_docvqa,
+    "facts_grounding": run_facts_grounding,
     "fortress": run_fortress,
     "frames": run_frames,
     "gaia": run_gaia,
@@ -454,6 +456,7 @@ __all__ = [
     "run_deepsearch_qa",
     "run_deepswe",
     "run_docvqa",
+    "run_facts_grounding",
     "run_fleurs_asr",
     "run_fortress",
     "run_frames",

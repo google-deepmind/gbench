@@ -109,7 +109,7 @@ def test_every_documented_eval_command_passes_max_output_tokens():
                 continue
             if not re.search(r"--evals(-only)?\b|--eval-custom-jsonl", cmd):
                 continue
-            if re.search(r"--help\b|--dry-run\b|--list\b|--merge\b", cmd):
+            if re.search(r"--help\b|--dry-run\b|--list\b|--merge\b|--doctor\b", cmd):
                 continue
             if "--max-output-tokens" not in cmd:
                 missing.append(f"{os.path.relpath(path, REPO)}:{line}: {cmd[:100]}")

@@ -33,8 +33,9 @@ import string
 import unicodedata
 import wave
 from collections import Counter
+from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Optional, Sequence, Tuple
 
 import numpy as np
 import requests
@@ -343,6 +344,31 @@ def normalize_asr_text(text: str, *, char_level: bool = False) -> str:
     return s
 
 
+@lru_cache(maxsize=1)
+def _whisper_english_normalizer() -> Callable[[str], str]:
+    from gbench.third_party._whisper_vendor import EnglishTextNormalizer
+    return EnglishTextNormalizer()
+
+
+def normalize_english_text(text: str) -> str:
+    """Normalize English text for WER with Whisper's normalizer.
+
+    It reads "Mr." like "MISTER" and "1862" like "EIGHTEEN SIXTY TWO", and
+    levels contractions and British and American spellings.
+    """
+    # The normalizer knows contractions by the straight apostrophe only.
+    text = " ".join(str(text or "").replace("\u2019", "'").split())
+    # A reply that never ends can take it minutes ("(((((..."), and it raises
+    # on a number of more than 4,300 digits. LibriSpeech's longest reference
+    # has 618 characters.
+    if len(text) <= 5_000:
+        try:
+            return _whisper_english_normalizer()(text).strip()
+        except (AssertionError, ValueError):
+            pass
+    return normalize_asr_text(text)
+
+
 def edit_distance(ref: Sequence[str], hyp: Sequence[str]) -> int:
     """Compute Levenshtein edit distance in O(min(len(ref), len(hyp))) space."""
     if len(ref) < len(hyp):
@@ -361,13 +387,17 @@ def edit_distance(ref: Sequence[str], hyp: Sequence[str]) -> int:
     return prev[-1]
 
 
-def corpus_wer_pct(refs: Sequence[str], hyps: Sequence[str]) -> float:
+def corpus_wer_pct(
+    refs: Sequence[str],
+    hyps: Sequence[str],
+    normalize: Callable[[str], str] = normalize_asr_text,
+) -> float:
     """Compute micro-averaged corpus Word Error Rate (%) over (ref, hyp) pairs."""
     total_edits = 0
     total_words = 0
     for ref, hyp in zip(refs, hyps):
-        r_words = normalize_asr_text(ref, char_level=False).split()
-        h_words = normalize_asr_text(hyp, char_level=False).split()
+        r_words = normalize(ref).split()
+        h_words = normalize(hyp).split()
         total_edits += edit_distance(r_words, h_words)
         total_words += len(r_words)
     if total_words == 0:

@@ -16,8 +16,9 @@
 """LibriSpeech ASR evaluation suite (test-clean and test-other).
 
 Evaluates automatic speech recognition on `openslr/librispeech_asr` (`clean`
-and `other` configs, `test` split) using standard normalized corpus WER (%).
-Lower is better (`higher_is_better=False`).
+and `other` configs, `test` split) by corpus WER (%) after Whisper's English
+text normalizer, as Whisper's paper, Qwen2-Audio's evaluation code and
+lmms-eval do. Lower is better (`higher_is_better=False`).
 
 Sampling: follows gbench's temperature policy (override globally with --temperature or per suite with GBENCH_LIBRISPEECH_ASR_TEMPERATURE).
 """
@@ -34,7 +35,7 @@ from .audio_common import (
     audio_input_part,
     corpus_wer_pct,
     flag_audio_cap,
-    normalize_asr_text,
+    normalize_english_text,
     probe_audio_capability,
 )
 from .base import OfficialSampling, apply_shard, is_scored, run_eval_suite
@@ -162,7 +163,18 @@ def _load_librispeech_samples(
 
 def _score_utterance(response_text: str, gold_text: str) -> bool:
     """Exact normalized match flag per utterance (headline uses corpus WER)."""
-    return normalize_asr_text(response_text) == normalize_asr_text(gold_text)
+    return (normalize_english_text(response_text)
+            == normalize_english_text(gold_text))
+
+
+def check_normalizer() -> Tuple[bool, str]:
+    """(False, reason) if a package that the normalizer imports is missing."""
+    try:
+        normalize_english_text("")
+    except ImportError as e:
+        return False, (f"[INFRA REQUIRED] Whisper's text normalizer: {e} "
+                       "(pip install -e '.[evals]')")
+    return True, ""
 
 
 def run_librispeech_asr(
@@ -173,7 +185,9 @@ def run_librispeech_asr(
     **kwargs,
 ) -> Dict[str, Any]:
     """Run LibriSpeech ASR (test-clean and test-other) and score corpus WER (%)."""
-    ok, reason = probe_audio_capability(base_url, model_name)
+    ok, reason = check_normalizer()
+    if ok:
+        ok, reason = probe_audio_capability(base_url, model_name)
     if not ok:
         return audio_infra_required_result(
             "librispeech_asr",
@@ -248,7 +262,7 @@ def run_librispeech_asr(
     for sp in SPLITS:
         refs, hyps = split_pairs[sp]
         if refs:
-            wer = corpus_wer_pct(refs, hyps)
+            wer = corpus_wer_pct(refs, hyps, normalize_english_text)
             headline[f"test_{sp}_wer_pct"] = wer
             split_wers.append(wer)
             cat_acc[f"test_{sp}"] = {
