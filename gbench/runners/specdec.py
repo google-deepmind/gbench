@@ -68,6 +68,7 @@ from ..utils import endpoint as _endpoint
 from ..utils import process_groups as _process_groups
 from ..utils.dependency_checks import VLLM_BIN_ENV, vllm_cli
 from ..utils.log_manager import write_redacted_json
+from . import sse
 
 logger = logging.getLogger(__name__)
 
@@ -413,6 +414,12 @@ async def _run_streaming_turn(
                 obj = json.loads(data_str)
             except json.JSONDecodeError:
                 continue
+            failure = sse.stream_failure(obj)
+            if failure:
+                # Raised like an HTTP error, so the failed turn is surfaced and its partial
+                # text never enters the conversation's history.
+                raise RuntimeError(
+                    f"Stream from {endpoint_url} reported a failed generation ({failure})")
 
             usage = obj.get("usage")
             if isinstance(usage, dict):

@@ -940,6 +940,7 @@ class ServingBenchmarkRunner:
                         usage_prompt = None
                         n_data_chunks = 0
                         finish_reason = None
+                        stream_failed = None   # the server reported a failed generation
                         choice_keys = set()
                         delta_keys = set()
                         async for raw_line in resp.content:
@@ -949,6 +950,7 @@ class ServingBenchmarkRunner:
                             n_data_chunks += 1
                             try:
                                 data = json.loads(payload)
+                                stream_failed = stream_failed or sse.stream_failure(data)
                                 choices = data.get("choices") or []
                                 if choices:
                                     choice_keys.update(choices[0].keys())
@@ -976,6 +978,13 @@ class ServingBenchmarkRunner:
                                 content_times.append(time.perf_counter())
 
                     end = time.perf_counter()
+
+                    if stream_failed:
+                        # HTTP 200, but the server reported the generation failed: the
+                        # partial text is no completion, so it gives no latency sample.
+                        failed += 1
+                        error_reasons.append(stream_failed)
+                        return
 
                     if not content_times:
                         # HTTP 200 with 0 content chunks: an EMPTY completion.
@@ -1281,6 +1290,13 @@ class ServingBenchmarkRunner:
                 super().__init__(f"HTTP {status}")
                 self.status = status
 
+        class _StreamFailedError(Exception):
+            """HTTP 200, but the stream reported that generation failed."""
+
+            def __init__(self, reason):
+                super().__init__(f"stream reported a failed generation ({reason})")
+                self.reason = reason
+
         all_ttfts = []       # ms, one per COMPLETED request
         all_itl_blocks = []  # ms, per-request inter-token latency lists
         all_e2els = []       # ms, one per COMPLETED request
@@ -1289,7 +1305,7 @@ class ServingBenchmarkRunner:
         all_prompt_lens = [] # server-measured input (prompt) tokens, one per COMPLETED request
         completed = 0
         empty = 0            # HTTP 200 but the model produced 0 content tokens
-        failed = 0           # transport / HTTP errors (exceptions / non-200)
+        failed = 0           # transport / HTTP errors, and streams reporting a failure
         error_reasons = []   # reason string per failed request
         total_output_tokens = 0
         start_time = time.perf_counter()
@@ -1330,6 +1346,7 @@ class ServingBenchmarkRunner:
             # Empty-reply diagnostics: why does a 200 yield 0 content chunks?
             n_data_chunks = 0
             finish_reason = None
+            stream_failed = None   # the server reported a failed generation
             choice_keys = set()
             delta_keys = set()
 
@@ -1347,6 +1364,7 @@ class ServingBenchmarkRunner:
                         n_data_chunks += 1
                         try:
                             data = json.loads(payload)
+                            stream_failed = stream_failed or sse.stream_failure(data)
                             choices = data.get("choices") or []
                             if choices:
                                 choice_keys.update(choices[0].keys())
@@ -1375,6 +1393,9 @@ class ServingBenchmarkRunner:
                 in_flight -= 1
 
             req_end = time.perf_counter()
+            if stream_failed:
+                # The partial text is no completion: a failure, with its reason.
+                raise _StreamFailedError(stream_failed)
             if not content_times:
                 # HTTP 200 but 0 content chunks: an EMPTY completion. Diagnose WHY:
                 # usage.completion_tokens>0 => server DID generate tokens we missed
@@ -1408,6 +1429,8 @@ class ServingBenchmarkRunner:
             import socket
             if isinstance(e, _HTTPStatus):
                 return f"http_{e.status}"
+            if isinstance(e, _StreamFailedError):
+                return e.reason
             reason = getattr(e, "reason", None)
             if (isinstance(e, (socket.timeout, TimeoutError, asyncio.TimeoutError))
                     or isinstance(reason, socket.timeout)

@@ -135,7 +135,8 @@ def _stress_client_worker(task: dict) -> dict:
             rec = {"send": now, "ttft": None, "tpot": None,
                    "itls": None, "done": None, "ok": False, "idx": idx,
                    "planned": planned, "lag": (now - planned) if planned is not None else None,
-                   "prompt_tokens": None, "completion_tokens": None, "finish_reason": None}
+                   "prompt_tokens": None, "completion_tokens": None, "finish_reason": None,
+                   "stream_failure": None}
             records.append(rec)
             ct = []      # arrival epoch of each streamed content chunk
             pieces = []  # the text of each chunk (tokens per chunk are counted later,
@@ -151,6 +152,8 @@ def _stress_client_worker(task: dict) -> dict:
                             continue
                         try:
                             obj = json.loads(payload)
+                            rec["stream_failure"] = (rec["stream_failure"]
+                                                     or sse.stream_failure(obj))
                             usage = obj.get("usage") or {}
                             if usage.get("prompt_tokens") is not None:
                                 rec["prompt_tokens"] = int(usage["prompt_tokens"])
@@ -185,10 +188,11 @@ def _stress_client_worker(task: dict) -> dict:
                         # gap j ends when chunk j+1 arrives: its tokens are what the gap
                         # delivered (the parent turns this into per-token gaps).
                         rec["itl_pieces"] = [pieces[j + 1] for j in keep]
-                    # A stream the server ended with abort/error is a failure even if
-                    # it carried tokens.
-                    rec["ok"] = rec["finish_reason"] not in ("abort", "error")
-                elif (rec["finish_reason"] in ("stop", "length")
+                    # A stream the server reported as failed (an abort/error finish, or
+                    # a top-level error event) is a failure even if it carried tokens.
+                    rec["ok"] = rec["stream_failure"] is None
+                elif (rec["stream_failure"] is None
+                      and rec["finish_reason"] in ("stop", "length")
                       and (rec["completion_tokens"] or 0) > 0):
                     # A reply the server finished whose tokens carried no visible text
                     # (special tokens a non-vLLM server strips, partial UTF-8 bytes): it

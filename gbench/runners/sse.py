@@ -45,3 +45,27 @@ def data_payload(line: str) -> Optional[str]:
 def is_done(payload: Optional[str]) -> bool:
     """True only for the end-of-stream marker."""
     return payload == DONE
+
+
+#: Finish reasons a server gives a generation that failed, as opposed to one that stopped
+#: (`stop`) or ran out of tokens (`length`).
+FAILED_FINISH_REASONS = ("abort", "error")
+
+
+def stream_failure(event: object) -> Optional[str]:
+    """Why one parsed stream event reports a failed generation, or None when it does not.
+
+    A server can answer HTTP 200, stream partial text, then report that generation failed:
+    with a top-level `error` object (vLLM sends one, then `[DONE]`, when generation raises)
+    or with a choice whose `finish_reason` is `abort` or `error`. The text before it is not
+    a completed reply, so every perf path counts the request as failed. The reason is short
+    enough for a run's error tally: `stream_error`, `finish_abort` or `finish_error`.
+    """
+    if not isinstance(event, dict):
+        return None
+    if event.get("error"):
+        return "stream_error"
+    for choice in event.get("choices") or []:
+        if isinstance(choice, dict) and choice.get("finish_reason") in FAILED_FINISH_REASONS:
+            return f"finish_{choice['finish_reason']}"
+    return None
