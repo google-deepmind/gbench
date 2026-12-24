@@ -683,7 +683,8 @@ at its start and records it in its result as `eval_limit_plan`.
   `cimemories_labels/<labeler key>/<prompt sha256>.json` (up to ~120 MB), keyed by the judge
   cascade and temperature, and reads its release prompt and persona files from
   `cimemories_release/<commit>/<path>` (sha256-checked; about 12 KB, downloaded on first use).
-  arc_agi caches the ARC-AGI-1 evaluation files it verified under `arc_agi/<commit>/evaluation/`.
+  arc_agi caches the ARC-AGI-1 evaluation files it verified under `arc_agi/<commit>/evaluation/`,
+  and bbh the authors' prompt files under `bbh/`.
   The SWE-bench-schema suites (copilot_bench_swe,
   swe_bench_multilingual, swe_bench_live) write their pinned dataset snapshot to
   `swebench_snapshots/<dataset>@<revision>/<split>.jsonl` under it (`/` in the dataset id becomes

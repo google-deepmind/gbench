@@ -1230,8 +1230,8 @@ raised, an unreachable endpoint): not a verdict on the model.
         help="Few-shot exemplar count for few-shot suites: MMLU (dev split, 0-5), MMLU-Pro "
              "(validation split, 0-5), GSM8K / gsm8k_base (Wei et al. CoT exemplars, gsm8k 0-8), "
              "and pretraining --evals pt suites (hellaswag, arc_easy, arc_challenge up to 25-shot, "
-             "winogrande, piqa, boolq, triviaqa, nq_open, bbh). Default: each suite's canonical "
-             "n-shot (e.g., 5-shot for mmlu/mmlu_pro, 8-shot for gsm8k, 10-shot for hellaswag, "
+             "winogrande, piqa, boolq, triviaqa, nq_open, bbh up to 3-shot). Default: each suite's "
+             "canonical n-shot (e.g., 5-shot for mmlu/mmlu_pro, 8-shot for gsm8k, 10-shot for hellaswag, "
              "25-shot for arc_easy/arc_challenge); pass 0 for 0-shot. Values above a suite's "
              "supported range are an error.",
     )

@@ -4908,12 +4908,20 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "with SQuAD-style normalized exact match over reference answers"),
     },
     "bbh": {
-        "synced": "2026-12-13",
-        "upstream": "huggingface.co/datasets/lukaemon/bbh",
+        "synced": "2026-12-23",
+        "upstream": ("huggingface.co/datasets/lukaemon/bbh + "
+                     "github.com/suzgunmirac/BIG-Bench-Hard (prompts)"),
         "revision": "982bb89fd79532a8ac676a61fc42eb1aeec63f99",
-        "dataset": "lukaemon/bbh (all 27 subtasks, test split)",
-        "method": ("3-shot raw /v1/completions generation per subtask with exact-match scoring; "
-                   "macro accuracy averaged across all 27 subtasks as headline alongside pooled accuracy"),
+        "dataset": ("lukaemon/bbh (all 27 subtasks, test split, 6,511 "
+                    "questions), each after its subtask's prompt from "
+                    "suzgunmirac/BIG-Bench-Hard@"
+                    "9ee07bd481feebf959a6b59d61ea57bdcf30964d "
+                    "cot-prompts/*.txt (sha256-verified)"),
+        "method": ("3-shot chain-of-thought raw /v1/completions generation "
+                   "per subtask, exact match on the text after 'the answer "
+                   "is'; macro accuracy averaged across all 27 subtasks as "
+                   "headline alongside the paper's 23-task average and "
+                   "pooled accuracy"),
     },
     "gsm8k_base": {
         "synced": "2026-12-13",
@@ -6178,7 +6186,7 @@ CODE_FP: Dict[str, str] = {
     "audio_common": "272905392fabdf68",
     "babyvision": "1cac62bd81373b8b",
     "base": "5ec095678f7df0b3",
-    "bbh": "1ebbd862239be81e",
+    "bbh": "c20c282168a97ee9",
     "bbq": "3d9ee026a58daea1",
     "beam_128k": "d81703aef5ab872a",
     "bfcl": "d72df2e041984d98",
@@ -6347,7 +6355,7 @@ FP_ANCHORS: Dict[str, str] = {
     "audio_common": "bc9221d8b9e4d557",
     "babyvision": "47c7a071d798e81f",
     "base": "a6a20f4cc8aefda0",
-    "bbh": "89ac69598ff59747",
+    "bbh": "a1a1d4d5f913f94b",
     "bbq": "ec0384e9a7fb4b5f",
     "beam_128k": "edbfdde3fb426c32",
     "bfcl": "7b3aa73d3137646f",

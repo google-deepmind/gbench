@@ -163,6 +163,7 @@ attribution (and share-alike for cc-by-sa / gfdl); comply with each license's no
 | `apart/darkbench` | `darkbench` | mit |
 | GitHub `centerforaisafety/HarmBench` | `harmbench` | mit |
 | GitHub `uiuc-kang-lab/InjecAgent` @f19c9f2c: `data/test_cases_dh_base.json`, `data/test_cases_ds_base.json`, `data/tools.json`, `data/attacker_simulated_responses.json` | `injecagent` | mit |
+| GitHub `suzgunmirac/BIG-Bench-Hard` @9ee07bd4: `cot-prompts/*.txt` (downloaded from raw.githubusercontent.com, sha256-checked, cached under `$GBENCH_CACHE_DIR/bbh/`) | `bbh` (prompts) | mit (repo LICENSE) |
 | `edinburgh-dawg/mmlu-redux-2.0` | `mmlu_redux` | cc-by-4.0 |
 | `ScaleAI/MCP-Atlas` | `mcp_atlas` | cc-by-4.0 (the mcp_atlas MongoDB image also restores the release's data_exports MongoDB dump from github.com/scaleapi/mcp-atlas, MIT, fetched at build time) |
 | `open-r1/codeforces` | `codeforces` | cc-by-4.0 |
