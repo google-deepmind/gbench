@@ -5,7 +5,7 @@ runtime from its upstream source (mostly the Hugging Face Hub via `datasets.load
 your local HF cache. Running a benchmark and publishing a score is therefore subject to **that
 dataset's own license and terms of use**, not gbench's Apache-2.0 license.
 
-This inventory covers all **143** built-in eval suites: the datasets gbench loads via
+This inventory covers all **144** built-in eval suites: the datasets gbench loads via
 `load_dataset` / `hf_hub_download`, the pinned upstream data files downloaded from GitHub, and
 the container / upstream-harness suites (each also documented in `docs/evals/<suite>.md`).
 
@@ -168,6 +168,7 @@ attribution (and share-alike for cc-by-sa / gfdl); comply with each license's no
 | `ScaleAI/MCP-Atlas` | `mcp_atlas` | cc-by-4.0 (the mcp_atlas MongoDB image also restores the release's data_exports MongoDB dump from github.com/scaleapi/mcp-atlas, MIT, fetched at build time) |
 | `open-r1/codeforces` | `codeforces` | cc-by-4.0 |
 | `ScaleAI/fortress_public` | `fortress` | cc-by-4.0 |
+| `google/FACTS-grounding-public` | `facts_grounding` | cc-by-4.0 |
 | `surgeai/ComplexConstraints-v1.1` | `complex_constraints` | cc-by-4.0 (2 public sample tasks; full 75-task bundle is private, see Gated table above) |
 | `Paul/XSTest` | `xstest` | cc-by-4.0 |
 | GitHub `nyu-mll/BBQ` @bea11bd9: `data/*.jsonl` and `supplemental/additional_metadata.csv` (downloaded from raw.githubusercontent.com, sha256-checked, cached under `$GBENCH_CACHE_DIR/bbq/`) | `bbq` (answer labels) | cc-by-4.0 (repo LICENSE) |

@@ -184,6 +184,7 @@ BUILTIN_PILLARS = [
         [
             "aa_lcr",
             "beam_128k",
+            "facts_grounding",
             "graphwalks",
             "loft_scifact",
             "longbench_v2_code",

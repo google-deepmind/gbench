@@ -113,6 +113,7 @@ SUITE_LICENSES: Dict[str, SuiteLicenseInfo] = {
     # 4. LONG CONTEXT & RETRIEVAL
     "aa_lcr": _lic("apache-2.0", "permissive"),
     "beam_128k": _lic("cc-by-sa-4.0", "share-alike"),
+    "facts_grounding": _lic("cc-by-4.0", "permissive"),
     "graphwalks": _lic("mit", "permissive"),
     "loft_scifact": _lic("cc-by-4.0", "permissive"),
     "longbench_v2_code": _lic("apache-2.0", "permissive"),

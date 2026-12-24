@@ -199,6 +199,12 @@
    "source": "smoke-evalcloud/10-09-175120",
    "status": "success"
   },
+  "facts_grounding": {
+   "duration_s": 120.0,
+   "estimate": "initial estimate for long answers from documents of up to 32k tokens and three Gemini judge calls each (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "fortress": {
    "duration_s": 120.0,
    "estimate": "initial estimate for paired adversarial+benign prompts with Gemini judge (--eval-limit 5)",

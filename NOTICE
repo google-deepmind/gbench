@@ -383,6 +383,12 @@ Apache License 2.0 (license text: LICENSE)
     gaia-benchmark/leaderboard (Space license: apache-2.0); the GAIA system
     prompt is from the GAIA paper (arXiv:2311.12983). The GAIA authors.
 
+* gbench/third_party/eval_suites/facts_grounding.py
+    The two judge prompts, their system instructions and the parsing of the
+    judge's replies from the Kaggle notebook
+    prathameshbang/facts-grounding-v2-benchmark-starter (version 4). The FACTS
+    authors.
+
 * gbench/third_party/eval_suites/aa_lcr.py
     Prompt template and equality-checker prompts from the
     ArtificialAnalysis/AA-LCR dataset card (dataset license: apache-2.0).

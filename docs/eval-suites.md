@@ -6,7 +6,7 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 111 canonical Python benchmarks under `--evals all` (plus 32 named-only suites: 16 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, and 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; 143 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
+Runs 112 canonical Python benchmarks under `--evals all` (plus 32 named-only suites: 16 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, and 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; 144 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
@@ -59,6 +59,7 @@ Runs 111 canonical Python benchmarks under `--evals all` (plus 32 named-only sui
 | | `swe_lancer` | SWE-Lancer | Real-world freelance software engineering tasks run with SWE-Lancer's own agent (SimpleAgentSolver) and harness (openai/frontier-evals) on the official task set, 198 IC SWE and 265 SWE Manager Diamond tasks, headlines pass@1 and dollars earned per task type; not in `--evals all` (runs when named: the harness edits the Docker host's iptables rules and pulls about 1.3 TB of task images); hard-errors `infra_required` without Docker, the docker socket, the locally built `gbench-swe-lancer-harness:51052ced` image or iptables access to the host's `DOCKER-USER` chain ([Setup Guide](evals/swe_lancer.md)) | `--eval-thinking` |
 | **4. Long Context & Retrieval** | `aa_lcr` | AA-LCR | Artificial Analysis Long Context Reasoning v1.1: 100 questions, each over a document set of about 100k tokens | Standard |
 | | `beam_128k` | BEAM 128k | BEAM's 128K tier: long-term memory questions over long multi-session conversations | Standard |
+| | `facts_grounding` | FACTS Grounding | Google DeepMind's FACTS Grounding v2 (860 public examples): long-form answers from a document of up to 32k tokens, graded for following the request and for making no claim the document doesn't support ([Setup Guide](evals/facts_grounding.md)) | Standard |
 | | `graphwalks` | GraphWalks | OpenAI long-context multi-hop graph reasoning (1,150 BFS & parents tasks, verbatim README parser, node-set F1 headline; optional `GBENCH_GRAPHWALKS_MAX_CHARS`) ([Setup Guide](evals/graphwalks.md)) | Standard |
 | | `loft_scifact` | LOFT SciFact (128k) | In-context retrieval over a 128k passage corpus (LOFT recall@1; renamed from `loft_x_arxiv`) ([Setup Guide](evals/loft_scifact.md)) | Standard |
 | | `longbench_v2_code` | LongBench-v2 Code | LongBench-v2 Code Repository Understanding domain (long-context MCQ, non-CoT and w/ CoT settings; renamed from `culer`) ([Setup Guide](evals/longbench_v2_code.md)) | Standard |
@@ -153,7 +154,7 @@ Runs 111 canonical Python benchmarks under `--evals all` (plus 32 named-only sui
 | | `librispeech_asr` | LibriSpeech ASR | English speech recognition (`openslr/librispeech_asr`, `test-clean` and `test-other`, normalized corpus WER %, lower is better); included in `--evals audio` (named-only) ([Setup Guide](evals/librispeech_asr.md)) | Standard |
 | | `mmau` | MMAU | Massive Multi-Task Audio Understanding (`lmms-lab/MMAU`, `test_mini`, multiple-choice reasoning over speech, sound, and music); included in `--evals audio` (named-only) ([Setup Guide](evals/mmau.md)) | Standard |
 | | `spoken_squad` | Spoken-SQuAD | Spoken extractive question answering (`AudioLLMs/spoken_squad_test`, SQuAD Token F1 and Exact Match); included in `--evals audio` (named-only) ([Setup Guide](evals/spoken_squad.md)) | Standard |
-| **Meta targets** | `all` | All built-in suites | Runs the 111 non-named-only built-in suites across the 9 pillars | All built-in suites |
+| **Meta targets** | `all` | All built-in suites | Runs the 112 non-named-only built-in suites across the 9 pillars | All built-in suites |
 | | `audio` | Audio & Speech | Runs Pillar 9 (`9. AUDIO & SPEECH UNDERSTANDING`) audio and speech suites | Audio / Speech |
 | | `safety` | Safety & Alignment | Runs Pillar 7 (`7. SAFETY & ALIGNMENT`) suites excluding heavy binary runners (`cybergym`) | Safety & Alignment |
 | | `pt` | Pretraining & Base-Model | Runs Pillar 8 (`8. PRETRAINING & BASE-MODEL EVALS`) suites plus `mmlu` and `wmdp` | Pretraining / Base |

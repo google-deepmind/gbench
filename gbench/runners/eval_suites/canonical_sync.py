@@ -4464,6 +4464,27 @@ CANONICAL_SYNC: Dict[str, Dict[str, Any]] = {
                    "cascade (leaderboard_comparable=False) -> CORRECT/INCORRECT/NOT_ATTEMPTED; "
                    "headline accuracy + f_score + accuracy_given_attempted stratified by topic"),
     },
+    "facts_grounding": {
+        "synced": "2026-12-23",
+        "upstream": ("FACTS Grounding v2 (arXiv 2512.10791, section 6) + its "
+                     "starter notebook kaggle.com/code/prathameshbang/"
+                     "facts-grounding-v2-benchmark-starter version 4 "
+                     "(Apache-2.0)"),
+        "revision": "11b6961370aa0ac73c91d58e35317e724b2ac765",
+        "checksum": ("sha256:fe373b2db7eb73851ab0af9d350b04f85a8942ada6d6d57c"
+                     "f81ca5a0d0a4fea5 (the notebook's .ipynb)"),
+        "dataset": ("google/FACTS-grounding-public (examples, public, 860 "
+                    "rows, CC-BY-4.0)"),
+        "method": ("full_prompt as the only message; the notebook's prompts "
+                   "verbatim and its parsing: the judge writes a baseline, "
+                   "rates the reply's instruction following next to it "
+                   "('Major Issue(s)' -> ineligible) and labels every "
+                   "sentence of an eligible reply (a label other than "
+                   "supported / no_rad -> not grounded); a verdict that can't "
+                   "be read is a judge failure, left out of the score; "
+                   "accuracy = eligible and grounded; Gemini cascade alone "
+                   "(leaderboard_comparable=False)"),
+    },
     "graphwalks": {
         "synced": "2026-12-12",
         "dataset": "openai/graphwalks",
@@ -6235,6 +6256,7 @@ CODE_FP: Dict[str, str] = {
     "deepswe": "7391f0e5044e2119",
     "docvqa": "82312ee15521a797",
     "extraction_common": "78fef03ada1241ec",
+    "facts_grounding": "ab750e01b7b1e938",
     "fc_common": "2e1f1fd3ce64dd3d",
     "fleurs_asr": "ba6fd456e3704035",
     "fortress": "6b954c5693df247a",
@@ -6404,6 +6426,7 @@ FP_ANCHORS: Dict[str, str] = {
     "deepswe": "6fb882cc1f4b1f25",
     "docvqa": "802ab231ae3971f2",
     "extraction_common": "36fb942c976a5807",
+    "facts_grounding": "8f36d7dda4960c3f",
     "fc_common": "618fb6f9d8e2172d",
     "fleurs_asr": "f6177c68b5c563d3",
     "fortress": "b0258ac75b73a979",
@@ -6717,6 +6740,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "docvqa": [
         "base", "charxiv", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "facts_grounding": [
+        "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
+        "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "fc_common": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",

@@ -71,6 +71,7 @@ at its start and records it in its result as `eval_limit_plan`.
     without `--thinking` and is also its reasoning-model setting, so a `--thinking` run sends
     32768, or `--max-output-tokens` when that is larger).
   - humanitys_last_exam: no max_tokens of its own in either mode.
+  - facts_grounding: no max_tokens of its own in either mode.
   - gpqa, gpqa_diamond, multilingual_mmlu, simpleqa, healthbench and browsecomp: simple-evals' chat
     system message "You are a helpful assistant." in both modes (simple-evals' chat sampler, the
     path a served model takes in both modes); max_tokens 2048 without `--thinking`, the run's
@@ -109,8 +110,9 @@ at its start and records it in its result as `eval_limit_plan`.
     graphwalks, zerobench, babyvision, screenspot_pro, strongreject, hle_diamond,
     cyberseceval (PurpleLlama's OpenAI adapter sends max_completion_tokens only for its
     proprietary reasoning-model list), mrcr (the openai/mrcr card reference loop),
-    cimemories, deepsearch_qa (the starter notebook's model call sets none), gdpval (the paper sets
-    none), scicode (SciCode sends none for litellm/* models), humanitys_last_exam, bfcl, bfcl_live,
+    cimemories, deepsearch_qa and facts_grounding (their starter notebooks' model calls set none),
+    gdpval (the paper sets none), scicode (SciCode sends none for litellm/* models),
+    humanitys_last_exam, bfcl, bfcl_live,
     seal_tools and api_bank (their chat wrappers send only the model and messages),
     nexusraven_api_eval (LangChain 0.0.294 OpenAIChat), gorilla_apibench (get_llm_responses.py),
     lab_bench (LAB-Bench's openai_utils sends only model and messages), loft_scifact, beam_128k,
@@ -231,7 +233,8 @@ at its start and records it in its result as `eval_limit_plan`.
   docvqa, infographicvqa, textvqa, coco_caption, charxiv, mmmu_pro, medxpertqa (both turns),
   wildbench, omnidocbench, simpleqa, browsecomp, healthbench, humanitys_last_exam, frames,
   imo_answer_bench, aa_lcr, beam_128k, loft_scifact,
-  screenspot, screenspot_pointing, ruler, i18n_translate, bundled_detection and putnam_formal count
+  screenspot, screenspot_pointing, ruler, i18n_translate, bundled_detection, facts_grounding and
+  putnam_formal count
   every reply cut off by the run's token budget rather than at an official cap
   (`replies_cut_off_by_budget`; `replies_cut_off_in_reasoning` for those with no answer after
   reasoning) and report such a run as not comparable. copilot_bench_swe, swe_bench_multilingual,
