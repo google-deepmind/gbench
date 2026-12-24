@@ -25,6 +25,7 @@ Sampling: follows gbench's temperature policy (override globally with --temperat
 import asyncio
 import logging
 import os
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -83,20 +84,26 @@ _OWN_INPUT = "(*copy.deepcopy(inp)), ref_func(*inp), 0)"
 # for that is skipped, it does not see the names of the tests, and they do not
 # see a value that it gave to a builtin such as `list`. What it prints is
 # dropped. The result is in a file, since the exit status is also 0 when the
-# answer calls exit().
+# answer calls exit(). A token from stdin precedes it, so an answer that just
+# writes "passed" fails (one that reaches into this process can still pass).
 _RUNNER = """\
 import builtins, os, sys, traceback, types
 
 folder = os.path.dirname(__file__)
+token = sys.stdin.read()
 os.dup2(os.open(os.devnull, os.O_WRONLY), 2)
+# The answer can write to the folder, so the tests are read before it runs.
+files = []
+for name in ("answer.py", "tests.py"):
+    path = os.path.join(folder, name)
+    with open(path, encoding="utf-8") as fh:
+        files.append((path, fh.read()))
 answer = sys.modules["answer"] = types.ModuleType("answer")
 names = answer.__dict__
 result = "passed"
 try:
-    for name in ("answer.py", "tests.py"):
-        path = os.path.join(folder, name)
-        with open(path, encoding="utf-8") as fh:
-            exec(compile(fh.read(), path, "exec", optimize=0), names)
+    for path, code in files:
+        exec(compile(code, path, "exec", optimize=0), names)
         names = {k: v for k, v in names.copy().items()
                  if callable(v) or not hasattr(builtins, k)}
 except BaseException:
@@ -104,7 +111,7 @@ except BaseException:
 os.umask(0o077)
 with open(os.path.join(folder, "result"), "w", encoding="utf-8",
           errors="replace") as fh:
-    fh.write(result)
+    fh.write(token + result)
 os._exit(0)
 """
 
@@ -120,6 +127,7 @@ def compare_as_evalplus(test_code: str) -> str:
 
 def run_unit_tests(answer: str, tests: str) -> Tuple[bool, Optional[str]]:
     """Run an answer and then its tests in the sandbox: (passed, error)."""
+    token = secrets.token_hex(16)
     with tempfile.TemporaryDirectory(prefix="gbench_unit_tests_") as tmp:
         folder = Path(tmp)
         for name, code in (("answer.py", answer), ("tests.py", tests),
@@ -131,7 +139,7 @@ def run_unit_tests(answer: str, tests: str) -> Tuple[bool, Optional[str]]:
                 [sys.executable, str(folder / "run.py")],
                 writable=[tmp],
                 timeout=EXEC_TIMEOUT_S,
-                stdin=subprocess.DEVNULL,
+                input=token.encode(),
                 stdout=subprocess.DEVNULL,
             )
         except subprocess.TimeoutExpired:
@@ -143,10 +151,10 @@ def run_unit_tests(answer: str, tests: str) -> Tuple[bool, Optional[str]]:
             flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
             with open(folder / "result", encoding="utf-8",
                       opener=lambda path, _: os.open(path, flags)) as fh:
-                result = fh.read(300)
+                written, result = fh.read(len(token)), fh.read(300)
         except (OSError, UnicodeError):
-            result = ""
-    if not result:
+            written = None
+    if written != token:
         return False, f"exit {proc.returncode} before the end of the tests"
     return (True, None) if result == "passed" else (False, result)
 

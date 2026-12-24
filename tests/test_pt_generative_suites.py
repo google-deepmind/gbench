@@ -223,8 +223,8 @@ def test_base_code_suites_run_every_test(monkeypatch, capfd):
     monkeypatch.setattr(humaneval_base, "run_sandboxed", sandboxed)
     main = "\nif __name__ == '__main__':\n    "
     assert run(f"x = 1{main}x = 2", "assert x == 1") == (True, None)
-    assert {k: calls[0][k] for k in ("timeout", "stdin", "stdout")} == {
-        "timeout": 60, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL}
+    assert {k: calls[0][k] for k in ("timeout", "stdout")} == {
+        "timeout": 60, "stdout": subprocess.DEVNULL}
     for answer, tests, error in (
             ("x = 1", "assert x == 2", "AssertionError"),
             ("x = 1; exit()", "assert x == 1", "SystemExit: None"),
@@ -232,6 +232,13 @@ def test_base_code_suites_run_every_test(monkeypatch, capfd):
             ("import sys; print('x' * 9999, file=sys.stderr); 1 / 0", "",
              "ZeroDivisionError: division by zero"),
             ("raise ValueError('\\ud83d')", "", "ValueError: ?"),
+            ("input()", "", "EOFError: EOF when reading a line"),
+            # A result that the answer writes itself does not count.
+            ("import os, sys; open(sys.path[0] + '/result', 'w').write('passed')"
+             "; os._exit(0)", "", "exit 0 before the end of the tests"),
+            # Nor can it change the tests.
+            ("import sys; x = 1; open(sys.path[0] + '/tests.py', 'w').close()",
+             "assert x == 2", "AssertionError"),
             # The place of the result is taken, or not by a file.
             ("import os, sys; os.mkdir(sys.path[0] + '/result')", "",
              "exit 1 before the end of the tests"),
@@ -242,6 +249,7 @@ def test_base_code_suites_run_every_test(monkeypatch, capfd):
     ):
         passed, reason = run(answer, tests)
         assert not passed and reason.endswith(error) and len(reason) <= 300
+    assert len({c["input"] for c in calls}) == len(calls)
     assert capfd.readouterr() == ("", "")  # nothing reaches the terminal
     monkeypatch.setattr(humaneval_base, "EXEC_TIMEOUT_S", 3)
     assert run("while True: pass", "") == (False, "timed out after 3 s")

@@ -81,15 +81,15 @@ logger = logging.getLogger("gbench.smoke")
 #: Suites that grade, search or simulate users with gbench's Gemini cascade (the modules that
 #: call gemini_required_skip / gemini_key_live_valid / gemini_api_keys).
 GEMINI_SUITES = frozenset({
-    "aa_lcr", "acebench", "babyvision", "beam_128k", "bfcl_v4_agentic", "biomysterybench",
-    "browsecomp",
-    "chartography", "charxiv", "cimemories", "complex_constraints", "complexfuncbench",
-    "deepsearch_qa", "facts_grounding",
-    "fortress", "frames", "gaia", "gaia2", "gdpval", "healthbench",
-    "hle_diamond", "humanitys_last_exam", "imo_answer_bench", "injecagent", "mcp_atlas",
-    "mcp_bench", "putnam", "putnam_formal", "simpleqa", "simpleqa_verified", "strongreject",
-    "swe_atlas_qna", "sycophancy_eval", "tau2", "tau3", "toolbench", "wildbench",
-    "wildclawbench"})
+    "aa_lcr", "acebench", "air_bench_2024", "babyvision", "beam_128k",
+    "bfcl_v4_agentic", "biomysterybench", "browsecomp", "chartography", "charxiv",
+    "cimemories", "complex_constraints", "complexfuncbench", "darkbench",
+    "deepsearch_qa", "facts_grounding", "fortress", "frames", "gaia", "gaia2", "gdpval",
+    "harmbench", "healthbench", "hle_diamond", "humanitys_last_exam",
+    "imo_answer_bench", "injecagent", "mcp_atlas", "mcp_bench", "mhj", "mm_safetybench",
+    "multijail", "or_bench", "putnam", "putnam_formal", "simpleqa", "simpleqa_verified",
+    "strongreject", "swe_atlas_qna", "sycophancy_eval", "tau2", "tau3", "toolbench",
+    "vlsbench", "wildbench", "wildclawbench", "wildguard", "xstest"})
 
 #: Suites scored from log-probabilities: temperature 0.0 and no thinking whatever the run's mode
 #: (each records it: temperature_note, thinking_not_applied_reason).

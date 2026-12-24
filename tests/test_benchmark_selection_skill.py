@@ -176,10 +176,10 @@ def test_prerequisite_claims_match_the_registry():
     # Log-likelihood suites and the vLLM flag mmlu needs.
     assert {"mmlu", "wmdp"} <= set(LOGPROB_SUITES)
     assert "--max-logprobs 100" in suites_doc
-    # Judge keys; GEMINI_SUITES is not the complete list of judged suites.
+    # Judge keys.
     assert "GEMINI_API_KEYS" in env_doc
     for judged in ("xstest", "harmbench"):
-        assert judged not in GEMINI_SUITES, f"{judged} joined GEMINI_SUITES; update the skill"
+        assert judged in GEMINI_SUITES
         row = next(line for line in suites_doc.splitlines() if f"| `{judged}` |" in line)
         assert "Gemini judge" in row
     # Host code execution under bubblewrap.

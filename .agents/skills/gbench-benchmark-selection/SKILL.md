@@ -89,9 +89,8 @@ source says so) or assumed (the user has not said):
 - Tool calls: suites tagged `[tools]` (`TOOL_CALLING_SUITES`) need the server's
   tool-call parser enabled; a local run without `--tool-call-parser` is refused.
 - Judge: judged suites need `GEMINI_API_KEY` or `GEMINI_API_KEYS`.
-  `GEMINI_SUITES` (`gbench/smoke.py`) lists many but not all of them (`xstest`
-  and `harmbench` judge too), so check the suite's row and guide. Other backend
-  keys are in `docs/evals/env-knobs.md`.
+  `GEMINI_SUITES` (`gbench/smoke.py`) lists them. Other backend keys are in
+  `docs/evals/env-knobs.md`.
 - Code execution: suites that run model code on the host (`codeforces`,
   `cruxeval`, `lcb`, `scicode`) need bubblewrap, which is Linux only
   (`GBENCH_SANDBOX`, `docs/evals/toolchains.md`).

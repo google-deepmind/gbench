@@ -28,7 +28,9 @@ No docker, no model: checks are stubbed and the tap talks to a local fake server
 """
 
 import http.server
+import inspect
 import json
+import re
 import threading
 import time
 import urllib.error
@@ -207,6 +209,17 @@ def test_every_registered_check_names_a_builtin_suite():
     from gbench.runners.eval_suites import SUITES
     assert smoke.PREFLIGHT_CHECKS <= set(SUITES)
     assert smoke.GEMINI_SUITES <= set(SUITES) and smoke.AGENT_SUITES <= set(SUITES)
+
+
+def test_gemini_suites_are_the_suites_that_call_the_cascade():
+    """A judged suite missing from the list passes the preflight without a key and then fails."""
+    from gbench.runners.eval_suites import SUITES
+    calls = re.compile(r"\b(?:gemini_required_skip|gemini_key_live_valid|gemini_api_keys|"
+                       r"judge_generate_cascade)\(")
+    found = {name for name, run in SUITES.items()
+             if calls.search(inspect.getsource(inspect.getmodule(run)))}
+    # tau2 and tau3 simulate their users through a helper module.
+    assert found | {"tau2", "tau3"} == smoke.GEMINI_SUITES
 
 
 def test_bridge_url_maps_loopback_to_the_docker_host_alias():

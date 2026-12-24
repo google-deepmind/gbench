@@ -1,5 +1,5 @@
 {
-  "synced": "2026-12-23",
+  "synced": "2026-12-24",
   "upstream": "huggingface.co/datasets/evalplus/humanevalplus",
   "revision": "d32357cf319e50e9c8d8dab5ea876c72b0fd321b",
   "dataset": "evalplus/humanevalplus (test split, 164 tasks)",
