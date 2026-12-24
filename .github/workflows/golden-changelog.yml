@@ -41,23 +41,29 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Deliberately not restricted with a `paths:` filter. A required check
   # that is skipped stays pending forever under branch protection, so it
   # is safer to always run and let it no-op on PRs that touch no cases.
   golden-changelog:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-    # Pinned to a hash rather than a tag. A tag is mutable, so `@v4` is a
+    # Pinned to a hash rather than a tag. A tag is mutable, so `@v7` is a
     # promise from whoever can move it, and this job runs on the contents
     # of a pull request.
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
         # The gate reads both sides of the diff with `git show`, so the
         # base commit has to be in the local object store. The default
         # depth of 1 would make every run exit 2.
         fetch-depth: 0
+        persist-credentials: false
 
     # No actions/setup-python step. The gate is stdlib-only and imports
     # clean on Python 3.9 with nothing installed, so the runner's own
@@ -67,9 +73,11 @@ jobs:
     # PR base against the working tree yields exactly this PR's changes.
     - name: Check Golden Set changelog entries (pull request)
       if: github.event_name == 'pull_request'
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         python3 scripts/check_golden_changelog.py \
-          --base "${{ github.event.pull_request.base.sha }}"
+          --base "$BASE_SHA"
 
     # On a push there is no PR base, so compare against the commit the
     # branch was at beforehand. That sha is all zeros for a branch's
@@ -77,8 +85,10 @@ jobs:
     # meaningful base and the single pushed commit is compared instead.
     - name: Check Golden Set changelog entries (push)
       if: github.event_name == 'push'
+      env:
+        BEFORE_SHA: ${{ github.event.before }}
       run: |
-        BASE="${{ github.event.before }}"
+        BASE="$BEFORE_SHA"
         if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
            || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
           if git rev-parse --verify HEAD^ >/dev/null 2>&1; then

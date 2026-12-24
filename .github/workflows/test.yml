@@ -54,9 +54,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   pytest:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -65,10 +70,12 @@ jobs:
         python-version: ["3.11", "3.12"]
 
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Set up Python ${{ matrix.python-version }}
-      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
         python-version: ${{ matrix.python-version }}
         cache: pip
@@ -139,11 +146,14 @@ jobs:
 
   pytest-macos:
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Set up Python 3.12
-      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
         python-version: "3.12"
         cache: pip
@@ -173,11 +183,14 @@ jobs:
 
   pytest-windows:
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Set up Python 3.12
-      uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
         python-version: "3.12"
         cache: pip
@@ -206,11 +219,14 @@ jobs:
 
   web-frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Set up Node.js 22
-      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
       with:
         node-version: "22"
         cache: npm
@@ -243,11 +259,17 @@ jobs:
     if: always()
     needs: [pytest, pytest-macos, pytest-windows, web-frontend]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
     - name: Verify unit tests passed
+      env:
+        PYTEST_RESULT: ${{ needs.pytest.result }}
+        PYTEST_MACOS_RESULT: ${{ needs.pytest-macos.result }}
+        PYTEST_WINDOWS_RESULT: ${{ needs.pytest-windows.result }}
+        WEB_FRONTEND_RESULT: ${{ needs.web-frontend.result }}
       run: |
-        if [ "${{ needs.pytest.result }}" != "success" ] || [ "${{ needs.pytest-macos.result }}" != "success" ] || [ "${{ needs.pytest-windows.result }}" != "success" ] || [ "${{ needs.web-frontend.result }}" != "success" ]; then
-          echo "Unit tests did not pass: pytest=${{ needs.pytest.result }} pytest-macos=${{ needs.pytest-macos.result }} pytest-windows=${{ needs.pytest-windows.result }} web-frontend=${{ needs.web-frontend.result }}"
+        if [ "$PYTEST_RESULT" != "success" ] || [ "$PYTEST_MACOS_RESULT" != "success" ] || [ "$PYTEST_WINDOWS_RESULT" != "success" ] || [ "$WEB_FRONTEND_RESULT" != "success" ]; then
+          echo "Unit tests did not pass: pytest=$PYTEST_RESULT pytest-macos=$PYTEST_MACOS_RESULT pytest-windows=$PYTEST_WINDOWS_RESULT web-frontend=$WEB_FRONTEND_RESULT"
           exit 1
         fi
         echo "Unit tests (Linux, macOS, Windows) and web frontend checks passed."

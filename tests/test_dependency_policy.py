@@ -412,9 +412,16 @@ def test_the_python_legs_match_requires_python_and_the_classifiers():
     assert f"{major}.{minor - 1}.99" not in spec, "the lowest leg must be requires-python's floor"
 
 
+def _workflow_files():
+    return sorted(
+        p for p in (REPO / ".github" / "workflows").iterdir()
+        if p.is_file() and p.suffix in (".yml", ".yaml")
+    )
+
+
 def test_every_workflow_action_is_pinned_to_a_commit():
     unpinned = []
-    for path in sorted((REPO / ".github" / "workflows").glob("*.yml")):
+    for path in _workflow_files():
         for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             m = re.search(r"uses:\s*([^\s#]+)", line)
             if m and not re.search(r"@[0-9a-f]{40}$", m.group(1)):
@@ -423,8 +430,46 @@ def test_every_workflow_action_is_pinned_to_a_commit():
 
 
 def test_every_workflow_scopes_its_token_to_reading_the_repository():
-    for path in sorted((REPO / ".github" / "workflows").glob("*.yml")):
-        assert _workflow(path.name).get("permissions") == {"contents": "read"}, path.name
+    allowed = (None, {}, {"contents": "read"})
+    for path in _workflow_files():
+        wf = _workflow(path.name)
+        assert wf.get("permissions") in ({}, {"contents": "read"}), path.name
+        for job_name, job in (wf.get("jobs") or {}).items():
+            assert job.get("permissions") in allowed, (path.name, job_name, job.get("permissions"))
+
+
+def test_every_workflow_hardens_checkouts_timeouts_and_concurrency():
+    leak_var_re = re.compile(r"vars\s*(?:\.\s*LEAK_PATTERNS|\[\s*['\"]LEAK_PATTERNS['\"]\s*\])")
+    for path in _workflow_files():
+        for i, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            code = line.split("#", 1)[0]
+            assert not leak_var_re.search(code), f"{path.name}:{i}: references vars.LEAK_PATTERNS"
+        wf = _workflow(path.name)
+        conc = wf.get("concurrency") or {}
+        assert conc.get("group"), path.name
+        assert conc.get("cancel-in-progress") == "${{ github.event_name == 'pull_request' }}", (
+            path.name, conc.get("cancel-in-progress")
+        )
+        for job_name, job in (wf.get("jobs") or {}).items():
+            if "uses" in job:
+                continue  # reusable workflow callers cannot set timeout-minutes
+            timeout = job.get("timeout-minutes")
+            assert isinstance(timeout, int) and not isinstance(timeout, bool) and 1 <= timeout <= 60, (
+                path.name, job_name, timeout
+            )
+            for step in job.get("steps") or []:
+                uses = str(step.get("uses") or "")
+                if uses.lower().startswith("actions/checkout@"):
+                    assert (step.get("with") or {}).get("persist-credentials") is False, (
+                        path.name, job_name, uses
+                    )
+                for field, value in (
+                    ("run", step.get("run")),
+                    ("with.script", (step.get("with") or {}).get("script")),
+                ):
+                    assert "${{" not in str(value or ""), (
+                        path.name, job_name, step.get("name"), field
+                    )
 
 
 @pytest.mark.parametrize("doc", ["tests/README.md", "CONTRIBUTING.md"])

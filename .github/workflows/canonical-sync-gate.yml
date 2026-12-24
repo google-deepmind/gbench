@@ -40,32 +40,42 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Not restricted with a `paths:` filter: a required check that is skipped stays pending
   # forever under branch protection, so it always runs.
   canonical-sync-gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
-    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       with:
         # --check-bump reads the base side with `git show`, so the base commit must be in the
         # local object store.
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Check code fingerprints and recorded decisions (pull request)
       if: github.event_name == 'pull_request'
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
       run: |
         python3 gbench/runners/eval_suites/canonical_sync.py --check-bump \
-          --base "${{ github.event.pull_request.base.sha }}"
+          --base "$BASE_SHA"
 
     # On a push there is no PR base: compare against the commit the branch was at before. That
     # sha is all zeros for a branch's first push and after some force pushes, in which case the
     # single pushed commit is compared instead.
     - name: Check code fingerprints and recorded decisions (push)
       if: github.event_name == 'push'
+      env:
+        BEFORE_SHA: ${{ github.event.before }}
       run: |
-        BASE="${{ github.event.before }}"
+        BASE="$BEFORE_SHA"
         if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
            || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
           if git rev-parse --verify HEAD^ >/dev/null 2>&1; then

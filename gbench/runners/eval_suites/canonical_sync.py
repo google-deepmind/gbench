@@ -5557,8 +5557,6 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'bwrap bind-mount bugfix only: bind _interpreter_dirs() entries strictly under /tmp (never /tmp itself) after --tmpfs /tmp in _evaluator_argv so /tmp-hosted venvs can start the isolated evaluator (matching nestful.py); no isolation, prompt, or score changes'},
     'base': {"code_fp": '5ec095678f7df0b3',
         "reason": 'opt-in reply journal only (--resume-samples): build the chat request in chat_payload, unchanged on the wire, so the same payload is hashed and sent; when a journal is bound, replay the saved Reply of an identical request at the same engine call, sample and attempt through the unchanged scoring path; read system_fingerprint off the reply; without the flag every request, reply and score is unchanged'},
-    'gemini_relay': {"code_fp": '81e62ba52ecc1e5a',
-        "reason": 'thread-ordering bugfix only: record upstream error/rejection event before flushing the HTTP reply so relay.record() never races with the handler thread; no Gemini request, response, or verdict changes'},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',

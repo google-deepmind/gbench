@@ -20,7 +20,8 @@
 # or serving codenames it guards - a denylist that names the secrets re-leaks them. Only
 # GENERIC, safe-to-ship patterns live here (corporate emails, common secret prefixes, private
 # key headers, cloud-metadata hosts). Supply the PROJECT-SPECIFIC codename denylist privately
-# via the GBENCH_LEAK_PATTERNS env var (a CI repo variable/secret, or a local shell export);
+# via the GBENCH_LEAK_PATTERNS env var in a private shell or trusted internal scan (never via a
+# public GitHub Actions repository variable, which is unmasked and exposed to fork PRs);
 # it is OR-ed into the scan when set. Example:
 #   GBENCH_LEAK_PATTERNS='codenameA|codenameB|/abs/dev/path' bash scripts/check_no_leaks.sh
 set -uo pipefail
