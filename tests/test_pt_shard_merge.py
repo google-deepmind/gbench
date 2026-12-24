@@ -230,7 +230,8 @@ def test_nothing_scored_merges_to_a_withheld_score(run, suite):
 def test_an_empty_shard_changes_nothing(run, suite):
     full = run(suite)
     # the documented row of an empty shard (base._run_suite_async)
-    reason = "empty shard 2/2: no item"
+    reason = ("empty shard 2/2: no items on this node (the suite selected its own shard; the "
+              "full set's size was not passed to base)")
     empty = {"eval_name": suite, "total_questions": 0, "correct_answers": 0,
              "failed_requests": 0, "scoring_excluded": 0, "accuracy": None,
              "accuracy_withheld_reason": reason, "category_accuracy": {}, "sample_traces": [],

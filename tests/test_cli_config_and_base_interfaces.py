@@ -1122,7 +1122,8 @@ def test_the_residue_rule_runs_on_replies_base_receives(monkeypatch):
 # --------------------------------------------------------------------------- #
 # --merge
 # --------------------------------------------------------------------------- #
-def _write_shard(root, i, n, traces, accuracy=None, scaffold="p1", status="success"):
+def _write_shard(root, i, n, traces, accuracy=None, scaffold="p1", status="success",
+                 server=None):
     d = Path(root) / f"node-{i}" / "09-28-000000"
     d.mkdir(parents=True)
     correct = sum(1 for t in traces if t["is_correct"])
@@ -1135,7 +1136,8 @@ def _write_shard(root, i, n, traces, accuracy=None, scaffold="p1", status="succe
     (d / "eval_gsm8k_m_hf.json").write_text(json.dumps(res))
     meta = {"gbench": {"commit": "abc"}, "eval_limit": None,
             "conditions": [{"pillar": "evals", "model": "m", "format": "hf",
-                            "scaffold": {"pinned": {"x": scaffold, "shard": f"{i}/{n}"}},
+                            "scaffold": {"pinned": {"x": scaffold, "shard": f"{i}/{n}",
+                                                    "serving_environment": server}},
                             "subject": {"subject_id": "sb_1"}}]}
     (d / "metadata.json").write_text(json.dumps(meta))
     return d.parent
@@ -1157,6 +1159,20 @@ def test_merged_shards_equal_the_unsharded_count(tmp_path):
     assert merged["accuracy"] == 40.0 and merged["total_questions"] == 10
     assert merged["merged_shards"] == 3 and merged["leaderboard_comparable"] is True
     assert "shard" not in merged
+
+
+def test_nodes_can_have_their_own_endpoint_but_not_their_own_settings(tmp_path):
+    from gbench.merge import MergeError, merge_runs
+
+    def nodes(root, **second):
+        servers = [{"endpoint": "http://127.0.0.1:8000/v1", "num_gpus": 1},
+                   {"endpoint": "http://127.0.0.1:8001/v1", "num_gpus": 1, **second}]
+        return [_write_shard(root, i + 1, 2, _traces(2 * i, 2, {0, 2, 3}), server=server)
+                for i, server in enumerate(servers)]
+    written = merge_runs(nodes(tmp_path / "a"), tmp_path / "out")
+    assert json.loads(written[0].read_text())["accuracy"] == 75.0
+    with pytest.raises(MergeError, match="different evals scaffolds"):
+        merge_runs(nodes(tmp_path / "b", num_gpus=2), tmp_path / "out2")
 
 
 def test_incomplete_or_inconsistent_shards_are_refused(tmp_path):

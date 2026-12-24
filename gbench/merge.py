@@ -22,8 +22,9 @@ them back, checks they are the shards of ONE run, and writes one merged result p
 * every eval result file (eval_<suite>_<model>_<format>[.shard-IofN].json) under each DIR is
   read, with the metadata.json of its run directory;
 * the shards must agree: the same shard count N, --eval-limit, gbench commit and evals scaffold
-  (the pinned fields and subject of the evals condition, with the shard itself set aside), and
-  shards 1..N must each appear exactly once with status success or completed_with_errors;
+  (the pinned fields and subject of the evals condition, without the shard itself and the
+  endpoint's address), and shards 1..N must each appear exactly once with status success or
+  completed_with_errors;
   anything else is a MergeError naming the missing, repeated or failed shards;
 * the merged result is the suite's own merge when its module defines
   `merge_shards(results: list[dict]) -> dict` (for corpus or macro metrics: a corpus score over the
@@ -201,10 +202,17 @@ def check_shards(key: Tuple[str, str, str], entries) -> int:
                          f"({len(commits)} distinct commits in metadata.json)")
     scaffolds = set()
     for _i, _n, result, meta, _p in specs:
-        cond = _evals_condition(meta or {}, (model, str(result.get("model_name") or "")), fmt)
-        scaffolds.add(json.dumps(_without_shard(
-            {"pinned": ((cond or {}).get("scaffold") or {}).get("pinned"),
-             "subject": ((cond or {}).get("subject") or {}).get("subject_id")}), sort_keys=True))
+        cond = _evals_condition(
+            meta or {}, (model, str(result.get("model_name") or "")), fmt) or {}
+        pinned = _without_shard((cond.get("scaffold") or {}).get("pinned")) or {}
+        # Where a node's server listens is no setting of the run (--compare
+        # drops it too).
+        if isinstance(pinned.get("serving_environment"), dict):
+            pinned["serving_environment"].pop("endpoint", None)
+        scaffolds.add(json.dumps({
+            "pinned": pinned,
+            "subject": (cond.get("subject") or {}).get("subject_id"),
+        }, sort_keys=True))
     if len(scaffolds) != 1:
         raise MergeError(f"{suite} ({model}, {fmt}): shards ran under different evals scaffolds "
                          "(decoding, dataset or serving settings differ)")
@@ -362,6 +370,8 @@ def other_reasons(result: Dict[str, Any], known: List[str]) -> List[str]:
     merge_shards that states its own reasons again over the union and keeps the others (one the
     eval runner stamped, such as the self-judge reason)."""
     from .runners.eval_suites.base import SHARD_REASON
+    if result.get("empty_shard"):
+        return []
     text = str(result.get("leaderboard_comparable_reason") or "")
     m = re.match(r"^\s*(\d+)\s*/\s*(\d+)\s*$", str(result.get("shard") or ""))
     if m:
@@ -549,7 +559,7 @@ def generic_merge(suite: str, results: List[Dict[str, Any]]) -> Dict[str, Any]:
     # are that shard's), except base's over-10% budget-cut rule, which is judged again over the
     # union's traces.
     causes: List[str] = []
-    for r in results:
+    for r in live:
         for cause in str(r.get("status_reason") or "").split("; "):
             if cause and not cause.startswith(_BUDGET_CUT_CAUSE) and not cause.startswith(
                     "empty shard "):
@@ -569,7 +579,7 @@ def generic_merge(suite: str, results: List[Dict[str, Any]]) -> Dict[str, Any]:
         merged.pop("accuracy_withheld_reason", None)
     shard_prefix = SHARD_REASON.split("{", 1)[0]
     kept: List[str] = []
-    for r in results:
+    for r in live:
         for reason in str(r.get("leaderboard_comparable_reason") or "").split("; "):
             if reason and not reason.startswith(shard_prefix) and not reason.startswith(
                     "empty shard ") and reason not in kept:

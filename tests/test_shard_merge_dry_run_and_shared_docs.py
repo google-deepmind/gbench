@@ -28,6 +28,7 @@
 No test contacts a network, a model server or Docker.
 """
 
+import importlib
 import json
 import re
 import sys
@@ -350,8 +351,16 @@ def test_the_distributed_page_follows_the_scripts():
     dist = _flat(_read("docs/distributed-gbench.md"))
     assert "--reasoning-parser NAME --pool POOL" in dist
     assert "`ui_control_osworld` and the SWE family" in dist
-    assert "`terminal_bench`, `toolbench`, `ui_control_osworld`, `wildclawbench`" in dist
     assert "`shard_not_applied`" in dist
+
+
+def test_the_distributed_page_lists_every_suite_with_a_merge_of_its_own():
+    from gbench.runners.eval_suites import SUITES
+    page = _read("docs/distributed-gbench.md")
+    listed = page.split("its fields need recomputing (")[1].split("whose")[0]
+    assert set(re.findall(r"`(\w+)`", listed)) - {"pt"} == {
+        name for name in SUITES if hasattr(importlib.import_module(
+            f"gbench.runners.eval_suites.{name}"), "merge_shards")}
 
 
 def test_the_sandbox_page_names_the_swe_bench_live_cleanup_label():

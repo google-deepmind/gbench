@@ -134,6 +134,21 @@ def test_an_empty_shard_keeps_the_suites_own_plan(monkeypatch):
     limit_plan.clear_plan("plan_empty_y")
 
 
+def test_an_empty_shard_does_not_change_the_merged_status(monkeypatch):
+    """The empty row of a suite that selects its own shard says so in a reason with a "; ". The
+    merge took the second half for an error of the run."""
+    from gbench.merge import merge_suite
+    shards = []
+    for shard, samples in (("1/3", 2), ("2/3", 2), ("3/3", 0)):
+        monkeypatch.setenv("GBENCH_SHARD", shard)
+        shards.append(_run_base("merge_empty", samples))
+    assert "; " in shards[2]["status_reason"]
+    merged = merge_suite("merge_empty", shards)
+    assert (merged["status"], merged["status_reason"]) == ("success", None)
+    assert merged["leaderboard_comparable"] is True
+    assert (merged["accuracy"], merged["total_questions"]) == (100.0, 2)
+
+
 def test_a_second_base_call_does_not_reuse_the_first_calls_plan(monkeypatch):
     monkeypatch.delenv("GBENCH_SHARD", raising=False)
     limit_plan.clear_plan("plan_two_pass")

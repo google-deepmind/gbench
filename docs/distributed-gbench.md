@@ -199,16 +199,19 @@ gbench commit; otherwise it writes its own `<timestamp>` directory too (`results
   say so the same way (metadata.json lists them under `shard_not_applied`). Run those pillars
   on one node and the shard nodes with `--evals-only`.
 - **The merge.** `--merge` checks the directories hold shards 1..N of one run (the same N,
-  `--eval-limit`, gbench commit and evals scaffold, each shard once, each `success` or
-  `completed_with_errors`) and writes one result per suite under
+  `--eval-limit`, gbench commit and evals scaffold apart from the endpoint's address, each shard
+  once, each `success` or `completed_with_errors`) and writes one result per suite under
   `--results-dir/merged-<timestamp>/`: the suite's own `merge_shards` when its headline is a
-  corpus or macro metric, or its fields need recomputing (`agent_dojo`, `aider_polyglot`,
-  `amc_aime`, `bbq`, `bfcl_v4_agentic`, `coco_caption`, `codeforces`, `complexfuncbench`,
-  `facts_grounding`, `gaia2`,
-  `gpqa`, `gpqa_diamond`, `lcb`, `livebench`, `mmlu`, `mmlu_redux`, `multipl_e`, `omnidocbench`,
-  `scicode`, `skillsbench`, `sycophancy_eval`, `tau2`, `tau3`, `terminal_bench`, `toolbench`,
-  `ui_control_osworld`, `wildclawbench`, and the `pt` suites `bbh`, `long_context_ppl`, `paloma`
-  and `wikitext`, whose
+  corpus or macro metric, or its fields need recomputing (`acebench`, `agent_dojo`,
+  `agents_last_exam`, `aider_polyglot`, `amc_aime`, `bbq`, `bfcl_v4_agentic`, `browsecomp`,
+  `chartography`, `coco_caption`, `codeforces`, `complex_constraints`, `complexfuncbench`,
+  `cybergym`, `deepswe`, `facts_grounding`, `fortress`, `gaia2`, `gdpval`, `gpqa`,
+  `gpqa_diamond`, `healthbench`, `injecagent`, `lcb`, `livebench`, `mmlu`, `mmlu_redux`,
+  `mobilegym`, `mobilegym_pp`, `multipl_e`, `omnidocbench`, `programbench`, `scicode`,
+  `simpleqa`, `simpleqa_verified`, `skillsbench`, `swe_atlas_qna`, `sycophancy_eval`, `tau2`,
+  `tau3`, `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `toolbench`,
+  `ui_control_osworld`, `vlsbench`, `wildclawbench`, and the `pt` suites `bbh`,
+  `long_context_ppl`, `paloma` and `wikitext`, whose
   bits per byte, perplexities and macro means are recomputed from the merged traces, never averaged
   over shards: `lcb` recomputes every LiveCodeBench field from the stored verdicts,
   `codeforces` its coverage and `amc_aime` its components; `livebench` refuses a question found
