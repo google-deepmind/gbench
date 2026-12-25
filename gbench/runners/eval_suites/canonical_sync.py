@@ -539,12 +539,12 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'shutdown-race bugfix and result schema metadata only: replace ThreadPoolExecutor in run_tab_schedule with an explicit queue and Thread list populated before Thread.start() so SIGTERM cannot return before joining a newly started worker, and populate metric and status_reason on completed_with_errors; no prompt, agent, or scoring changes'},
     'swe_bench_pro': {"code_fp": '4927007b9ec3dbeb',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'swebench_common': {"code_fp": '87229f6d53966ecb',
+    'swebench_common': {"code_fp": '7ea6116ed22a8a03',
         "reason": ('relay progress-clock timing bugfix only: schedule _ProgressClock '
-                   '_confirm_at and _last from time.monotonic() after server_progress() returns, '
-                   'and stamp _progress_cache with the pre-request timestamp inside '
-                   '_progress_lock so a slow /metrics read cannot confirm against its own cached '
-                   'snapshot; no request, response, or scoring changes')},
+                   '_confirm_at and _last from time.monotonic() after server_progress() returns '
+                   'so a slow /metrics read cannot confirm against its own cached snapshot '
+                   '(leaving server_progress caching unchanged); no request, response, or scoring '
+                   'changes')},
     't_eval': {"code_fp": '1bd22e79189c50ba',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
     'tau2': {"code_fp": '9f4fa98f738ba33e',
@@ -1442,7 +1442,7 @@ CODE_FP: Dict[str, str] = {
     "swe_bench_pro": "4927007b9ec3dbeb",
     "swe_lancer": "522b4a20e2b3abc1",
     "swe_thread_cap": "8b9561e7c7f7c1fb",
-    "swebench_common": "87229f6d53966ecb",
+    "swebench_common": "7ea6116ed22a8a03",
     "sycophancy_eval": "d1f3c10a43801532",
     "t_eval": "1bd22e79189c50ba",
     "tau2": "9f4fa98f738ba33e",

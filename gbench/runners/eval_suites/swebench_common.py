@@ -2905,8 +2905,8 @@ class EndpointRelay:
         requests wait; None when it cannot be read or its counters are all 0 (no such counters,
         or a server that keeps no stats: nothing to tell progress from)."""
         import urllib.request
+        now = time.monotonic()
         with self._progress_lock:
-            now = time.monotonic()
             fresh = min(1.0, self.PROGRESS_CONFIRM_S / 4)
             if self._progress_cache is not None and now - self._progress_cache[0] < fresh:
                 return self._progress_cache[1]
@@ -2939,7 +2939,7 @@ class EndpointRelay:
                     snapshot = {engine: (v[0], v[1], v[2]) for engine, v in found.items()}
             except Exception:                                               # noqa: BLE001
                 snapshot = None
-            self._progress_cache = (now, snapshot)
+            self._progress_cache = (time.monotonic(), snapshot)
             return snapshot
 
     @staticmethod
