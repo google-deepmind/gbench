@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/evalplus/mbppplus",
+  "revision": "b2d74c91837c3f2a20c1299ae98133cbe7cfa077",
+  "dataset": "evalplus/mbppplus (test split, 378 tasks)",
+  "method": "3-shot raw /v1/completions Python completion (examples: MBPP tasks 1, 5 and 10, which MBPP+ does not test) with stop sequences and execution of MBPP+'s tests inside gbench's bubblewrap sandbox; as in EvalPlus, the tests of tasks 737, 787 and 794 also assert their result, and a result with floats needs the type and length expected"
+}

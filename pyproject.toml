@@ -308,6 +308,8 @@ gbench = [
     # ComplexFuncBench's tool schemas and exact-match values, read at run time.
     "third_party/eval_suites/_complexfuncbench_data/LICENSE",
     "third_party/eval_suites/_complexfuncbench_data/*.json",
+    # Per-suite canonical-sync provenance manifests loaded by canonical_sync.py.
+    "runners/eval_suites/canonical_sync_manifests/*.json",
     # Licenses of the vendored third-party packages.
     "third_party/_acebench_vendor/LICENSE",
     "third_party/_json_repair_vendor/LICENSE",

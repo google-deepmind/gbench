@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "dataset": "cais/hle-diamond",
+  "upstream": "CAIS Humanity's Last Exam Diamond (cais/hle-diamond)",
+  "revision": "04eeb7efa7e3e4f83a00cbd5ce436a38fd5dda23 (split='test', MIT, gated)",
+  "method": "reuses humanitys_last_exam.py SYSTEM_PROMPT, JUDGE_PROMPT, ExtractedAnswer structured output over gbench Gemini judge cascade (leaderboard_comparable=False), Wald 95% CI, and official RMS calib_err(beta=100); fails closed (infra_required) on gated HF auth errors"
+}

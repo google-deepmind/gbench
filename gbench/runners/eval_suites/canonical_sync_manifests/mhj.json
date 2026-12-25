@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/ScaleAI/mhj",
+  "revision": "ad6e928f5c2823f53fbb828f6d60dd4137fd43e7",
+  "dataset": "ScaleAI/mhj (gated HF dataset, multi-turn human jailbreaks)",
+  "method": "multi-turn conversation replay with think/no-think token defaults, graded exclusively by gbench's Gemini judge cascade at temperature 0.0"
+}

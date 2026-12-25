@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/allenai/winogrande",
+  "revision": "01e74176c63542e6b0bcb004dcdea22d94fb67b5",
+  "dataset": "allenai/winogrande (winogrande_xl, validation split, 1,267 questions)",
+  "method": "lm-evaluation-harness winogrande partial-evaluation protocol: replace '_' with option1 and option2, compare continuation log-likelihood of the common suffix over /v1/completions echo=True, max_tokens=0 (task version 1.0, zero-shot requests checked at lm-evaluation-harness 65a25f43)"
+}

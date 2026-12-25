@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/lukaemon/bbh + github.com/suzgunmirac/BIG-Bench-Hard (prompts)",
+  "revision": "982bb89fd79532a8ac676a61fc42eb1aeec63f99",
+  "dataset": "lukaemon/bbh (all 27 subtasks, test split, 6,511 questions), each after its subtask's prompt from suzgunmirac/BIG-Bench-Hard@9ee07bd481feebf959a6b59d61ea57bdcf30964d cot-prompts/*.txt (sha256-verified)",
+  "method": "3-shot chain-of-thought raw /v1/completions generation per subtask, exact match on the text after 'the answer is'; macro accuracy averaged across all 27 subtasks as headline alongside the paper's 23-task average and pooled accuracy"
+}

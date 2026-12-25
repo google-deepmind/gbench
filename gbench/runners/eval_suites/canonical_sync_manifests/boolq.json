@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/aps/super_glue",
+  "revision": "3de24cf8022e94f4ee4b9d55a6f539891524d646",
+  "dataset": "aps/super_glue (boolq, validation split, 3,270 questions; the passages carry their page titles, which google/boolq leaves out)",
+  "method": "lm-evaluation-harness boolq protocol: '{passage}\\nQuestion: {question}?\\nAnswer:' comparing log-likelihood of ' no' vs ' yes' over /v1/completions (task version 2.0, zero-shot requests checked at lm-evaluation-harness 65a25f43)"
+}

@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "google/deepsearchqa + Kaggle starter notebook andrewmingwang/deepsearchqa-starter-code v1",
+  "revision": "b2623f8653065c2672de6d941fc5434cd652376c",
+  "dataset": "google/deepsearchqa (DSQA-full.csv, eval)",
+  "method": "raw problem prompt; web_search tool loop with no step limit or forced answer; no temperature or max_tokens sent (the notebook's model call sets only the google_search tool); web_search = Gemini Google Search grounding (search_tool cascade) where the notebook's model runs Google Search itself: each call is one Gemini generateContent request with the model's query, returning the cited sources' titles and URLs with segments of that Gemini answer (no page text), as the tool description (gaia.GROUNDED_SEARCH_DESCRIPTION), search_backend_kind and leaderboard_comparable_reason say; tool_transcript on every trace; notebook rater prompt verbatim via the Gemini cascade, called with no generation config as the notebook's rater is, each rated trace keeping judge_model, judge_raw and judge_explanation (the notebook's ItemRating fields); harness errors (a request with no reply or one failing mid tool loop, a web_search call no grounding model answered) are not rated, left out of every metric, counted in harness_errors, named in leaderboard_comparable_reason, status completed_with_errors, score withheld when nothing is rated; an empty reply the server returned stays Fully Incorrect; Fully Correct headline with per-item P/R/F1 per aggregate_ratings; leaderboard_comparable=False"
+}

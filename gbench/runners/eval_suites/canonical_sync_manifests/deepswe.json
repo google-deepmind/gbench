@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-13",
+  "dataset": "datacurve/deep-swe",
+  "upstream": "Datacurve DeepSWE (datacurve/deep-swe; reference harness datacurve-ai/pier)",
+  "revision": "6d6f134460c137e24c6bb7e1e69954116ea9dbb3 (113 Harbor-format tasks, gated auto; reference harness datacurve-ai/pier@b26211ed2bbee6d145f6b8c5b80e39f18b296f08); harness Harbor 0.28.0 in gbench-terminal-bench:harbor-0.28.0",
+  "method": "registered in NAMED_ONLY_SUITES (runs via --evals deepswe, omitted from --evals all); delegated to Harbor 0.28.0 Docker sandboxes via terminal_bench.run_harbor_suite with -p <GBENCH_DEEPSWE_DATASET_DIR> mounted read-only; fails closed (infra_required) when unset, missing, or <113 tasks unless GBENCH_DEEPSWE_ALLOW_SAMPLE=1 (marks leaderboard_comparable=False); 1 trial per task (pass@1), deterministic tests/test.sh verifier (no LLM judge), Terminus-2 temperature 1.0, json parser, no max_tokens"
+}

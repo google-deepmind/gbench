@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-24",
+  "upstream": "huggingface.co/datasets/Salesforce/wikitext",
+  "revision": "b08601e04326c79dfdd32d625aee71d232d685c3",
+  "dataset": "Salesforce/wikitext (wikitext-2-raw-v1, test split)",
+  "method": "lm-evaluation-harness wikitext_detokenizer with bounded strided rolling windows (window<=2048, stride<=512) over /v1/completions echo=True, max_tokens=0, logprobs=1; reports bits-per-byte (BPB, lower is better) alongside word_perplexity and token_perplexity; the 62 article pages are byte-identical to EleutherAI/wikitext_document_level (the harness task's dataset), and words and bytes are counted on them before detokenization, as the task's process_results does (task version 2.0, checked at lm-evaluation-harness 65a25f43); a page is tokenized without special tokens and scored given BOS (EOS without one), as its loglikelihood_rolling does"
+}

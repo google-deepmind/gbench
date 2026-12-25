@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-22",
+  "upstream": "huggingface.co/datasets/google/fleurs",
+  "revision": "70bb2e84b976b7e960aa89f1c648e09c59f894dd",
+  "dataset": "google/fleurs (10 default multilingual configs including cmn_hans_cn, test split)",
+  "method": "multilingual ASR over base.run_eval_suite using input_audio WAV parts; deterministic corpus WER for space-delimited languages and CER for CJK/Thai/Lao"
+}

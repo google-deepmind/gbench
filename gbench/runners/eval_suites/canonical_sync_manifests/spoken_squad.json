@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-22.2",
+  "upstream": "huggingface.co/datasets/AudioLLMs/spoken_squad_test",
+  "revision": "b55aab98726d0eab95eeef1ee9992a0532b3226e",
+  "dataset": "AudioLLMs/spoken_squad_test (test split, spoken passages + text questions)",
+  "method": "spoken extractive QA over base.run_eval_suite using input_audio WAV parts that hold the whole passage; reports SQuAD Token F1 (%) headline alongside Exact Match (%)"
+}

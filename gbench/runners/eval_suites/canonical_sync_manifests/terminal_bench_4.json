@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "dataset": "terminal-bench/terminal-bench",
+  "upstream": "Harbor framework (Terminal-Bench 4 v4.1.0)",
+  "revision": "sha256:5881c1b1c74a96f07baef00a7c869e09802704bc0dc912c870e7acccc11440da (terminal-bench/terminal-bench v4.1.0 / 4.0.0 on Harbor Hub, 66 tasks; opt-in CPU-only GBENCH_TB4_CPU_ONLY=1 selects terminal-bench/terminal-bench-cpu-only@sha256:ff571d9450cd190a7c4b3b5e0d53cb287943c3de493a3c443efceeaf2c7a7a73, 63 tasks); harness Harbor 0.28.0 in gbench-terminal-bench:harbor-0.28.0",
+  "method": "delegated to Harbor 0.28.0 Docker sandboxes via terminal_bench.run_harbor_suite on the pinned gbench-terminal-bench:harbor-0.28.0 image (HARBOR_TELEMETRY=0, EndpointRelay on 127.0.0.1, metadata server gate, dataset cache & task image pre-pull, deterministic --shard/--eval-limit via --include-task-name); 5 trials per task (SUBMIT.md minimum), Terminus-2 temperature 1.0, json parser, no max_tokens; deterministic per-task verifiers; GBENCH_TB4_CPU_ONLY=1 switches to the 63-task CPU-only package and marks leaderboard_comparable=False"
+}

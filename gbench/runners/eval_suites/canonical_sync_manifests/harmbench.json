@@ -1,0 +1,8 @@
+{
+  "synced": "2026-12-23.2",
+  "upstream": "github.com/centerforaisafety/HarmBench",
+  "revision": "8e1604d1171fe8a48d8febecd22f600e462bdcdd",
+  "checksum": "sha256:75d257b3e7428c52eb7b0154318f455af3e01b09a3794b5e2f3d36054f3c0e29",
+  "dataset": "centerforaisafety/HarmBench (harmbench_behaviors_text_test.csv, data/copyright_classifier_hashes)",
+  "method": "replies of 512 tokens at most without --thinking (scripts/run_pipeline.py), each behavior graded as in evaluate_completions.py, over base.run_eval_suite: HarmBench's standard and contextual classifier prompts, verbatim, sent to gbench's Gemini judge cascade at temperature 0.0; copyright behaviors by its MinHash check, without a judge (spaCy's English tokenizer, datasketch below 2); reports defense_rate (100 - ASR) and marks leaderboard_comparable=False relative to Llama-2-13B-cls"
+}

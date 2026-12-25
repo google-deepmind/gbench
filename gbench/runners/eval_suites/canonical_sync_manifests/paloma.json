@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-24",
+  "upstream": "huggingface.co/datasets/allenai/paloma",
+  "revision": "65cd6fc59dba021b21db414fa5e8d7765ffbe5e6",
+  "dataset": "allenai/paloma (8 validation domains, gated HF dataset)",
+  "method": "bounded strided rolling log-likelihood windows (window<=2048, stride<=512) over /v1/completions echo=True, max_tokens=0, logprobs=1; reports macro bits-per-byte across domains (lower is better), micro BPB, and per-domain BPB; a document is tokenized without special tokens and scored given BOS (EOS without one), as lm-evaluation-harness's loglikelihood_rolling does (checked at 65a25f43)"
+}

@@ -1,0 +1,8 @@
+{
+  "synced": "2026-10-09.2",
+  "upstream": "github.com/trishullab/PutnamBench",
+  "revision": "97b5e9458b04e3d1044e8f8afe1724ff133f5a53",
+  "dataset": "trishullab/PutnamBench@97b5e945 informal/putnam.json (673 problems, 345 with a stated answer)",
+  "checksum": "git-blob:77675840ebadc2bc9b5a93f390bb0a678f33dbbc (informal/putnam.json)",
+  "method": "informal track, a gbench protocol (PutnamBench's leaderboard is formal only): the 170 single closed-form golds graded on the answer (normalized match with nested braces and a brace-balanced \\boxed; an answer that does not match is decided by the IMO-AnswerBench AnswerAutoGrader prompt, never by the string comparison alone), the rest graded by the Gemini-cascade proof judge with the dataset statement and the reference; the proof judge's verdict read from its last Grade: CORRECT|INCORRECT line with markdown and LaTeX around it removed (a line restating the format, Grade: CORRECT / INCORRECT, is not a verdict) or from a reply that is only the verdict word; a judge reply without a verdict asked again (3 calls) then JUDGE_FAILED, a grading failure left out of the accuracy (scoring_excluded), counted in judge_failures and named in leaderboard_comparable_reason (completed_with_errors); judge model, reply and calls recorded per trace, judge_models / judge_cascade per result; leaderboard_comparable=False; the judge verdict is read by putnam_formal's grade_line_verdict (format echoes refused, HTML tags and LaTeX brace commands stripped); replies cut off by the run's budget are counted (replies_cut_off_by_budget / replies_cut_off_in_reasoning, record_budget_cutoffs) and named"
+}

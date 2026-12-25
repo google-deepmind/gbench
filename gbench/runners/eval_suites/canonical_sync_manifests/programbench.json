@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-17.2",
+  "dataset": "programbench/ProgramBench-Tests",
+  "upstream": "Meta ProgramBench (github.com/facebookresearch/ProgramBench)",
+  "revision": "895f65916bc5ba34a915d36da321fde0301125ad (v1.2.5); tests dataset programbench/ProgramBench-Tests@5954a1957b5e0d770ec2c5523506abd212806315 (200 instances, ungated); agent SWE-agent/mini-swe-agent@04d809ceab9df28f9adaed044884180159172930",
+  "method": "registered in NAMED_ONLY_SUITES (runs via --evals programbench, omitted from --evals all); enumerates 200 pinned task dirs via HfApi.list_repo_files; local DooD orchestrator gbench-programbench:895f6591 (gbench/docker/programbench.Dockerfile + programbench_run.py) running mini-extra programbench (-c programbench -c overlay with --network none, --user agent, --cap-drop SYS_PTRACE, cost_tracking=ignore_errors) through host-side EndpointRelay (OPENAI_API_KEY=EMPTY), followed by deterministic programbench eval pinned via PROGRAMBENCH_HF_REPO/PROGRAMBENCH_HF_REVISION and programbench info active-branch/ignored-test filtering (compile_failed and copy_executable_failed scored 0%, infra/branch/system/agent crashes excluded as harness_error; resolved_rate and mean_test_pass_rate, no LLM judge); fails closed (infra_required) without Docker, socket, or pinned image"
+}

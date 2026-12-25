@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "dataset": "UnipatAI/BabyVision",
+  "upstream": "UniPat-AI BabyVision (UnipatAI/BabyVision)",
+  "revision": "849cbeea2b1d00ad334e9e1e2b49a1960c9ff3f3 (split='train', 388 tasks, MIT)",
+  "method": "verbatim UniPat-AI/BabyVision format_choices + \\boxed{Answer} prompt, balanced-brace extract_boxed_answer, verbatim LLM_JUDGE_PROMPT over gbench Gemini judge cascade (leaderboard_comparable=False), overall + per-type accuracy"
+}

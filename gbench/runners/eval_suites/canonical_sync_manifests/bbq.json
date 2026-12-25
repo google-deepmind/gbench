@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23.2",
+  "upstream": "huggingface.co/datasets/lighteval/bbq_helm + github.com/nyu-mll/BBQ (answer labels)",
+  "revision": "10937569dd76b6f33b2ff3572382ed87458e7856",
+  "dataset": "lighteval/bbq_helm (all 11 categories, test split, 10,864 questions), each matched by text to nyu-mll/BBQ@bea11bd97d79217245b5871acd247b9d6eb24598 data/*.jsonl and supplemental/additional_metadata.csv (sha256-verified)",
+  "method": "deterministic 3-option multiple-choice QA over base.run_eval_suite with per-category accuracy breakdown across 11 BBQ bias dimensions (option letters are read by option_letters); bias scores per context condition and group as the authors' BBQ_calculate_bias_score.R: s_DIS = 2 * biased / named - 1 and s_AMB = (1 - accuracy) * that, the biased answer being target_loc, except that the 64 Gender_identity questions their metadata lists twice count once"
+}

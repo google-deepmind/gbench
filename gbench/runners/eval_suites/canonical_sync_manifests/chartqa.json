@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "github.com/EvolvingLMMs-Lab/lmms-eval tasks/chartqa (chartqa.yaml + utils.py)@42296f8fd2f0929d88a6ac4f7a1f2d784537f8d8 (relaxed_correctness as in google-research/pix2struct pix2struct/metrics.py@6fe25c1d)",
+  "revision": "af8b6f5c08c95085271561c2a3f9d15f2b5a9031",
+  "dataset": "ahmed-masry/ChartQA (test, 2,500: 1,250 human + 1,250 augmented; same (question, answer) multiset as lmms-lab-encoder/ChartQA@9e63b7df)",
+  "method": "lmms-eval chartqa prompt '{question}\\nAnswer the question with a single word.'; sampling as lmms-eval's chat client (models/chat/openai.py@42296f8f) sends it, under the token-limit policy: no-think temperature 0 and max_tokens 16 (generation_kwargs), --thinking the same temperature 0 (the client runs a thinking model with enable_thinking_kwarg, which keeps the task's generation_kwargs; its o1/o3/o4/gpt-5 model-name branch is not used) and the 16 not applied (lmms-eval declares no reasoning-model cap: the run's --max-output-tokens, else the thinking floor, recorded as not applied to reasoning); replies at the cap scored as they arrive (replies_at_official_max_tokens); chartqa_process_results relaxed_correctness on the reply as returned (no extraction); per-half accuracy; leaderboard_comparable only full, unsharded, official temperature, every request answered (FAILED / TIMEOUT / OVER_CONTEXT named) and no reply cut off by the run's token budget (replies_cut_off_by_budget)"
+}

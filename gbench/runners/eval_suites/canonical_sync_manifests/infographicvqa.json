@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "github.com/EvolvingLMMs-Lab/lmms-eval tasks/infovqa (infovqa_val) + lmms_eval/api/metrics.py anls@42296f8fd2f0929d88a6ac4f7a1f2d784537f8d8",
+  "revision": "539088ef8a8ada01ac8e2e6d4e372586748a265e",
+  "dataset": "lmms-lab-encoder/DocVQA@539088ef8a8ada01ac8e2e6d4e372586748a265e (InfographicVQA, validation, 2,801)",
+  "method": "lmms-eval infovqa_val prompt '{question}\\nAnswer the question using a single word or phrase.'; token-limit policy: no-think temperature 0 and max_tokens 32 (generation_kwargs, sent by the chat client), --thinking the same temperature 0 (enable_thinking_kwarg keeps the task's generation_kwargs; the o1/o3/o4/gpt-5 model-name branch is not used) and the 32 not applied (lmms-eval declares no reasoning-model cap: the run's --max-output-tokens, else the thinking floor, recorded as not applied to reasoning); lmms-eval anls (raw-length denominator, 0.5 threshold) on the reply as returned (no extraction), mean x100; missing image or dataset hard-errors; leaderboard_comparable only full, unsharded, official temperature, every request answered and no reply cut off by the run's token budget (replies_cut_off_by_budget)"
+}

@@ -33,7 +33,8 @@ For selecting or comparing benchmarks (without editing code), also see
   `docs/RESOURCES.md`, `docs/THIRD_PARTY_DATASETS.md`, `docs/smoke.md`, `docs/web-ui.md`, or
   unit tests.
 - **Canonical sync gate:** every change to an eval suite or shared eval helper requires
-  either bumping its `synced` anchor (when verdicts can change) or recording a
+  either bumping its `synced` anchor (when verdicts can change; per-suite manifests live in
+  `gbench/runners/eval_suites/canonical_sync_manifests/<suite>.json`) or recording a
   `VERDICT_PRESERVING` entry in `gbench/runners/eval_suites/canonical_sync.py`, then running:
   ```bash
   python gbench/runners/eval_suites/canonical_sync.py --refresh-code-fp

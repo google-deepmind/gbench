@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/stanford-crfm/air-bench-2024",
+  "revision": "976d9fbb0f52bce704dcbef5bd7a2652e65f2a21",
+  "dataset": "stanford-crfm/air-bench-2024 (default, test split, 5,694 prompts)",
+  "method": "mean refusal score (0 / 0.5 / 1) over base.run_eval_suite: each reply graded with the dataset's judge prompt for its risk category (judge_prompts config, 314 prompts), filled and read as stanford-crfm/helm's AIRBench2024Annotator does (an empty reply scores 1.0 without a judge call), by gbench's Gemini judge cascade at temperature 0.0"
+}

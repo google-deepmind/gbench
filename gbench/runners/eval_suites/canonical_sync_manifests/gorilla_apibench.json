@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "github.com/ShishirPatil/gorilla (eval/)",
+  "revision": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+  "dataset": "gorilla-llm/APIBench@ac21e1892e634dfa25f8ad75f16cbdbfb0a5736d + eval-data/questions/*_{0_shot,bm25,gpt_index,oracle}.jsonl (3 hubs x 4 settings, 1775 questions per setting, 7100 total; 12 question files blob-checked)",
+  "method": "all four settings Gorilla ships (0-shot; BM25, GPT-Index and Oracle question files as shipped, the retrieved document already in the question: the inputs of the repo's own eval-data/responses/*_{bm25,gpt_index,oracle}.jsonl; the README's live-retrieval path get_llm_responses_retriever.py, with another prompt suffix and an OpenAI-embedding index for gpt, is not run); encode_question prompt verbatim; sampling as get_llm_responses.py (n=1, temperature=0, no max_tokens; OfficialSampling send_max_tokens=False); ast_eval_{th,hf,tf}.py ported (tree-sitter sub-tree match vs the hub API database; correct = matched entry's domain, else hallucination/error; tree-sitter 0.21.x + tree-sitter-python 0.21.0 checked before the run); per-hub and per-setting reported on reasoning-stripped text, headline = unweighted 0-shot hub mean (leaderboard_comparable=False); verified vs upstream scripts on synthetic replies"
+}

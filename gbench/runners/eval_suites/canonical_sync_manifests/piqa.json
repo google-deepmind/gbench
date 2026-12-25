@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-13",
+  "upstream": "huggingface.co/datasets/baber/piqa",
+  "revision": "142f6d7367fd9877f0fb3b5734ea6a545f54cdd1",
+  "dataset": "baber/piqa (Parquet mirror of ybisk/piqa, validation split, 1,838 questions)",
+  "method": "lm-evaluation-harness piqa protocol: 'Question: {goal}\\nAnswer:' with sol1 and sol2 continuation log-likelihoods over /v1/completions, reporting length-normalized acc_norm (%) as headline alongside raw acc (%)"
+}

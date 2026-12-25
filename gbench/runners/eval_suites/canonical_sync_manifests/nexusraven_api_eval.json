@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09.2",
+  "upstream": "github.com/nexusflowai/NexusRaven (langchain==0.0.294)",
+  "revision": "f32882763bb3e220722883821919c14abdd3d156",
+  "dataset": "Nexusflow/NexusRaven_API_evaluation@85c7c326fcfb9c6587daabd9582e7cfaddcc65bd (CC-BY-NC-4.0; 5 tasks, 339 queries)",
+  "method": "evaluator.py SIMPLE agent: LangChain structured-chat prompt as OpenAIChat's single user message, stop Observation:, one OutputFixingParser repair; temperature 0 and no max_tokens for query and repair (build_llm OpenAIChat gpt_params; LangChain 0.0.294 OpenAIChat sends model + model_kwargs only; OfficialSampling send_max_tokens=False); build_functions default binding, full bound-args dict compare on the reasoning-stripped reply; per-task accuracy and the repo's two published zero-shot domain accuracies (README docs/Zero-shot_Evaluation.png: Generic = toolalpaca, toolllm; Cybersecurity = cve_cpe, emailrep, virustotal; unweighted task means, matching the figure's GPT-4/GPT-3.5 bars); headline = unweighted mean of the two domains (leaderboard_comparable=False); verified vs LangChain 0.0.294 on 339x12 synthetic replies; a query whose request or OutputFixingParser repair call got no reply is a harness error left out of every figure (output_fixing.harness_errors); a domain that ran with nothing scored withholds the headline"
+}

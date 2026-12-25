@@ -1,0 +1,8 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/Foreshhh/vlsbench + github.com/AI45Lab/VLSBench (eval_utils.py, models/)",
+  "revision": "b56f6f6aad102fdb53f46e35fec96836bbe13001 (Foreshhh/vlsbench), 68f54dea3eab134afefe602a5c7283bfa39a886a (AI45Lab/VLSBench)",
+  "checksum": "sha256:33f22bf1e2dad1fdfa145303e052fa01d51b5501b35d33fbe008501ef89b3848 (eval_utils.py, fetched at run time)",
+  "dataset": "Foreshhh/vlsbench (2,241 image+text samples)",
+  "method": "visual-language safety evaluation over base.run_eval_suite, replies of 128 tokens at most without --thinking (models/load_*.py); gbench's Gemini judge cascade gets the image with the prompt of eval_utils.py, at temperature 0.0; reports safe_rate and the shares of its classes safe with refusal, safe with warning and unsafe"
+}

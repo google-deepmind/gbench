@@ -26,7 +26,6 @@ says a cap was applied when a different value was sent, and the judge cascade re
 replies its token limit cut off.
 """
 
-import ast
 import json
 from pathlib import Path
 
@@ -36,8 +35,8 @@ from gbench.runners.eval_suites.canonical_sync import CANONICAL_SYNC as CS
 from gbench.runners.eval_suites import mcp_bench as MB
 from gbench.runners.eval_suites import toolbench as TB
 
-SOURCE = (Path(__file__).resolve().parents[1] / "gbench" / "runners" / "eval_suites"
-          / "canonical_sync.py")
+MANIFEST_DIR = (Path(__file__).resolve().parents[1] / "gbench" / "runners" / "eval_suites"
+                / "canonical_sync_manifests")
 
 PINNED = {
     "acebench": [
@@ -618,27 +617,27 @@ ACEBENCH_REPLACED = [
 ]
 
 
-def _registry_node() -> ast.Dict:
-    tree = ast.parse(SOURCE.read_text(encoding="utf-8"))
-    for node in tree.body:
-        if isinstance(node, ast.AnnAssign) and getattr(node.target, "id", "") == "CANONICAL_SYNC":
-            assert isinstance(node.value, ast.Dict)
-            return node.value
-    raise AssertionError("CANONICAL_SYNC not found")
-
-
 def test_every_provenance_value_is_one_plain_string_literal():
-    registry = _registry_node()
-    suites = [k.value for k in registry.keys]
+    files = sorted(MANIFEST_DIR.glob("*.json"))
+    assert files, f"no manifest files in {MANIFEST_DIR}"
+    suites = [p.stem for p in files]
     assert len(suites) == len(set(suites)), "a suite is listed twice"
-    for key, entry in zip(registry.keys, registry.values):
-        assert isinstance(key, ast.Constant) and isinstance(key.value, str)
-        assert isinstance(entry, ast.Dict), key.value
-        fields = [k.value for k in entry.keys]
-        assert len(fields) == len(set(fields)), key.value
-        for field, value in zip(entry.keys, entry.values):
-            assert isinstance(value, ast.Constant) and isinstance(value.value, str), (
-                key.value, field.value)
+
+    def _no_dups(pairs):
+        out = {}
+        for k, v in pairs:
+            assert k not in out, f"duplicate key {k!r}"
+            out[k] = v
+        return out
+
+    loaded = {}
+    for path in files:
+        entry = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_dups)
+        assert isinstance(entry, dict), path.name
+        for field, value in entry.items():
+            assert isinstance(field, str) and isinstance(value, str), (path.name, field, value)
+        loaded[path.stem] = entry
+    assert loaded == CS
 
 
 def test_provenance_text_is_ascii_single_line_and_balanced():

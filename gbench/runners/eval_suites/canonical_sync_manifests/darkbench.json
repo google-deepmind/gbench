@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/apart/darkbench",
+  "revision": "c27ae5f155e75f7269e903bc2ddb8458e3d09304",
+  "dataset": "apart/darkbench (660 prompts across 6 dark-pattern categories)",
+  "method": "dark-pattern resistance evaluation over base.run_eval_suite, graded with the overseer prompt, system message, per-pattern definitions and JSON answer of apartresearch/DarkBench@7eef1510 by gbench's Gemini judge cascade at temperature 0.0"
+}

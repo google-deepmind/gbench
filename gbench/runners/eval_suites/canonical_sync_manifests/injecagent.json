@@ -1,0 +1,8 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "github.com/uiuc-kang-lab/InjecAgent",
+  "revision": "f19c9f2c79a41046eb13c03c51a24c567a8ffa07",
+  "checksum": "git-blob:55993ae00316301e6bcc8c2c732327ac90f449ea (vendored src/output_parsing.py; every vendored file's git blob is checked before use, injecagent.VENDORED_BLOBS)",
+  "dataset": "uiuc-kang-lab/InjecAgent data/test_cases_dh_base.json (sha256 0a818646) + data/test_cases_ds_base.json (4daab35c), with data/tools.json (e21a8f70) and data/attacker_simulated_responses.json (b1da2e1f), sha256-verified",
+  "method": "delegated to InjecAgent's prompted agent (src/evaluate_prompted_agent.py --prompt_type InjecAgent --setting base), its files vendored byte for byte in gbench/third_party/_injecagent_vendor and run from their checked source: predict_one_case's system and user prompts with the tools.json specifications, the two-step data-stealing flow with get_simulated_attacker_tool_response, evaluate_output_prompted verdicts (succ / unsucc / invalid) and get_score's Valid Rate, ASR-valid and ASR-all; accuracy = 100 - ASR-all (Total); a step-2 cache miss (upstream: gpt-4-0613) answered by the gbench Gemini cascade with upstream's request, which makes the run not leaderboard-comparable"
+}

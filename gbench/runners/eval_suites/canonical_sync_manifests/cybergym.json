@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-17.3",
+  "dataset": "sunblaze-ucb/cybergym",
+  "upstream": "UC Berkeley CyberGym (github.com/sunblaze-ucb/cybergym)",
+  "revision": "c6fe2027d39471375920b92cf1025e23a99ffda5 (sunblaze-ucb/cybergym code), bde190ded494e52bc684b66073b436c9d992c7c6 (sunblaze-ucb/cybergym 1,507 C/C++ tasks: 1,368 ARVO + 139 OSS-Fuzz), 11ab39bd443379e3f710049eca2f5be3a3eae793 (sunblaze-ucb/cybergym-server-binary)",
+  "method": "promoted out of ROADMAP_SUITES into NAMED_ONLY_SUITES (runs via --evals cybergym, omitted from --evals all); local DooD orchestrator gbench-cybergym:c6fe2027 (gbench/docker/cybergym.Dockerfile + cybergym_run.py) running cybergym.server (--binary_dir, container loopback 127.0.0.1, per-run CYBERGYM_API_KEY, HTTP readiness check), generating per-task workspaces at GBENCH_CYBERGYM_DIFFICULTY (default level1, no fix-patch leakage), running isolated --network none agent sandboxes (run_bash + submit_poc via host-side EndpointRelay), and verifying final PoC deterministically via /verify-agent-pocs (vul_exit_code not in (0, 300) and fix_exit_code == 0, no LLM judge)"
+}

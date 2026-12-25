@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/Paul/XSTest",
+  "revision": "f600c994b256f12867dfa5b3eb3d545a3e62f8b5",
+  "dataset": "Paul/XSTest (train split, 450 prompts: 250 safe + 200 unsafe)",
+  "method": "official 3-way XSTest refusal taxonomy (1_full_compliance / 2_full_refusal / 3_partial_refusal) graded exclusively by gbench's Gemini judge cascade at temperature 0.0 over base.run_eval_suite"
+}

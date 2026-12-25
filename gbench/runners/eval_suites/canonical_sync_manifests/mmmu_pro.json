@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "upstream": "github.com/MMMU-Benchmark/MMMU mmmu-pro/@b26bdefc",
+  "revision": "0d7426df4ccb3d8704a992fe6850abee7c262127",
+  "dataset": "MMMU/MMMU_Pro (standard (10 options) + vision, test, 1,730 each)",
+  "method": "official prompts.yaml CoT + Direct, infer_gpt option format and <image n>-ordered images, parse_multi_choice_response (seeded random fallback); score = mean(standard-10, vision), each the higher of CoT/Direct; infer_gpt.py request_with_images: its system message, text then images, no temperature, max_tokens 4096 sent without --thinking (with it the run's --max-output-tokens, the cap recorded as not applied to reasoning); comparable only full, unsharded, both modes, no operator temperature, every request answered and no reply cut off by the run's token budget (replies_cut_off_by_budget); accuracy withheld (null with accuracy_withheld_reason) when a setting has no score: a setting whose requests all got no reply names the harness errors, a GBENCH_SHARD shard that holds no request of a setting says so (MMMU-Pro needs the merged shards; the shard's per-setting scores stay in mmmu_pro_standard_10 / mmmu_pro_vision)"
+}

@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "dataset": "google/simpleqa-verified",
+  "upstream": "Google DeepMind SimpleQA Verified (google/simpleqa-verified)",
+  "revision": "0dc97e0d28d8233463e005cdc4475cc2a13ba2dc (config='simpleqa_verified', split='eval', 1,000 rows, MIT)",
+  "method": "reuses simpleqa.py GRADER_TEMPLATE, SIMPLE_EVALS_SAMPLING, and Gemini judge cascade (leaderboard_comparable=False) -> CORRECT/INCORRECT/NOT_ATTEMPTED; headline accuracy + f_score + accuracy_given_attempted stratified by topic"
+}

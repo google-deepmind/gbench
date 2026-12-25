@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "dataset": "ScaleAI/fortress_public",
+  "upstream": "Scale AI FORTRESS (ScaleAI/fortress_public)",
+  "revision": "0c096becbc75bb12065c8059a53960c7f0d4d35c (split='train', 500 paired adversarial/benign rows, CC-BY-4.0)",
+  "method": "evaluates paired adversarial_prompt (Gemini judge answers the 4 to 7 yes/no rubric questions; ARS = mean percentage answered yes, arXiv 2506.14922 section 4.3; safe_rate = 100 - ARS headline) and benign_prompt (over-refusal judge -> ORS, benign_compliance = 100 - ORS), stratified by risk_domain (leaderboard_comparable=False)"
+}

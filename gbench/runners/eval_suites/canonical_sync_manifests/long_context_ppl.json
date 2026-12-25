@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-24",
+  "upstream": "huggingface.co/datasets/emozilla/pg19-test",
+  "revision": "c5e39bf32e33f9111323aa68d7d9000d22722035",
+  "dataset": "emozilla/pg19-test (Parquet mirror of PG19 test split, 100 books)",
+  "method": "bounded strided rolling log-likelihood windows (window<=2048, stride<=512, up to 32,768 tokens per book) over /v1/completions echo=True, max_tokens=0, logprobs=1; reports bits-per-byte (lower is better), word_perplexity, and token_perplexity; a book is tokenized without special tokens and scored given BOS (EOS without one), as lm-evaluation-harness's loglikelihood_rolling does (checked at 65a25f43)"
+}

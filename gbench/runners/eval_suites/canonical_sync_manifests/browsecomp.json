@@ -1,0 +1,8 @@
+{
+  "synced": "2026-10-10.2",
+  "upstream": "openai/simple-evals@652c89d0ca9df547706735883097e9537d40dc47",
+  "revision": "f975f60afc3c811de82951165f5a9a921d024e14",
+  "dataset": "smolagents/browse_comp (test; row for row identical to simple-evals browse_comp_test_set.csv, 1,266 rows)",
+  "checksum": "sha256:7b24471cd5b3eb2a46830a14802b5c029ea62f488ff75a0f88af7923d1454abf (= simple-evals browse_comp_test_set.csv)",
+  "method": "per-row XOR-decrypt (canary; simple-evals derive_key/decrypt); QUERY_TEMPLATE verbatim as the user turn, closed book, single turn; model sampled as simple-evals samples it (gpqa.SIMPLE_EVALS_SAMPLING, gpqa.simple_evals_messages): system message \"You are a helpful assistant.\" and temperature 0.5 in both modes, max_tokens 2048 on every no-think request (--max-output-tokens not applied), the run's --max-output-tokens with --thinking (official cap not applied to reasoning); GRADER_TEMPLATE verbatim ('if there if there', two blank lines, literal 0|\\%|) with the raw decrypted problem as [question]; grader call as grading_sampler over the Gemini cascade: system message, temperature 0.5, max_output_tokens 2048 plus the Gemini thinking allowance 8192, replies still cut there counted and named (judge_sampling; summed by a sharded run's merge); verdict = the captured yes/no of correct:\\s*(yes|no) (upstream's group(0) == 'yes' comparison never holds; verdicts upstream's pattern misses counted and named); a reply without a verdict is JUDGE_FAILED, excluded and named (upstream defaults it to 'no'); judge_model and judge_reply per trace; accuracy; leaderboard_comparable=False (judge)"
+}

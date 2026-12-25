@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "dataset": "openai/graphwalks",
+  "upstream": "OpenAI GraphWalks (openai/graphwalks)",
+  "revision": "be6cc6ecf9b4d495b07d1ff53d2a16598e90fed7 (split='train', 1,150 rows, MIT)",
+  "method": "verbatim OpenAI README last-line 'Final Answer: [...]' parser and node-set F1 (headline), precision, recall, exact-set match, and per-problem_type (bfs, parents) breakdown; optional GBENCH_GRAPHWALKS_MAX_CHARS filter"
+}

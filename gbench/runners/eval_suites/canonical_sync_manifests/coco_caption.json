@@ -1,0 +1,8 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "github.com/EvolvingLMMs-Lab/lmms-eval tasks/coco_cap/coco_karpathy_test.yaml + utils.py@42296f8fd2f0929d88a6ac4f7a1f2d784537f8d8",
+  "revision": "448fdb1bc7b2d09e46881c4541a14d796a3d41e8",
+  "dataset": "yerevann/coco-karpathy@448fdb1bc7b2d09e46881c4541a14d796a3d41e8 (test, 5,000 Karpathy test images + Karpathy reference sentences) + lmms-lab/COCO-Caption@c3213b54e173ae86517d481de17f31439d6f8c72 (val images matched by file name; byte-identical to the images.cocodataset.org URLs lmms-eval fetches, 30/30 sampled)",
+  "checksum": "sha256:ed6fc0915058cad0fb7b4f6d96659263e04de4f64776f2a54e7b7dc4c22ce5db (yerevann/coco-karpathy data/test-00000-of-00001.parquet)",
+  "method": "lmms-eval coco_karpathy_test prompt 'Describe the image briefly.'; no-think temperature 0, top_p 1.0, max_tokens 64 (generation_kwargs as the chat client sends them; num_beams/do_sample not sent); --thinking the same temperature 0 and top_p 1.0 (enable_thinking_kwarg keeps the task's generation_kwargs; the o1/o3/o4/gpt-5 model-name branch is not used) and the 64 not applied (lmms-eval declares no reasoning-model cap: the run's --max-output-tokens, else the thinking floor, recorded as not applied to reasoning); corpus BLEU-1..4, METEOR, ROUGE-L, CIDEr via pycocoevalcap PTB tokenizer; headline CIDEr x100; every scorer smoke-tested before generation; leaderboard_comparable only full, unsharded, official temperature, every request answered and no reply cut off by the run's token budget (replies_cut_off_by_budget)"
+}

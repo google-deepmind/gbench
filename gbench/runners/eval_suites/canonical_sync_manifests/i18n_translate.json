@@ -1,0 +1,8 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "sacrebleu (PyPI) BLEU + CHRF; WMT19 news translation task",
+  "revision": "2.6.0",
+  "dataset": "WMT19 news test sets (newstest2019): sacrebleu test set wmt19 = data.statmt.org/wmt19/translation-task/test.tgz, 19 directions, 31,387 segments",
+  "checksum": "sha256:5ef66d76e183ed40450086ad6fa7beccda1fbb290c5556b93273d515fd6683fb (test.tgz; sacrebleu md5 84de7162d158e28403103b01aeefc39a)",
+  "method": "gbench translation prompt (WMT defines none); reply scored as returned; per direction sacreBLEU corpus BLEU (target default tokenizer: zh / 13a) and corpus chrF with signatures; headline = mean BLEU over the 19 directions; equal to sacrebleu.corpus_bleu / corpus_chrf; test.tgz fetched by the suite (120 s timeout, a .part file renamed after the sha256 check, a cached tarball with another sha256 fetched again, download, extraction and text preparation under a file lock in the cache dir (portalocker), extraction marked complete only when finished (a missing marker or a raw SGML file cut short re-extracts), a text file cut short rebuilt): a download failure is infra_required for this suite only, a checksum mismatch raises, sacrebleu's sys.exit download path is never used; leaderboard_comparable=False (averaged headline, gbench prompt)"
+}

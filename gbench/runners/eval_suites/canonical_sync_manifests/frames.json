@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09.2",
+  "upstream": "arXiv 2409.12941 v3 (auto_rate_prompt.tex)",
+  "revision": "58d9fb6330f3ab1316d1eca12e5e8ef23dcc22ef",
+  "dataset": "google/frames-benchmark (test)",
+  "method": "paper Naive Prompt (closed book, single step); paper auto-rating prompt verbatim (U+2019 and U+2013 kept) + system turn over the Gemini cascade; last Decision TRUE/FALSE (none -> JUDGE_FAILED: an autorater failure, excluded from the accuracy, counted and named); accuracy; judge_model and judge_reply per trace; leaderboard_comparable=False (judge); the paper publishes no autorater sampling settings, so gbench's deterministic judge temperature 0 (judge_sampling)"
+}

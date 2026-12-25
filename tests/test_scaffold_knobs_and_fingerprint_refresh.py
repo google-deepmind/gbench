@@ -193,7 +193,9 @@ _DOCKER_DECL = re.compile(r"^\s*(?:ENV|ARG)\s+(GBENCH_[A-Z0-9_]*[A-Z0-9])", re.M
 
 def _skipped(path):
     return (".bak" in path.name or "__pycache__" in path.parts or path.name in _PLUGIN_FILES
-            or path.name == "canonical_sync.py" or path.suffix in (".pyc", ".orig", ".rej"))
+            or path.name == "canonical_sync.py"
+            or "canonical_sync_manifests" in path.parts
+            or path.suffix in (".pyc", ".orig", ".rej"))
 
 
 def _env_names_read(path):

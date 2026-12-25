@@ -253,3 +253,92 @@ def test_the_bump_check_accepts_the_gate_adoption_against_the_last_commit():
     if base.get("CODE_FP"):
         pytest.skip("HEAD already records fingerprints; the scratch-tree tests cover the rule")
     assert cs.bump_violations(base, here) == []
+
+
+def test_load_git_ref_handles_pre_split_and_post_split_commits(tmp_path):
+    """_load_git_ref reads each commit's own manifest tree rather than the working tree."""
+    import json
+    import shutil
+
+    if shutil.which("git") is None:
+        pytest.skip("git not available")
+    repo = tmp_path / "repo"
+    rel = "gbench/runners/eval_suites/canonical_sync.py"
+    mod_path = repo / rel
+    man_dir = mod_path.parent / cs._MANIFEST_DIR_NAME
+    mod_path.parent.mkdir(parents=True)
+
+    def _git(*args):
+        return subprocess.run(
+            ["git", "-C", str(repo), *args],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+
+    _git("init", "-q")
+    _git("config", "user.name", "Test")
+    _git("config", "user.email", "test@example.com")
+
+    # Commit 1: pre-split monolithic layout.
+    mod_path.write_text(
+        'CANONICAL_SYNC = {"toy": {"synced": "2026-01-01", "method": "m"}}\n'
+        'SHARED_SYNC = {}\nVERDICT_PRESERVING = {}\n'
+        'CODE_FP = {"toy": "aaaaaaaaaaaaaaaa"}\n',
+        encoding="utf-8",
+    )
+    _git("add", ".")
+    _git("commit", "-q", "-m", "pre-split")
+    c1 = _git("rev-parse", "HEAD")
+
+    # Commit 2: post-split layout, same synced date and fingerprint.
+    split_src = (
+        'import json\nfrom pathlib import Path\n'
+        'def _load():\n'
+        '    d = Path(__file__).resolve().parent / "canonical_sync_manifests"\n'
+        '    return {p.stem: json.loads(p.read_text()) for p in sorted(d.glob("*.json"))}\n'
+        'CANONICAL_SYNC = (globals()["_PRELOADED_CANONICAL_SYNC"] '
+        'if "_PRELOADED_CANONICAL_SYNC" in globals() else _load())\n'
+        'SHARED_SYNC = {}\nVERDICT_PRESERVING = {}\n'
+        'CODE_FP = {"toy": "%s"}\n'
+    )
+    man_dir.mkdir()
+    (man_dir / "toy.json").write_text(
+        json.dumps({"synced": "2026-01-01", "method": "m"}) + "\n", encoding="utf-8"
+    )
+    mod_path.write_text(split_src % "aaaaaaaaaaaaaaaa", encoding="utf-8")
+    _git("add", ".")
+    _git("commit", "-q", "-m", "post-split-base")
+    c2 = _git("rev-parse", "HEAD")
+
+    # Commit 3: fingerprint moved AND synced anchor bumped in toy.json.
+    (man_dir / "toy.json").write_text(
+        json.dumps({"synced": "2026-02-01", "method": "m"}) + "\n", encoding="utf-8"
+    )
+    mod_path.write_text(split_src % "bbbbbbbbbbbbbbbb", encoding="utf-8")
+    _git("add", ".")
+    _git("commit", "-q", "-m", "post-split-bumped")
+    c3 = _git("rev-parse", "HEAD")
+
+    # Mutate working tree to ensure c2/c3 reads ignore it.
+    (man_dir / "toy.json").write_text(
+        json.dumps({"synced": "2099-12-31", "method": "m"}) + "\n", encoding="utf-8"
+    )
+
+    ns1 = cs._load_git_ref(c1, rel=rel, root=repo)
+    ns2 = cs._load_git_ref(c2, rel=rel, root=repo)
+    ns3 = cs._load_git_ref(c3, rel=rel, root=repo)
+    assert ns1["CANONICAL_SYNC"]["toy"]["synced"] == "2026-01-01"
+    assert ns2["CANONICAL_SYNC"]["toy"]["synced"] == "2026-01-01"
+    assert ns3["CANONICAL_SYNC"]["toy"]["synced"] == "2026-02-01"
+    assert cs.bump_violations(ns1, ns2) == []
+    assert cs.bump_violations(ns2, ns3) == []
+    # Undecided bump: same synced as c2, new fingerprint.
+    ns_bad = {**ns2, "CODE_FP": {"toy": "cccccccccccccccc"}}
+    assert cs.bump_violations(ns2, ns_bad) == ["toy"]
+
+
+def test_pyproject_packages_canonical_sync_manifests():
+    import tomllib
+
+    data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    pkg_data = data["tool"]["setuptools"]["package-data"]["gbench"]
+    assert f"runners/eval_suites/{cs._MANIFEST_DIR_NAME}/*.json" in pkg_data

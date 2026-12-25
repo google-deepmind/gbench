@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "gorilla bfcl_eval @6ea5797 (= bfcl-eval 2026.3.23; its eval_runner runs in the local image gbench-bfcl:2026.3.23)",
+  "revision": "6ea57973c7a6097fd7c5915698c54c17c5b1b6c8",
+  "dataset": "ShishirPatil/gorilla bfcl_eval/data BFCL_v4 live_* (6 categories, 2,251 entries; files checked against pinned git blob ids at load)",
+  "method": "BFCL FC mode (bfcl pipeline) at BFCL's temperature 0.001 and no max_tokens (OfficialSampling, __main__.py generate default; _query_FC sends none): messages verbatim + convert_to_tool; replies scored by bfcl_eval's eval_runner (_evaluate_single_ast_entry / _evaluate_single_relevance_entry) in the local image gbench-bfcl:2026.3.23 (image and checker files checked before generation, else infra_required); reply text never a call (BFCL FC rule); headline = BFCL Live Overall Acc (entry-weighted over the 4 live AST categories), live irrelevance/relevance alongside; leaderboard_comparable=False (one column of BFCL); the checker has no wall clock unless GBENCH_BFCL_TIMEOUT_S (a stopped checker leaves the replies unscored: HARNESS_ERROR, scoring_excluded, harness_errors)"
+}

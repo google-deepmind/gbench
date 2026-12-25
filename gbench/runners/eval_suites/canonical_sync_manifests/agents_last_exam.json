@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-17",
+  "dataset": "agents-last-exam/agents-last-exam",
+  "upstream": "UC Berkeley RDI Agent's Last Exam (github.com/rdi-berkeley/agents-last-exam)",
+  "revision": "2e91edd3cd26baa35a38127c90c8e5241dfbe62f (v1.1, 122 active 2-level <domain>/<task> tasks: 119 CPU, 78 Docker-compatible in selected_tasks/docker_support.txt, 3 GPU; data from agents-last-exam/agents-last-exam-data-archive / agents-last-exam-data via GBENCH_ALE_DATA_DIR; sandbox image agentslastexam/ale-ubuntu22-docker:v1.1)",
+  "method": "registered in NAMED_ONLY_SUITES (runs via --evals agents_last_exam, omitted from --evals all); local DooD orchestrator gbench-agents-last-exam:2e91edd3 (org.gbench.ale_harness=3, uv sync --all-packages --locked, env/host-deps.json) running python -m ale_run run <experiment.yaml> --disable-resume on --network host with bundled terminus_2 agent wired to host-side EndpointRelay (OPENAI_API_KEY=EMPTY) and sibling Docker sandboxes on bridge; collects run.json + eval_result.json; fails closed (infra_required) without Docker, socket, pinned orchestrator/sandbox images, or valid 2-level task data dir"
+}

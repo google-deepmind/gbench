@@ -1,0 +1,8 @@
+{
+  "synced": "2026-10-22",
+  "upstream": "github.com/Purewhiter/mobilegym",
+  "revision": "5fbd3f34be0e9780ae4b1e9d5089963ddbd05d38",
+  "checksum": "sha256:933a8499c71450f135eda70f9107af72b56b42181fc62de76ed1aa4c513a603c",
+  "dataset": "mobilegym-data-v0.1.0 (bench_env/splits/test.txt, 256 tasks)",
+  "method": "delegated to Purewhiter/mobilegym@5fbd3f34be0e9780ae4b1e9d5089963ddbd05d38 inside local image gbench-mobilegym:5fbd3f34 (gbench/docker/mobilegym.Dockerfile, label org.gbench.mobilegym-launcher=2); 256-task held-out test split (split='test', sample_seed=42) driven by canonical GenericAgentV2 (coord_space='norm_0_1000', eval_mode='grounded', judge_mode='state', deterministic programmatic state verifiers, zero LLM/VLM judge calls); Vite simulator on 127.0.0.1:3000 with frozen simulator clock 2026-07-12 09:00:00 and matching Python default_tomorrow() (2026-07-13); cloud metadata server blocked (container_guard.require_metadata_blocked); model calls routed through EndpointRelay on the bridge gateway and token-id recovery through DetokenizeRelay (server_parser_policy); modulo sharding before seeded difficulty-stratified --eval-limit (stratified_indices(key=difficulty, seed=mobilegym)); merge_shards re-scores the union of sample_traces"
+}

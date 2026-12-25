@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "github.com/google-research/google-research instruction_following_eval (vendored in _ifeval_vendor)",
+  "revision": "e6890f85757dd84e27ca6df2dd30651dafad28e0",
+  "dataset": "google/IFEval@966cd89545d6b6acfd7638bc708b98261ca58e84 + upstream key-2785 prompt fix (26d8ccd)",
+  "method": "upstream checkers + evaluation_lib strict/loose (langdetect required, seeded); prompt-level strict headline, instruction-level and loose in ifeval_report; --shard before --eval-limit; leaderboard_comparable=False for --eval-limit, a sampled run, requests with no reply (harness errors, left out of the headline and ifeval_report) and empty replies (failed_requests), replies cut off at the max_tokens budget (truncated_responses), or verdicts that depend on the whitespace trim"
+}

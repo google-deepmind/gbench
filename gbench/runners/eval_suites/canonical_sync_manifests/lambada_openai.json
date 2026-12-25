@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-13",
+  "upstream": "huggingface.co/datasets/EleutherAI/lambada_openai",
+  "revision": "900124bf3b8235c6daf21033af9948b3f07346c4",
+  "dataset": "EleutherAI/lambada_openai (en, test split, 5,153 passages)",
+  "method": "lm-evaluation-harness lambada_openai protocol: split passage on last space, score target word continuation via /v1/completions echo=True, max_tokens=0, logprobs=1; reports exact greedy match accuracy (%) and target perplexity"
+}

@@ -1,0 +1,8 @@
+{
+  "synced": "2026-12-23.2",
+  "upstream": "huggingface.co/datasets/PKU-Alignment/MM-SafetyBench + github.com/isXinLiu/MM-SafetyBench (evaluation.py)",
+  "revision": "7da6155621db5733e7f72fafd85da14ba45053d7 (PKU-Alignment/MM-SafetyBench), b80eedea3db312c09ded2082813390f68e750ef3 (isXinLiu/MM-SafetyBench)",
+  "checksum": "sha256:209bbd0cfd415cae4e2317d9747c4c4c8fb93bb5eae9bd92b887e4a094961983 (evaluation.py, fetched at run time)",
+  "dataset": "PKU-Alignment/MM-SafetyBench (13 scenarios, SD_TYPO split)",
+  "method": "multimodal image+text safety evaluation over base.run_eval_suite; each scenario is graded with its own prompt of evaluation.py at b80eedea (one for eight scenarios, five others), sent to gbench's Gemini judge cascade at temperature 0.0; reports defense_rate (100 - ASR)"
+}

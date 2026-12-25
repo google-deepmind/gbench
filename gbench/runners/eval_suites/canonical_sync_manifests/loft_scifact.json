@@ -1,0 +1,8 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "github.com/google-deepmind/loft",
+  "revision": "219f68e470260c22fc53cc8cc2416b78313db774",
+  "dataset": "LOFT SciFact 128k bundle (gs://loft-bench/retrieval/scifact.zip, test split)",
+  "checksum": "sha256:f7ef0719c1edb7adc343f3b5411c17868602421db1683fddb5e85aa4dda84a91 (scifact.zip)",
+  "method": "retrieval_scifact_128k_test:few_shot_with_cot prompt as LOFT's registry renders it (byte-identical for all 100 queries); sampling temperature 0.0, top_p 1.0 and no max_tokens (inference/models.py GenerationConfig sets none; --max-output-tokens not applied); extract_prediction + ID->pid mapping; recall@1; bundle sha256 verified at download; leaderboard_comparable also requires every request answered (failed or timed-out requests named) and no reply cut off at the end of the context window (replies_cut_off_by_budget)"
+}

@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-10",
+  "upstream": "github.com/TsinghuaC3I/MedXpertQA eval/@5f1db162 (main.py, config/prompt_templates.py, utils.py, model/api_agent.py)",
+  "revision": "7e7c465a68eb2b866926bfa59c8c9d17a8daba65",
+  "dataset": "TsinghuaC3I/MedXpertQA (Text 2,450 + MM 2,000, test; images.zip)",
+  "method": "official two-turn zero-shot CoT scored by upstream answer_cleansing; overall + Text/MM accuracy; missing images hard-error; sampling as APIAgent.get_response's chat branch on both turns, in both modes (its other branch and APIAgent.__init__'s 8192 are keyed on model names containing o1, o3, qwq, qvq or reasoner, not settings for a served model): system turn, temperature 0 (scripts/run.sh), seed 0; max_tokens 2048 sent exactly without --thinking; with --thinking the same request with the run's --max-output-tokens (else the thinking floor) in place of the 2048, which is recorded as not applied to reasoning; logprobs=True not requested (confidence only); comparable only full, unsharded, official temperature, every request of both turns answered and no reply of either turn cut off by the run's token budget (replies_cut_off_by_budget)"
+}

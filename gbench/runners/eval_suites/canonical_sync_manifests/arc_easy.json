@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-13",
+  "upstream": "huggingface.co/datasets/allenai/ai2_arc",
+  "revision": "210d026faf9955653af8916fad021475a3f00453",
+  "dataset": "allenai/ai2_arc (ARC-Easy, test split, 2,376 questions)",
+  "method": "lm-evaluation-harness arc_easy protocol: 'Question: {question}\\nAnswer:' with answer-text continuation log-likelihoods over /v1/completions, reporting raw acc (%) as headline alongside length-normalized acc_norm (%)"
+}

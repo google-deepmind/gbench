@@ -1,0 +1,6 @@
+{
+  "synced": "2026-12-12",
+  "upstream": "github.com/NVIDIA/RULER",
+  "revision": "db43f92ff634bbce1c33d1fb15858aec4bba509a",
+  "method": "pinned checkout's prepare.py (revision verified at run time) in --prepare_for_ns mode with the served chat template, so template + prompt + answer_prefix + cap fit the band; input+answer_prefix as one user turn (RULER's chat-API client path); sampling temperature 0.0, top_p 1.0, seed 0 (config_models.sh + call_api.py, the fields the chat-API client sends); per-task caps as each sample's max_tokens (sent without --thinking; with --thinking replaced by the run budget under the token-limit policy and recorded in official_cap_not_applied_to_reasoning; pre-flight sized the same way); string_match_all/part; Avg over 13 tasks x 6 bands; a prompt the pre-send check would not send (OVER_CONTEXT) raises infra_required (pre-flight on each cell's longest prompt by RULER's token count, and after the run), never scored 0; the pre-flight uses the budget base sends (the declared cap without --thinking; with it the run's budget, the caller's max_output_tokens included, larger or smaller than the cap); leaderboard_comparable also requires every request answered (failed or timed-out requests named) and no reply cut off by the run's token budget (replies_cut_off_by_budget)"
+}

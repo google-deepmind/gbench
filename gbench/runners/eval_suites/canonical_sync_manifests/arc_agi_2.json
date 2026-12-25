@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "dataset": "arcprize/ARC-AGI-2",
+  "upstream": "ARC Prize ARC-AGI-2 (github.com/arcprize/ARC-AGI-2)",
+  "revision": "f3283f727488ad98fe575ea6a5ac981e4a188e49 (data/evaluation git tree 8d04288aac3146b7c47d0b799c18bc9c0217d838, 120 tasks, Apache-2.0)",
+  "method": "reuses arc_agi.py official ARC-Prize prompt, verbatim arc-agi-benchmarking grid parser, pass@2 per test pair, pair-fraction mean per task, 2 tries per attempt, and whole-task sharding"
+}

@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "dataset": "likaixin/ScreenSpot-Pro",
+  "upstream": "ScreenSpot-Pro (likaixin/ScreenSpot-Pro)",
+  "revision": "210e78d3844251110bff86c95835ebd37a6930fa (26 annotations/*.json files, 1,581 targets across 6 groups x 2 ui_types, MIT)",
+  "method": "reuses screenspot_pointing.py 'Point: (x, y)' in [0, 1000] prompt and point-in-bbox click accuracy scorer with pixel [x1, y1, x2, y2] boxes normalized by img_size; micro-avg + 12 group/ui_type cells (leaderboard_comparable=False)"
+}

@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "huggingface.co/datasets/openai/mrcr dataset card README 'How to run' reference loop",
+  "dataset": "openai/mrcr",
+  "revision": "f4c69fae7cf81f7ca26b9fee34b392a50f6b8a1d",
+  "method": "rows over the served window skipped (as upstream); o200k_base prompt+answer bins; autojunk grade; an empty reply counts as 0; a request with no reply from the served endpoint is a harness error left out of the mean, mrcr_bins and the per-category table; sampling as that reference loop (client.chat.completions.create(model=MODEL, messages=messages)): no temperature and no max_tokens sent, in both modes (OfficialSampling send_temperature=False, send_max_tokens=False; an operator temperature is recorded under official_sampling and named); the per-row answer-room fit rule still decides which rows are sent; leaderboard_comparable=False (pooled bins; the reason also names an --eval-limit subset, an operator temperature and requests with no reply); the window is the max_model_len of the /v1/models entry that matches the model under test (the first entry's window before, another model's on a multi-model endpoint); --shard comes before the --eval-limit draw; a partial shard carries the standard shard reason; an empty shard gets base's empty row; exact_match_rate = verbatim reproductions (the canary gate, then the reply equal to the answer with the canary stripped from both; gbench's, not upstream's)"
+}

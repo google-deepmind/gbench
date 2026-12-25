@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-13",
+  "upstream": "huggingface.co/datasets/google-research-datasets/nq_open",
+  "revision": "5dd9790a83002ad084ddeb7c420dc716852c6f28",
+  "dataset": "google-research-datasets/nq_open (validation split, 3,610 questions)",
+  "method": "5-shot raw /v1/completions generation ('Q: ...?\\nA:', greedy, stop=['\\n']) with SQuAD-style normalized exact match over reference answers"
+}

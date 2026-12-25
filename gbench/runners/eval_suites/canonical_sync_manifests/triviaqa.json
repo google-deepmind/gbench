@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-13",
+  "upstream": "huggingface.co/datasets/mandarjoshi/trivia_qa",
+  "revision": "0f7faf33a3908546c6fd5b73a660e0f8ff173c2f",
+  "dataset": "mandarjoshi/trivia_qa (rc.nocontext, validation split)",
+  "method": "5-shot raw /v1/completions generation ('Question: ...\\nAnswer:', greedy, stop=['\\n', '.', ',']) with SQuAD-style normalized exact match over gold aliases"
+}

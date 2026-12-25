@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "dataset": "terminal-bench-science/terminal-bench-science",
+  "upstream": "Harbor framework (harbor-framework/terminal-bench-science v0.1.0)",
+  "revision": "sha256:91531bf50016a7c64f6cc60794a17c64c6b2c14858a8ae0de39ca16f2abd611a (terminal-bench-science/terminal-bench-science 0.1.0 / v0.1 on Harbor Hub, 70 tasks, Zenodo DOI 10.5281/zenodo.22110254); harness Harbor 0.28.0 in gbench-terminal-bench:harbor-0.28.0",
+  "method": "delegated to Harbor 0.28.0 Docker sandboxes via terminal_bench.run_harbor_suite on the pinned gbench-terminal-bench:harbor-0.28.0 image (HARBOR_TELEMETRY=0, EndpointRelay on 127.0.0.1, metadata server gate, dataset cache & task image pre-pull, deterministic --shard/--eval-limit via --include-task-name); 5 trials per task, Terminus-2 temperature 1.0, json parser, no max_tokens; deterministic per-task scientific computing verifiers"
+}

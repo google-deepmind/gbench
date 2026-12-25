@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "github.com/EvolvingLMMs-Lab/lmms-eval tasks/textvqa + models/chat/openai.py@42296f8fd2f0929d88a6ac4f7a1f2d784537f8d8 (EvalAIAnswerProcessor as in facebookresearch/mmf mmf/utils/m4c_evaluators.py@b0ffc7fb)",
+  "revision": "9c0699cd19768ac5ab97568f6b3cbac4c0062884",
+  "dataset": "lmms-lab/textvqa (validation, 5,000 x 10 answers)",
+  "method": "lmms-eval textvqa prompt question.capitalize() + '\\nAnswer the question using a single word or phrase.'; the task sets no generation_kwargs, so the chat client's defaults: no-think temperature 0 and max_tokens 1024, --thinking the same temperature 0 (enable_thinking_kwarg keeps the sampling; the o1/o3/o4/gpt-5 model-name branch is not used) and the 1024 not applied (lmms-eval declares no reasoning-model cap: the run's --max-output-tokens, else the thinking floor, recorded as not applied to reasoning); textvqa_process_results on the reply as returned (EvalAI processor, leave-one-out; no extraction), mean x100; leaderboard_comparable only full, unsharded, official temperature, every request answered and no reply cut off by the run's token budget (replies_cut_off_by_budget)"
+}

@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-17",
+  "dataset": "surgeai/ComplexConstraints-v1.1",
+  "upstream": "Surge AI ComplexConstraints (surgeai/ComplexConstraints-v1.1)",
+  "revision": "13a702ac6ea99312064f909cf6e001d5bc5c589a (Surge AI ComplexConstraints v1.1 Harbor format, 75 tasks; full dataset private/provisioned locally via GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR; 2 public sample tasks on HF); harness Harbor 0.28.0 in gbench-terminal-bench:harbor-0.28.0",
+  "method": "registered in NAMED_ONLY_SUITES (runs via --evals complex_constraints, omitted from --evals all); delegated to Harbor 0.28.0 Docker sandboxes via terminal_bench.run_harbor_suite with -p <GBENCH_COMPLEX_CONSTRAINTS_DATASET_DIR> mounted read-only; fails closed (infra_required) when unset, missing, or <75 tasks unless GBENCH_COMPLEX_CONSTRAINTS_ALLOW_SAMPLE=1; 1 trial per task, harbor-rewardkit Gemini judge wired via host-side gemini_relay.GeminiRelay"
+}

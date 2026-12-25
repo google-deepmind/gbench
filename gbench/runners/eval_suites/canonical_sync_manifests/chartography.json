@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-17",
+  "dataset": "surgeai/Chartography-v1.1",
+  "upstream": "Surge AI Chartography (surgeai/Chartography-v1.1)",
+  "revision": "af22460580c2e04317a5c0050893d80d4078b936 (Surge AI Chartography v1.1 Harbor format, 100 tasks; full dataset private/provisioned locally via GBENCH_CHARTOGRAPHY_DATASET_DIR; 2 public sample tasks on HuggingFace); harness Harbor 0.28.0 in gbench-terminal-bench:harbor-0.28.0",
+  "method": "registered in NAMED_ONLY_SUITES (runs via --evals chartography, omitted from --evals all); delegated to Harbor 0.28.0 Docker sandboxes via terminal_bench.run_harbor_suite with -p <GBENCH_CHARTOGRAPHY_DATASET_DIR> mounted read-only; fails closed (infra_required) when unset, missing, or <100 tasks unless GBENCH_CHARTOGRAPHY_ALLOW_SAMPLE=1 (marks leaderboard_comparable=False); 1 trial per task, Terminus-2 temperature 1.0, json parser, no max_tokens; harbor-rewardkit==0.1.7 Gemini judge wired via host-side gemini_relay.GeminiRelay on Docker bridge gateway (--verifier-env GEMINI_API_KEY=<placeholder>, GEMINI_API_BASE, REWARDKIT_JUDGE=gemini/<model>; real Gemini key never enters container)"
+}

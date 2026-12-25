@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-12",
+  "dataset": "jonathan-roberts1/zerobench",
+  "upstream": "ZeroBench (jonathan-roberts1/zerobench)",
+  "revision": "8fcdfd9138c802cac52b774b36946e70f738f500 (split='zerobench', 100 main questions; optional GBENCH_ZEROBENCH_SPLIT=zerobench_subquestions, 334 rows, gated)",
+  "method": "verbatim ZeroBench README prompt ('...in curly braces, like this: {final answer}'), multi-image base64 data-URIs, last {...} extraction, pass@1 case-insensitive exact match; fails closed (infra_required) on gated HF auth errors"
+}

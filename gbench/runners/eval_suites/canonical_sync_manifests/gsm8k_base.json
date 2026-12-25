@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-13",
+  "upstream": "huggingface.co/datasets/openai/gsm8k",
+  "revision": "740312add88f781978c0658806c59bc2815b9866",
+  "dataset": "openai/gsm8k (main, test split, 1,319 questions)",
+  "method": "8-shot raw /v1/completions generation ('Question: ...\\nAnswer:', greedy, stop=['\\nQuestion:', 'Question:']) with canonical #### numeric extraction"
+}

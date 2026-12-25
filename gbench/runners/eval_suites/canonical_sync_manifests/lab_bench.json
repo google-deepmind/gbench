@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "github.com/Future-House/LAB-Bench (scripts/score_baseline.py zero-shot CoT)",
+  "revision": "998a8e0a40cf116c80e1b0e7a805ebb5fb9fa838",
+  "dataset": "futurehouse/lab-bench@5c77cec648430f30611808808861eb86f81d5eaa (all 8 categories, train = 1,967 public; rows equal the repo *-public.jsonl at 998a8e0a)",
+  "method": "task.py question builders (ProtocolQA protocol, SuppQA title/DOI, FigQA/TableQA images after text), randomize_choices with REFUSE_CHOICE (seeded), MCQ_INSTRUCT_TEMPLATE + COT_PROMPT, chembench prepare_mcq_answer + run_regex on the raw reply (no gbench extractor); no sampling fields and no max_tokens sent (score_baseline.py model_kwargs={'model'}; labbench/openai_utils.py create(messages=[msg], **model_kwargs), reused by the anyscale and vertex agents; OfficialSampling send_temperature=False and send_max_tokens=False: --max-output-tokens not applied, prompts still counted for the over-context refusal); accuracy/precision/coverage per category and subtask; headline = mean of category accuracies; --shard before --eval-limit; image preflight -> infra_required; leaderboard_comparable=False (public split only; headline averages categories); a request with no reply, including a prompt over the served window (which upstream answers as unsure), is a harness error left out of every metric"
+}

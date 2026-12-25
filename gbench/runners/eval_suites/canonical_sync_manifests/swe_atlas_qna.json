@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-17",
+  "dataset": "scale-ai/swe-atlas-qna",
+  "upstream": "Scale AI SWE-Atlas QnA (scaleapi/SWE-Atlas)",
+  "revision": "sha256:0e26bc0313ae2fc6f912b67b928e648c7f20d17d91f765f702a93042ce5be0e4 (scale-ai/swe-atlas-qna 1.0.0 / latest on Harbor Hub, 124 tasks; opt-in GBENCH_SWE_ATLAS_DATASET_DIR mounts local v1.1 data/qa from scaleapi/SWE-Atlas@b3cdddf44414c0ccca50c6e89fe978bb4d844d26); harness Harbor 0.28.0 in gbench-terminal-bench:harbor-0.28.0",
+  "method": "delegated to Harbor 0.28.0 Docker sandboxes via terminal_bench.run_harbor_suite on gbench-terminal-bench:harbor-0.28.0; 3 trials per task (scaleapi/SWE-Atlas protocol), Terminus-2 temperature 1.0, json parser, no max_tokens; rubric judge verifier wired via host-side gemini_relay.GeminiRelay on Docker bridge gateway (--verifier-env JUDGE_API_KEY=<placeholder>, JUDGE_BASE_URL, JUDGE_MODEL, JUDGE_VOTES=3; real Gemini key never enters container); marked leaderboard_comparable=False (Gemini judge & Terminus-2 vs upstream openai/gpt-6.1-sol judge & Claude Code/Codex scaffolds)"
+}

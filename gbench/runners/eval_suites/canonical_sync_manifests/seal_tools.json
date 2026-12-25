@@ -1,0 +1,7 @@
+{
+  "synced": "2026-10-09",
+  "upstream": "github.com/fairyshine/Seal-Tools",
+  "revision": "ce753ecd60ed08dd376984035de531ab8421f1c6",
+  "dataset": "casey-martin/Seal-Tools test@d0fe2245740d01a22b8fdd22ec1f49e48fcb1fbf (1354 rows = dataset_for_finetune test_in_domain + test_out_domain)",
+  "method": "ToolLearning_eval: row prompt as one user message; no sampling field sent, as LLM_Evaluation/src/llm_tools/llms/ChatGPT.py (model + messages; OfficialSampling send_temperature=False and send_max_tokens=False: no temperature and no max_tokens, --max-output-tokens not applied; an operator temperature makes the run non-comparable); transform_output_format('ToolLearning') list parse on the reasoning-stripped reply; calculate_score_ToolLearning str(pred)==str(gold), pooled Format ACC + Tool/Parameter P/R/F1; headline Parameter F1; verified vs upstream on 1354x10 synthetic replies"
+}

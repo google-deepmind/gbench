@@ -1,0 +1,8 @@
+{
+  "synced": "2026-12-12",
+  "upstream": "github.com/arcprize/arc-agi-benchmarking (harness) + github.com/fchollet/ARC-AGI (data)",
+  "revision": "82d20e6859f5e1bf7ebca20870d74d6929d9714f",
+  "dataset": "github.com/fchollet/ARC-AGI@399030444e0ab0cc8b4e199870fb20b863846f34 data/evaluation (ARC-AGI-1 evaluation, 400 tasks / 419 pairs; codeload archive, cached under $GBENCH_CACHE_DIR/arc_agi)",
+  "checksum": "git-tree:4a19f8327d45dda5e1809ee47be08bf1484b493b",
+  "method": "official data verified against the commit's data/evaluation git tree on every load (download or cache; mismatch/unreachable -> infra_required); verbatim system_prompt.txt; utils/parsing.py parse_and_validate_json verbatim + schemas.Attempt pydantic Union[str, List[List[int]]] (lax coercion); ARCTester --retry_attempts 2 (a failed try is asked again once; null attempts scored wrong; an attempt whose last try got no reply from the endpoint is a harness error, left out of pass@2; effective_n = tasks scored); exact grid match; pass@2 per test pair averaged per task (score_task / score_submission); --shard over whole tasks before --eval-limit; no temperature sent (adapter kwargs = model config fields; OfficialSampling send_temperature=False); comparable for full 2-attempt runs in which every attempt got a server reply, no attempt's last try was cut off at the max_tokens budget (counted by finish_reason length / status TRUNCATED, non_convergent relabels included; attempts_cut_off; the same count drives the >10% status rule), and no operator temperature"
+}

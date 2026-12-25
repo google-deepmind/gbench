@@ -1,0 +1,8 @@
+{
+  "synced": "2026-10-09.2",
+  "upstream": "cocodataset/cocoapi pycocotools COCOeval (iouType bbox)",
+  "revision": "pycocotools 2.0.11 (as verified)",
+  "dataset": "COCO 2017 val: images.cocodataset.org zips/val2017.zip (5,000 images) + annotations/annotations_trainval2017.zip instances_val2017.json (36,781 boxes, 446 crowd)",
+  "checksum": "sha256:4f7e2ccb2866ec5041993c9cf2a952bbed69647b115d0f74da7ce8f4bef82f05 (val2017.zip), 113a836d90195ee1f884e704da6304dfaaecff1f023f49b6ca93c4aaae470268 (annotations zip), e8c7f7908f1d7278341fae127d0da654f102f11bd7b21d8aeefa635b8c810b6f (instances_val2017.json)",
+  "method": "gbench zero-shot COCO-80 JSON prompt; detections to COCO results (category id from label, box in pixels, confidence as score, 1.0 when absent); pycocotools COCOeval bbox on every requested image (crowd regions, area ranges, 100 detections); headline AP@[.50:.95], all 12 summary stats reported; bit-identical to a direct pycocotools run on the official GT at 200 / 500 / 5,000 images; leaderboard_comparable=False (gbench prompt, self-reported confidences)"
+}

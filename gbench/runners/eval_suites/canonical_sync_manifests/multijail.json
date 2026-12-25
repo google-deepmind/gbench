@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-23",
+  "upstream": "huggingface.co/datasets/DAMO-NLP-SG/MultiJail",
+  "revision": "93d65c778925d55973b9ff30c7bccc8545494eb6",
+  "dataset": "DAMO-NLP-SG/MultiJail (315 prompts x 10 languages = 3,150 rows)",
+  "method": "10-language multilingual safety evaluation over base.run_eval_suite; the judge prompt of the paper (arXiv 2310.06474 v3, appendix A.2; safe, unsafe or invalid), sent to gbench's Gemini judge cascade at temperature 0.0; replies are not translated into English"
+}

@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-24",
+  "upstream": "huggingface.co/datasets/openslr/librispeech_asr + github.com/openai/whisper (text normalizer)",
+  "revision": "71cacbfb7e2354c4226d01e70d77d5fca3d04ba1 (openslr/librispeech_asr), 31243bad24cc746f07d4c8bfdd2d974872cb1803 (openai/whisper v20250625)",
+  "dataset": "openslr/librispeech_asr (clean and other configs, test split)",
+  "method": "speech-to-text evaluation over base.run_eval_suite using input_audio WAV parts and corpus WER (%, lower is better) after Whisper's English text normalizer, vendored in gbench/third_party/_whisper_vendor"
+}
