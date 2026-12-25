@@ -210,9 +210,11 @@ def test_advanced_safety_suites_membership_and_totals():
     assert "mhj" in safety
     assert "mhj" in E.NAMED_ONLY_SUITES
     assert "mhj" not in all_suites
+    from gbench.runners.eval_suites import SUITES
+
     assert len(E.BUILTIN_PILLARS) == 9
-    assert len(all_suites) == 112
-    assert len(E.NAMED_ONLY_SUITES) == 32
+    assert set(all_suites).isdisjoint(E.NAMED_ONLY_SUITES)
+    assert set(all_suites) | set(E.NAMED_ONLY_SUITES) == set(SUITES) - {"custom_jsonl"}
 
 
 def test_mhj_extract_turns_numeric_order():

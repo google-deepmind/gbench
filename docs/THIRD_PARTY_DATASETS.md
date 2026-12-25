@@ -5,7 +5,7 @@ runtime from its upstream source (mostly the Hugging Face Hub via `datasets.load
 your local HF cache. Running a benchmark and publishing a score is therefore subject to **that
 dataset's own license and terms of use**, not gbench's Apache-2.0 license.
 
-This inventory covers all **144** built-in eval suites: the datasets gbench loads via
+This inventory covers all built-in eval suites: the datasets gbench loads via
 `load_dataset` / `hf_hub_download`, the pinned upstream data files downloaded from GitHub, and
 the container / upstream-harness suites (each also documented in `docs/evals/<suite>.md`).
 

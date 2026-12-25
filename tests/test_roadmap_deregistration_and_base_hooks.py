@@ -170,7 +170,7 @@ def test_rename_map_and_registry():
         assert old not in SUITES and old not in builtin and old not in CANONICAL_SYNC, old
         assert (DOCS / f"{new}.md").exists() and (SUITE_DIR / f"{new}.py").exists(), new
         assert not (DOCS / f"{old}.md").exists() and not (SUITE_DIR / f"{old}.py").exists(), old
-    assert len(builtin) == 144
+    assert set(builtin) == set(SUITES) - {"custom_jsonl"}
 
 
 def test_renamed_modules_carry_their_registry_names():
@@ -765,11 +765,23 @@ def test_uv_lock_matches_pyproject():
 
 
 def test_shared_docs_follow_the_code():
-    readme = (REPO / "README.md").read_text(encoding="utf-8")
-    assert "112 canonical Python suites" in readme
+    from gbench.runners.eval_suites import SUITES
+
+    n_all = len(E.builtin_all_suites())
+    n_named = len(E.NAMED_ONLY_SUITES)
+    n_total = len(set(SUITES) - {"custom_jsonl"})
+    assert n_all + n_named == n_total
+    catalog = (REPO / "docs" / "eval-suites.md").read_text(encoding="utf-8")
+    assert f"Runs {n_all} canonical Python benchmarks under `--evals all`" in catalog
+    assert f"plus {n_named} named-only suites:" in catalog
+    assert f"{n_total} built-in suites total" in catalog
+    assert f"Runs the {n_all} non-named-only built-in suites across the 9 pillars" in catalog
     # README.md and every doc split out of it (the catalog count lives in docs/eval-suites.md)
     for rel in _README_AND_SPLIT_DOCS:
-        assert "86 canonical" not in (REPO / rel).read_text(encoding="utf-8"), rel
+        text = (REPO / rel).read_text(encoding="utf-8")
+        assert "86 canonical" not in text, rel
+        if rel != "docs/eval-suites.md":
+            assert f"{n_all} canonical" not in text and f"{n_total} built-in" not in text, rel
     # The installation notes moved verbatim to docs/installation.md.
     install = (REPO / "docs" / "installation.md").read_text(encoding="utf-8")
     assert "leaves those\n>   2 tests erroring" in install

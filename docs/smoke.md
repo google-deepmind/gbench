@@ -1,7 +1,7 @@
 # Preflight, smoke test and parallel suites
 
 
-Three flags for running a large sweep (all 112 `--evals all` suites, or any `--evals` selection)
+Three flags for running a large sweep (all `--evals all` suites, or any `--evals` selection)
 against one served model:
 
 ## Read-only environment diagnostics

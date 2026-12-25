@@ -158,7 +158,9 @@ def test_auth_session_cookie_csrf_cors_and_logout(tmp_path):
         # GET works with HttpOnly cookie
         cat = client.get("/api/catalog")
         assert cat.status_code == 200
-        assert cat.json()["total_suites_count"] == 144
+        from gbench.runners.evals import NAMED_ONLY_SUITES, builtin_all_suites
+
+        assert cat.json()["total_suites_count"] == len(builtin_all_suites()) + len(NAMED_ONLY_SUITES)
 
         # POST without CSRF or wrong CSRF -> 403
         no_csrf = client.post("/api/queue/pause")
