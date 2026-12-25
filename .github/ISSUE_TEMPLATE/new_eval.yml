@@ -1,0 +1,56 @@
+name: New eval suite proposal
+description: Propose adding a new benchmark or evaluation suite to gBench
+labels: ["enhancement"]
+body:
+  - type: input
+    id: suite_id
+    attributes:
+      label: Proposed suite ID and name
+      placeholder: "e.g., facts_grounding (FACTS Grounding v2)"
+    validations:
+      required: true
+  - type: dropdown
+    id: pillar
+    attributes:
+      label: Pillar and registration mode
+      options:
+        - "1. General Knowledge & Scientific Reasoning (--evals all)"
+        - "2. Mathematics & Proofs (--evals all)"
+        - "3. Coding & Algorithmic Design (--evals all)"
+        - "4. Long Context & Retrieval (--evals all)"
+        - "5. Tool Use & Agentic Workflows (--evals all)"
+        - "6. Multimodal Vision & Grounding (--evals all)"
+        - "7. Safety & Alignment (--evals safety)"
+        - "8. Pretraining & Base-Model Evals (named-only, --evals pt)"
+        - "9. Audio & Speech Understanding (named-only, --evals audio)"
+        - "Named-only (large download, gated, or heavy harness)"
+    validations:
+      required: true
+  - type: textarea
+    id: upstream
+    attributes:
+      label: Upstream source, pinned revision, and license
+      description: Link the paper, dataset/repo URL, exact commit/revision SHA, dataset license (SPDX), and whether it is gated or non-commercial.
+    validations:
+      required: true
+  - type: textarea
+    id: data_size
+    attributes:
+      label: Split, row count, and download size
+      description: Which split is scored, how many examples it has, and how much disk/bandwidth a fresh download uses.
+    validations:
+      required: true
+  - type: textarea
+    id: protocol
+    attributes:
+      label: Protocol, grading, and prerequisites
+      description: Single-shot, multi-turn, log-probability, or agentic harness? Deterministic grader or LLM judge (note judge calls per example)? Any new Python deps, Docker image, or system tools?
+    validations:
+      required: true
+  - type: textarea
+    id: comparability
+    attributes:
+      label: Comparability and published reference scores
+      description: "Should canonical runs set `leaderboard_comparable: true` or `false` (and why)? Include at least one published reference score from the paper or official leaderboard to validate against."
+    validations:
+      required: true

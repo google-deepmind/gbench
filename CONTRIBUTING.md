@@ -37,10 +37,12 @@ We welcome contributions from developers, researchers, hardware partners, and fr
 
 Before submitting code changes, verify formatting and type safety:
 
-* Run the linter and auto-formatter:
+* Run the scoped linter checks enforced by CI (`fast-checks`):
   ```bash
-  ruff check gbench/
+  python -m ruff check --select F821 gbench/
+  python -m ruff check --exclude gbench/third_party --select F,E9,E71,E72,W605 --ignore F401,F541,F841 gbench/
   ```
+  (Note: `pyproject.toml` sets `line-length = 79`, so bare `ruff check gbench/` emits pre-existing `E501` warnings.)
 * Run static type checks:
   ```bash
   mypy gbench/
@@ -59,14 +61,14 @@ All pull requests must pass the existing test suite and preserve core evaluation
   ```bash
   pytest tests/
   ```
-* **CI checks** (`.github/workflows/`): **Unit Tests** (the install above, then pytest with the
+* **CI checks** (`.github/workflows/`): **Unit Tests** (`test.yml`, which runs a fast `fast-checks` job for `ruff`, workflow/Dockerfile policies, license headers, and Markdown links, installs the test environment under constraints exported from `uv.lock` with `uv`, and runs pytest with the
   `ci_skip_gate` plugin, which fails the run when a test skipped because a declared dependency is
   missing: a `pytest.importorskip` of it, or a skip whose reason says "No module named" it; a skip
   with a reason of its own is not seen by the gate), **Leak Gate** (no internal names or credentials, and no tracked backup files),
-  **Golden Changelog** (a Golden Set change comes with its changelog entry) and **Canonical Sync
+  **Golden Changelog** (a Golden Set change comes with its changelog entry), **Canonical Sync
   Gate** (`canonical_sync.py --check-bump`: a scoring-code change needs a moved anchor or a
   `VERDICT_PRESERVING` declaration, then `python gbench/runners/eval_suites/canonical_sync.py
-  --refresh-code-fp`).
+  --refresh-code-fp`), and **Weekly Unpinned Dependencies** (scheduled compatibility check against unpinned PyPI releases without `[dev]` pins).
 * **Definition of done for a change to an eval suite or a shared eval module**: reconcile it
   against upstream; when a verdict can change, bump the suite's `canonical_sync` entry
   (`synced`, and `revision` / `checksum` / `dataset` when the pin moved; a shared module's entry
@@ -113,7 +115,9 @@ accurate-policy points apply there as well.
 * **Keep diffs small and focused**: Avoid combining formatting cleanups with functional logic changes. Small, atomic pull requests are easier to review and merge quickly.
 * **Provide clear reproducer commands**: When reporting a bug or submitting a fix, include the exact command line arguments used so reviewers can reproduce the behavior.
 * **Add Apache 2.0 copyright headers**: All new source and configuration files (Python, Shell, Docker, JavaScript) must include the standard Apache 2.0 Google LLC copyright notice at the top of the file.
-* **Update documentation**: If you add new CLI arguments, dataset providers, or evaluation metrics, update `README.md` and the relevant documentation files in `docs/`.
+* **Update documentation**: If you add new CLI arguments, dataset providers, or evaluation metrics, update `README.md` and the relevant documentation files in `docs/`. Exact built-in suite counts live in `docs/eval-suites.md` only; do not duplicate them into secondary docs.
+* **No issue reservations**: We do not assign or reserve issues ahead of a submitted pull request, and maintainers review working pull requests as they arrive. If you file an issue that you plan to fix yourself, open a draft pull request.
+* **Authorship and AI-assisted changes**: Do not list an AI tool or automated system as a commit author or in `Co-authored-by:` trailers. Contributors remain responsible for understanding and verifying every line they submit (an optional `Assisted-by:` note in the PR description is fine). Reserve `Co-authored-by:` for people who authored code or commits in the PR; credit issue reporters and reviewers in the PR body instead.
 
 ## 6. License and contributor license agreement
 
