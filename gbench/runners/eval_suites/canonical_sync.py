@@ -361,8 +361,9 @@ SHARED_SYNC: Dict[str, Dict[str, str]] = {
     "fc_common": {"synced": "2026-10-09.2",
                   "method": ("structural parsing and matching for the function-calling suites; "
                              "code fingerprint baseline recorded 2026-09-28")},
-    "matharena_common": {"synced": "2026-10-07",
-                         "method": ("MathArena's final-answer protocol shared by aime and hmmt; "
+    "matharena_common": {"synced": "2026-12-25",
+                         "method": ("MathArena's final-answer protocol shared by aime and hmmt, "
+                                    "with the datasets' corrected problems of 2026-10-19; "
                                     "code fingerprint baseline recorded 2026-09-28")},
     "extraction_common": {"synced": "2026-12-23",
                           "method": ("shared answer-extraction helpers; "
@@ -1473,7 +1474,7 @@ CODE_FP: Dict[str, str] = {
     "loglikelihood_common": "e1560a417ee7fa04",
     "long_context_ppl": "7fdeb8fc5b01ab3f",
     "longbench_v2_code": "e36a445ffb7f3091",
-    "matharena_common": "8a6be7fc4e47c07a",
+    "matharena_common": "0365e4b0218dc069",
     "mbpp_base": "5c44ce634889f7bf",
     "mcp_atlas": "5c93fd8d8d98c0c7",
     "mcp_bench": "c860a96dc641c2ea",
@@ -1562,7 +1563,7 @@ FP_ANCHORS: Dict[str, str] = {
     "agent_dojo": "6ea59108bdfc66c9",
     "agents_last_exam": "74dcbd74760535cc",
     "aider_polyglot": "0eac690986f103ea",
-    "aime": "de1425ab70625533",
+    "aime": "2c2296564f018d0c",
     "air_bench_2024": "37a7293b29c94d7c",
     "amc_aime": "6c69c599e5ccd2f7",
     "api_bank": "5017e44c4cb0f7bc",
@@ -1627,7 +1628,7 @@ FP_ANCHORS: Dict[str, str] = {
     "healthbench": "bbc01c23e15e3deb",
     "hellaswag": "79d9a1128a9ee5c0",
     "hle_diamond": "81fe9c64171a5bc0",
-    "hmmt": "99c696d484a2762b",
+    "hmmt": "3862336c96d961a4",
     "humaneval_base": "2f7488f58427f376",
     "humanitys_last_exam": "1e7d24cb1cfc6f81",
     "i18n_translate": "c6cd3d78d74c9c0c",
@@ -1646,7 +1647,7 @@ FP_ANCHORS: Dict[str, str] = {
     "loglikelihood_common": "81086eacbe95bbb9",
     "long_context_ppl": "25c5a79e77a4b522",
     "longbench_v2_code": "51b4b98de194a821",
-    "matharena_common": "9a3cb0fbc83f5fe2",
+    "matharena_common": "50ebccd292f9bce7",
     "mbpp_base": "ebc05918fa9875b1",
     "mcp_atlas": "ac68fb2c9f0d4518",
     "mcp_bench": "4ac832afd9c40aa0",
