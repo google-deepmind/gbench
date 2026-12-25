@@ -294,6 +294,54 @@ def test_a_long_non_streamed_reply_on_a_working_server_completes():
     assert rec["upstream_transport"]["requests_streamed_upstream"] == 0
 
 
+def test_a_slow_metrics_read_does_not_confirm_against_its_own_cache(monkeypatch):
+    """If GET /metrics takes longer than PROGRESS_CONFIRM_S - fresh, the confirm read must still
+    wait a full PROGRESS_CONFIRM_S after the first read completes instead of returning the cached
+    first snapshot and falsely reporting STALLED."""
+    now = [0.0]
+    reads = [0]
+    monkeypatch.setattr(C.time, "monotonic", lambda: now[0])
+
+    class _Resp:
+        def __init__(self, body):
+            self._body = body
+
+        def read(self):
+            return self._body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    class _Opener:
+        def open(self, req, timeout=10):
+            reads[0] += 1
+            if reads[0] == 1:
+                now[0] += 0.25          # > CONFIRM (0.3) - fresh (0.075)
+            tokens = 1000.0 + 50.0 * reads[0]
+            body = (
+                f'vllm:generation_tokens_total{{engine="0"}} {tokens}\n'
+                'vllm:num_requests_running{engine="0"} 1.0\n'
+            ).encode("utf-8")
+            return _Resp(body)
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *a, **k: _Opener())
+    relay = C.EndpointRelay("http://127.0.0.1:1/v1", "127.0.0.1", idle_timeout_s=IDLE)
+    relay.PROGRESS_CONFIRM_S = CONFIRM
+    clock = C._ProgressClock(relay, IDLE, deadline=100.0, chunked=False)
+
+    now[0] = IDLE
+    assert clock.expired() is None
+    assert reads[0] == 1
+    assert clock.wait_s() == pytest.approx(CONFIRM)
+
+    now[0] += clock.wait_s()
+    assert clock.expired() is None
+    assert reads[0] == 2
+
+
 def test_a_slow_stream_that_keeps_progressing_completes_however_long_it_takes():
     # time-scaled 30-minute reply (IDLE = 300 s): an event every 0.6 IDLE for 6 IDLE, the
     # server's counters never advance

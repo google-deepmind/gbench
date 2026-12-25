@@ -2177,27 +2177,29 @@ class _ProgressClock:
             if now < self._last + self.idle_s:
                 return None
             sample = self._relay.server_progress()
+            after = time.monotonic()
             if sample is None:
                 if self.chunked:
                     return self.STALLED
-                self._last = now            # nothing to tell from: look again in idle_s
+                self._last = after          # nothing to tell from: look again in idle_s
                 return None
             self._sample = sample
-            self._confirm_at = now + self._relay.PROGRESS_CONFIRM_S
+            self._confirm_at = after + self._relay.PROGRESS_CONFIRM_S
             return None
         if now < self._confirm_at:
             return None
         sample = self._relay.server_progress()
+        after = time.monotonic()
         if (sample is not None and self._sample is not None
                 and self._relay.server_progressed(self._sample, sample)):
             if self.chunked:            # a whole reply has nothing to show before its end
-                self._relay.note_idle_tolerated(now - self._own)
-            self._last = now
+                self._relay.note_idle_tolerated(after - self._own)
+            self._last = after
             self._sample = None
             self._confirm_at = None
             return None
         if sample is None and not self.chunked:
-            self._last = now
+            self._last = after
             self._sample = None
             self._confirm_at = None
             return None
@@ -2903,8 +2905,8 @@ class EndpointRelay:
         requests wait; None when it cannot be read or its counters are all 0 (no such counters,
         or a server that keeps no stats: nothing to tell progress from)."""
         import urllib.request
-        now = time.monotonic()
         with self._progress_lock:
+            now = time.monotonic()
             fresh = min(1.0, self.PROGRESS_CONFIRM_S / 4)
             if self._progress_cache is not None and now - self._progress_cache[0] < fresh:
                 return self._progress_cache[1]
@@ -2937,7 +2939,7 @@ class EndpointRelay:
                     snapshot = {engine: (v[0], v[1], v[2]) for engine, v in found.items()}
             except Exception:                                               # noqa: BLE001
                 snapshot = None
-            self._progress_cache = (time.monotonic(), snapshot)
+            self._progress_cache = (now, snapshot)
             return snapshot
 
     @staticmethod
