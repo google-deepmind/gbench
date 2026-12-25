@@ -123,8 +123,9 @@ difference B-A with a 95% interval, the questions B wins, loses and ties, a p-va
   Diamond ask each question in several option orders, each a sample of its own: those copies pair
   by source question, repeat and option order, and are averaged the same way.
 - **Test.** When every question scores 0 or 1: the exact two-sided McNemar test with the
-  Bonett-Price interval. Otherwise: a sign-flip test and a bootstrap interval over questions (10,000
-  seeded draws each; no interval when every question differs by the same amount). p-values are
+  Bonett-Price interval. Otherwise: a finite-sample bounded-mean betting test with an inverted
+  95% interval. This assumes independent question-level differences in [-1,1] with a common
+  conditional mean, not symmetric differences; the test can be conservative. p-values are
   Holm-adjusted over the suites compared (`p Holm`); intervals are not adjusted. A verdict of
   `higher` needs an adjusted p below 0.05, and an interval, where there is one, without 0.
 - **Unscored and lost samples** count as 0 and are counted (`unscored_*`, `missing_*`). A saved

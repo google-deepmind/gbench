@@ -70,21 +70,51 @@ def test_holm():
     assert holm([0.7, 0.8]) == [1.0, 1.0] and holm([]) == []
 
 
-def test_the_sign_flip_test_is_mcnemars_on_0_1_scores():
-    diffs = [1.0] * 10 + [-1.0] * 2 + [0.0] * 30
-    assert compare.sign_flip_p(diffs) == pytest.approx(158 / 4096, abs=0.008)
-    assert compare.sign_flip_p([0.0] * 9) == 1.0
+def test_graded_betting_resists_asymmetric_zero_mean_false_winner():
+    # Population: +0.00959596... with probability .99,
+    # -0.95 with probability .01; the expected difference is zero.
+    improvement = 0.01 * 0.95 / 0.99
+    assert 0.99 * improvement - 0.01 * 0.95 == pytest.approx(0.0)
+
+    pairs = [
+        Paired(
+            0.95,
+            0.95 + improvement + (0.0005 if i % 2 else -0.0005),
+            True,
+        )
+        for i in range(100)
+    ]
+    stats = compare.paired_statistics(pairs)
+
+    assert stats["test"] == "bounded_betting"
+    assert stats["p_value"] >= 0.05
+    assert stats["ci95"][0] < 0 < stats["ci95"][1]
+    assert (
+        compare._verdict(stats, stats["p_value"])
+        == compare.NO_DIFFERENCE
+    )
 
 
-def test_the_bootstrap_interval():
-    # differences 0 and 1 in equal parts: mean 0.5, SE = 0.5 / sqrt(400) = 0.025
-    low, high = compare.bootstrap_interval([0.0, 1.0] * 200)
-    assert low == pytest.approx(0.5 - 1.96 * 0.025, abs=0.006)
-    assert high == pytest.approx(0.5 + 1.96 * 0.025, abs=0.006)
-    assert compare.bootstrap_interval([0.25] * 50) is None      # no spread is not certainty
+def test_graded_betting_has_consistent_p_values_and_intervals():
+    p, ci = compare.bounded_mean_test([0.25] * 20 + [0.0] * 20)
+    assert p == pytest.approx(2 / 1.25**20)
+    assert p < 0.05 and ci[0] > 0
+
+    reverse_p, reverse_ci = compare.bounded_mean_test(
+        [-0.25] * 20 + [0.0] * 20
+    )
+    assert reverse_p == pytest.approx(p)
+    assert reverse_ci == pytest.approx((-ci[1], -ci[0]))
+
+    p, ci = compare.bounded_mean_test([0.0] * 40)
+    assert p == 1.0 and ci[0] < 0 < ci[1]
+
+    p, ci = compare.bounded_mean_test([1.0] * 10)
+    assert p == pytest.approx(2 / 2**10)
+    assert ci[1] == 1.0
 
 
-def test_false_positives_under_the_null(monkeypatch):
+def test_false_positives_under_the_null():
     rng = random.Random(7)
 
     def rate(draw, runs):
@@ -106,8 +136,7 @@ def test_false_positives_under_the_null(monkeypatch):
 
     # the exact test is conservative: at most 5%, and not far below it
     assert 0.02 <= rate(one_attempt, 2000) <= 0.055
-    monkeypatch.setattr(compare, "_RESAMPLES", 300)
-    assert 0.025 <= rate(four_attempts, 600) <= 0.08
+    assert 0.0 <= rate(four_attempts, 600) <= 0.055
 
 
 # --------------------------------------------------------------------------- #
@@ -240,8 +269,8 @@ def test_attempts_of_one_question_are_one_observation(run):
     assert row["p_value"] == 0.0625 and row["verdict"] == "no clear difference"
     # one attempt of two right is half a point: a graded score, no McNemar test
     half = _only(compare_runs(a, run("c", wrong=lambda i, k: i < 5 and k == 0, attempt_count=2)))
-    assert half["difference"] == 6.25 and half["test"] == "sign_flip"
-    assert half["ci95"][0] >= 0 and half["verdict"] == "no clear difference"
+    assert half["difference"] == 6.25 and half["test"] == "bounded_betting"
+    assert half["ci95"][0] < 0 < half["ci95"][1] and half["verdict"] == "no clear difference"
 
 
 def test_a_lost_attempt_is_half_of_a_question(run):
