@@ -524,3 +524,50 @@ def test_the_session_summary_names_a_bfcl_eval_release_other_than_the_pin(
         assert BFCL_EVAL_RELEASE in reporter.lines[1]
     else:
         assert reporter.lines == []
+
+
+def test_dependabot_config_sets_cooldowns_and_covers_repo_ecosystems():
+    from packaging.requirements import Requirement
+    from packaging.utils import canonicalize_name
+
+    cfg = yaml.safe_load((REPO / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    assert cfg["version"] == 2
+    updates = cfg["updates"]
+    keys = {(u["package-ecosystem"], u["directory"]) for u in updates}
+    assert keys == {
+        ("uv", "/"),
+        ("github-actions", "/"),
+        ("npm", "/web"),
+        ("npm", "/docker/tau2_srt"),
+    }
+    for entry in updates:
+        tag = (entry["package-ecosystem"], entry["directory"])
+        cooldown = entry.get("cooldown") or {}
+        days = cooldown.get("default-days")
+        assert isinstance(days, int) and not isinstance(days, bool) and days >= 7, (
+            f"{tag} must set cooldown.default-days >= 7"
+        )
+        limit = entry.get("open-pull-requests-limit")
+        assert isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0, (
+            f"{tag} must set open-pull-requests-limit"
+        )
+        assert entry["schedule"]["interval"] == "weekly", tag
+        assert entry.get("groups"), f"{tag} must group updates"
+
+    project = _pyproject()["project"]
+    all_specs = list(project.get("dependencies", []))
+    for specs in project.get("optional-dependencies", {}).values():
+        all_specs.extend(specs)
+    exact_pinned = {
+        canonicalize_name(req.name)
+        for raw in all_specs
+        for req in [Requirement(raw)]
+        if any(s.operator == "==" for s in req.specifier)
+    }
+    uv_entry = next(u for u in updates if u["package-ecosystem"] == "uv")
+    ignored = {
+        canonicalize_name(item["dependency-name"])
+        for item in uv_entry.get("ignore", [])
+    }
+    missing = sorted(exact_pinned - ignored)
+    assert not missing, f"exact-pinned pyproject deps missing from dependabot ignore: {missing}"

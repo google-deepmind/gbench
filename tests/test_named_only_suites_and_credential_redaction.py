@@ -574,15 +574,15 @@ def test_sacrebleu_and_pycocotools_are_declared_and_locked():
     project = tomllib.loads(_read("pyproject.toml"))
     evals = project["project"]["optional-dependencies"]["evals"]
     assert "sacrebleu==2.6.0" in evals and "pycocotools==2.0.11" in evals
-    assert "json_repair" in evals
+    assert "json_repair" in evals and "portalocker" in evals
     data = project["tool"]["setuptools"]["package-data"]["gbench"]
     assert "third_party/_json_repair_vendor/LICENSE" in data
     assert (REPO / "gbench" / "third_party" / "_json_repair_vendor" / "LICENSE").is_file()
     lock = _read("uv.lock")
-    for name, version in (("sacrebleu", "2.6.0"), ("pycocotools", "2.0.11"),
-                          ("portalocker", "4.4.0")):
+    for name, version in (("sacrebleu", "2.6.0"), ("pycocotools", "2.0.11")):
         block = lock[lock.index(f'name = "{name}"\nversion'):][:120]
         assert f'version = "{version}"' in block, name
+    assert 'name = "portalocker"\nversion = "' in lock
     for spec in ('{ name = "sacrebleu", marker = "extra == \'evals\'", specifier = "==2.6.0" }',
                  '{ name = "pycocotools", marker = "extra == \'evals\'", specifier = "==2.0.11" }'):
         assert spec in lock, spec
