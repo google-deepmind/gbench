@@ -2009,6 +2009,7 @@ RUN_SHAPING_GLOBAL_ENV: Dict[str, str] = {
 #: pattern for every suite (temperature_env_var) and needs no entry.
 RUN_SHAPING_SUITE_ENV: Dict[str, Dict[str, str]] = {
     "copilot_bench_swe": {"GBENCH_COPILOT_BENCH_SWE_MODE": "prompt"},
+    "covost2": {"GBENCH_COVOST2_LANGS": "dataset"},
     "deepswe": {"GBENCH_DEEPSWE_DATASET_DIR": "dataset", "GBENCH_DEEPSWE_ALLOW_SAMPLE": "dataset"},
     "fleurs_asr": {"GBENCH_FLEURS_LANGS": "dataset"},
     "programbench": {"GBENCH_PROGRAMBENCH_STEP_LIMIT": "prompt",

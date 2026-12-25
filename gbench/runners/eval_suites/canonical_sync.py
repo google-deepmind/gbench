@@ -493,10 +493,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'Harbor 0.28.0 setup-phase compatibility only: stage a temporary copy of task.toml translating legacy [environment] allow_internet = false into setup-only network_mode = public with both [agent] and [verifier] pinned to network_mode = no-network so Terminus-2 can install tmux without granting agent or verifier internet access; no prompt, task, or scoring changes'},
     'agents_last_exam': {"code_fp": '140cab020a7ff39a',
         "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
-    'audio_common': {"code_fp": '55d1025ea90aaaf0',
-        "reason": ("sends the endpoint's key with the check for audio input as base does "
-                   '(base.endpoint_api_key), an HTTP header only; no '
-                   'prompt, sampling or scoring changes')},
+    'audio_common': {"code_fp": 'd7ad9557d595e4ca',
+        "reason": ('the check for audio input can send an MP3 clip, for a suite '
+                   'that sends MP3 files, and its error names the format; '
+                   'the WAV clip is the same; no prompt, sampling or scoring '
+                   'changes')},
     'agent_dojo': {"code_fp": '44b3850b98040f66',
         "reason": 'SDK compatibility fix only: build the OpenAI client timeout via openai.Timeout instead of httpx.Timeout so openai 3.x (httpx2) and 2.x both work; identical timeout values, prompts, and scoring'},
     'acebench': {"code_fp": 'f9fa105beb1e2cac',
@@ -505,11 +506,9 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'environment is empty either way; an evaluator that did '
                    'not start gives bubblewrap\'s message; no isolation, '
                    'prompt or score changes')},
-    'base': {"code_fp": '824a3e091b6e0419',
-        "reason": ('transport retry only: a chat request waits before it is '
-                   'tried again after HTTP 408, 425, 429 or 5xx, and is not '
-                   'repeated after another 4xx; no request body, reply, or '
-                   'scoring changes')},
+    'base': {"code_fp": '9a7345e83d52a56f',
+        "reason": ('records GBENCH_COVOST2_LANGS in the shape of a covost2 '
+                   'run; no request, reply or score changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -1423,9 +1422,9 @@ CODE_FP: Dict[str, str] = {
     "arc_agi_2": "7887ebce35bb09a2",
     "arc_challenge": "4b07460ae3413dbd",
     "arc_easy": "aaca307d6dc1363e",
-    "audio_common": "0033ab6ede5aba0f",
+    "audio_common": "d7ad9557d595e4ca",
     "babyvision": "1cac62bd81373b8b",
-    "base": "824a3e091b6e0419",
+    "base": "9a7345e83d52a56f",
     "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",
@@ -1450,6 +1449,7 @@ CODE_FP: Dict[str, str] = {
     "complexfuncbench": "8ba75a1835a60040",
     "container_guard": "95e77a33a9ed95e6",
     "copilot_bench_swe": "952173a58d50825f",
+    "covost2": "39ef978b46d96cfa",
     "cruxeval": "6fc65c57d8fc243b",
     "custom_jsonl": "517c05a65f3131ea",
     "cybergym": "ae9406aca287e8bf",
@@ -1625,6 +1625,7 @@ FP_ANCHORS: Dict[str, str] = {
     "complexfuncbench": "e2aa94486b864b02",
     "container_guard": "8ea8ee6755e2694f",
     "copilot_bench_swe": "1197cf8948aeecdd",
+    "covost2": "ea8db8770b80c520",
     "cruxeval": "1d4f72f1a9717406",
     "custom_jsonl": "b872527d606a44e1",
     "cybergym": "d84595c55dd91a67",
@@ -1925,6 +1926,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "copilot_bench_swe": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
+    ],
+    "covost2": [
+        "audio_common", "base", "container_guard", "dataset_utils", "limit_plan", "metrics",
+        "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "cruxeval": [
         "arc_agi", "base", "container_guard", "lcb", "limit_plan", "metrics", "sampling",

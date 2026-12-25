@@ -124,8 +124,8 @@ Per suite:
   (`sentence-transformers`, `networkx`), `causalbench` (`nltk` and `punkt` data),
   `ifeval` (`langdetect`, `nltk` and `punkt` data), `agent_dojo` (`agentdojo`),
   `bundled_detection` (`pycocotools`), `harmbench` (`spacy`, `datasketch`),
-  `i18n_translate` (`sacrebleu`, `portalocker`), `mtob` (`sacrebleu`), and `librispeech_asr`
-  (`regex`, `more-itertools`).
+  `i18n_translate` (`sacrebleu`, `portalocker`), `mtob` (`sacrebleu`), `covost2` (`sacrebleu`),
+  and `librispeech_asr` (`regex`, `more-itertools`).
 - The suites that use the Gemini cascade: the key is set (presence only; the suites whose own check
   validates the key with the Gemini API's model list do so, which spends no generation quota).
 - `swe_bench_live`'s Windows tab needs a Windows host: on Linux it is listed as a note, because the

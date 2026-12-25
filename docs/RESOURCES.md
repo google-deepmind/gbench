@@ -192,6 +192,7 @@ All Pillar 8 suites are named-only (not in `--evals all`) and run via `--evals p
 
 ### Pillar 9: Audio & Speech Understanding (`--evals audio` runs all of them)
 All Pillar 9 suites are named-only (not in `--evals all`) and run via `--evals audio` or by name:
+* **CoVoST 2 (`covost2`)**: speech translation from 7 default languages into English ([Setup Guide](evals/covost2.md) | `https://huggingface.co/datasets/fixie-ai/covost2` | `https://github.com/facebookresearch/covost`)
 * **FLEURS ASR (`fleurs_asr`)**: multilingual speech recognition across 10 default languages including `cmn_hans_cn` ([Setup Guide](evals/fleurs_asr.md) | `https://huggingface.co/datasets/google/fleurs`)
 * **LibriSpeech ASR (`librispeech_asr`)**: English ASR on `test.clean` and `test.other` splits ([Setup Guide](evals/librispeech_asr.md) | `https://huggingface.co/datasets/openslr/librispeech_asr`)
 * **MMAU (`mmau`)**: multiple-choice audio reasoning across sound, music, and speech ([Setup Guide](evals/mmau.md) | `https://huggingface.co/datasets/gamma-lab-umd/MMAU-test-mini`)

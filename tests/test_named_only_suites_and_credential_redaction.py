@@ -81,7 +81,7 @@ def test_named_only_suites_are_registered_but_not_in_evals_all():
     from gbench.runners.eval_suites.canonical_sync import CANONICAL_SYNC
     assert set(E.NAMED_ONLY_SUITES) == {
         "agents_last_exam", "arc_challenge", "arc_easy", "bbh", "biomysterybench",
-        "boolq", "chartography", "complex_constraints", "cybergym", "deepswe",
+        "boolq", "chartography", "complex_constraints", "covost2", "cybergym", "deepswe",
         "fleurs_asr", "gsm8k_base", "hellaswag", "humaneval_base", "lambada_openai",
         "librispeech_asr", "long_context_ppl", "mbpp_base", "mhj", "mmau", "nq_open",
         "officeqa_pro", "paloma", "perception_test", "piqa", "programbench",

@@ -53,9 +53,9 @@ at its start and records it in its result as `eval_limit_plan`.
     google-deepmind/bbeh issue 9), the run's budget with it.
   - `vlsbench`: max_tokens 128 without `--thinking` (VLSBench models/load_*.py), the run's budget
     with it.
-  - Audio & speech understanding suites (`fleurs_asr`, `librispeech_asr`, `mmau`, `spoken_squad`):
-    send no fixed upstream temperature or `max_tokens`; follow gBench's mode defaults
-    (`--thinking` / `--no-thinking`).
+  - Audio & speech understanding suites (`covost2`, `fleurs_asr`, `librispeech_asr`, `mmau`,
+    `spoken_squad`): send no fixed upstream temperature or `max_tokens`; follow gBench's mode
+    defaults (`--thinking` / `--no-thinking`).
   - gsm8k: seed 1234. wildbench, loft_scifact and coco_caption: top_p 1.0. ruler: top_p 1.0, seed
     0. acebench: top_p 0.9. complexfuncbench: max_tokens 2048 without `--thinking`
     (ComplexFuncBench models/qwen.py), the run's budget with it. bigcodebench: without
@@ -1488,12 +1488,16 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
 ### Pillar 9: audio and speech understanding
 - Shared audio knob (`audio_common`): `GBENCH_AUDIO_MAX_DURATION_S` (unset by default: clips are
   sent whole): cuts every clip to this many seconds, for a model that rejects longer audio. The
-  result is then marked not leaderboard-comparable.
+  result is then marked not leaderboard-comparable. covost2 sends its clips, all shorter than 25
+  seconds, as they are.
+- covost2: `GBENCH_COVOST2_LANGS` (default `de,es,fr,it,ja,ru,zh-CN`): comma-separated codes of
+  the source languages to run.
 - fleurs_asr: `GBENCH_FLEURS_LANGS` (default `en_us,es_419,fr_fr,de_de,pt_br,cmn_hans_cn,ja_jp,ko_kr,hi_in,ar_eg`):
   comma-separated `google/fleurs` language config names to run.
-- Per-suite temperature overrides: `GBENCH_FLEURS_ASR_TEMPERATURE`, `GBENCH_LIBRISPEECH_ASR_TEMPERATURE`,
-  `GBENCH_MMAU_TEMPERATURE`, and `GBENCH_SPOKEN_SQUAD_TEMPERATURE` (all default to 0.0 without
-  `--thinking` and 1.0 with `--thinking`).
+- Per-suite temperature overrides: `GBENCH_COVOST2_TEMPERATURE`, `GBENCH_FLEURS_ASR_TEMPERATURE`,
+  `GBENCH_LIBRISPEECH_ASR_TEMPERATURE`, `GBENCH_MMAU_TEMPERATURE`, and
+  `GBENCH_SPOKEN_SQUAD_TEMPERATURE` (all default to 0.0 without `--thinking` and 1.0 with
+  `--thinking`).
 
 ### Cross pillar
 - gaia2: `GBENCH_GAIA2_IMAGE` (default `gbench-gaia2:are-1.2.0`, built locally, never pulled),

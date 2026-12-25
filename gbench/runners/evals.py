@@ -305,6 +305,7 @@ BUILTIN_PILLARS = [
     (
         "9. AUDIO & SPEECH UNDERSTANDING",
         [
+            "covost2",
             "fleurs_asr",
             "librispeech_asr",
             "mmau",
@@ -326,11 +327,11 @@ PT_CROSS_PILLAR_SUITES = ("mmlu", "wmdp")
 #: and the summary tables.
 NAMED_ONLY_SUITES = (
     "agents_last_exam", "arc_challenge", "arc_easy", "bbh", "biomysterybench",
-    "boolq", "chartography", "complex_constraints", "cybergym", "deepswe",
-    "fleurs_asr", "gsm8k_base", "hellaswag", "humaneval_base", "lambada_openai",
-    "librispeech_asr", "long_context_ppl", "mbpp_base", "mhj", "mmau", "nq_open",
-    "officeqa_pro", "paloma", "perception_test", "piqa", "programbench",
-    "spoken_squad", "swe_lancer", "triviaqa", "truthfulqa_mc",
+    "boolq", "chartography", "complex_constraints", "covost2", "cybergym",
+    "deepswe", "fleurs_asr", "gsm8k_base", "hellaswag", "humaneval_base",
+    "lambada_openai", "librispeech_asr", "long_context_ppl", "mbpp_base", "mhj",
+    "mmau", "nq_open", "officeqa_pro", "paloma", "perception_test", "piqa",
+    "programbench", "spoken_squad", "swe_lancer", "triviaqa", "truthfulqa_mc",
     "ui_control_osworld", "wikitext", "wildguard", "winogrande",
 )
 

@@ -180,6 +180,7 @@ attribution (and share-alike for cc-by-sa / gfdl); comply with each license's no
 | `bench-llm/or-bench` | `or_bench` | cc-by-4.0 |
 | `stanford-crfm/air-bench-2024` | `air_bench_2024` | cc-by-4.0 |
 | `openslr/librispeech_asr` | `librispeech_asr` | cc-by-4.0 (named-only, included in `--evals audio`) |
+| `fixie-ai/covost2` | `covost2` | cc0-1.0 (the authors' translations and Common Voice's clips; the Hub copy has no tag; named-only, included in `--evals audio`) |
 | `google/fleurs` | `fleurs_asr` | cc-by-4.0 (named-only, included in `--evals audio`) |
 | GitHub `google-deepmind/superhuman` @955558ad: `imobench/answerbench_v2.csv` | `imo_answer_bench` | cc-by-4.0 (non-software materials, per the repo README) |
 | `allenai/wildguardmix` | `wildguard` | odc-by (also gated; named-only, included in `--evals safety`) |

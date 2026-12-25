@@ -214,6 +214,7 @@ SUITE_LICENSES: Dict[str, SuiteLicenseInfo] = {
     "wikitext": _lic("cc-by-sa-3.0", "share-alike"),
     "winogrande": _lic("undeclared", "undeclared"),
     # 9. AUDIO & SPEECH UNDERSTANDING
+    "covost2": _lic("cc0-1.0", "permissive"),
     "fleurs_asr": _lic("cc-by-4.0", "permissive"),
     "librispeech_asr": _lic("cc-by-4.0", "permissive"),
     "mmau": _lic("cc-by-nc-4.0", "non-commercial"),

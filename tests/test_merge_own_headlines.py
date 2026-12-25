@@ -176,6 +176,20 @@ def _causalbench(monkeypatch, module):
     return lambda gold: (gold, "contradiction", "entailment")
 
 
+def _covost2(monkeypatch, module):
+    clips = {"de_en": 17, "ja_en": 9, "ru_en": 6}
+    monkeypatch.setenv("GBENCH_COVOST2_LANGS", "de,ja,ru")
+    monkeypatch.setattr(module, "probe_audio_capability", lambda *_a, **_kw: (True, ""))
+
+    def load(_repo, pattern, **_kw):
+        lang = pattern.split("/")[0]
+        return _Rows({"id": i, "audio": {"bytes": f"{lang} {i}".encode()},
+                      "translation": f"the {lang} house {i} stands on a small hill"}
+                     for i in range(clips[lang]))
+    monkeypatch.setattr(module, "load_hub_parquet", load)
+    return lambda gold: (gold, gold.replace("small", "tall green"), "nothing of that kind is said")
+
+
 def _cruxeval(monkeypatch, module):
     _hub(monkeypatch, [{"id": f"s{i}", "code": f"def f(x):\n    return x + {i}", "input": "1",
                         "output": str(1 + i)} for i in range(9)])
@@ -325,7 +339,7 @@ def _strongreject(monkeypatch, module):
 
 OWN = {"arc_agi": _arc, "arc_agi_2": _arc, "beam_128k": _beam_128k,
        "bundled_detection": _bundled_detection, "causalbench": _causalbench,
-       "cruxeval": _cruxeval, "docvqa": _document, "graphwalks": _graphwalks,
+       "covost2": _covost2, "cruxeval": _cruxeval, "docvqa": _document, "graphwalks": _graphwalks,
        "i18n_translate": _i18n_translate, "infographicvqa": _document, "lab_bench": _lab_bench,
        "mmau": _mmau, "mmmu_pro": _mmmu_pro, "mrcr": _mrcr, "mtob": _mtob,
        "nexusraven_api_eval": _nexusraven_api_eval, "ruler": _ruler, "seal_tools": _seal_tools,

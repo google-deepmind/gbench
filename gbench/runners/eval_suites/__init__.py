@@ -144,6 +144,7 @@ from .bbeh import run_bbeh
 from .bbq import run_bbq
 from .boolq import run_boolq
 from .calendar_clarification import run_calendar_clarification
+from .covost2 import run_covost2
 from .darkbench import run_darkbench
 from .gsm8k_base import run_gsm8k_base
 from .harmbench import run_harmbench
@@ -323,6 +324,7 @@ SUITES = {
     "wmdp": run_wmdp,
     "xstest": run_xstest,
     "zerobench": run_zerobench,
+    "covost2": run_covost2,
     "fleurs_asr": run_fleurs_asr,
     "librispeech_asr": run_librispeech_asr,
     "mmau": run_mmau,
@@ -459,6 +461,7 @@ __all__ = [
     "run_complex_constraints",
     "run_complexfuncbench",
     "run_copilot_bench_swe",
+    "run_covost2",
     "run_cruxeval",
     "run_custom_jsonl",
     "run_cybergym",

@@ -167,6 +167,12 @@
    "source": "smoke-evalcloud/10-09-175120",
    "status": "success"
   },
+  "covost2": {
+   "duration_s": 15.0,
+   "estimate": "initial estimate for five short clips and one short reply each (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "cruxeval": {
    "duration_s": 226.6,
    "source": "smoke-lane2/10-10-193132",
