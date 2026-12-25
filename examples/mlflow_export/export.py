@@ -15,8 +15,12 @@
 
 """Export completed gBench serving configurations to MLflow Tracking."""
 
+import argparse
+import json
 import math
 import re
+import sys
+from pathlib import Path
 from typing import Any
 
 from gbench.mcp_server.metrics import record_metrics
@@ -94,3 +98,91 @@ def metrics(record: Record) -> dict[str, float]:
         if type(count) is int and count >= 0:
             values[name] = count
     return values
+
+
+def read_summary(path: Path) -> list[Record]:
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    models = summary.get("models") if isinstance(summary, dict) else None
+    if not isinstance(models, list) or any(
+        not isinstance(r, dict) or not isinstance(r.get("benchmark_type"), str)
+        for r in models
+    ):
+        raise ValueError("Expected a models list of benchmark records")
+    return [record for record in models if eligible(record)]
+
+
+def export_run(client: Any, experiment_id: str, record: Record) -> None:
+    run = client.create_run(experiment_id, tags=tags(record))
+    run_id = run.info.run_id
+    try:
+        for key, value in parameters(record).items():
+            client.log_param(run_id, key, value)
+        for key, value in metrics(record).items():
+            client.log_metric(run_id, key, value)
+        client.set_terminated(run_id, status="FINISHED")
+    except Exception:
+        try:
+            client.set_terminated(run_id, status="FAILED")
+        except Exception:
+            print("Run may still be active in MLflow.", file=sys.stderr)
+        raise
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("summary", type=Path)
+    parser.add_argument("--experiment", required=True)
+    parser.add_argument(
+        "--tracking-uri", help="Defaults to MLFLOW_TRACKING_URI"
+    )
+    args = parser.parse_args(argv)
+    if not args.experiment.strip():
+        parser.error("--experiment must not be blank")
+
+    try:
+        records = read_summary(args.summary)
+    except (OSError, ValueError, RecursionError):
+        parser.error("Cannot read summary.json with a models list of records")
+
+    if not records:
+        print("Exported 0 runs, 0 failed (no completed serving records).")
+        return 0
+
+    try:
+        from mlflow import MlflowClient
+    except ImportError:
+        parser.error("Install MLflow with 'python -m pip install mlflow'")
+
+    try:
+        client = MlflowClient(tracking_uri=args.tracking_uri)
+        experiment = client.get_experiment_by_name(args.experiment)
+        experiment_id = (
+            experiment.experiment_id
+            if experiment
+            else client.create_experiment(args.experiment)
+        )
+    except Exception as exc:
+        # Exception text can contain the tracking URI and credentials.
+        print(
+            f"Cannot open MLflow experiment ({type(exc).__name__}). "
+            f"Exported 0 runs, {len(records)} failed.",
+            file=sys.stderr,
+        )
+        return 1
+
+    failed = 0
+    for index, record in enumerate(records, 1):
+        try:
+            export_run(client, experiment_id, record)
+        except Exception as exc:
+            failed += 1
+            print(
+                f"Serving run {index} failed ({type(exc).__name__}).",
+                file=sys.stderr,
+            )
+    print(f"Exported {len(records) - failed} runs, {failed} failed.")
+    return int(failed > 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
