@@ -148,22 +148,25 @@ def test_docs_pillar_and_suite_counts_match_registry() -> None:
 
     eval_suites = (REPO_ROOT / "docs/eval-suites.md").read_text(encoding="utf-8")
     assert f"Runs {n_all} canonical Python benchmarks under `--evals all`" in eval_suites
+    assert f"plus {n_named} named-only suites:" in eval_suites
     assert f"{n_total} built-in suites total" in eval_suites
     assert f"in {n_pillars} pillars" in eval_suites
 
+    # Secondary docs defer exact suite counts to docs/eval-suites.md.
     resources = (REPO_ROOT / "docs/RESOURCES.md").read_text(encoding="utf-8")
-    assert f"{n_all} suites run in `--evals all`; {n_named} additional suites" in resources
-    assert f"{n_total} built-in suites across {n_pillars} pillars" in resources
+    assert "eval-suites.md" in resources
+    assert f"{n_all} suites run in `--evals all`" not in resources
+    assert f"{n_total} built-in suites" not in resources
 
     web_ui = (REPO_ROOT / "docs/web-ui.md").read_text(encoding="utf-8")
     assert f"{n_pillars}-pillar eval matrix" in web_ui
-    assert f"all {n_total} built-in suites: {n_all} in `--evals all` plus {n_named} named-only" in web_ui
+    assert f"all {n_total} built-in suites" not in web_ui
 
     smoke = (REPO_ROOT / "docs/smoke.md").read_text(encoding="utf-8")
-    assert f"all {n_all} `--evals all` suites" in smoke
+    assert "all `--evals all` suites" in smoke
 
     readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-    assert f"{n_pillars} pillars" in readme or f"{n_total}" in readme
+    assert f"{n_pillars} pillars" in readme
 
 
 def test_web_frontend_has_25_shot_cap_and_bpb_formatter() -> None:
