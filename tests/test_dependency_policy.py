@@ -548,8 +548,8 @@ def test_dependabot_config_sets_cooldowns_and_covers_repo_ecosystems():
             f"{tag} must set cooldown.default-days >= 7"
         )
         limit = entry.get("open-pull-requests-limit")
-        assert isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0, (
-            f"{tag} must set open-pull-requests-limit"
+        assert isinstance(limit, int) and not isinstance(limit, bool) and limit == 0, (
+            f"{tag} must set open-pull-requests-limit: 0 (security updates only)"
         )
         assert entry["schedule"]["interval"] == "weekly", tag
         assert entry.get("groups"), f"{tag} must group updates"
@@ -565,6 +565,11 @@ def test_dependabot_config_sets_cooldowns_and_covers_repo_ecosystems():
         if any(s.operator == "==" for s in req.specifier)
     }
     uv_entry = next(u for u in updates if u["package-ecosystem"] == "uv")
+    excluded = set(uv_entry.get("exclude-paths") or [])
+    assert {"docker/**", "gbench/docker/**"} <= excluded, (
+        "uv entry must exclude docker/** and gbench/docker/** to avoid editing "
+        "canonical_sync-fingerprinted harness constraint files"
+    )
     ignored = {
         canonicalize_name(item["dependency-name"])
         for item in uv_entry.get("ignore", [])
