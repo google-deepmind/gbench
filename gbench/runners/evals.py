@@ -132,6 +132,7 @@ BUILTIN_PILLARS = [
             "hle_diamond",
             "humanitys_last_exam",
             "i18n_translate",
+            "ifbench",
             "ifeval",
             "lab_bench",
             "livebench",

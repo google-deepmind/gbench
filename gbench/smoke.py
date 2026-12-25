@@ -438,6 +438,7 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
         "causalbench": lambda _u: _call_raises(
             _mod("causalbench")._require_nltk
         ),
+        "ifbench": lambda _u: _call_raises(_mod("ifbench")._library),
         "ifeval": lambda _u: _call_raises(_mod("ifeval")._scorer),
         "agent_dojo": lambda _u: _call_raises(
             _mod("agent_dojo")._load_agentdojo

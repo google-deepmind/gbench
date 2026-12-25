@@ -49,6 +49,8 @@ at its start and records it in its result as `eval_limit_plan`.
     budget with it.
   - fortress: max_tokens 8192 without `--thinking` (Table 9 of the paper), the run's budget with
     it.
+  - ifbench: greedy in the authors' runs (recorded), with a token limit by the type of model;
+    every request carries the run's budget.
   - `vlsbench`: max_tokens 128 without `--thinking` (VLSBench models/load_*.py), the run's budget
     with it.
   - Audio & speech understanding suites (`fleurs_asr`, `librispeech_asr`, `mmau`, `spoken_squad`):

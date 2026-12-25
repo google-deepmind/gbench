@@ -76,6 +76,7 @@ from .hle_diamond import run_hle_diamond
 from .hmmt import run_hmmt
 from .humanitys_last_exam import run_humanitys_last_exam
 from .i18n_translate import run_i18n_translate
+from .ifbench import run_ifbench
 from .ifeval import run_ifeval
 from .imo_answer_bench import run_imo_answer_bench
 from .infographicvqa import run_infographicvqa
@@ -226,6 +227,7 @@ SUITES = {
     "hmmt": run_hmmt,
     "humanitys_last_exam": run_humanitys_last_exam,
     "i18n_translate": run_i18n_translate,
+    "ifbench": run_ifbench,
     "ifeval": run_ifeval,
     "imo_answer_bench": run_imo_answer_bench,
     "infographicvqa": run_infographicvqa,
@@ -477,6 +479,7 @@ __all__ = [
     "run_hmmt",
     "run_humanitys_last_exam",
     "run_i18n_translate",
+    "run_ifbench",
     "run_ifeval",
     "run_imo_answer_bench",
     "run_infographicvqa",

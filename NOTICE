@@ -231,6 +231,13 @@ MIT License (permission notice: see "MIT License text" below)
 Apache License 2.0 (license text: LICENSE)
 ------------------------------------------------------------------------------
 
+* gbench/third_party/eval_suites/_ifbench_vendor/
+    evaluation_lib.py, and instructions.py, instructions_util.py and
+    instructions_registry.py of the package ifbench, from
+    github.com/allenai/IFBench at commit 36e538d6; the checkers are verbatim,
+    __init__.py lists what differs. Copyright 2025 Allen Institute for AI and
+    The Google Research Authors (each file keeps its license header).
+
 * gbench/third_party/eval_suites/_ifeval_vendor/
     instruction_following_eval/ of github.com/google-research/google-research
     at commit e6890f85, verbatim except the imports. Copyright The Google

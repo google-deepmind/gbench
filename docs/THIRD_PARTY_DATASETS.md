@@ -179,6 +179,7 @@ attribution (and share-alike for cc-by-sa / gfdl); comply with each license's no
 | `openslr/librispeech_asr` | `librispeech_asr` | cc-by-4.0 (named-only, included in `--evals audio`) |
 | `google/fleurs` | `fleurs_asr` | cc-by-4.0 (named-only, included in `--evals audio`) |
 | GitHub `google-deepmind/superhuman` @955558ad: `imobench/answerbench_v2.csv` | `imo_answer_bench` | cc-by-4.0 (non-software materials, per the repo README) |
+| `allenai/IFBench_test` | `ifbench` | odc-by (stated in the card's text, the Hub has no tag) |
 | `allenai/wildguardmix` | `wildguard` | odc-by (also gated; named-only, included in `--evals safety`) |
 | `Salesforce/wikitext` | `wikitext` | cc-by-sa-3.0 / gfdl |
 | `aps/super_glue` (`boolq` config) | `boolq` | cc-by-sa-3.0 (BoolQ's own; the Hub tags SuperGLUE as a whole `other`) |
