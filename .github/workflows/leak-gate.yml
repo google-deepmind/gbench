@@ -29,6 +29,7 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+    types: [ opened, synchronize, reopened, edited ]
 
 permissions:
   contents: read
@@ -48,6 +49,12 @@ jobs:
           persist-credentials: false
       - name: Scan tracked files for internal identifiers / secrets
         run: bash scripts/check_no_leaks.sh
+      - name: Check no AI tools are listed as authors
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python3 scripts/check_ai_attribution.py --base "$BASE_SHA"
       # A backup or merge leftover (*.bak, *.bak_*, *.bak-*, *.orig) is gitignored; one that is
       # tracked anyway would ship. The check reads the index, so it never depends on which
       # untracked files a checkout happens to have.
