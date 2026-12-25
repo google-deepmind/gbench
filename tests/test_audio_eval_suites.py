@@ -156,7 +156,7 @@ def test_audio_meta_target_named_only_and_license_guards():
         exclude_undeclared=True,
     )
     filtered = resolve_eval_names(cfg, discover=False)
-    assert set(filtered) == {"librispeech_asr", "fleurs_asr"}
+    assert set(filtered) == {"librispeech_asr", "fleurs_asr", "mmau"}
 
 
 def _start_stub_audio_server(reject_audio: bool, reply_fn):
@@ -367,20 +367,21 @@ def test_audio_loaders_sampling_sharding_and_fleurs_cmn(monkeypatch):
                 [{"id": f"{files}_{i}", "raw_transcription": f"hello {i}", "audio": fake_audio} for i in range(3)],
                 ["id", "raw_transcription", "audio"],
             )
-        if dataset_id == "lmms-lab/MMAU":
+        if dataset_id == "gamma-lab-umd/MMAU-test-mini":
             return FakeDS(
                 [
                     {
-                        "id": f"m_{i}",
-                        "task": ["sound", "music", "speech"][i % 3],
-                        "question": f"What is {i}?",
-                        "choices": ["A1", "B2"],
-                        "answer": "A1",
-                        "audio": fake_audio,
+                        "context": fake_audio,
+                        "instruction": f"What is {i}?",
+                        "choices": ["(A) A1", "(B) B2", "(C) A1"],
+                        "answer": "(A) A1",
+                        "other_attributes": json.dumps(
+                            {"id": f"m_{i}", "task": ["sound", "music", "speech"][i % 3]}
+                        ),
                     }
                     for i in range(6)
                 ],
-                ["id", "task", "question", "choices", "answer", "audio"],
+                ["context", "instruction", "choices", "answer", "other_attributes"],
             )
         if dataset_id == "AudioLLMs/spoken_squad_test":
             return FakeDS(
@@ -411,6 +412,11 @@ def test_audio_loaders_sampling_sharding_and_fleurs_cmn(monkeypatch):
 
     mmau_samples = _load_mmau_samples(limit=3)
     assert len(mmau_samples) == 3
+    messages, gold, _ = mmau_samples[0]
+    assert "Options:\nA. A1\nB. B2\nC. A1\n" in messages[0]["content"][1]["text"]
+    assert gold == {"letter": "A", "answer": "A1", "choices": ["A1", "B2", "A1"]}
+    # The right option is there twice, as in 16 of MMAU's questions.
+    assert [score_mmau_response(letter, gold) for letter in "ABC"] == [True, False, True]
 
     sq_samples = _load_spoken_squad_samples(limit=3)
     assert len(sq_samples) == 3
