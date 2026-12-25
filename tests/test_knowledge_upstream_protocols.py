@@ -726,7 +726,8 @@ def _run_crux(enable_thinking=False, tokens=20, **kwargs):
     def fake_run(**kw):
         calls.append(kw)
         temp = kw["official_sampling"].temperature
-        return {"temperature": temp, "attempts": {"attempts_per_sample": kw["attempt_count"]},
+        return {"temperature": temp, "thinking": kw["thinking"],
+                "attempts": {"attempts_per_sample": kw["attempt_count"]},
                 "sample_traces": _crux_traces(kw, passing=temp < 0.5, tokens=tokens),
                 "failed_requests": 0, "status": "success"}
     with mock.patch.object(cruxeval, "sandbox_skip_reason", return_value=None), \

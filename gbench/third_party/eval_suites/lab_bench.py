@@ -498,6 +498,11 @@ def run_lab_bench(
         official_sampling=OFFICIAL_SAMPLING,
     )
     result["eval_limit_plan"] = limit_plan
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
     report = _lab_bench_report(result.get("sample_traces") or [])
     result["lab_bench_report"] = report
     result["accuracy"] = report["mean_category_accuracy"]
@@ -538,8 +543,9 @@ def run_lab_bench(
     empty = int(result.get("empty_responses") or 0)
     if empty:
         reasons.append(f"{empty} request(s) came back empty and count as wrong")
-    if limit:
-        reasons.append(f"--eval-limit subset ({len(samples)} of {PUBLIC_SIZE:,} questions)")
+    plan = result["eval_limit_plan"]
+    if plan["limit"]:
+        reasons.append(f"--eval-limit subset ({plan['samples']} of {PUBLIC_SIZE:,} questions)")
     if not_drawn:
         reasons.append(f"the headline averages {len(averaged)} of the {len(CATEGORIES)} "
                        f"categories ({', '.join(not_drawn)} not run)")
@@ -549,3 +555,9 @@ def run_lab_bench(
     result["leaderboard_comparable"] = False
     result["leaderboard_comparable_reason"] = "; ".join(reasons)
     return result
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("lab_bench", results, _finish)

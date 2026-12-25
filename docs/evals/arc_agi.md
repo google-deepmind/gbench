@@ -22,7 +22,8 @@ This is not `allenai/ai2_arc` (a grade-school science multiple-choice set).
   source. To run offline, put the 400 files there yourself.
 - `--shard I/N` splits the set by whole tasks (shard I of N over the task-id order), before
   `--eval-limit`, so all test pairs of a task are scored in the same shard and each shard's
-  per-task score is exact. The result records `shard`.
+  per-task score is exact. The result records `shard`, and `gbench --merge` takes the mean over
+  the tasks of all shards.
 - `--eval-limit N` draws N whole tasks (all of a task's test pairs are kept), stratified with a
   fixed seed rather than taking the first N. A task is one sample; its test pairs and its 2
   attempts are not more samples. The run logs its plan on its first line and records it as `eval_limit_plan` (tasks, test pairs, attempts, generations, `retry_generations_at_most` for ARCTester's retries and `retry_generations`, the retries that ran).

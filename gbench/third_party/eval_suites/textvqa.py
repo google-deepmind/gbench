@@ -139,7 +139,6 @@ def run_textvqa(
 ) -> Dict[str, Any]:
     """Run native TextVQA evaluation suite."""
     samples = _load_textvqa_samples(limit=kwargs.get("limit"))
-    from .vqa_common import lmms_temperature_reason, lost_requests_reason
     eval_plan = eval_limit_plan(
         "textvqa", kwargs.get("limit"), len(samples), attempts=base_attempts())
     result = run_eval_suite(
@@ -156,10 +155,17 @@ def run_textvqa(
         official_sampling=OFFICIAL_SAMPLING,   # its max_tokens follows the token-limit policy
     )
     result["eval_limit_plan"] = eval_plan
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
+    from .vqa_common import lmms_temperature_reason, lost_requests_reason
     result = _promote_soft_headline(result)
     reasons = []
-    if kwargs.get("limit"):
-        reasons.append(f"--eval-limit {kwargs['limit']} subset of the 5,000 questions")
+    limit = result["eval_limit_plan"]["limit"]
+    if limit:
+        reasons.append(f"--eval-limit {limit} subset of the 5,000 questions")
     temperature_reason = lmms_temperature_reason(result)
     if temperature_reason:
         reasons.append(temperature_reason)
@@ -206,3 +212,9 @@ def _promote_soft_headline(result: Dict[str, Any]) -> Dict[str, Any]:
         replace_category_headline(result, soft, metric_name=result["metric"],
                                   binary_key="binary_pass_rate")
     return result
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("textvqa", results, _finish)

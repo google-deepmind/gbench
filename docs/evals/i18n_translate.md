@@ -119,6 +119,5 @@ The run logs its planned workload in one line at its start (for example `[i18n_t
 `--eval-limit` draw, which is then taken within the shard (N shards run up to N x `--eval-limit`
 segments). The result records `shard`, `shard_index` and `shard_count`, and a shard of more than
 one is not leaderboard-comparable (the shard reason is named in `leaderboard_comparable_reason`);
-`gbench --merge` combines the shards' results as docs/distributed-gbench.md describes: it
-re-counts the union of their traces, and refuses a suite whose headline is not a correct / scored
-count over them unless the suite defines its own merge.
+`gbench --merge` computes the corpus scores again over the shards' translations, as one run of all
+segments does (docs/distributed-gbench.md).

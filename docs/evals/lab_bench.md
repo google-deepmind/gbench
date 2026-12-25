@@ -21,7 +21,8 @@ category, and the headline is the mean of the 8 category accuracies.**
 - `--eval-limit N` draws N questions stratified over the categories with a fixed seed.
 - `--shard I/N` selects shard I of the 1,967 questions (round-robin over the question list,
   which runs category by category in upstream's order) before the `--eval-limit` draw; the
-  result records `shard`.
+  result records `shard`. `gbench --merge` computes the category accuracies and their mean again
+  over the shards' replies.
 
 ## Protocol
 Ported from Future-House/LAB-Bench at commit `998a8e0a` (`scripts/score_baseline.py`, which

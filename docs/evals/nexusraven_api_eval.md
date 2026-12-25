@@ -99,7 +99,8 @@ The run logs its planned workload in one line at its start (for example `[nexusr
 `eval_limit_plan` (`limit`, `samples`, `per_setting`, `attempts_per_sample`, `generations`,
 `note` for the OutputFixingParser repair calls, `repair_calls_at_most` (one per generation) and
 `repair_calls`, the repair calls that ran). Under `--shard` the repair calls of a shard all run on
-that shard, attached to the queries they repair.
+that shard, attached to the queries they repair, and `gbench --merge` computes the domain
+accuracies and their mean again over the shards' verdicts.
 
 Sampling: temperature 0.0 without `--thinking`, 1.0 with it, for the query and the repair call
 alike (gbench's rule for every suite). `evaluator.py` `build_llm` runs the OpenAI chat models as

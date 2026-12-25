@@ -65,7 +65,8 @@ from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 from .base import OfficialSampling, finalize_shard_fields, run_eval_suite, strip_thinking_tags
 from .sampling import limit_dataset
-from .swebench_common import (infra_required, reask_divergence_reasons, reask_summary,
+from .swebench_common import (infra_required, merge_reask_summaries,
+                              reask_divergence_reasons, reask_summary,
                               reply_content_is_null, upstream_reask_relay)
 
 logger = logging.getLogger(__name__)
@@ -275,6 +276,11 @@ def run_causalbench(
             official_sampling=OFFICIAL_SAMPLING,   # its max_tokens=10: base's token-limit policy
         )
     result["upstream_reask"] = reask_summary(relay, CHATBOT_REASK_RULE)
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
     traces = result.get("sample_traces") or []
     # Over the scored items, as base's accuracy: a request that got no reply from the endpoint is
     # a harness error (scoring_excluded), left out of every figure, never read as a prediction.
@@ -338,7 +344,7 @@ def run_causalbench(
     if k > 1:
         reasons.append(f"{k} samples per item, pooled into the metric (Corr2Cause scores one "
                        "generation)")
-    if enable_thinking:
+    if result.get("thinking"):
         reasons.append("--thinking run: the model reasons before answering; the published "
                        "protocol reads a direct answer of at most 10 tokens (the official "
                        "max_tokens=10 is not applied to reasoning)")
@@ -347,7 +353,7 @@ def run_causalbench(
                        f"({result.get('temperature_source')}; Corr2Cause decodes at 0)")
     other = sorted({t.get("max_tokens_sent") for t in traces
                     if t.get("max_tokens_sent") not in (None, UPSTREAM_MAX_TOKENS)})
-    if other and not enable_thinking:
+    if other and not result.get("thinking"):
         reasons.append(f"some requests were sent max_tokens {other} (the prompt plus upstream's "
                        f"{UPSTREAM_MAX_TOKENS} did not fit the context window)")
     no_reply = sum(1 for t in traces if t.get("harness_error"))
@@ -360,7 +366,7 @@ def run_causalbench(
     reasons.extend(reask_divergence_reasons(
         result.get("upstream_reask"), "null content", "as base reads them ('contradiction')",
         "upstream's Chatbot asks a null reply again without limit"))
-    if limit:
+    if result["eval_limit_plan"]["limit"]:
         reasons.append(f"--eval-limit subset ({len(traces)} of {TEST_SIZE:,} items)")
     result["leaderboard_comparable"] = not reasons
     if reasons:
@@ -369,3 +375,10 @@ def run_causalbench(
         result.pop("leaderboard_comparable_reason", None)
     # One shard of a --shard I/N run is a partial set: the shard reason (finalize_shard_fields).
     return finalize_shard_fields(result)
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("causalbench", results, _finish, lambda shards: {
+        "upstream_reask": merge_reask_summaries([r["upstream_reask"] for r in shards])})

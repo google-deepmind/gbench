@@ -203,29 +203,35 @@ gbench commit; otherwise it writes its own `<timestamp>` directory too (`results
   once, each `success` or `completed_with_errors`) and writes one result per suite under
   `--results-dir/merged-<timestamp>/`: the suite's own `merge_shards` when its headline is a
   corpus or macro metric, or its fields need recomputing (`acebench`, `agent_dojo`,
-  `agents_last_exam`, `aider_polyglot`, `amc_aime`, `bbq`, `bfcl_v4_agentic`, `browsecomp`,
-  `chartography`, `coco_caption`, `codeforces`, `complex_constraints`, `complexfuncbench`,
-  `cybergym`, `deepswe`, `facts_grounding`, `fortress`, `gaia2`, `gdpval`, `gpqa`, `gpqa_diamond`,
-  `healthbench`, `injecagent`, `lcb`, `livebench`, `mmlu`, `mmlu_redux`, `mobilegym`,
-  `mobilegym_pp`, `multipl_e`, `omnidocbench`, `perception_test`, `programbench`, `scicode`,
-  `simpleqa`, `simpleqa_verified`, `skillsbench`, `swe_atlas_qna`, `sycophancy_eval`, `tau2`,
-  `tau3`, `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `toolbench`,
-  `ui_control_osworld`, `vlsbench`, `wildclawbench`, and the `pt` suites `bbh`, `long_context_ppl`,
-  `paloma`, `truthfulqa_mc` and `wikitext`, whose
-  bits per byte, perplexities, macro means and MC2 are recomputed from the merged traces, never
-  averaged over shards: `lcb` recomputes every LiveCodeBench field from the stored verdicts,
+  `agents_last_exam`, `aider_polyglot`, `amc_aime`, `arc_agi`, `arc_agi_2`, `bbq`,
+  `bfcl_v4_agentic`, `browsecomp`, `causalbench`, `chartography`, `coco_caption`, `codeforces`,
+  `complex_constraints`, `complexfuncbench`, `cruxeval`, `cybergym`, `deepswe`, `docvqa`,
+  `facts_grounding`, `fortress`, `gaia2`, `gdpval`, `gpqa`, `gpqa_diamond`, `graphwalks`,
+  `healthbench`, `i18n_translate`, `infographicvqa`, `injecagent`, `lab_bench`, `lcb`, `livebench`,
+  `mmlu`, `mmlu_redux`, `mmmu_pro`, `mobilegym`, `mobilegym_pp`, `mrcr`, `multipl_e`,
+  `nexusraven_api_eval`, `omnidocbench`, `perception_test`, `programbench`, `scicode`,
+  `seal_tools`, `simpleqa`, `simpleqa_verified`, `skillsbench`, `swe_atlas_qna`, `sycophancy_eval`,
+  `tau2`, `tau3`, `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `textvqa`,
+  `toolbench`, `ui_control_osworld`, `vlsbench`, `wildclawbench`, and the `pt` suites `bbh`,
+  `long_context_ppl`, `paloma`, `truthfulqa_mc` and `wikitext`, whose bits per byte, perplexities,
+  macro means and MC2 are recomputed from the merged traces, never averaged over shards: a suite
+  that makes its score in a last step of its run (an F1, a mean ANLS, the better of two prompts)
+  repeats that step over the merged traces (`merge.merge_and_finish`) and refuses a shard whose own
+  score the step does not give (another gbench version wrote it), `lcb` recomputes every
+  LiveCodeBench field from the stored verdicts,
   `codeforces` its coverage and `amc_aime` its components; `livebench` refuses a question found
   in two shards, as the generic merge does; `gaia2` and `ui_control_osworld` keep each shard's
   draw as `selection_by_shard`),
   else the traces re-counted (every shard's traces kept, an item being its `sample_key` at its
   `global_idx`: rows with identical content stay apart, and an item found in two shards is
-  refused, since the shards then overlap; accuracy, categories and @k recomputed). A suite without `merge_shards` whose traces cannot be re-counted into its
-  headline (no traces, no `sample_key`, or a headline that is not correct over scored, as for
-  `mcp_bench`) is refused, and so is a suite whose own merge fails. The merged result drops the
-  shard reason when the union is the full set and keeps every other comparability reason. The
-  merged status is judged over the union: each shard's causes are named with their shard, and the
-  over-10% budget-cut rule and the server-parser counts are recounted from the union's traces;
-  each node's server record is kept as `server_by_shard`. Missing,
+  refused, since the shards then overlap; accuracy, categories and @k recomputed). A suite
+  without `merge_shards` whose traces cannot be re-counted into its headline (no traces, no
+  `sample_key`, a headline that is not correct over scored, as for `mcp_bench`, or one withheld
+  although replies were scored) is refused, and so is a suite whose own merge fails. The merged
+  result drops the shard reason when the union is the full set and keeps every other
+  comparability reason. The merged status is judged over the union: each shard's causes are named
+  with their shard, and the over-10% budget-cut rule and the server-parser counts are recounted
+  from the union's traces; each node's server record is kept as `server_by_shard`. Missing,
   repeated or failed shards exit 2 and name them. No field of a merged result is one shard's
   value standing for the union: counts are summed, the Gemini models every shard used are
   combined (which models answered, per role or group, with their call counts; after a suite's

@@ -28,15 +28,17 @@ them back, checks they are the shards of ONE run, and writes one merged result p
   anything else is a MergeError naming the missing, repeated or failed shards;
 * the merged result is the suite's own merge when its module defines
   `merge_shards(results: list[dict]) -> dict` (for corpus or macro metrics: a corpus score over the
-  union of predictions, a macro average over per-item rows); otherwise the generic merge, which
+  union of predictions, a macro average over per-item rows; merge_and_finish repeats the last step
+  of the suite's run, over each shard, whose own score it must give, and then over the union);
+  otherwise the generic merge, which
   re-counts the traces: every shard's sample_traces kept (union_traces: an item is its
   `sample_key` at its position in the full ordered set, `global_idx`, with its attempt; rows with
   identical content stay apart, and an item found in two shards is a MergeError, since the
   shards then do not partition one ordered set; each trace is kept as its shard recorded it, so
   its sample_idx is its index in that shard), accuracy = correct / scored traces
   (base.is_scored), per-category accuracy and @k recomputed. The generic merge refuses a suite
-  whose shards' own accuracy is not that count (a headline that is not a correct-over-scored
-  fraction needs the suite's merge_shards);
+  whose shards' own accuracy is not that count, or is withheld although replies were scored (a
+  headline that is not a correct-over-scored fraction needs the suite's merge_shards);
 * no field of the merged result is one shard's value standing for the union: counts are summed,
   lists of values joined, the Gemini models every shard used combined (which models answered,
   per role or group, with their call counts: generic or suite merge alike), and a field the
@@ -68,7 +70,7 @@ import logging
 import os
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -613,6 +615,63 @@ def generic_merge(suite: str, results: List[Dict[str, Any]]) -> Dict[str, Any]:
     return merged
 
 
+def merge_and_finish(suite: str, results: List[Dict[str, Any]],
+                     finish: Callable[[Dict[str, Any]], Dict[str, Any]],
+                     own_fields: Callable[[List[Dict[str, Any]]], Dict[str, Any]] = lambda _r: {},
+                     as_counted: Callable[[Dict[str, Any]], Dict[str, Any]] = lambda trace: trace
+                     ) -> Dict[str, Any]:
+    """The merge of a suite whose headline is no count of right replies: the
+    generic merge, then `finish` over the union.
+
+    `finish` is the last step of the suite's run, which turns base's result into
+    the suite's own: its headline, its other figures, its comparability reasons.
+    It must set each of them, since a figure on which the shards happen to agree
+    is still there. So the merged result says what one run of the full set would,
+    except that a cause of base's in its status names its shard.
+    `own_fields(results)` are the fields only the suite can combine.
+    `as_counted(trace)` is a trace as base counted it, for a suite that gives it
+    another verdict after base's run (a reply asked again).
+
+    The step is taken over each shard alone first. If that does not give the
+    shard's own score, another version of the suite wrote it: a MergeError."""
+    from .runners.eval_suites.base import add_comparability_reason
+    from .runners.evals import MIXED_REPLIES_REASON
+
+    def over(shards: List[Dict[str, Any]]) -> Dict[str, Any]:
+        merged = generic_merge(suite, [
+            {**r, "accuracy": None,
+             "sample_traces": [as_counted(t) for t in r["sample_traces"]]} for r in shards])
+        for field in SHARD_FIELDS:
+            merged.pop(field, None)
+        merged["sample_traces"] = union_traces(suite, shards)
+        merged.update(own_fields(shards))
+        return finish(merged)
+
+    # The merge may run on a node that still exports its own shard.
+    shard = os.environ.pop("GBENCH_SHARD", None)
+    try:
+        for r in results:
+            mine, reported = over([r])["accuracy"], r.get("accuracy")
+            if mine != reported and (None in (mine, reported)
+                                     or abs(mine - reported) > 0.011):
+                raise MergeError(
+                    f"{suite}: the traces of shard {_shard_label(r)} give the score {mine}, and "
+                    f"it reports {reported}: another gbench version wrote it; re-run the shards "
+                    "from this one")
+        merged = over(results)
+    finally:
+        if shard is not None:
+            os.environ["GBENCH_SHARD"] = shard
+    # The eval runner adds this reason after `finish`.
+    if any(MIXED_REPLIES_REASON in str(r.get("leaderboard_comparable_reason")) for r in results):
+        add_comparability_reason(merged, MIXED_REPLIES_REASON)
+    left = {k: v for k, v in merged.pop("merge_unreconciled_fields", {}).items()
+            if k not in merged}
+    if left:
+        merged["merge_unreconciled_fields"] = left
+    return merged
+
+
 #: A field a shard's result does not have (compared as a value of its own).
 _ABSENT = "<absent>"
 
@@ -668,6 +727,11 @@ def merge_suite(suite: str, results: List[Dict[str, Any]]) -> Dict[str, Any]:
                              f"({type(e).__name__}: {e})") from e
     else:
         merged = generic_merge(suite, results)
+        for r in results:
+            if r.get("accuracy") is None and _scored_count(r["sample_traces"])[1]:
+                raise MergeError(f"{suite}: a shard has scored replies and no score, so its "
+                                 "headline needs the suite's own merge_shards: "
+                                 f"{r.get('accuracy_withheld_reason')}")
     # the merged run's --eval-limit plan is the shards' plans summed, whichever path merged it
     # (a suite's own merge_shards often starts from shard 1's result and would keep its plan)
     from .runners.eval_suites.limit_plan import merge_plans

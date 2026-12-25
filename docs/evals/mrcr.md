@@ -37,7 +37,8 @@ the answer character for character. A near-copy with a grade of 0.99 (a missing 
   within the shard. The result records `shard`, `shard_index` and `shard_count`, and a shard of
   more than one is not leaderboard-comparable (the shard reason is named in
   `leaderboard_comparable_reason`). A shard with no row while other rows fit the window reports
-  `accuracy: null` (an empty shard), not an error.
+  `accuracy: null` (an empty shard), not an error. `gbench --merge` takes the mean grade over the
+  shards' replies.
 - The result records `mrcr_window_tokens`, `mrcr_rows_in_window`, `mrcr_rows_skipped_over_window`,
   `mrcr_window_decided_by`, `mrcr_bins_tokenizer`, and `mrcr_bins`: the mean grade per needle
   count and bin, with `mrcr_bin_counts`. `mrcr_partial_bins` lists cells only partly inside the

@@ -59,7 +59,8 @@ import os
 import tarfile
 from collections import Counter
 from typing import Any, Dict, Iterator, List, Optional, Tuple
-from .base import apply_shard, download, gbench_cache_dir, is_scored, run_eval_suite
+from .base import (apply_shard, download, finalize_shard_fields, gbench_cache_dir, is_scored,
+                   run_eval_suite)
 from .metrics import record_budget_cutoffs
 from .sampling import stratified_sample, presharded_for_base
 from .fc_common import base_suite_plan, run_attempts
@@ -405,7 +406,7 @@ def run_i18n_translate(
 ) -> Dict[str, Any]:
     """Run WMT19 newstest2019 translation (19 directions); headline = mean sacreBLEU BLEU."""
     limit = kwargs.get("limit")
-    sacrebleu = _require_sacrebleu()
+    _require_sacrebleu()
     samples = _load_i18n_translate_samples(limit=limit)
     limit_plan = base_suite_plan("i18n_translate", presharded_for_base(samples), limit,
                                  run_attempts(kwargs))
@@ -422,6 +423,12 @@ def run_i18n_translate(
         max_output_tokens=kwargs.get("max_output_tokens"),
     )
     result["eval_limit_plan"] = limit_plan
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
+    sacrebleu = _require_sacrebleu()
     traces = result.get("sample_traces", []) or []
     # The corpus scores are over the scored segments, as base's accuracy is: a request that got
     # no reply from the endpoint is a harness error (scoring_excluded), left out of the corpus,
@@ -462,10 +469,9 @@ def run_i18n_translate(
     reasons = ["the headline averages the directions' BLEU (WMT19 reports each direction on its "
                "own; i18n_bleu holds the comparable values) and the prompt is gbench's (WMT "
                "defines none)"]
+    limit = result["eval_limit_plan"]["limit"]
     if limit:
         reasons.append(f"--eval-limit {int(limit)} subset of the {N_SEGMENTS:,} segments")
-    if os.environ.get("GBENCH_SHARD"):
-        reasons.append(f"GBENCH_SHARD {os.environ['GBENCH_SHARD']} shard")
     if set(per_dir) != set(DIRECTIONS):
         reasons.append(f"{len(per_dir)} of the {len(DIRECTIONS)} directions scored")
     if sacrebleu.__version__ != SACREBLEU_RELEASE:
@@ -480,4 +486,10 @@ def run_i18n_translate(
         reasons.append(cut)
     result["leaderboard_comparable"] = False
     result["leaderboard_comparable_reason"] = "; ".join(reasons)
-    return result
+    return finalize_shard_fields(result)
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("i18n_translate", results, _finish)

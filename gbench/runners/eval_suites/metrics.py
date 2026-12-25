@@ -51,6 +51,13 @@ def scorable_traces(result: Dict[str, Any]) -> Iterator[Dict[str, Any]]:
         yield t
 
 
+def source_item(trace: Dict[str, Any]) -> Any:
+    """The item a trace is an attempt at, as a number that is unique over all
+    shards, so a suite can group its attempts over the merged shards too;
+    ``source_sample_idx`` counts within one shard."""
+    return trace.get("global_idx", trace.get("source_sample_idx", trace.get("sample_idx")))
+
+
 def finalize_mean_metric(
     result: Dict[str, Any],
     *,
@@ -125,7 +132,7 @@ def finalize_mean_metric(
                 scored.append((t, float(failure_score)))
     scores = [v for _t, v in scored]
 
-    result.setdefault(secondary_key, result.get("accuracy"))
+    result[secondary_key] = result.get("accuracy")
     result["metric"] = metric_name
     if scores:
         result["accuracy"] = round(sum(scores) / len(scores) * scale, 2)
@@ -164,7 +171,7 @@ def replace_category_headline(result: Dict[str, Any],
             cell["correct"] = round(sum(values), 4)
             cell["total"] = len(values) if values else cell.get("total", 0)
     if scored:
-        result.setdefault("pass_count", result.get("correct_answers"))
+        result["pass_count"] = result.get("correct_answers")
         result["correct_answers"] = round(sum(v for _t, v in scored), 4)
         result["correct_answers_note"] = (
             f"sum of the per-sample scores of the headline metric ({metric_name}), a "

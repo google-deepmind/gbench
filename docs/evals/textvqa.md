@@ -88,7 +88,6 @@ The run logs its planned workload at its start and records it as `eval_limit_pla
 `--eval-limit` draw, which is then taken within the shard (N shards run up to N x `--eval-limit`
 questions). The rows are selected by index before any image is read. The result records `shard`,
 `shard_index` and `shard_count`, and a shard of more than one is not leaderboard-comparable (the
-shard reason is named in `leaderboard_comparable_reason`); `gbench --merge` combines the shards'
-results as docs/distributed-gbench.md describes: it re-counts the union of their traces, and
-refuses a suite whose headline is not a correct / scored count over them unless the suite defines
-its own merge.
+shard reason is named in `leaderboard_comparable_reason`); `gbench --merge` computes the
+score and every other figure again over the shards' replies, as one run of the full split does
+(docs/distributed-gbench.md).

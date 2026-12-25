@@ -615,7 +615,8 @@ def test_causalbench_run_is_comparable_only_as_published():
 
     def fake_run(**kw):
         seen.update(kw)
-        return {"sample_traces": traces, "official_sampling": {"temperature_matches_official": True}}
+        return {"sample_traces": traces, "official_sampling": {"temperature_matches_official": True},
+                "thinking": kw["thinking"], "eval_limit_plan": {"limit": kw["limit"]}}
     with mock.patch.object(causalbench, "_load_causalbench_samples", return_value=[]), \
             mock.patch.object(causalbench, "run_eval_suite", side_effect=fake_run):
         res = causalbench.run_causalbench("m", "http://x/v1", 1)

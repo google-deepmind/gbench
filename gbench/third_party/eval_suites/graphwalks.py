@@ -269,6 +269,13 @@ def run_graphwalks(
     )
     result["eval_limit_plan"] = eval_plan
     result["dataset"] = f"{_DATASET}@{_REVISION} ({full_size:,} rows)"
+    if cap is not None:
+        result["max_chars_filter"] = cap
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
     traces = result.get("sample_traces") or []
     agg = aggregate_graphwalks(traces)
     if agg["n"]:
@@ -279,8 +286,6 @@ def run_graphwalks(
     result["recall"] = agg["recall"]
     result["parse_failure_rate"] = agg["parse_failure_rate"]
     result["by_problem_type"] = agg["by_problem_type"]
-    if cap is not None:
-        result["max_chars_filter"] = cap
     result["metric"] = (
         "GraphWalks mean node-set F1 x 100 (headline, verbatim OpenAI README parser on last line "
         "'Final Answer: [...]'); precision, recall, exact_match, and per problem_type (bfs, "
@@ -288,8 +293,9 @@ def run_graphwalks(
     )
 
     reasons: List[str] = []
-    if limit:
-        reasons.append(f"--eval-limit subset ({len(samples)} of {full_size} rows)")
+    plan, cap = result["eval_limit_plan"], result.get("max_chars_filter")
+    if plan["limit"]:
+        reasons.append(f"--eval-limit subset ({plan['samples']} of {_FULL_SIZE} rows)")
     if cap is not None:
         reasons.append(f"{MAX_CHARS_ENV}={cap} length-filtered subset")
     if (result.get("official_sampling") or {}).get("temperature_matches_official") is False:
@@ -304,3 +310,9 @@ def run_graphwalks(
     else:
         result.pop("leaderboard_comparable_reason", None)
     return finalize_shard_fields(result)
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("graphwalks", results, _finish)

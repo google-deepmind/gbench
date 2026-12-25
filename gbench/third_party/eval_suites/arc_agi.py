@@ -75,6 +75,7 @@ from pydantic import TypeAdapter, ValidationError
 from .base import (OfficialSampling, answer_in_thinking_fields, apply_shard, download,
                    gbench_cache_dir, is_scored, run_eval_suite, strip_thinking_tags)
 from .limit_plan import eval_limit_plan
+from .metrics import source_item
 from .sampling import parse_shard, stratified_sample
 from .swebench_common import infra_required
 
@@ -459,7 +460,7 @@ def _score_per_task(sample_traces: List[Dict[str, Any]]) -> Dict[str, Any]:
         if not is_scored(t):
             continue
         meta = t.get("extra_payload") or {}
-        src = t.get("source_sample_idx", t.get("sample_idx"))
+        src = source_item(t)
         entry = pairs.setdefault(src, {"task_id": meta.get("task_id"), "solved": False})
         entry["solved"] = entry["solved"] or bool(t.get("is_correct"))
         if _needs_retry(t):
@@ -519,7 +520,6 @@ def _retry_failed_tries(traces: List[Dict[str, Any]], samples: List[Any],
     Attempt cannot be built (see _parse_grid) is asked again. The retried traces replace the
     failed ones in place, keeping their pair and attempt numbers."""
     pending = [i for i, t in enumerate(traces) if _needs_retry(t)]
-    retried = recovered = 0
     for _ in range(_RETRY_ATTEMPTS - 1):
         if not pending:
             break
@@ -536,19 +536,36 @@ def _retry_failed_tries(traces: List[Dict[str, Any]], samples: List[Any],
                 still.append(i)
                 continue
             old = traces[i]
-            retried += 1
-            traces[i] = {**new, "sample_idx": old.get("sample_idx"),
-                         "source_sample_idx": old.get("source_sample_idx"),
-                         "attempt_idx": old.get("attempt_idx"),
+            place = ("sample_idx", "source_sample_idx", "attempt_idx", "global_idx")
+            traces[i] = {**new, **{k: old[k] for k in place if k in old},
                          "tries": int(old.get("tries") or 1) + 1,
                          "earlier_try": {"status": old.get("status"), "error": old.get("error"),
+                                         "scoring_excluded": bool(old.get("scoring_excluded")),
                                          "response_text": old.get("response_text")}}
             if _needs_retry(traces[i]):
                 still.append(i)
-            else:
-                recovered += 1
         pending = still
-    return {"retried_attempts": retried, "recovered_by_retry": recovered}
+    return _retry_report(traces)
+
+
+def _retry_report(traces: List[Dict[str, Any]]) -> Dict[str, int]:
+    """How many tries were asked again, and how many attempts got a valid answer that way."""
+    again = [t for t in traces if t.get("earlier_try")]
+    return {"retried_attempts": sum(t["tries"] - 1 for t in again),
+            "recovered_by_retry": sum(1 for t in again if not _needs_retry(t))}
+
+
+def _first_try(trace: Dict[str, Any]) -> Dict[str, Any]:
+    """`trace` as base counted it before the retry: a try is asked again only when it has no
+    valid answer."""
+    earlier = trace.get("earlier_try")
+    if not earlier:
+        return trace
+    if "scoring_excluded" not in earlier:
+        from ...merge import MergeError
+        raise MergeError("ARC-AGI: an older gbench version wrote these shards, and gave the "
+                         "attempts it asked again a wrong global_idx; re-run the shards")
+    return {**trace, "is_correct": False, "scoring_excluded": earlier["scoring_excluded"]}
 
 
 def run_arc_agi(
@@ -600,15 +617,21 @@ def run_arc_agi(
         attempt_count=attempts,
         **run_kwargs,
     )
-    rep = result.get("attempts") or {}
-    k = rep.get("attempts_per_sample", attempts)
     traces = result.get("sample_traces") or []
     # Traces number `samples` in order (the loader drew this shard's tasks).
-    shown = samples
-    retry_report = _retry_failed_tries(traces, shown, run_kwargs)
-    limit_plan["retry_generations"] = retry_report["retried_attempts"]
+    limit_plan["retry_generations"] = _retry_failed_tries(
+        traces, samples, run_kwargs)["retried_attempts"]
     result["sample_traces"] = traces
     result["eval_limit_plan"] = limit_plan
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
+    plan = result["eval_limit_plan"]
+    rep = result.get("attempts") or {}
+    k = rep.get("attempts_per_sample", plan["attempts_per_sample"])
+    traces = result.get("sample_traces") or []
     per_task = _score_per_task(traces)
     # After the retries: an attempt whose last try got no reply from the endpoint is a harness
     # error (left out of the score, counted, named); an empty last reply is the model's.
@@ -653,13 +676,14 @@ def run_arc_agi(
             result["status_reason"] = "; ".join(causes) or None
     result["avg_at_k_accuracy"] = rep.get("avg_at_k")         # per pair, per attempt (first tries)
     result["pass_at_k_per_pair"] = rep.get("pass_at_k")       # per pair, unweighted by task
-    result["arc_agi_report"] = {**per_task, **retry_report, "tries_per_attempt": _RETRY_ATTEMPTS}
+    result["arc_agi_report"] = {**per_task, **_retry_report(traces),
+                                "tries_per_attempt": _RETRY_ATTEMPTS}
     result["accuracy"] = per_task["score"]
     if traces and not per_task["tasks"]:
         result["accuracy_withheld_reason"] = result["status_reason"]
     # every task drawn; the headline's denominator is the scored ones
     result["total_questions"] = len({(t.get("extra_payload") or {}).get("task_id")
-                                     or f"pair_{t.get('source_sample_idx', t.get('sample_idx'))}"
+                                     or f"pair_{source_item(t)}"
                                      for t in traces}) or per_task["tasks"]
     result["effective_n"] = per_task["tasks"]
     result["correct_answers"] = round(per_task["task_score_sum"], 2)
@@ -672,7 +696,7 @@ def run_arc_agi(
         f"solved; the headline is the mean over tasks; each attempt gets up to "
         f"{_RETRY_ATTEMPTS} tries)")
     noncanon = []
-    if limit:
+    if plan["limit"]:
         noncanon.append(f"--eval-limit subset ({per_task['tasks']} of 400 tasks)")
     if k != _CANONICAL_ATTEMPTS:
         noncanon.append(f"{k} attempts per test pair (ARC-AGI allows 2)")
@@ -704,3 +728,9 @@ def run_arc_agi(
     else:
         result.pop("leaderboard_comparable_reason", None)
     return result
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("arc_agi", results, _finish, as_counted=_first_try)

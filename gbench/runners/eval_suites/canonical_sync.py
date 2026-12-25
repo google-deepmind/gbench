@@ -496,8 +496,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
     'api_bank': {"code_fp": 'd5b1dc2d659f6db6',
         "reason": 'preflight dependency check only: verify rouge and rank_bm25 are importable in check_backend_prerequisites before generation; no prompt, API execution, or score changes'},
-    'causalbench': {"code_fp": '3a04d172e7075640',
-        "reason": 'reporting only: headline_metrics and the category rows; no request or score changes'},
+    'causalbench': {"code_fp": 'da86ff9f14bdfd65',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
     'complexfuncbench': {"code_fp": '8ba75a1835a60040',
         "reason": ("sends the endpoint's key with its requests "
                    '(base.endpoint_api_key), an HTTP header only; no '
@@ -528,8 +531,12 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'prompt, sampling or scoring changes')},
     'mcp_bench': {"code_fp": 'c860a96dc641c2ea',
         "reason": 'socket listen backlog fix only: set request_queue_size = 128 on CredentialedServersRelay._Server so concurrent bursts do not drop SYNs at Python default backlog 5; no prompt, tool, or score changes'},
-    'metrics': {"code_fp": '4a278892c8f9978f',
-        "reason": 'finalize_mean_metric gains the opt-in category_scores (default off) and the replace_category_headline helper; the suites that opt in change their category rows and counts only, and no headline changes'},
+    'metrics': {"code_fp": '8486ce8257a61f68',
+        "reason": ("adds source_item, and the two figures that "
+                   "finalize_mean_metric and replace_category_headline keep of "
+                   "base's result are set also where the merge of the shards "
+                   "left a value; a run never had one, so its result is the "
+                   "same")},
     'mmlu': {"code_fp": '4d2cf61318a340c1',
         "reason": 'shared helper extraction only: import TokenEncoder, load_tokenizer, post_json, and shard_label from loglikelihood_common instead of wmdp; no prompt, request, or score changes'},
     'multi_swe_bench': {"code_fp": '12c72b23bfa0d56a',
@@ -609,23 +616,31 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'codeforces': {"code_fp": 'e034e955d9fb6100',
         "reason": ('reads one split with load_hub_parquet: the same rows, '
                    'order and columns; no prompt or scoring changes')},
-    'docvqa': {"code_fp": '685d280bbe8185db',
-        "reason": ('reads one split with load_hub_parquet: the same rows, '
-                   'order and columns; no prompt or scoring changes')},
-    'infographicvqa': {"code_fp": 'bd305505fed82046',
-        "reason": ('reads one split with load_hub_parquet: the same rows, '
-                   'order and columns; no prompt or scoring changes')},
-    'textvqa': {"code_fp": 'e05b447b6c284d9a',
-        "reason": ('reads one split with load_hub_parquet: the same rows, '
-                   'order and columns; no prompt or scoring changes')},
-    'arc_agi': {"code_fp": 'd7da6f971cba8b6e',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
-    'arc_agi_2': {"code_fp": 'ba89f4223d4014ee',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
+    'docvqa': {"code_fp": 'b2ef0452cf6ac15e',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
+    'infographicvqa': {"code_fp": 'a513f3ac0caebec7',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
+    'textvqa': {"code_fp": '66a956c7fac629fd',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
+    'arc_agi': {"code_fp": 'fd10661b71fd5aed',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before; a trace asked again keeps its global_idx")},
+    'arc_agi_2': {"code_fp": '7887ebce35bb09a2',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before; a trace asked again keeps its global_idx")},
     'bfcl': {"code_fp": '41ced7e41a761efc',
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
@@ -638,10 +653,12 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
-    'i18n_translate': {"code_fp": 'b3cb7e59199cde45',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
+    'i18n_translate': {"code_fp": 'cee9b44d9ccc1fc6',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before; the reason of a shard is the shared one "
+                   "(finalize_shard_fields)")},
     'imo_answer_bench': {"code_fp": 'bf57f162919c6777',
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
@@ -682,10 +699,45 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ("sends the endpoint's key instead of none "
                    '(base.endpoint_api_key), an HTTP header only; no '
                    'prompt, sampling or scoring changes')},
-    'lab_bench': {"code_fp": 'd68cf92898b8f13f',
-        "reason": ("sends the endpoint's key with the check for image input "
-                   '(base.endpoint_api_key), an HTTP header only; no '
-                   'prompt, sampling or scoring changes')},
+    'lab_bench': {"code_fp": 'affdbacb8b170994',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
+    'cruxeval': {"code_fp": '6fc65c57d8fc243b',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before; pass_at_5_run also records status_reason and "
+                   "empty_responses")},
+    'graphwalks': {"code_fp": '6502622e45de35ec',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
+    'mmmu_pro': {"code_fp": '4e34216c82d4af5f',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before; the reason of a shard is the shared one "
+                   "(finalize_shard_fields)")},
+    'mrcr': {"code_fp": '546363d06e39d382',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
+    'nexusraven_api_eval': {"code_fp": 'e9643f33a5ba2624',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before; the reason of a shard is the shared one "
+                   "(finalize_shard_fields)")},
+    'seal_tools': {"code_fp": '897e7aa01f09faa4',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before; the reason of a shard is the shared one "
+                   "(finalize_shard_fields)")},
 }
 
 
@@ -1339,8 +1391,8 @@ CODE_FP: Dict[str, str] = {
     "air_bench_2024": "7ce4893e370f58b2",
     "amc_aime": "6763dc4e600cbf8d",
     "api_bank": "d5b1dc2d659f6db6",
-    "arc_agi": "d7da6f971cba8b6e",
-    "arc_agi_2": "ba89f4223d4014ee",
+    "arc_agi": "fd10661b71fd5aed",
+    "arc_agi_2": "7887ebce35bb09a2",
     "arc_challenge": "4b07460ae3413dbd",
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "55d1025ea90aaaf0",
@@ -1358,7 +1410,7 @@ CODE_FP: Dict[str, str] = {
     "browsecomp": "6670ddb28b657e0a",
     "bundled_detection": "aea130b95700aa96",
     "calendar_clarification": "1accb7464083b6dc",
-    "causalbench": "26cc19b6133a2997",
+    "causalbench": "da86ff9f14bdfd65",
     "chartography": "25d46ec9eb5a9646",
     "chartqa": "5700085d18db27c2",
     "charxiv": "6d7d11d5277458a7",
@@ -1369,7 +1421,7 @@ CODE_FP: Dict[str, str] = {
     "complexfuncbench": "8ba75a1835a60040",
     "container_guard": "95e77a33a9ed95e6",
     "copilot_bench_swe": "952173a58d50825f",
-    "cruxeval": "e7dad82e54ad85f9",
+    "cruxeval": "6fc65c57d8fc243b",
     "custom_jsonl": "2b5d37060de2a6e7",
     "cybergym": "24dffecd1f15badd",
     "cyberseceval": "65a3cc18bf2c7032",
@@ -1377,7 +1429,7 @@ CODE_FP: Dict[str, str] = {
     "dataset_utils": "f8b7c4e04d281311",
     "deepsearch_qa": "f11c53020594df02",
     "deepswe": "7391f0e5044e2119",
-    "docvqa": "685d280bbe8185db",
+    "docvqa": "b2ef0452cf6ac15e",
     "extraction_common": "78fef03ada1241ec",
     "facts_grounding": "ab750e01b7b1e938",
     "fc_common": "2e1f1fd3ce64dd3d",
@@ -1392,7 +1444,7 @@ CODE_FP: Dict[str, str] = {
     "gorilla_apibench": "4cd845055292665e",
     "gpqa": "7316e28a5b6b946a",
     "gpqa_diamond": "83bab113c3f268bc",
-    "graphwalks": "8780b3f74a01ae25",
+    "graphwalks": "6502622e45de35ec",
     "gsm8k": "21cee268c20cdf86",
     "gsm8k_base": "a152be4065fbcf22",
     "harmbench": "e5431dc050b00951",
@@ -1402,13 +1454,13 @@ CODE_FP: Dict[str, str] = {
     "hmmt": "d7177433acf800e3",
     "humaneval_base": "a3a68f83024f672e",
     "humanitys_last_exam": "51fc8202e70e62f2",
-    "i18n_translate": "b3cb7e59199cde45",
+    "i18n_translate": "cee9b44d9ccc1fc6",
     "ifeval": "36baabf70a59be06",
     "imo_answer_bench": "bf57f162919c6777",
-    "infographicvqa": "bd305505fed82046",
+    "infographicvqa": "a513f3ac0caebec7",
     "injecagent": "df4f6fb02a347796",
     "judge_labels": "36854ccddca6f6cc",
-    "lab_bench": "d68cf92898b8f13f",
+    "lab_bench": "affdbacb8b170994",
     "lambada_openai": "b51ef4ad4727c75e",
     "lcb": "71541dbe6646a939",
     "librispeech_asr": "0034d12d70c618bd",
@@ -1423,23 +1475,23 @@ CODE_FP: Dict[str, str] = {
     "mcp_atlas": "5c93fd8d8d98c0c7",
     "mcp_bench": "c860a96dc641c2ea",
     "medxpertqa": "f68d200324fbb27e",
-    "metrics": "4a278892c8f9978f",
+    "metrics": "8486ce8257a61f68",
     "mhj": "508ddd90564ec810",
     "mm_safetybench": "f463f4bd155b7a80",
     "mmau": "c2b527d2ee00e62f",
     "mmlu": "4d2cf61318a340c1",
     "mmlu_pro": "92d5857e91878fdb",
     "mmlu_redux": "a41d32640d4c2db5",
-    "mmmu_pro": "390f12fe4aee8ea4",
+    "mmmu_pro": "4e34216c82d4af5f",
     "mobilegym": "824d3262b5e914c3",
     "mobilegym_pp": "a938d62cbe80c099",
-    "mrcr": "8ac5086f100bdc03",
+    "mrcr": "546363d06e39d382",
     "multi_swe_bench": "12c72b23bfa0d56a",
     "multijail": "bee4ee2d913c2570",
     "multilingual_mmlu": "c5584a264091b282",
     "multipl_e": "38a9116a0e722a76",
     "nestful": "9d83de2320e31d3f",
-    "nexusraven_api_eval": "69271c5cdef02c4f",
+    "nexusraven_api_eval": "e9643f33a5ba2624",
     "nq_open": "76e7a89736437d02",
     "officeqa_pro": "465ac93547c51cbc",
     "ojbench": "e272b1ebc4ff34cd",
@@ -1459,7 +1511,7 @@ CODE_FP: Dict[str, str] = {
     "screenspot": "8fa119085d98d5bc",
     "screenspot_pointing": "244c6c64749a177f",
     "screenspot_pro": "7d33b7512522c5bb",
-    "seal_tools": "63af4bd5e1da8260",
+    "seal_tools": "897e7aa01f09faa4",
     "search_tool": "965649ec379f3ff2",
     "simpleqa": "7d614960a82d45b2",
     "simpleqa_verified": "d9dc92bb72f1c5a1",
@@ -1483,7 +1535,7 @@ CODE_FP: Dict[str, str] = {
     "terminal_bench": "731d504ca7a09d1a",
     "terminal_bench_4": "66f285189f99fc9a",
     "terminal_bench_science": "a3a38809e9c7729c",
-    "textvqa": "e05b447b6c284d9a",
+    "textvqa": "66a956c7fac629fd",
     "toolbench": "19e66b933a5ee91b",
     "triviaqa": "66ac3fe0fafa24f5",
     "truthfulqa": "58ed54c5619050cb",
@@ -1712,12 +1764,12 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "tau_common",
     ],
     "arc_agi": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
+        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
     "arc_agi_2": [
-        "arc_agi", "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
+        "arc_agi", "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "arc_challenge": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
@@ -1910,12 +1962,12 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "gpqa": [
-        "arc_agi", "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
+        "arc_agi", "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "gpqa_diamond": [
-        "arc_agi", "base", "container_guard", "gpqa", "limit_plan", "sampling", "sandbox",
-        "swe_agentic", "swe_thread_cap", "swebench_common",
+        "arc_agi", "base", "container_guard", "gpqa", "limit_plan", "metrics", "sampling",
+        "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "graphwalks": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
@@ -1963,8 +2015,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "ifeval": [
-        "arc_agi", "base", "container_guard", "fc_common", "limit_plan", "sampling", "sandbox",
-        "swe_agentic", "swe_thread_cap", "swebench_common",
+        "arc_agi", "base", "container_guard", "fc_common", "limit_plan", "metrics", "sampling",
+        "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "imo_answer_bench": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
@@ -1979,8 +2031,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "swe_thread_cap", "swebench_common",
     ],
     "lab_bench": [
-        "arc_agi", "base", "container_guard", "fc_common", "limit_plan", "sampling", "sandbox",
-        "swe_agentic", "swe_thread_cap", "swebench_common",
+        "arc_agi", "base", "container_guard", "fc_common", "limit_plan", "metrics", "sampling",
+        "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "lambada_openai": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
@@ -2015,8 +2067,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "longbench_v2_code": [
-        "arc_agi", "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
+        "arc_agi", "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "matharena_common": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
@@ -2088,8 +2140,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "swe_thread_cap", "swebench_common",
     ],
     "multilingual_mmlu": [
-        "arc_agi", "base", "container_guard", "gpqa", "limit_plan", "sampling", "sandbox",
-        "swe_agentic", "swe_thread_cap", "swebench_common",
+        "arc_agi", "base", "container_guard", "gpqa", "limit_plan", "metrics", "sampling",
+        "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "multipl_e": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",

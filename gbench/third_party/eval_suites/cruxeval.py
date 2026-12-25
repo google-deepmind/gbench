@@ -76,6 +76,7 @@ from .arc_agi import _for_base   # lays out an already-sharded sample list for r
 from .base import OfficialSampling, apply_shard, run_eval_suite, strip_thinking_tags
 from .limit_plan import eval_limit_plan
 from .lcb import _GRADER_MAIN   # the grader/child process split lcb.py uses for code execution
+from .metrics import source_item
 from .sampling import stratified_sample
 from .sandbox import run_sandboxed, sandbox_skip_reason
 from .swebench_common import infra_required
@@ -911,8 +912,7 @@ def _cruxeval_report(sample_traces: List[Dict[str, Any]]) -> Dict[str, Any]:
             gold = t.get("gold_answer") or {}
             if not isinstance(gold, dict) or gold.get("mode") != mode:
                 continue
-            problems.setdefault(t.get("source_sample_idx", t.get("sample_idx")), []).append(
-                t.get("cruxeval_check") or "failed")
+            problems.setdefault(source_item(t), []).append(t.get("cruxeval_check") or "failed")
         if not problems:
             continue
         p1, p5, samples = [], [], []
@@ -1020,11 +1020,22 @@ def run_cruxeval(
     )
     result = run_eval_suite(
         official_sampling=_official(_UPSTREAM_TEMPERATURE, "pass@1", enable_thinking), **common)
-    report = _cruxeval_report(result.get("sample_traces") or [])
-    temp = result.get("temperature")
-    pass5_result = run_eval_suite(
+    result["pass_at_5_run"] = run_eval_suite(
         official_sampling=_official(_UPSTREAM_PASS5_TEMPERATURE, "pass@5", enable_thinking),
         **common)
+    result["eval_limit_plan"] = limit_plan
+    return _finish(result)
+
+
+#: What stands before the causes of the pass@5 run in status_reason.
+_PASS5_CAUSES = "pass@5 run: "
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's two, or from the merged shards' (merge_shards)."""
+    pass5_result = result["pass_at_5_run"]
+    report = _cruxeval_report(result.get("sample_traces") or [])
+    temp = result.get("temperature")
     report5 = _cruxeval_report(pass5_result.get("sample_traces") or [])
     pass5_temp = pass5_result.get("temperature")
     for label, entry in report.items():
@@ -1039,7 +1050,7 @@ def run_cruxeval(
 
     # Why a column (its pass@1 and pass@5) would differ from the published one.
     column_reasons = []
-    if enable_thinking:
+    if result.get("thinking"):
         column_reasons.append("--thinking run: the +CoT prompts with the model's native "
                               "reasoning on top (sent the run's budget: openai_run.py's CoT "
                               f"max_tokens={_UPSTREAM_COT_MAX_TOKENS} is not applied to "
@@ -1071,15 +1082,17 @@ def run_cruxeval(
     for which, res_ in (("pass@1", result), ("pass@5", pass5_result)):
         traces_ = res_.get("sample_traces") or []
         no_reply = sum(1 for t in traces_ if t.get("harness_error"))
-        empty = int(res_.get("empty_responses") or 0)
+        empty = sum(1 for t in traces_ if t.get("status") == "EMPTY_RESPONSE"
+                    and not t.get("answer_in_thinking"))
         if no_reply:
             column_reasons.append(f"{no_reply} request(s) in the {which} pass got no reply from "
                                   "the served endpoint (harness errors, left out of the score)")
         if empty:
             column_reasons.append(f"{empty} request(s) in the {which} pass came back empty and "
                                   "count as wrong")
-    if limit:
-        column_reasons.append(f"--eval-limit subset ({len(samples)} of 1,600 items)")
+    plan = result["eval_limit_plan"]
+    if plan["limit"]:
+        column_reasons.append(f"--eval-limit subset ({plan['samples']} of 1,600 items)")
     for label, entry in report.items():
         entry["pass_at_1_temperature"] = temp
         if "pass_at_5" in entry:
@@ -1089,7 +1102,6 @@ def run_cruxeval(
             entry["leaderboard_comparable_reason"] = "; ".join(column_reasons)
 
     result["cruxeval_report"] = report
-    result["eval_limit_plan"] = limit_plan
     # The tasks this run asked (CRUXEval-I, CRUXEval-O or both); a task whose every request got
     # no reply from the endpoint (harness errors) has no pass@1, so the mean has no value either:
     # withheld, never the other task's pass@1 under the mean's name.
@@ -1108,7 +1120,7 @@ def run_cruxeval(
             + str(result.get("status_reason") or "every request left out of the score"))
     # The pass@5 run's harness errors and failures are part of the result too.
     if pass5_result.get("status") not in (None, "success"):
-        cause = f"pass@5 run: {pass5_result.get('status_reason') or pass5_result.get('status')}"
+        cause = _PASS5_CAUSES + str(pass5_result.get("status_reason") or pass5_result["status"])
         result["status_reason"] = "; ".join(filter(None, (result.get("status_reason"), cause)))
         if result.get("status") == "success":
             result["status"] = "completed_with_errors"
@@ -1133,3 +1145,18 @@ def run_cruxeval(
     result["leaderboard_comparable"] = False
     result["leaderboard_comparable_reason"] = "; ".join(reasons)
     return result
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import SHARD_FIELDS, generic_merge, merge_and_finish
+    # The pass@5 run asks the same requests under the same caps.
+    shared = (*SHARD_FIELDS, "official_max_tokens_sent")
+
+    def two_runs(r):
+        # _finish joined the causes of the two runs, and joins them again over the union.
+        first, _, second = str(r.get("status_reason") or "").partition(_PASS5_CAUSES)
+        return {**r, "status_reason": first, "pass_at_5_run": {
+            **r["pass_at_5_run"], "status_reason": second, **{k: r[k] for k in shared if k in r}}}
+    return merge_and_finish("cruxeval", [two_runs(r) for r in results], _finish, lambda shards: {
+        "pass_at_5_run": generic_merge("cruxeval", [r["pass_at_5_run"] for r in shards])})

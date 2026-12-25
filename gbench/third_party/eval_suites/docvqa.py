@@ -141,7 +141,6 @@ def run_docvqa(
     **kwargs,
 ) -> Dict[str, Any]:
     """Run native DocVQA document understanding evaluation suite."""
-    from .vqa_common import lmms_anls, lmms_temperature_reason, lost_requests_reason
     samples = _load_docvqa_samples(limit=kwargs.get("limit"))
     eval_plan = eval_limit_plan(
         "docvqa", kwargs.get("limit"), len(samples), attempts=base_attempts())
@@ -159,6 +158,12 @@ def run_docvqa(
         official_sampling=OFFICIAL_SAMPLING,   # its max_tokens follows the token-limit policy
     )
     result["eval_limit_plan"] = eval_plan
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
+    from .vqa_common import lmms_anls, lmms_temperature_reason, lost_requests_reason
     # Canonical DocVQA headline is MEAN ANLS (the continuous per-question score), not the
     # share clearing the 0.5 threshold. An empty reply scores 0 ANLS and stays in the mean; a
     # request that got no reply from the endpoint is a harness error that base marks
@@ -175,8 +180,9 @@ def run_docvqa(
         category_scores=True,
     )
     reasons = []
-    if kwargs.get("limit"):
-        reasons.append(f"--eval-limit {kwargs['limit']} subset of the {N_QUESTIONS:,} questions")
+    limit = result["eval_limit_plan"]["limit"]
+    if limit:
+        reasons.append(f"--eval-limit {limit} subset of the {N_QUESTIONS:,} questions")
     temperature_reason = lmms_temperature_reason(result)
     if temperature_reason:
         reasons.append(temperature_reason)
@@ -192,3 +198,9 @@ def run_docvqa(
     # One shard of a --shard I/N run is a partial set: the shard reason (finalize_shard_fields,
     # which `gbench --merge` drops once the shards' union is the full set).
     return finalize_shard_fields(result)
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("docvqa", results, _finish)

@@ -63,14 +63,14 @@ import builtins
 import inspect
 import json
 import logging
-import os
 import re
 from datetime import datetime
 from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Tuple
-from .base import OfficialSampling, run_eval_suite, strip_thinking_tags
+from .base import (OfficialSampling, finalize_shard_fields, run_eval_suite,
+                   strip_thinking_tags)
 from .metrics import scorable_traces
-from .sampling import parse_shard, presharded_for_base, stratified_sample
+from .sampling import presharded_for_base, stratified_sample
 from .fc_common import base_suite_plan, run_attempts
 from .swebench_common import infra_required
 
@@ -520,15 +520,8 @@ def run_nexusraven_api_eval(
         result["output_fixing"] = {"repair_calls": len(fix_samples), "repaired_correct": fixed,
                                    "failed_requests": fix_result.get("failed_requests"),
                                    "harness_errors": repair_harness_errors}
-    per_task: Dict[str, List[bool]] = {}
     for i, t in enumerate(traces):
         t["is_correct"] = verdict[i] and not t.get("scoring_excluded")
-        if t.get("scoring_excluded"):
-            continue
-        per_task.setdefault(json.loads(t["gold_answer"])["task"], []).append(verdict[i])
-    result["per_task"] = {task: {"n": len(v), "accuracy": round(100.0 * sum(v) / len(v), 2)}
-                          for task, v in per_task.items() if v}
-    result["domain_accuracy"] = domain_accuracy(per_task)
     if repair_harness_errors:
         result["scoring_excluded"] = (int(result.get("scoring_excluded") or 0)
                                       + repair_harness_errors)
@@ -537,6 +530,24 @@ def run_nexusraven_api_eval(
         result["status_reason"] = "; ".join(filter(None, (result.get("status_reason"), cause)))
         if result.get("status") == "success":
             result["status"] = "completed_with_errors"
+    return _finish(result)
+
+
+def _first_verdict(trace: Dict[str, Any]) -> Dict[str, Any]:
+    """`trace` as base counted it: a reply is repaired only when the parser rejects it."""
+    if "output_fixing_response" not in trace:
+        return trace
+    return {**trace, "is_correct": False, "scoring_excluded": False}
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
+    per_task: Dict[str, List[bool]] = {}
+    for t in scorable_traces(result):
+        per_task.setdefault(json.loads(t["gold_answer"])["task"], []).append(t["is_correct"])
+    result["per_task"] = {task: {"n": len(v), "accuracy": round(100.0 * sum(v) / len(v), 2)}
+                          for task, v in per_task.items() if v}
+    result["domain_accuracy"] = domain_accuracy(per_task)
     # A domain whose queries ran but none was scored (each one's request or output-fixing call
     # got no reply from the endpoint: harness errors) has no accuracy, and so has no mean of the
     # two domains: withheld, never the other domain's accuracy under the mean's name.
@@ -572,11 +583,10 @@ def run_nexusraven_api_eval(
     reasons = ["NexusRaven publishes the Generic and Cybersecurity domain accuracies; the headline "
                "is gbench's unweighted mean of the two (domain_accuracy holds the comparable "
                "numbers)"]
-    if kwargs.get("limit"):
-        reasons.append(f"--eval-limit {kwargs.get('limit')} (NexusRaven scores all "
+    limit = result["eval_limit_plan"]["limit"]
+    if limit:
+        reasons.append(f"--eval-limit {limit} (NexusRaven scores all "
                        f"{sum(TASK_SIZES.values())} queries)")
-    if parse_shard(os.environ.get("GBENCH_SHARD")):
-        reasons.append("sharded run (a subset of the queries)")
     if (result.get("official_sampling") or {}).get("temperature_matches_official") is False:
         reasons.append(f"temperature {result.get('temperature')} (the SIMPLE-agent scripts "
                        "sample at 0)")
@@ -590,4 +600,15 @@ def run_nexusraven_api_eval(
                        "from the served endpoint (harness errors, left out of the score)")
     result["leaderboard_comparable"] = False
     result["leaderboard_comparable_reason"] = "; ".join(reasons)
-    return result
+    return finalize_shard_fields(result)
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+
+    def own_fields(shards):
+        fixing = [r["output_fixing"] for r in shards if r.get("output_fixing")]
+        return ({"output_fixing": {k: sum(f[k] for f in fixing) for k in fixing[0]}}
+                if fixing else {})
+    return merge_and_finish(EVAL_NAME, results, _finish, own_fields, _first_verdict)

@@ -61,7 +61,7 @@ import os
 import random
 import re
 from typing import Any, Dict, List, Optional, Tuple
-from .base import OfficialSampling, run_eval_suite, suite_env
+from .base import OfficialSampling, finalize_shard_fields, run_eval_suite, suite_env
 from .metrics import record_budget_cutoffs
 from .dataset_utils import extract_lossless_image_b64
 from .limit_plan import base_attempts, eval_limit_plan
@@ -402,7 +402,6 @@ def run_mmmu_pro(
     """Run MMMU-Pro (standard-10 + vision, CoT + Direct) with the official prompts and parser."""
     modes = _prompt_modes()
     limit = kwargs.get("limit")
-    sharded = bool(os.environ.get("GBENCH_SHARD"))
     samples = _load_mmmu_pro_samples(eval_max_soft_tokens, limit=limit, modes=modes)
     units = list(mmmu_pro_limit_shares(None, modes))
     # The plan counts the requests base runs on this node (GBENCH_SHARD's shard of the list it is
@@ -426,6 +425,13 @@ def run_mmmu_pro(
         official_sampling=OFFICIAL_SAMPLING,   # its max_tokens follows the token-limit policy
     )
     result["eval_limit_plan"] = plan
+    result["mmmu_pro_prompt_modes"] = list(modes)
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
+    modes = tuple(result["mmmu_pro_prompt_modes"])
     scores = _setting_scores(result.get("sample_traces") or [], modes)
     result["pooled_accuracy"] = result.get("accuracy")
     # The headline is not a count over the replies, so the summary row does not pair it with
@@ -445,7 +451,6 @@ def run_mmmu_pro(
     result["mmmu_pro_standard_10"] = scores["best"]["standard_10"]
     result["mmmu_pro_vision"] = scores["best"]["vision"]
     result["mmmu_pro_by_mode"] = scores["per_mode"]
-    result["mmmu_pro_prompt_modes"] = list(modes)
     if scores["overall"] is not None:
         result["accuracy"] = scores["overall"]
     elif result.get("total_questions"):
@@ -456,16 +461,15 @@ def run_mmmu_pro(
         result["accuracy"] = None
         result["accuracy_withheld_reason"] = _withheld_reason(
             scores, result.get("sample_traces") or [], result.get("status_reason"),
-            os.environ.get("GBENCH_SHARD") if sharded else None)
+            result.get("shard"))
     result["metric"] = ("MMMU-Pro = mean(standard-10, vision); each setting takes the higher of the "
                         f"prompt modes run ({', '.join(modes)}); upstream parse_multi_choice_response")
     traces = result.get("sample_traces") or []
     reasons = []
-    if limit:
-        reasons.append(f"--eval-limit {limit}: {len(samples)} request(s) over the settings x "
-                       "prompt modes, a subset of the 1,730 questions")
-    if sharded:
-        reasons.append("GBENCH_SHARD run covers one shard")
+    plan = result["eval_limit_plan"]
+    if plan["limit"]:
+        reasons.append(f"--eval-limit {plan['limit']}: {plan['samples']} request(s) over the "
+                       "settings x prompt modes, a subset of the 1,730 questions")
     if set(modes) != {"cot", "direct"}:
         reasons.append(f"only the {modes[0]} prompt was run; MMMU-Pro reports the higher of CoT and "
                        "Direct per setting (GBENCH_MMMU_PRO_PROMPT=both)")
@@ -480,4 +484,10 @@ def run_mmmu_pro(
         reasons.append(cut)
     result["leaderboard_comparable"] = not reasons
     result["leaderboard_comparable_reason"] = "; ".join(reasons) or None
-    return result
+    return finalize_shard_fields(result)
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("mmmu_pro", results, _finish)

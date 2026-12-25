@@ -89,6 +89,5 @@ Drop `--eval-limit` for the full 2,801-question run.
 questions). The rows are selected by index before any infographic is read. The result records
 `shard`, `shard_index` and `shard_count`, and a shard of more than one is not
 leaderboard-comparable (the shard reason is named in `leaderboard_comparable_reason`); `gbench
---merge` combines the shards' results as docs/distributed-gbench.md describes: it re-counts the
-union of their traces, and refuses a suite whose headline is not a correct / scored count over
-them unless the suite defines its own merge.
+--merge` computes the score and every other figure again over the shards' replies, as one run
+of the full split does (docs/distributed-gbench.md).

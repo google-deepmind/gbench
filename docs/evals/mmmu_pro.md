@@ -78,7 +78,9 @@ Ported from the official MMMU-Pro code (MMMU-Benchmark/MMMU `mmmu-pro/` @ `b26bd
   setting at all. Its `accuracy` is then null too, with an `accuracy_withheld_reason` that says so
   (the shard holds only the other setting; MMMU-Pro needs the merged shards) rather than naming
   harness errors; the status stays `success` when every request was answered, and
-  `mmmu_pro_standard_10` / `mmmu_pro_vision` keep the shard's per-setting scores.
+  `mmmu_pro_standard_10` / `mmmu_pro_vision` keep the shard's per-setting scores. With an even
+  number of shards each holds one prompt mode only, and the better one of a setting is known only
+  over all of them: `gbench --merge` computes the score again over the shards' replies.
 
 ## Options
 - `GBENCH_MMMU_PRO_PROMPT`: `both` (default), `cot` or `direct`. A single mode halves the number

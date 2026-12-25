@@ -358,6 +358,13 @@ def run_mrcr(model_name: str, base_url: str, concurrency: int, enable_thinking: 
         official_sampling=OFFICIAL_SAMPLING,   # no max_tokens, as upstream (temperature: the rule)
     )
     result["eval_limit_plan"] = eval_plan
+    result["mrcr_window_tokens"] = window
+    result.update({f"mrcr_{k}": v for k, v in stats.items()})
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
     # MRCR's canonical score is the AVERAGE sequence-match ratio, not a pass rate. An empty
     # response is a 0, NOT a sample to drop from the mean - dropping the hard ones silently
     # inflated the score. A request that got no reply from the served endpoint is a harness
@@ -383,11 +390,10 @@ def run_mrcr(model_name: str, base_url: str, concurrency: int, enable_thinking: 
             if isinstance(cell, dict):
                 cell["exact_match_accuracy"] = cell.get("accuracy")
                 cell["accuracy"] = mean
-    result["mrcr_window_tokens"] = window
-    result.update({f"mrcr_{k}": v for k, v in stats.items()})
     result["leaderboard_comparable"] = False
     result["leaderboard_comparable_reason"] = "; ".join(
-        _comparability_reasons(result, window=window, limit=kwargs.get("limit")))
+        _comparability_reasons(result, window=result["mrcr_window_tokens"],
+                               limit=result["eval_limit_plan"]["limit"]))
     # One shard of a --shard I/N run is a partial set: the shard reason (finalize_shard_fields).
     return finalize_shard_fields(result)
 
@@ -438,3 +444,9 @@ def _mrcr_breakdown(traces: List[Dict[str, Any]]) -> Dict[str, Any]:
             for n, per in sorted(acc.items())}
     counts = {n: {b: len(v) for b, v in per.items()} for n, per in sorted(acc.items())}
     return {"mrcr_bins": bins, "mrcr_bin_counts": counts}
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("mrcr", results, _finish)

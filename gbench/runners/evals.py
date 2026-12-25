@@ -485,6 +485,9 @@ UNSCORED_STATUSES = ("error", "failed", "timeout", "skipped")
 #: The statuses of a result --skip-existing may reuse.
 REUSABLE_STATUSES = ("success", "completed_with_errors")
 
+#: Why a result is not comparable whose replies, kept by --resume-samples, are of two servers.
+MIXED_REPLIES_REASON = "resumed replies carry more than one system_fingerprint"
+
 
 def eval_result_filename(eval_name: str, model_short: str, fmt: str,
                          shard: Any = None) -> str:
@@ -1394,8 +1397,7 @@ class EvalsBenchmarkRunner:
                     if resumed:
                         res["resume"] = resumed
                         if resumed["model_identity"] == "mixed":
-                            base_mod.add_comparability_reason(
-                                res, "resumed replies carry more than one system_fingerprint")
+                            base_mod.add_comparability_reason(res, MIXED_REPLIES_REASON)
                     res = self._finish(res, eval_name, model, format, ctx)
                     results.append(res)
 

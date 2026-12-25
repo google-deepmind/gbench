@@ -15,7 +15,8 @@ own normalizer, and the headline is the F1 of the valid class.**
   upstream's `prompt_tmpl_generic`; gbench splits it back into premise and hypothesis.
 - `--shard I/N` and `--eval-limit N` are applied by gbench's common runner, shard first; the
   subset is stratified over the number of variables with a fixed seed; a shard of more than one is
-  not leaderboard-comparable (the shard reason is named in `leaderboard_comparable_reason`).
+  not leaderboard-comparable (the shard reason is named in `leaderboard_comparable_reason`), and
+  `gbench --merge` computes the F1 again over the shards' predictions.
 
 ## Protocol
 causalNLP/corr2cause `code/run_model.py` at commit `21d80350e27a6206f536cf90a09e95d9e856c761`,

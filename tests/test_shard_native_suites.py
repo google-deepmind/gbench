@@ -113,8 +113,8 @@ _FINAL = {
     "mmlu_redux": "run_mmlu_redux", "wmdp": "run_wmdp", "longbench_v2_code": "_set_comparable",
     "multipl_e": "run_multipl_e", "lcb": "run_lcb", "omnidocbench": "run_omnidocbench",
     "aime": "run_aime", "hmmt": "run_hmmt", "bigcodebench": "run_bigcodebench",
-    "ojbench": "run_ojbench", "loft_scifact": "run_loft_scifact", "causalbench": "run_causalbench",
-    "gsm8k": "run_gsm8k", "cyberseceval": "apply_comparability", "mrcr": "run_mrcr",
+    "ojbench": "run_ojbench", "loft_scifact": "run_loft_scifact", "causalbench": "_finish",
+    "gsm8k": "run_gsm8k", "cyberseceval": "apply_comparability", "mrcr": "_finish",
     "coco_caption": "run_coco_caption", "chartqa": "run_chartqa", "screenspot": "run_screenspot",
 }
 

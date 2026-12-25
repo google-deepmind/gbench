@@ -599,7 +599,8 @@ def test_causalbench_f1_uses_the_scored_text():
               {"gold_answer": "contradiction", "response_text": "No"}]
     with mock.patch.object(causalbench, "_load_causalbench_samples", return_value=[]), \
             mock.patch.object(causalbench, "run_eval_suite",
-                              return_value={"accuracy": 100.0, "sample_traces": traces}):
+                              return_value={"accuracy": 100.0, "sample_traces": traces,
+                                            "eval_limit_plan": {"limit": None}}):
         res = causalbench.run_causalbench("m", "http://x/v1", 1)
     assert res["accuracy"] == 100.0 and res["causalbench_report"]["tp"] == 1
     assert res["raw_accuracy"] == 100.0 and res["leaderboard_comparable"] is True

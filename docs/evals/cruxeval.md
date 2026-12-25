@@ -16,7 +16,8 @@ gbench runs both tasks on every function (1,600 items).
   more items). The run logs its plan on its first line and records it as `eval_limit_plan`.
 - `--shard I/N` selects shard I of the 1,600 items (round-robin in dataset order, with each
   function's CRUXEval-O and CRUXEval-I items side by side) before the `--eval-limit` draw; the
-  result records `shard`.
+  result records `shard`. `gbench --merge` computes pass@1 and pass@5 again over the shards'
+  generations.
 
 ## Protocol
 Ported from facebookresearch/cruxeval at commit `190faf16`:

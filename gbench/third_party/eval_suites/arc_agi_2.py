@@ -39,12 +39,13 @@ import os
 from typing import Any, Dict, List, Optional, Tuple
 
 from .arc_agi import (OFFICIAL_SAMPLING, _CANONICAL_ATTEMPTS, _DOWNLOAD_TIMEOUT_S, _PROMPT_TEMPLATE,
-                      _RETRY_ATTEMPTS, _cut_off, _eval_arc_agi, _evaluation_files, _for_base,
-                      _git_tree_id, _grid_ok, _read_cache, _retry_failed_tries, _score_per_task,
-                      _write_cache)
+                      _RETRY_ATTEMPTS, _cut_off, _eval_arc_agi, _evaluation_files, _first_try,
+                      _for_base, _git_tree_id, _grid_ok, _read_cache, _retry_failed_tries,
+                      _retry_report, _score_per_task, _write_cache)
 from .base import (answer_in_thinking_fields, apply_shard, download, gbench_cache_dir,
                    is_scored, run_eval_suite, strip_thinking_tags)
 from .limit_plan import eval_limit_plan
+from .metrics import source_item
 from .sampling import stratified_sample
 from .swebench_common import infra_required
 
@@ -206,14 +207,21 @@ def run_arc_agi_2(
         attempt_count=attempts,
         **run_kwargs,
     )
-    rep = result.get("attempts") or {}
-    k = rep.get("attempts_per_sample", attempts)
     traces = result.get("sample_traces") or []
-    retry_report = _retry_failed_tries(traces, samples, run_kwargs)
-    limit_plan["retry_generations"] = retry_report["retried_attempts"]
+    limit_plan["retry_generations"] = _retry_failed_tries(
+        traces, samples, run_kwargs)["retried_attempts"]
     result["sample_traces"] = traces
     result["eval_limit_plan"] = limit_plan
     result["dataset"] = f"{ARC2_REPO}@{ARC2_COMMIT} (data/evaluation, {_FULL_TASKS} tasks)"
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
+    plan = result["eval_limit_plan"]
+    rep = result.get("attempts") or {}
+    k = rep.get("attempts_per_sample", plan["attempts_per_sample"])
+    traces = result.get("sample_traces") or []
     per_task = _score_per_task(traces)
     harness = [t for t in traces if not is_scored(t)]
     empty = sum(1 for t in traces if is_scored(t) and t.get("status") == "EMPTY_RESPONSE"
@@ -253,13 +261,14 @@ def run_arc_agi_2(
             result["status_reason"] = "; ".join(causes) or None
     result["avg_at_k_accuracy"] = rep.get("avg_at_k")
     result["pass_at_k_per_pair"] = rep.get("pass_at_k")
-    result["arc_agi_2_report"] = {**per_task, **retry_report, "tries_per_attempt": _RETRY_ATTEMPTS}
+    result["arc_agi_2_report"] = {**per_task, **_retry_report(traces),
+                                  "tries_per_attempt": _RETRY_ATTEMPTS}
     result["accuracy"] = per_task["score"]
     if traces and not per_task["tasks"]:
         result["accuracy_withheld_reason"] = result["status_reason"]
     result["total_questions"] = len({
         (t.get("extra_payload") or {}).get("task_id")
-        or f"pair_{t.get('source_sample_idx', t.get('sample_idx'))}"
+        or f"pair_{source_item(t)}"
         for t in traces
     }) or per_task["tasks"]
     result["effective_n"] = per_task["tasks"]
@@ -276,7 +285,7 @@ def run_arc_agi_2(
         f"{_RETRY_ATTEMPTS} tries)"
     )
     noncanon = []
-    if limit:
+    if plan["limit"]:
         noncanon.append(f"--eval-limit subset ({per_task['tasks']} of {_FULL_TASKS} tasks)")
     if k != _CANONICAL_ATTEMPTS:
         noncanon.append(f"{k} attempts per test pair (ARC-AGI-2 allows 2)")
@@ -310,3 +319,9 @@ def run_arc_agi_2(
     else:
         result.pop("leaderboard_comparable_reason", None)
     return result
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("arc_agi_2", results, _finish, as_counted=_first_try)

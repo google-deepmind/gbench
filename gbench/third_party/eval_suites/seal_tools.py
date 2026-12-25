@@ -37,11 +37,11 @@ is not applied and `max_output_tokens_note` says so). No LLM judge.
 import ast
 import json
 import logging
-import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
-from .base import OfficialSampling, run_eval_suite, strip_thinking_tags
-from .sampling import parse_shard, stratified_sample
+from .base import (OfficialSampling, finalize_shard_fields, run_eval_suite,
+                   strip_thinking_tags)
+from .sampling import stratified_sample
 from .fc_common import base_suite_plan, run_attempts
 from .metrics import scorable_traces
 from .swebench_common import infra_required
@@ -238,6 +238,11 @@ def run_seal_tools(
         official_sampling=SEAL_TOOLS_SAMPLING,
     )
     result["eval_limit_plan"] = limit_plan
+    return _finish(result)
+
+
+def _finish(result: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
     counts: List[Dict[str, int]] = []
     by_domain: Dict[str, List[Dict[str, int]]] = {}
     for t in scorable_traces(result):
@@ -260,10 +265,9 @@ def run_seal_tools(
     if counts:
         result["accuracy"] = result["parameter_f1"]
     reasons = []
-    if kwargs.get("limit"):
-        reasons.append(f"--eval-limit {kwargs.get('limit')} (Seal-Tools scores all {_TEST_ROWS} test rows)")
-    if parse_shard(os.environ.get("GBENCH_SHARD")):
-        reasons.append("sharded run (a subset of the test rows)")
+    limit = result["eval_limit_plan"]["limit"]
+    if limit:
+        reasons.append(f"--eval-limit {limit} (Seal-Tools scores all {_TEST_ROWS} test rows)")
     if (result.get("official_sampling") or {}).get("temperature_matches_official") is False:
         reasons.append(f"temperature {result.get('temperature')} set by "
                        f"{result.get('temperature_source')} (upstream sends none)")
@@ -273,4 +277,10 @@ def run_seal_tools(
         reasons.append("--attempt-count > 1 (counts pool every attempt)")
     result["leaderboard_comparable"] = not reasons
     result["leaderboard_comparable_reason"] = "; ".join(reasons) if reasons else None
-    return result
+    return finalize_shard_fields(result)
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("seal_tools", results, _finish)
