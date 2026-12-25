@@ -1495,6 +1495,7 @@ CODE_FP: Dict[str, str] = {
     "long_context_ppl": "7fdeb8fc5b01ab3f",
     "longbench_v2_code": "e36a445ffb7f3091",
     "matharena_common": "0365e4b0218dc069",
+    "mathvision": "ed4bb9c9e53e5f69",
     "mbpp_base": "5c44ce634889f7bf",
     "mcp_atlas": "5c93fd8d8d98c0c7",
     "mcp_bench": "c860a96dc641c2ea",
@@ -1669,6 +1670,7 @@ FP_ANCHORS: Dict[str, str] = {
     "long_context_ppl": "25c5a79e77a4b522",
     "longbench_v2_code": "51b4b98de194a821",
     "matharena_common": "50ebccd292f9bce7",
+    "mathvision": "52e5eca756493963",
     "mbpp_base": "ebc05918fa9875b1",
     "mcp_atlas": "ac68fb2c9f0d4518",
     "mcp_bench": "4ac832afd9c40aa0",
@@ -2104,6 +2106,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "matharena_common": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
+    ],
+    "mathvision": [
+        "base", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "mbpp_base": [
         "base", "container_guard", "humaneval_base", "limit_plan", "loglikelihood_common",
