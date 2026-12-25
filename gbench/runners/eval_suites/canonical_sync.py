@@ -478,10 +478,12 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'prompt, sampling or scoring changes')},
     'agent_dojo': {"code_fp": '44b3850b98040f66',
         "reason": 'SDK compatibility fix only: build the OpenAI client timeout via openai.Timeout instead of httpx.Timeout so openai 3.x (httpx2) and 2.x both work; identical timeout values, prompts, and scoring'},
-    'acebench': {"code_fp": '8992b3c5917b427b',
-        "reason": ("sends the endpoint's key with the agent conversations "
-                   '(base.endpoint_api_key), an HTTP header only; no '
-                   'prompt, sampling or scoring changes')},
+    'acebench': {"code_fp": 'f9fa105beb1e2cac',
+        "reason": ('the evaluator\'s container starts with bubblewrap 0.4.1 '
+                   'too: --clearenv only where bubblewrap has it, the '
+                   'environment is empty either way; an evaluator that did '
+                   'not start gives bubblewrap\'s message; no isolation, '
+                   'prompt or score changes')},
     'base': {"code_fp": 'd50962c3543b740c',
         "reason": ('opt-in only (perception_test): a part whose URL is a '
                    'MediaFile gets the file as a data URI when its request is '
@@ -541,8 +543,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'shared helper extraction only: import TokenEncoder, load_tokenizer, post_json, and shard_label from loglikelihood_common instead of wmdp; no prompt, request, or score changes'},
     'multi_swe_bench': {"code_fp": '12c72b23bfa0d56a',
         "reason": 'reset timeout fix (mswe_agent_driver 4 -> 5) and result schema metadata only: raise SWEEnv.reset repository-cleanup timeout_duration and no_output_timeout_duration to at least 300 s, and populate metric and status_reason on completed_with_errors; no prompt, agent, or scoring changes'},
-    'nestful': {"code_fp": '9d83de2320e31d3f',
-        "reason": 'bwrap sandbox startup hygiene only: launch the Win Rate worker with Python -I -S and add site-packages (and path-only .pth entries) via _add_site_packages so venv .pth import hooks cannot pollute os.environ or monkey-patch socket inside the sandbox; no prompt, data, isolation weakening, or score changes'},
+    'nestful': {"code_fp": '8a20b50927e1a1a4',
+        "reason": ('the Win Rate worker\'s container starts with bubblewrap '
+                   '0.4.1 too: --clearenv only where bubblewrap has it, the '
+                   'environment is the same either way; no isolation, prompt '
+                   'or score changes')},
     'omnidocbench': {"code_fp": '8e2fb942b528ef82',
         "reason": 'container hygiene and crash prevention only: adds --init, --ulimit nofile=65536:65536, --shm-size 2g (container_resource_args), gbench-omnidocbench-* container naming, 13-worker cap matching upstream DEFAULT_MATCH_WORKERS, both stderr/stdout failure tails, and a /tmp/gbench_site/sitecustomize.py safe-join guard when process._popen is None; no prompt, evaluator code, or score changes'},
     'ruler': {"code_fp": '697beb539d359992',
@@ -1383,7 +1388,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 #: The recorded code fingerprint of every suite and SHARED_SYNC module.
 CODE_FP: Dict[str, str] = {
     "aa_lcr": "f72d8ff8795b4974",
-    "acebench": "8992b3c5917b427b",
+    "acebench": "f9fa105beb1e2cac",
     "agent_dojo": "44b3850b98040f66",
     "agents_last_exam": "fde040aedd6585f0",
     "aider_polyglot": "17b051b13e2a7ba6",
@@ -1490,7 +1495,7 @@ CODE_FP: Dict[str, str] = {
     "multijail": "bee4ee2d913c2570",
     "multilingual_mmlu": "c5584a264091b282",
     "multipl_e": "38a9116a0e722a76",
-    "nestful": "9d83de2320e31d3f",
+    "nestful": "8a20b50927e1a1a4",
     "nexusraven_api_eval": "e9643f33a5ba2624",
     "nq_open": "76e7a89736437d02",
     "officeqa_pro": "465ac93547c51cbc",

@@ -797,8 +797,8 @@ _CONTAINER_ROOT = frozenset({"usr", "bin", "sbin", "lib", "lib32", "lib64", "lib
 
 @functools.lru_cache(maxsize=1)
 def _bwrap_options() -> frozenset:
-    """The options this bubblewrap offers (from `bwrap --help`), to use --disable-userns and
-    --size where it has them."""
+    """The options this bubblewrap offers (from `bwrap --help`), to use --disable-userns,
+    --clearenv and --size where it has them. RHEL 9 ships 0.4.1, which has none of them."""
     bwrap = shutil.which("bwrap")
     if not bwrap:
         return frozenset()
@@ -842,8 +842,10 @@ def _evaluator_argv() -> List[str]:
     cmd = [bwrap, "--unshare-all", "--unshare-user"]
     if "--disable-userns" in options:
         cmd.append("--disable-userns")
-    cmd += ["--die-with-parent", "--new-session", "--cap-drop", "ALL", "--clearenv",
-            "--ro-bind", "/usr", "/usr"]
+    cmd += ["--die-with-parent", "--new-session", "--cap-drop", "ALL"]
+    if "--clearenv" in options:             # new in 0.5.0; bubblewrap starts without variables
+        cmd.append("--clearenv")
+    cmd += ["--ro-bind", "/usr", "/usr"]
     for name in ("bin", "sbin", "lib", "lib32", "lib64", "libx32"):
         path = "/" + name
         if os.path.islink(path):
@@ -914,8 +916,10 @@ def _isolated_eval(source: str, scope: str) -> Any:
     try:
         out = json.loads(proc.stdout or "")
     except ValueError:
+        said = (proc.stderr or "").strip().rpartition("\n")[2]
+        why = said if said.startswith("bwrap: ") else "past its CPU or memory limit"
         raise _guard_refusal(source, f"the isolated evaluator stopped (exit {proc.returncode}, "
-                             f"past its CPU or memory limit)") from None
+                             f"{why})") from None
     if "repr" in out:
         try:
             return ast.literal_eval(out["repr"])

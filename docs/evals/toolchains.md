@@ -126,6 +126,7 @@ fail at the first sandboxed execution instead.
 1. Install it:
    ```bash
    sudo apt-get install bubblewrap        # Debian/Ubuntu
+   sudo dnf install bubblewrap            # RHEL 9+
    ```
 2. **Ubuntu 23.10+/24.04 only.** These releases ship
    `kernel.apparmor_restrict_unprivileged_userns=1`, which blocks bubblewrap from creating
