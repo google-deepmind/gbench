@@ -73,7 +73,7 @@ import re
 import string
 from typing import Any, Dict, List, Optional, Tuple
 from .arc_agi import _for_base   # lays out an already-sharded sample list for run_eval_suite
-from .base import OfficialSampling, apply_shard, run_eval_suite
+from .base import OfficialSampling, apply_shard, endpoint_auth_headers, run_eval_suite
 from .sampling import stratified_sample
 from .fc_common import base_suite_plan, run_attempts
 from .swebench_common import infra_required
@@ -449,7 +449,8 @@ def _require_image_input(base_url: str, model_name: str, samples: List[Any]) -> 
                        messages=[{"role": "user", "content": content}],
                        chat_template_kwargs={"enable_thinking": False})
         req = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"),
-                                     headers={"Content-Type": "application/json"})
+                                     headers={"Content-Type": "application/json",
+                                              **endpoint_auth_headers()})
         with urllib.request.urlopen(req, timeout=300) as resp:
             return int((json.loads(resp.read()).get("usage") or {}).get("prompt_tokens") or 0)
 

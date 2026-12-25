@@ -40,7 +40,7 @@ from typing import Any, Callable, Dict, Optional, Sequence, Tuple
 import numpy as np
 import requests
 
-from .base import add_comparability_reason
+from .base import add_comparability_reason, endpoint_auth_headers
 
 logger = logging.getLogger(__name__)
 
@@ -252,10 +252,7 @@ def probe_audio_capability(
     closed so audio suites report `infra_required` instead of scoring 0%.
     """
     url = f"{base_url.rstrip('/')}/chat/completions"
-    headers: Dict[str, str] = {"Content-Type": "application/json"}
-    api_key = os.environ.get("OPENAI_API_KEY") or os.environ.get("VLLM_API_KEY")
-    if api_key:
-        headers["Authorization"] = f"Bearer {api_key}"
+    headers = {"Content-Type": "application/json", **endpoint_auth_headers()}
 
     payload = dict(
         model=model_name,

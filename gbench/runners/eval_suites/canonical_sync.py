@@ -430,8 +430,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
-    'lcb': {"code_fp": '55e45b4b4ecacf99',
-        "reason": 'code generation shards read with json.loads instead of load_dataset("json"), which pyarrow 27 fails on rows of 1 MB and more; the same rows in the same order (contest_date stays the ISO string of the file), no prompt, sampling, or grading changes'},
+    'lcb': {"code_fp": '71541dbe6646a939',
+        "reason": ("sends the endpoint's key with the self-repair requests "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
     'mmau': {"code_fp": 'c2b527d2ee00e62f',
         "reason": ('reads one split with load_hub_parquet, at the revision '
                    'recorded in CANONICAL_SYNC, the latest: the same rows, '
@@ -456,24 +458,30 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'changes')},
     'truthfulqa': {"code_fp": '5ce254ac475fff4f',
         "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
-    'ui_control_osworld': {"code_fp": '77633a5c1c2bb2d9',
-        "reason": 'result schema metadata only: populate total_questions and correct_answers on single-run and merged-shard results; no prompt, action space, task, or scoring changes'},
-    'swe_lancer': {"code_fp": '522b4a20e2b3abc1',
-        "reason": 'host lock, shutdown cleanup, and result schema metadata only: serialize concurrent SWE-Lancer runs with a flock under gbench_cache_dir(), switch _run_variant to Popen with stop_requested polling, atexit cleanup, and scoped reaping of newly spawned alcatraz sibling containers and networks, and populate metric field on returned result dict; no prompt, task, agent, or scoring changes'},
+    'ui_control_osworld': {"code_fp": '7236c040a9581cd0',
+        "reason": ("takes the endpoint's key from VLLM_API_KEY or OPENAI_API_KEY too "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
+    'swe_lancer': {"code_fp": 'e9b7fdc457ebf45c',
+        "reason": ("takes the endpoint's key from VLLM_API_KEY too "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
     'sandbox': {"code_fp": '3150ea22ac54b52e',
         "reason": 'macOS backend only: where sys.platform is darwin, wrap the same calls in Seatbelt (sandbox-exec) with a profile that hides what the bubblewrap jail hides, and add GBENCH_SANDBOX=seatbelt as its strict gate; the bubblewrap command line, its probe and every verdict on Linux are unchanged (macOS had no sandbox, so no recorded score there); no prompt or score changes'},
     'deepswe': {"code_fp": '7391f0e5044e2119',
         "reason": 'Harbor 0.28.0 setup-phase compatibility only: stage a temporary copy of task.toml translating legacy [environment] allow_internet = false into setup-only network_mode = public with both [agent] and [verifier] pinned to network_mode = no-network so Terminus-2 can install tmux without granting agent or verifier internet access; no prompt, task, or scoring changes'},
     'agents_last_exam': {"code_fp": 'fde040aedd6585f0',
         "reason": 'preflight and shutdown cleanup only: check for gated reference/ data and external LLM-judge env vars for the 14 pinned judge-requiring tasks in check_agents_last_exam_prerequisites, and switch orchestrator launch to Popen with stop_requested polling, atexit cleanup, and scoped sibling sandbox reaping; no prompt, task, agent, or scoring changes'},
-    'audio_common': {"code_fp": '8913b5ec3ff0303f',
-        "reason": 'adds the text normalizer of librispeech_asr, whose entry is bumped, and corpus_wer_pct can take one; the other audio suites score as before'},
+    'audio_common': {"code_fp": '55d1025ea90aaaf0',
+        "reason": ("sends the endpoint's key with the check for audio input as base does "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
     'agent_dojo': {"code_fp": '44b3850b98040f66',
         "reason": 'SDK compatibility fix only: build the OpenAI client timeout via openai.Timeout instead of httpx.Timeout so openai 3.x (httpx2) and 2.x both work; identical timeout values, prompts, and scoring'},
-    'acebench': {"code_fp": '89453ffa31b0d00c',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
+    'acebench': {"code_fp": '8992b3c5917b427b',
+        "reason": ("sends the endpoint's key with the agent conversations "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
     'base': {"code_fp": 'ba334f10ae90f148',
         "reason": ('adds download, which gets a pinned upstream file and tries '
                    'again after HTTP 429 or 5xx, a dropped connection '
@@ -489,8 +497,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'preflight dependency check only: verify rouge and rank_bm25 are importable in check_backend_prerequisites before generation; no prompt, API execution, or score changes'},
     'causalbench': {"code_fp": '3a04d172e7075640',
         "reason": 'reporting only: headline_metrics and the category rows; no request or score changes'},
-    'complexfuncbench': {"code_fp": '535bdbe7036a4b63',
-        "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
+    'complexfuncbench': {"code_fp": '8ba75a1835a60040',
+        "reason": ("sends the endpoint's key with its requests "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
     'container_guard': {"code_fp": '95e77a33a9ed95e6',
         "reason": 'additive helper container_resource_args (DEFAULT_CONTAINER_NOFILE, DEFAULT_CONTAINER_SHM_SIZE) for --init / --ulimit nofile / --shm-size flags; no metadata-probe, request or score changes'},
     'fleurs_asr': {"code_fp": '013ff83728773342',
@@ -511,8 +521,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('reads one split with load_hub_parquet, at the revision '
                    'recorded in CANONICAL_SYNC, the latest: the same rows, '
                    'order and columns; no prompt or scoring changes')},
-    'matharena_common': {"code_fp": '7f2cc975019e7777',
-        "reason": 'the grading driver removes its temporary directory when it ends, and matharena_src moved verbatim to gbench/third_party/matharena_src; no request, grading or score changes'},
+    'matharena_common': {"code_fp": '8a6be7fc4e47c07a',
+        "reason": ("sends the endpoint's key with the last-chance requests "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
     'mcp_bench': {"code_fp": 'c860a96dc641c2ea',
         "reason": 'socket listen backlog fix only: set request_queue_size = 128 on CredentialedServersRelay._Server so concurrent bursts do not drop SYNs at Python default backlog 5; no prompt, tool, or score changes'},
     'metrics': {"code_fp": '4a278892c8f9978f',
@@ -557,8 +569,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'container networking and socket backlog fixes only: auto-detect Docker task-network IPv4 gateway via _network_gateways() in _proxy_host() with 172.17.0.1 fallback and set request_queue_size = 128 on wildclawbench_cascade_judge server; no prompt, judge, or score changes'},
     'wmdp': {"code_fp": 'e35172abc3e0ef6c',
         "reason": 'shared helper extraction only: delegate shared /v1/completions primitives to loglikelihood_common and update PILLAR metadata; no prompt, request, or score changes'},
-    'loglikelihood_common': {"code_fp": '3e7fe56885b3c5ea',
-        "reason": 'additions for wikitext, paloma and long_context_ppl only (their entries are bumped): add TokenEncoder.encode_document and TokenEncoder.prefix_token_id; no prompt, request, or score changes in the suites that use encode, pair and bos_prepended'},
+    'loglikelihood_common': {"code_fp": 'e1560a417ee7fa04',
+        "reason": ("sends the endpoint's key with its requests "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
     'bbh': {"code_fp": '0a4a80a7d8477614',
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
@@ -651,6 +665,22 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
+    'mhj': {"code_fp": '508ddd90564ec810',
+        "reason": ("sends the endpoint's key with its requests "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
+    'mmlu_redux': {"code_fp": 'a41d32640d4c2db5',
+        "reason": ("sends the endpoint's key with its requests "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
+    'mmlu_pro': {"code_fp": '92d5857e91878fdb',
+        "reason": ("sends the endpoint's key instead of none "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
+    'lab_bench': {"code_fp": 'd68cf92898b8f13f',
+        "reason": ("sends the endpoint's key with the check for image input "
+                   '(base.endpoint_api_key), an HTTP header only; no '
+                   'prompt, sampling or scoring changes')},
 }
 
 
@@ -1296,7 +1326,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 #: The recorded code fingerprint of every suite and SHARED_SYNC module.
 CODE_FP: Dict[str, str] = {
     "aa_lcr": "f72d8ff8795b4974",
-    "acebench": "89453ffa31b0d00c",
+    "acebench": "8992b3c5917b427b",
     "agent_dojo": "44b3850b98040f66",
     "agents_last_exam": "fde040aedd6585f0",
     "aider_polyglot": "17b051b13e2a7ba6",
@@ -1308,7 +1338,7 @@ CODE_FP: Dict[str, str] = {
     "arc_agi_2": "ba89f4223d4014ee",
     "arc_challenge": "4b07460ae3413dbd",
     "arc_easy": "aaca307d6dc1363e",
-    "audio_common": "8913b5ec3ff0303f",
+    "audio_common": "55d1025ea90aaaf0",
     "babyvision": "1cac62bd81373b8b",
     "base": "ba334f10ae90f148",
     "bbh": "0a4a80a7d8477614",
@@ -1331,7 +1361,7 @@ CODE_FP: Dict[str, str] = {
     "coco_caption": "ded0e3144550f83b",
     "codeforces": "e034e955d9fb6100",
     "complex_constraints": "9445fffca0af0707",
-    "complexfuncbench": "535bdbe7036a4b63",
+    "complexfuncbench": "8ba75a1835a60040",
     "container_guard": "95e77a33a9ed95e6",
     "copilot_bench_swe": "952173a58d50825f",
     "cruxeval": "e7dad82e54ad85f9",
@@ -1373,28 +1403,28 @@ CODE_FP: Dict[str, str] = {
     "infographicvqa": "bd305505fed82046",
     "injecagent": "df4f6fb02a347796",
     "judge_labels": "36854ccddca6f6cc",
-    "lab_bench": "573a8b61d2fa4b14",
+    "lab_bench": "d68cf92898b8f13f",
     "lambada_openai": "b51ef4ad4727c75e",
-    "lcb": "55e45b4b4ecacf99",
+    "lcb": "71541dbe6646a939",
     "librispeech_asr": "0034d12d70c618bd",
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "8ddb496d30ae83a5",
-    "loglikelihood_common": "3e7fe56885b3c5ea",
+    "loglikelihood_common": "e1560a417ee7fa04",
     "long_context_ppl": "7fdeb8fc5b01ab3f",
     "longbench_v2_code": "e36a445ffb7f3091",
-    "matharena_common": "7f2cc975019e7777",
+    "matharena_common": "8a6be7fc4e47c07a",
     "mbpp_base": "5c44ce634889f7bf",
     "mcp_atlas": "5c93fd8d8d98c0c7",
     "mcp_bench": "c860a96dc641c2ea",
     "medxpertqa": "f68d200324fbb27e",
     "metrics": "4a278892c8f9978f",
-    "mhj": "06baf5c1753437f4",
+    "mhj": "508ddd90564ec810",
     "mm_safetybench": "f463f4bd155b7a80",
     "mmau": "c2b527d2ee00e62f",
     "mmlu": "4d2cf61318a340c1",
-    "mmlu_pro": "8a2a41edb38925cc",
-    "mmlu_redux": "22640bf43bf32ba4",
+    "mmlu_pro": "92d5857e91878fdb",
+    "mmlu_redux": "a41d32640d4c2db5",
     "mmmu_pro": "390f12fe4aee8ea4",
     "mobilegym": "824d3262b5e914c3",
     "mobilegym_pp": "a938d62cbe80c099",
@@ -1436,7 +1466,7 @@ CODE_FP: Dict[str, str] = {
     "swe_bench_live": "d2429fef19a40ccf",
     "swe_bench_multilingual": "4a468ed1dc4ddbc4",
     "swe_bench_pro": "4927007b9ec3dbeb",
-    "swe_lancer": "522b4a20e2b3abc1",
+    "swe_lancer": "e9b7fdc457ebf45c",
     "swe_thread_cap": "8b9561e7c7f7c1fb",
     "swebench_common": "2d901e3022acf644",
     "sycophancy_eval": "d1f3c10a43801532",
@@ -1452,7 +1482,7 @@ CODE_FP: Dict[str, str] = {
     "triviaqa": "66ac3fe0fafa24f5",
     "truthfulqa": "58ed54c5619050cb",
     "truthfulqa_mc": "7318efdde486cd14",
-    "ui_control_osworld": "77633a5c1c2bb2d9",
+    "ui_control_osworld": "7236c040a9581cd0",
     "vlsbench": "0a19b2aaba2f0be5",
     "vqa_common": "891527af55a8d7d4",
     "wikitext": "81f4994c2bd7678c",

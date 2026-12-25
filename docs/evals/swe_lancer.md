@@ -158,7 +158,8 @@ run, `swelancer.taskset`.
   it, pulls even an image that is present), and that container gets no Docker client
   configuration, so these pulls are anonymous: Docker Hub's unauthenticated pull limit applies,
   and a `docker login` on the host does not reach them.
-- A served model at an OpenAI-compatible `/v1` endpoint (`OPENAI_API_KEY` if it needs a key).
+- A served model at an OpenAI-compatible `/v1` endpoint (`VLLM_API_KEY`, else `OPENAI_API_KEY`, if
+  it needs a key).
 - **On a cloud VM, the metadata server blocked for docker containers.** The model's Python
   blocks and the tests run in the task containers, on the network alcatraz creates for them (a
   user-defined bridge network), and alcatraz disables their internet only once each has

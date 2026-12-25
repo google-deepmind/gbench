@@ -110,8 +110,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from .limit_plan import eval_limit_plan, merge_plans
 from .base import (OVER_CONTEXT_ERROR, OfficialSampling, Reply, _send_single_request,
                    answer_in_thinking_fields, apply_shard, clamp_to_context_async, classify_reply,
-                   effective_chat_template_kwargs, finalize_shard_fields, get_run_knob,
-                   record_shard, request_timeout_s, sample_key,
+                   effective_chat_template_kwargs, endpoint_auth_headers, finalize_shard_fields,
+                   get_run_knob, record_shard, request_timeout_s, sample_key,
                    resolve_official_sampling, resolve_token_budget, strip_thinking_tags)
 from .sampling import parse_shard, stratified_sample
 from .swebench_common import infra_required
@@ -414,7 +414,7 @@ async def _generate_all(base_url: str, model_name: str, prompts: List[str], conc
             extra_payload={}, semaphore=semaphore, pbar=None, max_output_tokens=budget,
             temperature=temperature, thinking=thinking)
 
-    async with aiohttp.ClientSession(timeout=timeout) as session:
+    async with aiohttp.ClientSession(timeout=timeout, headers=endpoint_auth_headers()) as session:
         return await asyncio.gather(*[_one(session, i, p) for i, p in enumerate(prompts)])
 
 

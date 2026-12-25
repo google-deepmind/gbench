@@ -69,7 +69,8 @@ def _scratch(monkeypatch, tmp_path):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     monkeypatch.delenv("GBENCH_RESULTS_DIR", raising=False)
     monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path / "cache"))
-    for var in ("OPENAI_API_KEY", "GBENCH_SHARD", "GBENCH_SWE_BENCH_PRO_TASK_ENDPOINT",
+    for var in ("VLLM_API_KEY", "OPENAI_API_KEY", "GBENCH_SHARD",
+                "GBENCH_SWE_BENCH_PRO_TASK_ENDPOINT",
                 "GBENCH_OSWORLD_MODEL_API_KEY", "GBENCH_OSWORLD_MODEL_ENDPOINT",
                 "GBENCH_MULTI_SWE_BENCH_MODE", "GBENCH_MULTI_SWE_BENCH_TEMPERATURE",
                 "GBENCH_TEMPERATURE"):
@@ -680,9 +681,22 @@ def _osworld(monkeypatch, tmp_path):
     return seen
 
 
-def test_osworld_with_a_key_relays_it_and_the_orchestrator_gets_the_placeholder(monkeypatch,
-                                                                              tmp_path):
-    monkeypatch.setenv("GBENCH_OSWORLD_MODEL_API_KEY", SECRET)
+_OSWORLD_KEYS = ["GBENCH_OSWORLD_MODEL_API_KEY", "VLLM_API_KEY", "OPENAI_API_KEY"]
+
+
+@pytest.mark.parametrize("variable", _OSWORLD_KEYS)
+def test_osworld_with_a_key_relays_it_and_the_orchestrator_gets_the_placeholder(
+        monkeypatch, tmp_path, variable):
+    monkeypatch.setenv(variable, SECRET)
+    for later in _OSWORLD_KEYS[_OSWORLD_KEYS.index(variable) + 1:]:
+        monkeypatch.setenv(later, "a-key-that-comes-after-it")
+    keys = []
+
+    class Relay(C.EndpointRelay):
+        def __init__(self, *args, key=None, **kwargs):
+            keys.append(key)
+            super().__init__(*args, key=key, **kwargs)
+    monkeypatch.setattr(U, "EndpointRelay", Relay)
     seen = _osworld(monkeypatch, tmp_path)
     res = U.run_ui_control_osworld(model_name="m", base_url="http://127.0.0.1:8000/v1")
     relay = res["model_endpoint_relay"]
@@ -690,9 +704,9 @@ def test_osworld_with_a_key_relays_it_and_the_orchestrator_gets_the_placeholder(
     assert relay["listens"].startswith("http://127.0.0.1:")
     assert f"GBENCH_MODEL_BASE_URL={relay['listens']}" in seen["cmd"]
     assert seen["env"]["GBENCH_MODEL_API_KEY"] == U.MODEL_KEY_PLACEHOLDER == "dummy"
-    assert "GBENCH_OSWORLD_MODEL_API_KEY" not in seen["env"]
+    assert keys == [SECRET] and not set(_OSWORLD_KEYS) & set(seen["env"])
     assert SECRET not in json.dumps(seen) and SECRET not in json.dumps(res, default=str)
-    assert relay["adds"] == "Authorization: Bearer <GBENCH_OSWORLD_MODEL_API_KEY>"
+    assert relay["adds"] == "Authorization: Bearer <the endpoint key>"
     assert res["accuracy"] == 50.0 and res["status"] == "success"
 
 

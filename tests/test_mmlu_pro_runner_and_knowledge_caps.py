@@ -195,7 +195,8 @@ def test_mmlu_pro_request_is_evaluate_from_apix_request(monkeypatch, fast, think
     client = _Client(lambda i, req: _reply("Reasoning. The answer is (B)."))
     res = _run_pro(monkeypatch, client, _samples(2), enable_thinking=thinking,
                    max_output_tokens=65536)
-    # a placeholder key (openai 2.54+ refuses none) that the HTTP client's hook never sends
+    # no endpoint key: a placeholder (openai 2.54+ refuses none) that the HTTP client's hook
+    # never sends
     http_client = client.kwargs.pop("http_client")
     assert mmlu_pro._drop_authorization in http_client.event_hooks["request"]
     assert client.kwargs == {"api_key": mmlu_pro.CLIENT_KEY_PLACEHOLDER,
@@ -386,9 +387,10 @@ def test_mmlu_pro_missing_client_or_encoding_is_a_hard_error(monkeypatch, fast):
             mmlu_pro.run_mmlu_pro("m", "http://127.0.0.1:9/v1", 1)
 
 
-def test_mmlu_pro_never_sends_the_bearer_header_the_client_builds(monkeypatch, fast):
-    """The openai client holds a placeholder key (2.54+ refuses none); the HTTP client's request
-    hook removes whatever Authorization header the client built from it, empty or not."""
+def test_mmlu_pro_never_sends_the_placeholder_key(monkeypatch, fast):
+    """For an endpoint without a key the openai client holds a placeholder (2.54+ refuses none);
+    the HTTP client's request hook removes whatever Authorization header the client built from it,
+    empty or not."""
     import httpx
     for value in ("Bearer ", "Bearer " + mmlu_pro.CLIENT_KEY_PLACEHOLDER):
         request = httpx.Request("POST", "http://127.0.0.1:9/v1/chat/completions",
@@ -412,10 +414,12 @@ def test_mmlu_pro_operator_settings_are_sent_and_flagged(monkeypatch, fast):
     assert res["attempts"]["not_applied"].startswith("evaluate_from_apiX.py asks each question")
 
 
-def test_mmlu_pro_sends_no_key_to_the_endpoint_over_http(monkeypatch, fast):
+@pytest.mark.parametrize("key, header", [("the-key", "Bearer the-key"), ("EMPTY", None)])
+def test_mmlu_pro_sends_the_endpoints_key_over_http(monkeypatch, fast, key, header):
     """The real openai client against a loopback SSE server: the body is exactly
-    evaluate_from_apiX.py's, and no Authorization header is sent even with OPENAI_API_KEY set."""
-    monkeypatch.setenv("OPENAI_API_KEY", "sk-should-never-be-sent")
+    evaluate_from_apiX.py's, and the endpoint's key goes with it, but no placeholder."""
+    monkeypatch.delenv("VLLM_API_KEY", raising=False)
+    monkeypatch.setenv("OPENAI_API_KEY", key)
     seen = []
 
     class Handler(BaseHTTPRequestHandler):
@@ -463,7 +467,7 @@ def test_mmlu_pro_sends_no_key_to_the_endpoint_over_http(monkeypatch, fast):
                     "temperature": 0.0, "top_p": 0.95, "max_tokens": 32768, "stream": True,
                     "stream_options": {"include_usage": True},
                     "chat_template_kwargs": {"enable_thinking": False}}
-    assert "Authorization" not in headers and "authorization" not in headers
+    assert {k.lower(): v for k, v in headers.items()}.get("authorization") == header
     assert res["accuracy"] == 100.0 and res["sample_traces"][0]["usage"]["total_tokens"] == 7
 
 

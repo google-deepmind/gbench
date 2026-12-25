@@ -100,7 +100,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from .limit_plan import eval_limit_plan
 from .base import (OfficialSampling, _prompt_token_bounds, answer_in_thinking_fields,
                    apply_shard, decoding_penalties,
-                   effective_chat_template_kwargs, finalize_shard_fields, get_run_knob,
+                   effective_chat_template_kwargs, endpoint_api_key, finalize_shard_fields,
+                   get_run_knob,
                    record_shard, redact_secrets, sample_key,
                    redact_text, resolve_official_sampling, resolve_token_budget)
 from .sampling import limit_dataset, parse_shard
@@ -573,13 +574,14 @@ def _categories_in_order(samples: List[Tuple[Any, str, Dict[str, Any]]]
     return list(groups.values())
 
 
-#: The openai client's key: a placeholder that is never sent (_drop_authorization).
+#: The openai client's key when the endpoint has none: a placeholder that is never sent
+#: (_drop_authorization).
 CLIENT_KEY_PLACEHOLDER = "EMPTY"
 
 
 async def _drop_authorization(request: Any) -> None:
-    """httpx request hook: no key goes to the model endpoint, so the Authorization header the
-    openai client builds from its placeholder key is removed."""
+    """httpx request hook for an endpoint without a key: removes the Authorization header the openai
+    client builds from its placeholder key."""
     request.headers.pop("Authorization", None)
 
 
@@ -609,13 +611,14 @@ async def _run_harness(base_url: str, model_name: str, samples: List[Any], concu
         "extra_body": {"chat_template_kwargs": effective_chat_template_kwargs(None, thinking),
                        **extra_body},
     }
-    # No key: gbench sends none to the model endpoint. openai 2.54 and later refuse a client
-    # without credentials, so the client holds a placeholder and its HTTP client drops the
-    # Authorization header from every request before it is sent.
-    client = AsyncOpenAI(api_key=CLIENT_KEY_PLACEHOLDER, base_url=base_url,
+    # The endpoint's key goes with every request (base.endpoint_api_key). Without one, openai 2.54
+    # and later still refuse a client without credentials, so the client holds a placeholder and
+    # its HTTP client drops the Authorization header from every request before it is sent.
+    key = endpoint_api_key()
+    client = AsyncOpenAI(api_key=key or CLIENT_KEY_PLACEHOLDER, base_url=base_url,
                          timeout=REQUEST_TIMEOUT_S,
                          http_client=DefaultAsyncHttpxClient(
-                             event_hooks={"request": [_drop_authorization]}))
+                             event_hooks={"request": [] if key else [_drop_authorization]}))
     outcomes: Dict[int, Any] = {}
     try:
         for questions in _categories_in_order(samples):

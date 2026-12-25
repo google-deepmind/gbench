@@ -40,8 +40,9 @@ Pinned harness: commit `10f830d8af0557c72c4a43b7a8a9e49fce09e3cd`.
   `OPENAI_BASE_URL` is always gbench's relay (`swebench_common.EndpointRelay`, a thread of the
   gbench process on `127.0.0.1`), which forwards only `/v1/chat/completions`, `/v1/completions`
   and `/v1/models` to the endpoint and adds the key when there is one
-  (`GBENCH_OSWORLD_MODEL_API_KEY`); the result records it as `model_endpoint_relay`, and the
-  endpoint failures it counts make the run `completed_with_errors` (`endpoint_failures`).
+  (`GBENCH_OSWORLD_MODEL_API_KEY`, else `VLLM_API_KEY`, else `OPENAI_API_KEY`); the result
+  records it as `model_endpoint_relay`, and the endpoint failures it counts make the run
+  `completed_with_errors` (`endpoint_failures`).
 - **DooD identity-mount** (the skillsbench/wildclaw pitfall): the provider bind-mounts the qcow2 via
   `os.path.abspath(path_to_vm)`, and `VMS_DIR` is `./docker_vm_data` relative to CWD, so the
   orchestrator chdir's to the identity-mounted `GBENCH_OSWORLD_VM_DIR` (which holds
@@ -258,8 +259,8 @@ gbench --evals-only \
 | `GBENCH_UI_CONTROL_OSWORLD_IMAGE` | `gbench-ui-control-osworld:10f830d8` | orchestrator image tag |
 | `GBENCH_UI_CONTROL_OSWORLD_TASK_IMAGE` | `happysixd/osworld-docker` | must be unset or `happysixd/osworld-docker`: OSWorld's docker provider starts that name (the pinned digest, step 4); another value is `infra_required` |
 | `GBENCH_OSWORLD_VM_DIR` | (required) | identity-mounted dir holding `docker_vm_data/Ubuntu.qcow2`; each run writes to its own `gbench_runs/<run id>/` under it |
-| `GBENCH_OSWORLD_MODEL_ENDPOINT` | (derived) | override the model `/v1` URL |
-| `GBENCH_OSWORLD_MODEL_API_KEY` | (none) | the endpoint's key: added by gbench's relay, never passed to the orchestrator (which gets the placeholder `dummy`) |
+| `GBENCH_OSWORLD_MODEL_ENDPOINT` | (derived) | override the model `/v1` URL (this server gets the key of the next row) |
+| `GBENCH_OSWORLD_MODEL_API_KEY` | `VLLM_API_KEY`, else `OPENAI_API_KEY` | the endpoint's key: added by gbench's relay, never passed to the orchestrator (which gets the placeholder `dummy`) |
 | `GBENCH_OSWORLD_DOMAIN` | (all) | single OSWorld domain, or `all` |
 | `GBENCH_OSWORLD_LIMIT` | (none) | total tasks (smoke), a positive integer: a seeded draw balanced across the domains, within the shard (applies only without `--eval-limit`: with `--eval-limit` set it is ignored with a warning) |
 | `GBENCH_OSWORLD_OBS_TYPE` | `screenshot` | `screenshot` / `a11y_tree` / `screenshot_a11y_tree` / `som` |

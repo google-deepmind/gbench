@@ -68,7 +68,8 @@ def _scratch(monkeypatch, tmp_path):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     monkeypatch.delenv("GBENCH_RESULTS_DIR", raising=False)
     monkeypatch.setenv("GBENCH_CACHE_DIR", str(tmp_path / "cache"))
-    for var in ("OPENAI_API_KEY", "HF_TOKEN", "GBENCH_SHARD", "GBENCH_SWE_BENCH_LIVE_MODE",
+    for var in ("VLLM_API_KEY", "OPENAI_API_KEY", "HF_TOKEN", "GBENCH_SHARD",
+                "GBENCH_SWE_BENCH_LIVE_MODE",
                 "GBENCH_SWE_BENCH_LIVE_IMAGE", "GBENCH_SWE_BENCH_LIVE_TEMPERATURE",
                 "GBENCH_SWE_BENCH_LIVE_WIN_AGENT_DIR", "GBENCH_SWE_BENCH_LIVE_HARNESS_DIR",
                 "GBENCH_SWE_LANCER_IMAGE", "GBENCH_SWE_LANCER_TEMPERATURE", "GBENCH_TEMPERATURE",
@@ -939,10 +940,11 @@ def _row(qid, variant, price, correct, err=None):
             "run_dir": f"/runs/{qid}", "input_tokens": 10, "output_tokens": 5}
 
 
-def test_lancer_runs_both_task_types_with_their_headlines(monkeypatch):
+@pytest.mark.parametrize("variable", ["VLLM_API_KEY", "OPENAI_API_KEY"])
+def test_lancer_runs_both_task_types_with_their_headlines(monkeypatch, variable):
     monkeypatch.setitem(SL.VARIANT_TASKS, "ic_swe", 3)
     monkeypatch.setitem(SL.VARIANT_TASKS, "swe_manager", 2)
-    monkeypatch.setenv("OPENAI_API_KEY", SECRET)
+    monkeypatch.setenv(variable, SECRET)
     rows = {"ic_swe": [_row("ic0", "ic_swe", 100.0, True), _row("ic1", "ic_swe", 100.0, False),
                        _row("ic2", "ic_swe", 100.0, False, err="RolloutSystemError: setup")],
             "swe_manager": [_row("m0", "swe_manager", 1000.0, True),

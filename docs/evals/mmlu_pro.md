@@ -139,16 +139,15 @@ Where gbench differs from upstream:
   (32,768, or a thinking run's larger `--max-output-tokens`).
 - Python 3.11 or later (gbench's supported versions; the per-try bound does not need
   `asyncio.timeout`).
-- The `openai` Python package, 2.31 or later (the client `evaluate_from_apiX.py` uses; gbench
-  gives it a placeholder key, which 2.54 and later require, and its HTTP client drops the
-  `Authorization` header from every request, so no key is sent), and `tiktoken` with its
-  `cl100k_base` encoding. Both are in gbench's `evals` extra (`pip install -e ".[evals]"`).
+- The `openai` Python package, 2.31 or later (the client `evaluate_from_apiX.py` uses), and
+  `tiktoken` with its `cl100k_base` encoding. Both are in gbench's `evals` extra
+  (`pip install -e ".[evals]"`).
   The encoding downloads from `openaipublic.blob.core.windows.net` on first use; set
   `TIKTOKEN_CACHE_DIR` to a directory that holds it for an offline run. A missing package or
   encoding is an `[INFRA REQUIRED]` error.
 - Hugging Face Hub access to the public `TIGER-Lab/MMLU-Pro` dataset. It downloads on first use
-  and is cached by `datasets`. No API keys, Docker images or checkouts; no key is sent to the
-  model endpoint.
+  and is cached by `datasets`. No Docker images or checkouts, and no API key beyond the
+  endpoint's own, if it has one (`VLLM_API_KEY`, else `OPENAI_API_KEY`).
 - Temperature: gbench's rule, not upstream's 0.1: every request is sampled at **1.0 with
   `--eval-thinking` and 0.0 without** (top_p stays 0.95 in both modes). `official_sampling`
   records 0.1 with `temperature_matches_official: false`, so the run is non-comparable. `--temperature`, or for

@@ -134,8 +134,8 @@ from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
 from .base import (MODELS_NOT_SERVED_PREFIX, SHARD_REASON, OfficialSampling,
-                   add_comparability_reason, apply_shard, current_shard, gemini_api_keys,
-                   gemini_key_live_valid,
+                   add_comparability_reason, apply_shard, current_shard, endpoint_auth_headers,
+                   gemini_api_keys, gemini_key_live_valid,
                    judge_cascade, judge_config, judge_generate_cascade, record_shard, redact_text,
                    resolve_official_sampling, resolve_token_budget)
 from .base import (UNCAPPED_TIMEOUT_TOKENS, get_run_knob, judge_client_record,
@@ -1774,7 +1774,8 @@ async def _drive_all(model_name, base_url, concurrency, temperature, limit,
     sample_sem = asyncio.Semaphore(max(1, concurrency))
     turns_by_idx: Dict[int, List[Dict[str, Any]]] = {}
 
-    async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
+    async with aiohttp.ClientSession(connector=connector, timeout=timeout,
+                                     headers=endpoint_auth_headers()) as session:
         async def _one(idx, item):
             async with sample_sem:
                 failures: List[str] = []

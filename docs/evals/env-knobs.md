@@ -556,9 +556,10 @@ at its start and records it in its result as `eval_limit_plan`.
   (`config.cuda_visible_devices_env`); metadata.json records `selected_gpus`. `--num-gpus N
   --tensor-parallel M` serves N / M data-parallel replicas (`config.parallel_layout`).
 - Endpoint key: `VLLM_API_KEY`, else `OPENAI_API_KEY` (`base.endpoint_api_key`; placeholder values
-  such as `EMPTY` are ignored), sent as `Authorization: Bearer` by gbench's own process only: every
-  request of a `run_eval_suite` suite, the `/tokenize` and `/detokenize` calls, the Golden Set and
-  quality pillars, gbench's endpoint relays, which add it host-side for container suites, the
+  such as `EMPTY` are ignored), sent as `Authorization: Bearer` by gbench's own process only: the
+  requests of every eval suite, the `/tokenize` and `/detokenize` calls, the Golden Set and
+  quality pillars, gbench's endpoint relays, which add it host-side for container suites (not
+  `mcp_bench`, which has no such relay and sends no key), the
   serving and stress pillars' requests (remote or to the server gbench launched; the local text
   benchmark through vLLM's `extra_headers`, since vLLM's benchmark client otherwise sends only
   `OPENAI_API_KEY`), the multimodal preflight, the endpoint preflight (a 401/403 on `/v1/models`
@@ -1447,10 +1448,10 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_OSWORLD_LIMIT` (a positive integer; anything else is infra_required before any container
   starts), `GBENCH_OSWORLD_MAX_STEPS` (default 15), `GBENCH_OSWORLD_OBS_TYPE` (default
   `screenshot`), `GBENCH_OSWORLD_TEST_META` (default `test_all.json`),
-  `GBENCH_OSWORLD_MODEL_ENDPOINT`, `GBENCH_OSWORLD_MODEL_API_KEY` (the endpoint's key). The
-  orchestrator, which holds the docker socket, always reaches the endpoint through gbench's relay
-  on 127.0.0.1, which adds that key when there is one; the orchestrator holds only the placeholder
-  `dummy`.
+  `GBENCH_OSWORLD_MODEL_ENDPOINT`, `GBENCH_OSWORLD_MODEL_API_KEY` (the endpoint's key; falls back
+  to `VLLM_API_KEY`, else `OPENAI_API_KEY`). The orchestrator, which holds the docker socket, always
+  reaches the endpoint through gbench's relay on 127.0.0.1, which adds that key when there is one;
+  the orchestrator holds only the placeholder `dummy`.
 - mobilegym and mobilegym_pp: `GBENCH_MOBILEGYM_IMAGE` (default `gbench-mobilegym:5fbd3f34`, built
   locally, never pulled; shared by both `mobilegym` and `mobilegym_pp`), `GBENCH_MOBILEGYM_WORKERS`
   (parallel Playwright Chromium workers inside the container; default `min(sandboxes, 32)` when

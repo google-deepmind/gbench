@@ -119,8 +119,9 @@ from typing import Any, Dict, List, Optional, Tuple
 from . import base
 from .base import (OVER_CONTEXT_ERROR, OfficialSampling, apply_shard, clamp_to_context_async,
                    decoding_penalties, download, effective_chat_template_kwargs,
-                   gbench_cache_dir, gemini_api_keys, gemini_key_live_valid, get_run_knob,
-                   judge_cascade, request_timeout_s, run_eval_suite, strip_thinking_tags)
+                   endpoint_auth_headers, gbench_cache_dir, gemini_api_keys, gemini_key_live_valid,
+                   get_run_knob, judge_cascade, request_timeout_s, run_eval_suite,
+                   strip_thinking_tags)
 from gbench.third_party._acebench_vendor import multi_step_prompts as _MS
 from gbench.third_party._acebench_vendor import multi_turn_prompts as _MT
 from gbench.third_party._acebench_vendor import prompt_en as _PROMPT_EN
@@ -2188,7 +2189,8 @@ async def _run_agent_items(items: List[Dict[str, Any]], model_name: str, base_ur
     conversations = asyncio.Semaphore(max(1, concurrency))
     connector = aiohttp.TCPConnector(limit=max(1, concurrency) + 20)
     timeout = aiohttp.ClientTimeout(total=request_timeout_s(max_tokens))
-    async with aiohttp.ClientSession(connector=connector, timeout=timeout) as session:
+    async with aiohttp.ClientSession(connector=connector, timeout=timeout,
+                                     headers=endpoint_auth_headers()) as session:
         shared = {"session": session, "api_url": f"{base_url.rstrip('/')}/chat/completions",
                   "model_name": model_name, "payload": payload, "ctk": ctk,
                   "semaphore": asyncio.Semaphore(max(1, concurrency)), "budget": max_tokens,

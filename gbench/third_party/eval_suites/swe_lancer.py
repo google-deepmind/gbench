@@ -83,6 +83,7 @@ from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 from . import swebench_common
 from .base import (
     OfficialSampling,
+    endpoint_api_key,
     gbench_cache_dir,
     get_run_knob,
     resolve_official_sampling,
@@ -769,11 +770,10 @@ def run_swe_lancer(
                                   max_output_tokens=kwargs.get("max_output_tokens"))
     body: Dict[str, Any] = {"chat_template_kwargs": {"enable_thinking": bool(enable_thinking)}}
     body["temperature"] = temperature
-    key = (os.environ.get("OPENAI_API_KEY") or "").strip()
     from . import swe_agentic
     workdir = swe_agentic.agent_output_dir("swe_lancer")
     try:
-        relay = EndpointRelay(base_url, "127.0.0.1", key=key if key and key != "EMPTY" else None,
+        relay = EndpointRelay(base_url, "127.0.0.1", key=endpoint_api_key(),
                               body_fields=body, name="swe-lancer-relay").start()
     except OSError as e:
         raise infra_required("swe_lancer", f"gbench's relay to the served endpoint could not "

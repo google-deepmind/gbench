@@ -552,7 +552,8 @@ def make_scorer(comp: Competition, config: Dict[str, Any], stats: Dict[str, Any]
 
             async with aiohttp.ClientSession(
                     connector=connector,
-                    timeout=aiohttp.ClientTimeout(total=timeout_s)) as session:
+                    timeout=aiohttp.ClientTimeout(total=timeout_s),
+                    headers=base.endpoint_auth_headers()) as session:
                 done = await asyncio.gather(*[_one(session, t) for t in needs])
             for t, reply, sent_max in done:
                 stats["last_chance_reprompts"] += 1

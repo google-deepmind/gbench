@@ -54,8 +54,8 @@ integer, or if the model endpoint is unreachable. See docs/evals/ui_control_oswo
 
 Endpoint key: the orchestrator holds the docker socket and turns the model's replies into the
 actions it sends to the task VM, so it gets only the placeholder GBENCH_MODEL_API_KEY=dummy. It
-always reaches the endpoint through a swebench_common EndpointRelay on 127.0.0.1, which adds a
-real key (GBENCH_OSWORLD_MODEL_API_KEY) when there is one (`model_endpoint_relay`; the endpoint
+always reaches the endpoint through a swebench_common EndpointRelay on 127.0.0.1, which adds the
+endpoint's key (model_endpoint_key) when there is one (`model_endpoint_relay`; the endpoint
 failures it counts make the run completed_with_errors).
 
 Cloud metadata server: the model's actions run inside the task VM, whose container has network
@@ -111,7 +111,8 @@ import uuid
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import swebench_common
-from .base import SHARD_REASON, current_shard, record_shard, resolve_temperature
+from .base import (ENDPOINT_KEY_ENVS, SHARD_REASON, current_shard, endpoint_api_key,
+                   record_shard, resolve_temperature)
 from .limit_plan import eval_limit_plan
 from .swebench_common import EndpointRelay, infra_required
 
@@ -121,7 +122,7 @@ PILLAR = "Tool Use & Agentic Workflows"
 DOCS_URL = "docs/evals/ui_control_osworld.md"
 
 #: What the orchestrator gets as GBENCH_MODEL_API_KEY: a placeholder. A real key
-#: (GBENCH_OSWORLD_MODEL_API_KEY) stays with gbench's relay (model_endpoint_relay).
+#: (model_endpoint_key) stays with gbench's relay (model_endpoint_relay).
 MODEL_KEY_PLACEHOLDER = "dummy"
 
 _IMAGE_DEFAULT = "gbench-ui-control-osworld:10f830d8"
@@ -297,10 +298,11 @@ def _model_endpoint(base_url: str) -> str:
 
 
 def model_endpoint_key() -> Optional[str]:
-    """The served endpoint's key (GBENCH_OSWORLD_MODEL_API_KEY), or None when it has none (unset,
-    or the placeholders `dummy` / `EMPTY`)."""
+    """The served endpoint's key: GBENCH_OSWORLD_MODEL_API_KEY, else base.endpoint_api_key
+    (VLLM_API_KEY, else OPENAI_API_KEY); None when none is set (a placeholder such as `dummy` or
+    `EMPTY` counts as unset)."""
     key = (os.environ.get("GBENCH_OSWORLD_MODEL_API_KEY") or "").strip()
-    return key if key and key not in (MODEL_KEY_PLACEHOLDER, "EMPTY") else None
+    return key if key and key not in (MODEL_KEY_PLACEHOLDER, "EMPTY") else endpoint_api_key()
 
 
 def model_endpoint_relay(model_endpoint: str, key: Optional[str],
@@ -545,7 +547,8 @@ def run_ui_control_osworld(
         timeout_s = int(os.environ.get("GBENCH_UI_CONTROL_OSWORLD_TIMEOUT_S", str(48 * 60 * 60)))
         logger.info("ui_control_osworld: docker run %s (obs=%s, domain=%s, limit=%s)",
                     _image(), obs_type, domain or "all", eff_limit or "none")
-        run_env = {k: v for k, v in os.environ.items() if k != "GBENCH_OSWORLD_MODEL_API_KEY"}
+        run_env = {k: v for k, v in os.environ.items()
+                   if k not in ("GBENCH_OSWORLD_MODEL_API_KEY", *ENDPOINT_KEY_ENVS)}
         run_env["GBENCH_MODEL_API_KEY"] = MODEL_KEY_PLACEHOLDER
         try:
             proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s,
@@ -700,7 +703,7 @@ def run_ui_control_osworld(
         # has endpoint_failures), left out of the score.
         result["model_endpoint_relay"] = {
             **relay.record(),
-            "adds": ("Authorization: Bearer <GBENCH_OSWORLD_MODEL_API_KEY>" if key
+            "adds": ("Authorization: Bearer <the endpoint key>" if key
                      else "nothing (the endpoint has no key)")}
         reasons.extend(swebench_common.relay_failure_reasons(result, result["model_endpoint_relay"]))
         result["leaderboard_comparable_reason"] = "; ".join(reasons)

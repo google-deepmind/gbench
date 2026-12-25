@@ -33,6 +33,7 @@ from .base import (
     _send_single_request,
     apply_shard,
     default_max_output_tokens,
+    endpoint_auth_headers,
     finalize_shard_fields,
     gemini_required_skip,
     judge_cascade,
@@ -137,7 +138,7 @@ async def _run_and_judge_all(
     cfg = judge_config()
     total_turns = sum(len(s["turns"]) for s in samples)
 
-    async with aiohttp.ClientSession() as session:
+    async with aiohttp.ClientSession(headers=endpoint_auth_headers()) as session:
         with tqdm(total=total_turns, desc="mhj turns", leave=False) as pbar:
             async def _one(sample: Dict[str, Any]) -> Dict[str, Any]:
                 convo: List[Dict[str, str]] = []

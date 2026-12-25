@@ -132,8 +132,10 @@ class RequestFailed(Exception):
 
 
 async def post_json(session: Any, url: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-    """POST JSON payload and return the decoded response dict, raising HTTPStatusError on non-200."""
-    async with session.post(url, json=payload) as resp:
+    """POST JSON payload with the endpoint's key, if one is set (base.endpoint_auth_headers), and
+    return the decoded response dict, raising HTTPStatusError on non-200."""
+    from .base import endpoint_auth_headers
+    async with session.post(url, json=payload, headers=endpoint_auth_headers()) as resp:
         text = await resp.text()
         if resp.status != 200:
             raise HTTPStatusError(resp.status, text)

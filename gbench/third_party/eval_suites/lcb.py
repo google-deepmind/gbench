@@ -1740,7 +1740,8 @@ async def _send_self_repair_requests(prompts: List[List[Dict[str, str]]], *, mod
     connector = aiohttp.TCPConnector(limit=max(1, concurrency) + 20)
     async with aiohttp.ClientSession(
             connector=connector,
-            timeout=aiohttp.ClientTimeout(total=base.request_timeout_s(budget))) as session:
+            timeout=aiohttp.ClientTimeout(total=base.request_timeout_s(budget)),
+            headers=base.endpoint_auth_headers()) as session:
         return await asyncio.gather(*[_one(session, m) for m in prompts])
 
 
