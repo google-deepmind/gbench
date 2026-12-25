@@ -721,9 +721,9 @@ def test_canonical_sync_carries_the_updated_pins_and_no_internal_labels():
 def test_notice_inventories_the_vendored_code_with_licenses():
     notice = (REPO / "NOTICE").read_text(encoding="utf-8")
     assert notice.isascii()
-    for s in ("_ifeval_vendor/", "_teval_vendor/", "charxiv_constants.py", "matharena_src/",
-              "_mathvision_vendor/", "simpleqa.py", "healthbench.py", "humanitys_last_exam.py",
-              "wildbench.py",
+    for s in ("_ifbench_vendor/", "_ifeval_vendor/", "_teval_vendor/", "charxiv_constants.py",
+              "matharena_src/", "_mathvision_vendor/", "simpleqa.py", "healthbench.py",
+              "humanitys_last_exam.py", "wildbench.py",
               "bfcl.py", "nestful.py", "acebench.py", "api_bank.py", "seal_tools.py",
               "toolbench.py", "spider2.py", "t_eval.py", "lab_bench.py", "vqa_common.py",
               "complexfuncbench.py", "mcp_atlas.py", "docker/multipl_e.Dockerfile",

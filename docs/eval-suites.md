@@ -6,7 +6,7 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 115 canonical Python benchmarks under `--evals all` (plus 36 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 5 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 11 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, `ui_control_osworld`, and `webarena_verified`; and `perception_test`, which downloads 67 GB of videos; 151 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
+Runs 116 canonical Python benchmarks under `--evals all` (plus 36 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 5 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 11 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, `ui_control_osworld`, and `webarena_verified`; and `perception_test`, which downloads 67 GB of videos; 152 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
@@ -23,6 +23,7 @@ Runs 115 canonical Python benchmarks under `--evals all` (plus 36 named-only sui
 | | `hle_diamond` | HLE-Diamond | CAIS verified subset of Humanity's Last Exam (`cais/hle-diamond`, gated HF dataset, HLE prompt + Gemini judge + RMS calibration error) ([Setup Guide](evals/hle_diamond.md)) | `--eval-thinking` |
 | | `humanitys_last_exam` | Humanity's Last Exam | 2,500 expert-written closed-ended questions across many subjects, 342 of them with an image ([Setup Guide](evals/humanitys_last_exam.md)) | `--eval-thinking` |
 | | `i18n_translate` | I18N Translation | WMT19 news test sets (newstest2019), all 19 directions, sacreBLEU BLEU (headline = mean over directions) and chrF ([Setup Guide](evals/i18n_translate.md)) | Standard |
+| | `ifbench` | IFBench | 300 prompts with verifiable constraints on the output, of 58 kinds that IFEval doesn't have ([Setup Guide](evals/ifbench.md)) | `--eval-thinking` |
 | | `ifeval` | IFEval | 541 prompts with verifiable instructions (length, format, forbidden words and similar) ([Setup Guide](evals/ifeval.md)) | Standard |
 | | `lab_bench` | LAB-Bench | LAB-Bench: all 8 categories (LitQA2, DbQA, SuppQA, FigQA, TableQA, ProtocolQA, SeqQA, CloningScenarios), zero-shot CoT baseline; FigQA/TableQA need an image-capable endpoint ([Setup Guide](evals/lab_bench.md)) | `--eval-thinking` |
 | | `livebench` | LiveBench | LiveBench's 6 core categories at the pinned release 2024-11-25, scored by LiveBench's own ground-truth graders (runs the served model's own LiveBench config when LiveBench ships one, e.g. gemma-4-31b-it) ([Setup Guide](evals/livebench.md)) | `--eval-thinking` |
@@ -161,7 +162,7 @@ Runs 115 canonical Python benchmarks under `--evals all` (plus 36 named-only sui
 | | `librispeech_asr` | LibriSpeech ASR | English speech recognition (`openslr/librispeech_asr`, `test-clean` and `test-other`, corpus WER % after Whisper's English text normalizer, lower is better); included in `--evals audio` (named-only) ([Setup Guide](evals/librispeech_asr.md)) | Standard |
 | | `mmau` | MMAU | Massive Multi-Task Audio Understanding (`gamma-lab-umd/MMAU-test-mini`, multiple-choice reasoning over speech, sound, and music); included in `--evals audio` (named-only) ([Setup Guide](evals/mmau.md)) | Standard |
 | | `spoken_squad` | Spoken-SQuAD | Spoken extractive question answering (`AudioLLMs/spoken_squad_test`, SQuAD Token F1 and Exact Match); included in `--evals audio` (named-only) ([Setup Guide](evals/spoken_squad.md)) | Standard |
-| **Meta targets** | `all` | All built-in suites | Runs the 115 non-named-only built-in suites across the 9 pillars | All built-in suites |
+| **Meta targets** | `all` | All built-in suites | Runs the 116 non-named-only built-in suites across the 9 pillars | All built-in suites |
 | | `audio` | Audio & Speech | Runs Pillar 9 (`9. AUDIO & SPEECH UNDERSTANDING`) audio and speech suites | Audio / Speech |
 | | `safety` | Safety & Alignment | Runs Pillar 7 (`7. SAFETY & ALIGNMENT`) suites excluding heavy binary runners (`cybergym`) | Safety & Alignment |
 | | `pt` | Pretraining & Base-Model | Runs Pillar 8 (`8. PRETRAINING & BASE-MODEL EVALS`) suites plus `mmlu` and `wmdp` | Pretraining / Base |
