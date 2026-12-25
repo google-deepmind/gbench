@@ -19,6 +19,7 @@ import base64
 import importlib
 import io
 import json
+import sys
 import threading
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,6 +32,7 @@ from gbench.runners.eval_suites import SUITES
 from gbench.runners.eval_suites.audio_common import (
     CER_LANGUAGES,
     TARGET_SAMPLE_RATE,
+    AudioPrerequisiteError,
     audio_input_part,
     corpus_cer_pct,
     corpus_wer_pct,
@@ -83,6 +85,26 @@ def test_audio_encoding_resample_mono_and_cap():
     assert part["type"] == "input_audio"
     assert part["input_audio"]["format"] == "wav"
     assert len(part["input_audio"]["data"]) > 20
+
+
+@pytest.mark.parametrize("sr", [48000, 44100, 32000, 24000])
+def test_resampling_leaves_no_echo_of_the_high_tones(sr):
+    t = np.arange(sr) / sr
+    clip = 0.25 * np.sin(2 * np.pi * 1000 * t) + 0.25 * np.sin(2 * np.pi * 10000 * t)
+    wav = encode_audio_to_wav_b64({"array": clip.astype(np.float32), "sampling_rate": sr})
+    with wave.open(io.BytesIO(base64.b64decode(wav)), "rb") as wf:
+        assert (wf.getframerate(), wf.getnframes()) == (16000, 16000)
+        samples = np.frombuffer(wf.readframes(16000), dtype=np.int16) / 32767
+    spectrum = np.abs(np.fft.rfft(samples)) / 8000  # entry k is the amplitude at k Hz
+    assert spectrum[1000] == pytest.approx(0.25, rel=0.02)
+    # 16 kHz can't hold the 10 kHz tone. Without a low-pass filter it sounds at 16 - 10 = 6 kHz.
+    assert spectrum[6000] < 0.001
+
+
+def test_resampling_without_scipy_is_a_missing_prerequisite(monkeypatch):
+    monkeypatch.setitem(sys.modules, "scipy.signal", None)
+    with pytest.raises(AudioPrerequisiteError, match="requires `scipy`"):
+        encode_audio_to_wav_b64({"array": np.zeros(480), "sampling_rate": 48000})
 
 
 def test_wer_cer_and_squad_scoring_math():
