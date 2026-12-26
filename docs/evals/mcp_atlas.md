@@ -6,7 +6,7 @@ Notion, Slack, databases, a filesystem, ...). The answer is graded against exper
 claims (GTFA_CLAIMS) that a complete answer must state. It measures multi-server tool
 orchestration and grounded answering.
 
-gbench runs the released harness, [scaleapi/mcp-atlas](https://github.com/scaleapi/mcp-atlas)
+gBench runs the released harness, [scaleapi/mcp-atlas](https://github.com/scaleapi/mcp-atlas)
 at commit `a0b3c97962e5b5e5b5dd7c519cdd699e9804ac16`: its agent environment (built locally),
 its agent-loop limits and tool-call handling, and its claim scorer. The one substitution: the
 **search tools** of the release's four search-engine servers (brave-search, ddg-search, exa,
@@ -28,10 +28,10 @@ release's own credentials: ddg-search's `fetch_content` (no key), exa's `web_fet
 ## Agent environment (the MCP servers)
 The release's `services/agent-environment` image (version 1.2.8): its MCP servers behind one
 HTTP API on port 1984 (all endpoints except `/` and `/health` require `Authorization: Bearer
-<SANDBOX_AUTH_TOKEN>`; gbench generates distinct per-run tokens automatically for containers it
-starts). The release configures 36; gbench's image runs 35 of them, all but
-brave-search, whose two tools are both search tools and are served by gbench (next section).
-ddg-search, exa and oxylabs run, for their page tools. gbench never pulls a prebuilt image (it
+<SANDBOX_AUTH_TOKEN>`; gBench generates distinct per-run tokens automatically for containers it
+starts). The release configures 36; gBench's image runs 35 of them, all but
+brave-search, whose two tools are both search tools and are served by gBench (next section).
+ddg-search, exa and oxylabs run, for their page tools. gBench never pulls a prebuilt image (it
 starts its containers with `docker run --pull never`). `docker/mcp_atlas.Dockerfile` is the
 release Dockerfile, step by step, plus five marked additions:
 - the base is pinned to the exact base of the published 1.2.7/1.2.8 image
@@ -45,14 +45,14 @@ release Dockerfile, step by step, plus five marked additions:
   2026-07-28), which removed `mcp.server.fastmcp` and renamed `McpError`: calculator and fetch
   fail to start, and pubmed imports the removed module. With the cutoff all three start and
   answer. `UV_NO_CONFIG=1` keeps the environment's own `uv run` on its committed `uv.lock`;
-- the label `gbench.mcp_atlas.revision` records the commit. gbench refuses an image built from
+- the label `gbench.mcp_atlas.revision` records the commit. gBench refuses an image built from
   another commit;
 - brave-search is removed from the server template (`mcp_server_template.json`, which
   `entrypoint.sh` renders into the config; the environment starts only servers it lists), and
   the label `gbench.mcp_atlas.search_servers=removed:brave-search` records it. ddg-search
   (`duckduckgo-mcp-server==0.5.0`), exa (`exa-mcp-server@3.2.1`) and oxylabs
-  (`oxylabs-mcp==0.4.1`) stay in the template, as the release has them. gbench refuses an image
-  without that label (one built by an earlier gbench, which also removed exa and oxylabs);
+  (`oxylabs-mcp==0.4.1`) stay in the template, as the release has them. gBench refuses an image
+  without that label (one built by an earlier gBench, which also removed exa and oxylabs);
   rebuild it with the command under Requirements. The release's install step still pre-installs
   brave-search's package; nothing starts it.
 - the release's Node.js install takes NodeSource's 20.x build of the checked image
@@ -77,14 +77,14 @@ the environment's own `ENABLED_SERVERS` variable (`mcp_client.py`'s explicit mod
   (`KEYLESS_SERVERS`: arxiv, calculator, cli-mcp-server, clinicaltrialsgov-mcp-server, context7,
   ddg-search, desktop-commander, fetch, filesystem, git, mcp-code-executor,
   mcp-server-code-runner, memory, met-museum, open-library, osm-mcp-server, pubmed, weather,
-  whois, wikipedia; gbench sends ddg-search only `fetch_content` calls), gets no
+  whois, wikipedia; gBench sends ddg-search only `fetch_content` calls), gets no
   credential at all, and is published on the host as `docker run -d -p 127.0.0.1:<free
   port>:1984` on a docker network of its own (`gbench-mcp-atlas-<id>-net`);
 - the **credentialed-servers container** runs the 15 that need one (`CREDENTIALED_SERVERS`:
   airtable, alchemy, e2b-server, exa, github, google-maps, google-workspace, lara-translate,
   mongodb, national-parks, notion, oxylabs, slack, twelvedata, weather-data) with the variables
-  listed under [Requirements](#requirements), passed from gbench's environment with `-e NAME` so
-  the values never appear on the command line. gbench sends exa and oxylabs only their page-tool
+  listed under [Requirements](#requirements), passed from gBench's environment with `-e NAME` so
+  the values never appear on the command line. gBench sends exa and oxylabs only their page-tool
   calls (and the pre-flight's one check call each, below). It runs on a docker network of its own (`gbench-mcp-atlas-<id>-cred-net`), publishes no
   port, and its API listens on the container's own loopback (the image's command with
   `--host 127.0.0.1`), which gbench reaches through `docker exec` and curl. No server there runs
@@ -93,10 +93,10 @@ the environment's own `ENABLED_SERVERS` variable (`mcp_client.py`'s explicit mod
   cloud sandboxes (`Sandbox.create()` through the E2B API), which hold no key of this run; exa and
   oxylabs send the model's URLs and queries to the Exa and Oxylabs APIs, which fetch the pages
   from their own infrastructure. Every reply from this container reaches the model with each
-  credential value of gbench's environment masked (`[REDACTED]`), so a key a server echoed into
+  credential value of gBench's environment masked (`[REDACTED]`), so a key a server echoed into
   a reply never enters the model's context. The one server tool that builds a shell command from
   its arguments, `lara-translate_import_tmx` (`curl -L "<tmx_url>"`), gets an error reply from
-  gbench for a `tmx_url` that is not a plain http(s) URL (a double quote, `$`, a backquote, a
+  gBench for a `tmx_url` that is not a plain http(s) URL (a double quote, `$`, a backquote, a
   backslash, whitespace or a control character, or no `http://`/`https://` in front); no task
   enables that tool, and a plain URL is passed on as upstream passes it. The `github` and
   `weather-data` servers are fetched unpinned from `github.com/geobio` when the environment
@@ -106,17 +106,17 @@ the environment's own `ENABLED_SERVERS` variable (`mcp_client.py`'s explicit mod
 and tokens in their own processes while they execute the model's tool calls, with the model's
 arguments, as upstream designed them (an MCP server that calls a keyed API holds its key). No
 model-written code runs in that container: no server there runs a local shell, code or file tool,
-`e2b-server` runs the model's code in E2B's cloud sandboxes, and gbench does not pass on the one
+`e2b-server` runs the model's code in E2B's cloud sandboxes, and gBench does not pass on the one
 tool argument a server would put into a shell command (above). The residual risk: a flaw in one
 of those servers (the unpinned, uninspected `github` and `weather-data` servers included) that
 let the model's arguments run code there would reach every key in that container, which has
-outbound internet access. gbench keeps upstream's design (the servers cannot call their APIs
+outbound internet access. gBench keeps upstream's design (the servers cannot call their APIs
 without their keys) and keeps everything else out of that container: no Gemini key, no
 `BRAVE_API_KEY`, no model endpoint, no published port, its API on the container's own loopback,
 the cloud metadata server checked unreachable before it starts (below), and every credential
 value masked in the replies that reach the model.
 
-gbench sends each tool call to the container that runs its server (after `main.py`'s name
+gBench sends each tool call to the container that runs its server (after `main.py`'s name
 mapping, so `MongoDB_find` goes to mongodb), lists the two catalogs as one environment lists them
 (by server in template order, each server's tools in its own order), and runs the pre-flight
 check over both. The tools, their names, schemas and replies are the release's (the search tools
@@ -125,7 +125,7 @@ start fresh every run. `BRAVE_API_KEY` and the Gemini key are passed to neither.
 
 The `mongodb` server reads the release's sample database (`video_game_store`, 6 collections,
 16,764 documents), which `data_exports/README.md` has the operator restore with `mongorestore`
-into their own MongoDB Atlas cluster. When `MONGODB_CONNECTION_STRING` is not set, gbench
+into their own MongoDB Atlas cluster. When `MONGODB_CONNECTION_STRING` is not set, gBench
 provisions that data itself: the `mongo` target of the same Dockerfile is MongoDB 8.0.32 (the
 official image, pinned by digest) with the release's
 `data_exports/mongo_dump_video_game_store-UNZIP-FIRST.zip` (sha256
@@ -144,7 +144,7 @@ container (`cli-mcp-server_run_command`, `mcp-code-executor_execute_code`,
 `mcp-server-code-runner_run-code`, desktop-commander), which has network access, and its tool
 calls run in the credentialed-servers container. On a cloud VM the metadata server at
 `169.254.169.254` hands out the VM's service-account token to anything that can reach it. So
-before either container starts, gbench starts one short-lived probe container of the environment
+before either container starts, gBench starts one short-lived probe container of the environment
 image on each of the two docker networks (`container_guard.require_metadata_blocked`:
 `--pull never`, no environment, no volumes; it only opens and closes a TCP connection to
 `169.254.169.254:80`, sends nothing and reads no token). The same probe container resolves the
@@ -166,13 +166,13 @@ add once:
 sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
 sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save   # keep it across reboots
 ```
-gbench never runs sudo or changes the host firewall itself. The result records the verdicts in
+gBench never runs sudo or changes the host firewall itself. The result records the verdicts in
 `agent_environment.metadata_guard`.
 
 **An environment you started yourself** (`GBENCH_MCP_ATLAS_SANDBOX_URL`, e.g.
-`http://127.0.0.1:1984`) stands in for the environment container; gbench checks it before the
+`http://127.0.0.1:1984`) stands in for the environment container; gBench checks it before the
 model runs anything there, and the run stops with `infra_required` when a check fails:
-1. every credentialed server's variables must be set in gbench's environment (as for a local run,
+1. every credentialed server's variables must be set in gBench's environment (as for a local run,
    under [Requirements](#requirements));
 2. `GET /enabled-servers` must list no server that needs a credential (the 15 credentialed
    servers, exa and oxylabs among them, and brave-search): their keys and tokens would sit in
@@ -185,7 +185,7 @@ model runs anything there, and the run stops with `infra_required` when a check 
    ```
    `/enabled-servers` does not show a key passed to the container anyway (for example with
    `--env-file .env`), so:
-3. gbench checks, through the environment's own code tool (`mcp-code-executor_execute_code`, else
+3. gBench checks, through the environment's own code tool (`mcp-code-executor_execute_code`, else
    `mcp-server-code-runner_run-code`, uncached), that none of the release servers' credential
    variables (and neither `GEMINI_API_KEY` nor `GEMINI_API_KEYS`) holds a value in the tool's
    environment or in any process environment it can read (`/proc/<pid>/environ`: the container's
@@ -193,7 +193,7 @@ model runs anything there, and the run stops with `infra_required` when a check 
    probe prints the names that are set, never a value. A name that is set stops the run with
    `infra_required` naming it; no verdict from either tool stops it too. The result records the
    check in `agent_environment.external_credential_check`;
-4. the metadata-server verdict is established through the environment's own code tool: gbench
+4. the metadata-server verdict is established through the environment's own code tool: gBench
    runs container_guard's probe script (the same TCP connection test, opened and closed, nothing
    sent, no token read) with `mcp-code-executor_execute_code`, else
    `mcp-server-code-runner_run-code`, uncached (`use_cache: false`). "Reachable" stops the run
@@ -201,28 +201,28 @@ model runs anything there, and the run stops with `infra_required` when a check 
    network, so start the environment on a bridge or user-defined network); no verdict from either
    tool stops it too. The check never depends on a knob.
 
-gbench still runs the credentialed servers (exa and oxylabs included) and the local MongoDB in its
+gBench still runs the credentialed servers (exa and oxylabs included) and the local MongoDB in its
 own container, as for a local run, so the image (and the MongoDB image unless
 `MONGODB_CONNECTION_STRING` is set) must be built for this mode too.
 
-**Pre-flight.** gbench then waits up to 900 s for `GET /` and runs the release's pre-flight check
+**Pre-flight.** gBench then waits up to 900 s for `GET /` and runs the release's pre-flight check
 as `run_eval.py` does before a run:
 1. `GET /enabled-servers`: every configured server must be online, and ddg-search must run (its
    `fetch_content` runs there, and its check call below goes to Gemini, so the list is what shows
    it runs; an environment that does not run it is `infra_required`). brave-search, if an
-   external environment still lists it, is ignored: gbench never calls it;
+   external environment still lists it, is ignored: gBench never calls it;
 2. one real call per server, all 36 (`services/mcp_eval/test_servers.py` `TEST_CALLS`, its pass
    rule, 30 s timeout, 8 at a time, a fresh random oxylabs query). The calls of the environment
    servers go to its `/call-tool` and those of the credentialed servers to theirs; exa's
    (`exa_web_search_exa`) and oxylabs' (`oxylabs_google_search_scraper`) calls reach their own
    servers, exactly as upstream, so the check proves `EXA_API_KEY` and the Oxylabs credentials
-   work. On top of the release's pass rule (which lets oxylabs' text replies through), gbench
+   work. On top of the release's pass rule (which lets oxylabs' text replies through), gBench
    also fails exa's or oxylabs' check when the reply says the server could not reach its
    provider's API (`provider API unreachable`) or that the provider refused the run's account
    (`the provider refused the account (...)`; the replies are listed under
    [Search engines](#search-engines-gemini-grounding-for-the-search-tools)): with either, every
    call of their page tools would be a harness error. brave-search's and ddg-search's calls
-   (`brave-search_brave_web_search`, `ddg-search_search`, both search tools) go to gbench's
+   (`brave-search_brave_web_search`, `ddg-search_search`, both search tools) go to gBench's
    Gemini grounding, so the check also proves the grounding works.
 
 Any failure is `infra_required`. The message lists each failing server, the variables it needs
@@ -238,18 +238,18 @@ timeout, and `test_servers.py`'s pass rule also fails a server whose check retur
 result (for example `wikipedia` when its upstream search returns `{"results": []}`). Re-run once
 that API answers.
 
-With `GBENCH_MCP_ATLAS_SANDBOX_URL` (above) gbench runs the same pre-flight over that environment
+With `GBENCH_MCP_ATLAS_SANDBOX_URL` (above) gBench runs the same pre-flight over that environment
 and its own credentialed-servers container. State then carries over between runs on that
 environment. The search tools are still served by gbench: calls to those names never reach that
 environment; `ddg-search_fetch_content` goes to its ddg-search.
 
 ## Search engines: Gemini grounding for the search tools
 The release has four search-engine servers. Their **search tools** (a result list for a query)
-are served by Gemini Google Search grounding, called from gbench's own process with
+are served by Gemini Google Search grounding, called from gBench's own process with
 `GEMINI_API_KEYS` / `GEMINI_API_KEY` (`GEMINI_API_KEYS` wins), behind the same tool names and
 argument schemas (`GEMINI_SERVED_TOOLS` in the code). Their **page tools** (a page's content for a
 URL or an Amazon product) are not search: they run as upstream on the release's own servers
-(`UPSTREAM_SEARCH_TOOLS` in the code), where gbench passes each call on unchanged and returns the
+(`UPSTREAM_SEARCH_TOOLS` in the code), where gBench passes each call on unchanged and returns the
 server's reply unchanged (credential values masked, as for every credentialed server).
 
 | Server (release) | Search tools: Gemini Google Search grounding | Page tools: the release's server |
@@ -260,11 +260,11 @@ server's reply unchanged (credential values masked, as for every credentialed se
 | oxylabs (`oxylabs-mcp==0.4.1`, Oxylabs Web Scraper API) | `oxylabs_google_search_scraper`, `oxylabs_amazon_search_scraper` | `oxylabs_universal_scraper`, `oxylabs_amazon_product_scraper` (credentialed-servers container, `OXYLABS_USERNAME` / `OXYLABS_PASSWORD`) |
 
 - **Catalog.** The ten entries (name, description, `inputSchema`) are the ones those servers
-  list in the pinned image, verbatim (pinned by a sha256 in the code). gbench adds them to the
+  list in the pinned image, verbatim (pinned by a sha256 in the code). gBench adds them to the
   environment's `/list-tools` catalog where the release lists them (template order), in place of
   the running servers' own entries, so every task's `ENABLED_TOOLS` resolve and the declared
   tools are the ones the release declares. The running servers (ddg-search, exa, oxylabs) must
-  list exactly these entries: before the samples load, gbench compares their live listing with
+  list exactly these entries: before the samples load, gBench compares their live listing with
   the pinned one, and a tool whose description or schema differs, a tool of theirs the pinned
   listing does not have, or a pinned tool of a running server (one that lists at least one
   entry) that it does not list, stops the run with `infra_required` (`catalog_drift`; a running
@@ -282,9 +282,9 @@ server's reply unchanged (credential values masked, as for every credentialed se
   `validate_input`) checks every call before it reaches a server. A failure is HTTP 500
   `{"detail": "Failed to call tool '<name>': Input validation error: <message>"}`, for example
   `'query' is a required property`, `'abc' is not of type 'number'`, or `Additional properties
-  are not allowed ('x' was unexpected)` for an exa tool. gbench also answers an empty or blank
+  are not allowed ('x' was unexpected)` for an exa tool. gBench also answers an empty or blank
   `query` with HTTP 500 `Failed to call tool '<name>': Error: Invalid arguments for <tool>: ...`
-  instead of sending it to Gemini, which would have nothing to look up (a gbench check). A page
+  instead of sending it to Gemini, which would have nothing to look up (a gBench check). A page
   tool's arguments are checked by its own server, as upstream.
 - **Search tools.** They ground their `query` (`count`, `numResults`, `max_results` or `limit`
   sets how many results are kept: default 10 (5 for `brave-search_brave_local_search`); at most
@@ -330,7 +330,7 @@ server's reply unchanged (credential values masked, as for every credentialed se
   (Exa's `/contents` API) and the two oxylabs page tools (the Oxylabs Web Scraper API at
   `realtime.oxylabs.io`) to the credentialed-servers container. The harness's 60 s tool-call
   timeout, the environment's cache (`main.py` `CACHEABLE_SERVERS`, which lists ddg-search, exa and
-  oxylabs), its error bodies and gbench's reply mapping apply as for every tool. The result counts
+  oxylabs), its error bodies and gBench's reply mapping apply as for every tool. The result counts
   these calls per tool in `search_substitution.upstream_tool_calls`. A reply that says the server
   could not reach its provider's API at all (oxylabs-mcp's `Request error during POST request:
   ...`, exa-mcp-server's `web_fetch_exa error: fetch failed`: a network or DNS failure between the
@@ -384,7 +384,7 @@ server's reply unchanged (credential values masked, as for every credentialed se
   2 s before it so that they end first and say why) gets HTTP 500 `{"detail": "Failed to call
   tool '<name>': Error: Gemini Google Search grounding failed: <reason>"}` (the harness's `Tool
   call timed out after 60s` on a timeout), which is not cached, and its task is not scored (see
-  [Harness errors](#harness-errors)). So is a failure inside gbench's own serving code (HTTP 500
+  [Harness errors](#harness-errors)). So is a failure inside gBench's own serving code (HTTP 500
   `Error: gbench could not serve the call (...)`, never a tool exception fed to the model). The
   grounding lookups send nothing after the call's deadline, and the run never waits for their
   threads. Within the deadline a lookup hedges: two models are asked at once, a grounding request
@@ -395,7 +395,7 @@ server's reply unchanged (credential values masked, as for every credentialed se
 - **Not read:** `BRAVE_API_KEY`.
 
 The result's `search_substitution` records the four servers and their release packages
-(`servers`, `release_servers`), the six tools gbench serves (`tools`, `search_tools`), the four
+(`servers`, `release_servers`), the six tools gBench serves (`tools`, `search_tools`), the four
 run on the release's servers (`upstream_tools`, with each one's server in
 `upstream_tools_backend`, the run's calls to them in `upstream_tool_calls`, and those whose server
 could not reach its provider's API in `upstream_provider_unreachable`, and those whose provider
@@ -404,7 +404,7 @@ run (`servers_not_run`), the grounding backend (`backend`), the argument check
 (`argument_validation`), the key not read (`not_read`), and the run's search calls, cache hits,
 error replies, timeouts, the grounding model that answered each lookup (`grounding_backends`),
 `gemini_outages`, `gemini_calls_cut_by_wall_clock` and `gemini_wait_s` (the time the tasks' tool
-calls spent waiting on gbench's Gemini-served search tools: the total, the most of one task, and
+calls spent waiting on gBench's Gemini-served search tools: the total, the most of one task, and
 the tasks stopped by the wall clock that had waited, with their wait).
 
 ## Protocol
@@ -419,7 +419,7 @@ the tasks stopped by the wall clock that had waited, with their wait).
   they do upstream, and the result lists them. No task loses all its tools.
 - **Tool calls** (`sandbox-client.ts` `callTool` and `agent-eval.ts`): `POST /call-tool` with
   `{"tool_name", "tool_args"}` (`args || {}` with JavaScript truthiness), 60 s timeout; a call
-  to one of the six search tools is answered by gbench instead, with the reply described above
+  to one of the six search tools is answered by gBench instead, with the reply described above
   (`tool_calls` counts it too). A call whose `arguments` string is not valid JSON is not sent:
   the model receives `Error: <first line of the parse error>`, as `agent-eval.ts` feeds back a
   `JSON.parse` failure, and the call still counts toward the 100-call cap (the message text is
@@ -436,7 +436,7 @@ the tasks stopped by the wall clock that had waited, with their wait).
   - no connection: `Error: Failed to call tool <name>: <reason>` (counted in
     `tool_calls.transport_errors`), a harness error (see [Harness errors](#harness-errors)).
   A reply from the credentialed-servers container reaches the model with every credential value
-  of gbench's environment replaced by `[REDACTED]` (a server that echoes no key gets its reply
+  of gBench's environment replaced by `[REDACTED]` (a server that echoes no key gets its reply
   through unchanged). `met-museum_get-museum-object` calls get `returnImage: false`, as
   `agent-eval.ts` `prunedTools` sets it. A `lara-translate_import_tmx` call whose `tmx_url` the
   server's shell command would interpret (see [Agent environment](#agent-environment-the-mcp-servers))
@@ -447,12 +447,12 @@ the tasks stopped by the wall clock that had waited, with their wait).
 - **Tool loop** (services/agent-harness `agent-eval.ts`):
   - up to 256 turns and 100 tool calls; the call cap is checked before each call, as upstream,
     and always binds first;
-  - no forced answer and no injected turns: gbench's "answer now" and recovery prompts are off;
+  - no forced answer and no injected turns: gBench's "answer now" and recovery prompts are off;
   - the graded response is the last assistant message with content, as `run_eval.py`
     extracts it;
   - no output budget: the harness sends no `max_tokens`, so no turn carries one, with or
     without `--thinking`, and each turn may use the room left in the context window, what the
-    server allows when the field is absent (gbench still counts the prompt, so a prompt that
+    server allows when the field is absent (gBench still counts the prompt, so a prompt that
     cannot fit is refused as over-context; the field is never sent, whether or not the window
     is known). `--max-output-tokens` (optional;
     defaults to 16384 no-think / 32768 `--thinking`) is not applied and the result says so in
@@ -482,7 +482,7 @@ the tasks stopped by the wall clock that had waited, with their wait).
   (`claim_judge_models`, in claim order). A judge-cascade outage on any claim marks the task
   `JUDGE_OUTAGE`, which is excluded from every metric rather than scored as a miss.
 
-When the run ends, gbench checks that the containers it started are still running (the
+When the run ends, gBench checks that the containers it started are still running (the
 environment container, the credentialed-servers container and the local MongoDB) and that the
 environment and the credentialed servers still answer `GET /`. If the agent environment was lost
 during the run, the run hard-errors with `infra_required` and no score is published: every call
@@ -510,17 +510,17 @@ number of tasks not scored (`tasks_unscored`) and their ids (`task_ids`), and
 call per credentialed server, so a credential that expires or a quota or rate limit that runs out
 during the run (an expired `GOOGLE_REFRESH_TOKEN`, Lara's small free allowance, Twelve Data's
 800-calls-a-day plan and its per-minute limit, a weather API quota, a revoked Airtable or Notion
-token) reaches the model as that server's error reply. gbench has pinned the reply signatures of
+token) reaches the model as that server's error reply. gBench has pinned the reply signatures of
 exa's and oxylabs' page tools only (above); for the other 13 credentialed servers it does not
 know each server's wording at its pinned version, so such a reply is scored as the model's
-outcome, as upstream. gbench counts the error replies of those servers that read as their
+outcome, as upstream. gBench counts the error replies of those servers that read as their
 provider refusing the run's account (an HTTP 401 or 429, rejected or expired credentials,
 `invalid_auth` / `invalid_grant`, a used-up quota or rate limit:
 `credentialed_account_suspect`), per server in `tool_calls.account_error_suspects`, and names
 them in `leaderboard_comparable_reason`; a run with any should be re-run once the account is
 fixed. Plan the run within each account's allowance (see [Requirements](#requirements)).
 
-The time a task's tool calls spend waiting on gbench's Gemini-served search tools counts toward
+The time a task's tool calls spend waiting on gBench's Gemini-served search tools counts toward
 its 1800 s wall clock, as the replaced search services' time does upstream. Each trace records
 that time (`gemini_wait_s`), and a task the wall clock stopped (scored 0) after such waiting is
 named in `leaderboard_comparable_reason` with the time it waited; it is still scored 0, as it is
@@ -548,7 +548,7 @@ containers' tools with the ten pinned search-engine entries) and the dataset too
 serves. `search_substitution` records the search tools' replacement (above), and
 `harness_errors` the harness errors, if any (above).
 `tool_calls` counts the executed calls, error replies, timeouts, transport errors and the calls
-gbench answered without passing them on (`refused_by_gbench`);
+gBench answered without passing them on (`refused_by_gbench`);
 `tool_argument_errors` counts the calls whose arguments were not valid JSON (not executed);
 `wall_clock_limited` counts the tasks stopped at 1800 s. `official_sampling` records the
 harness's sampling (no temperature and no `max_tokens` sent) and whether the run matched it;
@@ -556,7 +556,7 @@ harness's sampling (no temperature and no `max_tokens` sent) and whether the run
 window.
 
 `leaderboard_comparable` is **false**. `leaderboard_comparable_reason` states:
-- the judge is gbench's Gemini cascade (models listed), not the harness default
+- the judge is gBench's Gemini cascade (models listed), not the harness default
   `gemini/gemini-3.1-pro-preview` (the leaderboard page names Gemini-2.5-Pro at temperature
   0); `GBENCH_JUDGE_MODELS` selects the judge models;
 - the search tools of the search-engine servers brave-search, ddg-search, exa and oxylabs are
@@ -574,14 +574,14 @@ window.
 - tool calls that could not reach the environment, if any (the environment answered again
   afterwards; a lost environment is a hard error, see above);
 - the tasks not scored because of such a harness error, if any;
-- the tasks the wall clock stopped after waiting on gbench's Gemini-served search tools, with the
+- the tasks the wall clock stopped after waiting on gBench's Gemini-served search tools, with the
   time they waited, if any;
-- `lara-translate_import_tmx` calls answered by gbench instead of being run, if any;
-- the temperature gbench sends (the harness sends none);
+- `lara-translate_import_tmx` calls answered by gBench instead of being run, if any;
+- the temperature gBench sends (the harness sends none);
 - any `--eval-limit` subset.
 
 The leaderboard page also mentions retry handling for transient tool errors. The released
-harness at the pinned commit has none (it retries model calls only), and gbench follows the
+harness at the pinned commit has none (it retries model calls only), and gBench follows the
 released code.
 
 ## Requirements
@@ -593,8 +593,8 @@ released code.
   ```
   `GBENCH_MCP_ATLAS_IMAGE` names a different tag. A missing image, one built from another
   commit, or one without the label `gbench.mcp_atlas.search_servers=removed:brave-search` (built
-  by an earlier gbench) is `infra_required` with this command. It is needed with
-  `GBENCH_MCP_ATLAS_SANDBOX_URL` too (gbench runs the credentialed servers from it).
+  by an earlier gBench) is `infra_required` with this command. It is needed with
+  `GBENCH_MCP_ATLAS_SANDBOX_URL` too (gBench runs the credentialed servers from it).
 - Unless `MONGODB_CONNECTION_STRING` is set, the locally built MongoDB image with the release's
   sample data (about 1.5 GB of disk, 318 MB of content; the build pulls the pinned `mongo` base
   image and downloads the dump from GitHub):
@@ -609,7 +609,7 @@ released code.
 - **On a cloud VM, the metadata server blocked for docker networks** (the host firewall rule under
   Agent environment); without it the run stops with `infra_required`.
 - **A running OpenAI-compatible `/v1` chat endpoint that accepts tool calls** (vLLM:
-  `--enable-auto-tool-choice --tool-call-parser <parser>`; a server gbench launches itself (no
+  `--enable-auto-tool-choice --tool-call-parser <parser>`; a server gBench launches itself (no
   `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run
   of this suite without it).
 - **`GEMINI_API_KEYS` or `GEMINI_API_KEY`** (`GEMINI_API_KEYS` wins; a key from
@@ -617,20 +617,20 @@ released code.
   for the search tools' Google Search grounding. The suite checks it is present and accepted
   before starting anything and hard-errors (`infra_required`) otherwise; there is no
   string-matching fallback. The pre-flight's brave-search and ddg-search checks then use it, so a
-  key without grounding access fails there. It stays in gbench's process: no container gets it.
-- **The server credentials** (the release's `env.template`), exported in gbench's environment.
-  gbench passes them to the credentialed-servers container only (above), never to the container
+  key without grounding access fails there. It stays in gBench's process: no container gets it.
+- **The server credentials** (the release's `env.template`), exported in gBench's environment.
+  gBench passes them to the credentialed-servers container only (above), never to the container
   the model's shell and code tools run in. Every variable below is required: if any is unset,
   the suite stops with `infra_required` before any container starts (the release's pre-flight
   needs every server; no server is dropped and there is no partial run), naming each server with
   exactly its unset variables and the sample data it also needs. The one exception is
-  `MONGODB_CONNECTION_STRING`: without it gbench serves the release's MongoDB data from its own
+  `MONGODB_CONNECTION_STRING`: without it gBench serves the release's MongoDB data from its own
   container (above). 20 of the environment's 35 servers need no credential, and
   `BRAVE_API_KEY` is not read (brave-search does not run). Where to get each (the links are the
   ones in the release's `env.template` and `data_exports/README.md`; plans and prices as the
   providers' pages state them on 2026-09-28, which may change):
 
-  | Server | Variables | What gbench runs with it | Where to get it (free or paid) | Also needs (the release's `data_exports/`) |
+  | Server | Variables | What gBench runs with it | Where to get it (free or paid) | Also needs (the release's `data_exports/`) |
   |---|---|---|---|---|
   | airtable | `AIRTABLE_API_KEY` | `@felores/airtable-mcp-server@0.3.0` (the Airtable API) | an Airtable personal access token ([airtable.com/create/tokens](https://airtable.com/create/tokens); scopes `data.records:read`, `data.records:write`, `schema.bases:read`, `schema.bases:write`, with access to the copied base; see the [server's README](https://github.com/felores/airtable-mcp?tab=readme-ov-file#obtaining-an-airtable-api-key)); free Airtable account | the release's base copied into the account: "Copy base" at [airtable.com/appIF9byLfQwdHqE2/shr1KTZOgPl0qQmA8](https://airtable.com/appIF9byLfQwdHqE2/shr1KTZOgPl0qQmA8) (`airtable_database_online_link.txt`) |
   | alchemy | `ALCHEMY_API_KEY` | `@alchemy/mcp-server@0.1.8` (the Alchemy blockchain APIs) | the API key of an app you create at [alchemy.com](https://www.alchemy.com/docs/); free plan (30M compute units a month) | |
@@ -640,7 +640,7 @@ released code.
   | google-maps | `GOOGLE_MAPS_API_KEY` | `@modelcontextprotocol/server-google-maps@0.6.2` (Geocoding, Places Text Search and Place Details, Directions, Distance Matrix and Elevation APIs) | a Google Maps Platform API key from a Google Cloud project with those APIs enabled ([setup](https://www.npmjs.com/package/@modelcontextprotocol/server-google-maps#setup)); the project needs billing enabled, and each API has free monthly calls | |
   | google-workspace | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN` | `@geobio/google-workspace-server@0.1.0` (Gmail and Google Calendar APIs) | a Google Cloud OAuth client (type Web application) with the Gmail API and Google Calendar API enabled, and a refresh token for the account holding the calendar, per the [prerequisites and setup](https://github.com/epaproditus/google-workspace-mcp-server?tab=readme-ov-file#prerequisites); free Google account and Cloud project | `calendar_mcp_eval_export.zip` (an `.ics` file) imported into that account's Google Calendar (preferably a new account) |
   | lara-translate | `LARA_ACCESS_KEY_ID`, `LARA_ACCESS_KEY_SECRET` | `@translated/lara-mcp@0.0.11` (the Lara Translate API) | the access key ID and secret from a Lara account ([sign-up](https://app.laratranslate.com/sign-up), [docs](https://developers.laratranslate.com/docs/introduction)); free plan with a small monthly API allowance, then paid | |
-  | mongodb | `MONGODB_CONNECTION_STRING` (optional) | `mongodb-mcp-server@0.2.0` | without it, nothing: gbench's local MongoDB image serves the release's data; with your own server, its connection string (e.g. a free MongoDB Atlas M0 cluster, per `data_exports/README.md`; add `?tls=true` for Atlas) | with your own server, `mongo_dump_video_game_store-UNZIP-FIRST.zip` restored into it with `mongorestore` (the `video_game_store` database) |
+  | mongodb | `MONGODB_CONNECTION_STRING` (optional) | `mongodb-mcp-server@0.2.0` | without it, nothing: gBench's local MongoDB image serves the release's data; with your own server, its connection string (e.g. a free MongoDB Atlas M0 cluster, per `data_exports/README.md`; add `?tls=true` for Atlas) | with your own server, `mongo_dump_video_game_store-UNZIP-FIRST.zip` restored into it with `mongorestore` (the `video_game_store` database) |
   | national-parks | `NPS_API_KEY` | `mcp-server-nationalparks@1.0.1` (the NPS API) | the sign-up form at [nps.gov/subjects/developer/get-started.htm](https://www.nps.gov/subjects/developer/get-started.htm); free | |
   | notion | `NOTION_TOKEN` | `@notionhq/notion-mcp-server@1.8.1` (the Notion API) | the Internal Integration Secret of an internal integration created at [notion.so/profile/integrations](https://www.notion.so/profile/integrations); free Notion account | `mcp-atlas-notion-data.zip` imported into the workspace (Settings > Import: 6 tables and 1 page; check that every table has data) |
   | oxylabs | `OXYLABS_USERNAME`, `OXYLABS_PASSWORD` | `oxylabs-mcp==0.4.1`: its `universal_scraper` and `amazon_product_scraper` page tools (the Oxylabs Web Scraper API); its two search tools are served by Gemini grounding | the API user's username and password of a Web Scraper API subscription, from the Oxylabs dashboard ([oxylabs.io/products/scraper-api/web](https://oxylabs.io/products/scraper-api/web)); paid, with a free trial | |
@@ -650,7 +650,7 @@ released code.
 
   The release's step-by-step data setup is in its
   [`data_exports/README.md`](https://github.com/scaleapi/mcp-atlas/blob/a0b3c97962e5b5e5b5dd7c519cdd699e9804ac16/data_exports/README.md).
-  gbench cannot see what an account holds, so it cannot check that the sample data is loaded;
+  gBench cannot see what an account holds, so it cannot check that the sample data is loaded;
   without it, as that README says, the servers still work but return empty results or errors
   where a task refers to the data.
 - Python packages `datasets` and `aiohttp` (base install), `google-genai` (the `evals`
@@ -660,13 +660,13 @@ released code.
 ## Env knobs
 - `GBENCH_MCP_ATLAS_IMAGE`: the agent-environment image tag, default `gbench-mcp-atlas:a0b3c979`.
 - `GBENCH_MCP_ATLAS_SANDBOX_URL`: use an environment that is already running in place of the
-  environment container. It must run no credentialed server, and gbench establishes the
+  environment container. It must run no credentialed server, and gBench establishes the
   metadata-server verdict through its code tool before the model runs anything there (see
   [Agent environment](#agent-environment-the-mcp-servers)); the credentialed servers (exa and
-  oxylabs included) and the mongodb data still run in gbench's own container.
+  oxylabs included) and the mongodb data still run in gBench's own container.
 - `SANDBOX_AUTH_TOKEN`: bearer token for an external `GBENCH_MCP_ATLAS_SANDBOX_URL` running
   `scaleapi/mcp-atlas` 1.2.8+ (sent as `Authorization: Bearer <token>` on `/enabled-servers`,
-  `/list-tools`, and `/call-tool`). Not needed when gbench starts the containers itself.
+  `/list-tools`, and `/call-tool`). Not needed when gBench starts the containers itself.
 - `GBENCH_MCP_ATLAS_MONGO_IMAGE`: the MongoDB sample-data image tag, default
   `gbench-mcp-atlas-mongo:a0b3c979`.
 - `GBENCH_MCP_ATLAS_TEMPERATURE`: send this temperature for this suite (default: 1.0 with
@@ -679,9 +679,9 @@ released code.
 
 ## Sampling
 The harness's model request is `{model, messages, tools}` (`litellm-strategy.ts`; `run_eval.py`
-adds sampling fields only through its opt-in `--extra-llm-params`), so gbench sends no
+adds sampling fields only through its opt-in `--extra-llm-params`), so gBench sends no
 `max_tokens` and no other sampling field (each turn may use the rest of the context window;
-`official_sampling.max_tokens`, `max_output_tokens_note`). The temperature is gbench's rule for
+`official_sampling.max_tokens`, `max_output_tokens_note`). The temperature is gBench's rule for
 every suite, sent on every turn: 1.0 with `--thinking`, 0.0 without. `--temperature` or
 `GBENCH_MCP_ATLAS_TEMPERATURE` (which takes precedence) sets another. The result records it under
 `official_sampling` (the harness sends none) and in `leaderboard_comparable_reason`. Besides the temperature, `--thinking`

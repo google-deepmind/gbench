@@ -10,7 +10,7 @@ Use `gbench --doctor` to inspect the local environment before running benchmarks
 
 The command reports:
 
-- Operating system, Python version and gbench version.
+- Operating system, Python version and gBench version.
 - Availability and versions of declared core dependencies.
 - Optional serving components, including vLLM, SGLang and PyTorch.
 - Visible accelerators when PyTorch is installed and supports detection.
@@ -77,10 +77,10 @@ episodes early and has a hang rule and a deadline, so its results are never scor
 - Docker, the local images, checkouts, datasets and keys each suite's own page in
   [docs/evals/](evals/) lists: `--preflight` tells you which are missing. The Gemini key
   (`GEMINI_API_KEY` or `GEMINI_API_KEYS`) is needed by the suites that grade, search or simulate
-  users with gbench's Gemini cascade.
+  users with gBench's Gemini cascade.
 - The server must listen on an address Docker's bridge gateway reaches (for example `0.0.0.0`)
   for the suites whose containers reach the endpoint directly; the preflight checks it.
-- Nothing else to install: the three flags are part of gbench and use only the standard library,
+- Nothing else to install: the three flags are part of gBench and use only the standard library,
   Docker's CLI and the suites' own checks.
 
 ## `--preflight`
@@ -107,8 +107,8 @@ Per suite:
   server-credential checks (mcp_atlas, mcp_bench), the MathArena image check
   (aime, hmmt), the checkout and image checks of aider_polyglot, livebench, omnidocbench,
   gorilla_apibench, api_bank, cyberseceval, nestful and ruler, the isolated `check_binop_evaluator`
-  bubblewrap check (acebench), the code-execution sandbox — bubblewrap on Linux,
-  Seatbelt on macOS — (codeforces,
+  bubblewrap check (acebench), the code-execution sandbox (bubblewrap on Linux,
+  Seatbelt on macOS; used by codeforces,
   cruxeval, humaneval_base, mbpp_base, scicode; lcb also its grader self-check), the
   SWE harness and agent image checks in the protocol the run will use (copilot_bench_swe,
   swe_bench_multilingual, multi_swe_bench, swe_bench_live per tab, swe_bench_pro V2 or the v1
@@ -161,13 +161,13 @@ What happens:
 2. Every other suite runs as its own `gbench --evals-only --evals <suite> <your flags>
    --eval-limit 1` process in a `--parallel-suites` pool (default 12; the pool rules below apply),
    with `GBENCH_SMOKE=1` in its environment, and for the agent suites (`smoke.AGENT_SUITES`)
-   `GBENCH_SMOKE_RELAY_REPLIES=1`, which gbench's relays read: an agent episode gets
+   `GBENCH_SMOKE_RELAY_REPLIES=1`, which gBench's relays read: an agent episode gets
    its first reply, the action that reply asks for runs, and the request after it (the action's
    result going back to the model) is answered with `GBENCH_SMOKE_STOP` instead of being sent to
    the model, which ends the episode (EndpointRelay `smoke_replies`, recorded under `smoke` in the
    relay record). tau2 and tau3 start their relay with `smoke_from_env=False` (a domain whose
    every simulation stopped would have nothing to evaluate), and mcp_bench, mcp_atlas and
-   agent_dojo reach the endpoint without a gbench relay. These five run their one episode to its
+   agent_dojo reach the endpoint without a gBench relay. These five run their one episode to its
    own end, and their follow-up is seen on the tap.
 3. Each suite's endpoint is a recording tap (`smoke_tap.jsonl` in the suite's directory): a
    transparent proxy on a free local port that forwards every request and reply unchanged (no
@@ -194,7 +194,7 @@ stage):
 |---|---|
 | `pre-check` | its preflight failed, or it raised `[INFRA REQUIRED]` |
 | `hang` / `deadline` | the pool stopped it: a hung model request (the reason names the request and how long it was silent), or the run's deadline |
-| `result` | it wrote no result file (the gbench exit code and the last log line are shown) |
+| `result` | it wrote no result file (the gBench exit code and the last log line are shown) |
 | `harness` | its result is a failed configuration (status error / failed / timeout / skipped). Exception: an agent suite whose harness reports the relay's `GBENCH_SMOKE_STOP` (the 400 on the follow-up) as its own error goes on to the checks below when a relay record shows the follow-up arrived (on a failed result the relay records are kept as `relays_at_failure`); an `[INFRA REQUIRED]` error is excused this way only when it names the stop |
 | `reply` | no model request reached the endpoint, or none got a reply |
 | `request shape` | a model request had no temperature, another temperature than the rule gives, `enable_thinking` not `true` under `--thinking` (or `true` without it) on a chat request, or `max_tokens` above `--max-output-tokens` (an official cap the result records is allowed); an answer request of a `swe_agentic.AGENT_MAX_TOKENS_SUITES` suite reached the endpoint with no `max_tokens`; or the agent relay's own shape check counted a violation |
@@ -219,7 +219,7 @@ Notes on the rules:
   terminal_bench_4, terminal_bench_science, toolbench, ui_control_osworld, wildclawbench) send
   the run's
   `--max-output-tokens` on every agent request that carries no budget (the user's decision of
-  2026-10-11; `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` turns it off): gbench's relay fills it in,
+  2026-10-11; `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` turns it off): gBench's relay fills it in,
   agent_dojo sets it in its client. An answer request of these suites that reaches the endpoint
   with no `max_tokens` FAILs `request shape` ("no max_tokens sent on N agent request(s)"). For
   the other suites a request with no `max_tokens` passes the token check. Smaller budgets (the
@@ -262,10 +262,10 @@ The 2026-10-11 smoke run of the 84 built-in suites (`smoke-10-11-031629`, 8 at a
 - terminal_bench, 2,285 s: one task drawn x 5 attempts, 17 to 32 agent turns per attempt
   (`turn_budget.observed_turns`). It sent 120 model requests that took 1,829 s in all; most of
   its time was the task's own commands in its containers. Its agent episodes were not ended
-  after the first action: terminal_bench then started gbench's relay only when the endpoint had
+  after the first action: terminal_bench then started gBench's relay only when the endpoint had
   an API key, and the smoke stop (`GBENCH_SMOKE_RELAY_REPLIES`) is a relay feature. Its result
   recorded `model_endpoint_relay: null`.
-- aider_polyglot, 1,860 s: one exercise. aider's client sends no `max_tokens`; gbench's relay,
+- aider_polyglot, 1,860 s: one exercise. aider's client sends no `max_tokens`; gBench's relay,
   which adds the run's `--max-output-tokens` cap, did not run then (keyless endpoint, see
   Limits), so one reply ran to the end of the 262,144-token window (1,738 s, recorded as one
   exhausted context window).
@@ -324,7 +324,7 @@ Each selected suite runs as its own `gbench --evals-only --evals <suite> <your f
 (its own interpreter: no suite shares the working directory, the environment or a crash with
 another), up to N at once. The default, 1, is the serial sweep in one process. Every flag you pass
 reaches every suite's process unchanged, except `--eval-custom-jsonl`, which only the custom_jsonl
-process gets (gbench adds that suite to any run with the flag). The pool runs eval suites only: it
+process gets (gBench adds that suite to any run with the flag). The pool runs eval suites only: it
 refuses `--golden`/`--golden-only`, `--quality`/`--quality-only` and a performance campaign
 (`--campaign`, `--input-lengths`, `--output-lengths`); run those on their own. It also refuses
 `--shard` / `GBENCH_SHARD` (the pool joins one unsharded result per suite).
@@ -392,7 +392,7 @@ While it runs:
   `--smoke` the tap touches the activity file while replies flow; in a real pool nothing touches it
   yet, so a suite waiting on one long non-streamed reply can raise the alarm (see Limits).
 - SIGINT / SIGTERM / SIGHUP: SIGTERM is sent once to every running suite's process group (each
-  suite process leads its own session; gbench turns SIGTERM into a clean stop and writes the
+  suite process leads its own session; gBench turns SIGTERM into a clean stop and writes the
   stopped suite's failed record), no further suite starts, and a second signal kills the groups. A `SIGHUP` the pool was started
   ignoring (`nohup`) stays ignored.
 - Containers: when a suite's process ends, the containers it left running are removed: the
@@ -417,7 +417,7 @@ Output, in `<--results-dir>/pool-<timestamp>/`:
 - Each suite's `eval_*.json` linked into the pool directory unchanged, and one `summary.json` and
   `eval_summary.csv` over all of them in the format of a single run; a suite whose process wrote
   no result is a failed configuration there ("exited N without writing a result").
-- `metadata.json` (the sources, the gbench commit, the pool's settings) and `pool.json`: the order,
+- `metadata.json` (the sources, the gBench commit, the pool's settings) and `pool.json`: the order,
   family caps, and per suite its exit code, duration, log, result files, command, stall alerts,
   removed containers and the concurrency it ran under (`parallel_suites`, `running_at_start`,
   `max_suites_alongside`, `search_max_rps`).
@@ -456,7 +456,7 @@ summary the same way.
 | `GBENCH_SMOKE_DEADLINE_S` | 3900 | `--smoke` only: the whole smoke run's limit, preflight included |
 | `GBENCH_SEARCH_MAX_RPS` | 8 | The run's Gemini search rate, split between the search suites |
 
-Set by gbench for each suite process (do not set them yourself): `GBENCH_SMOKE=1` (`--smoke`),
+Set by gBench for each suite process (do not set them yourself): `GBENCH_SMOKE=1` (`--smoke`),
 `GBENCH_POOL_RECORD` (the `pool` record), `GBENCH_POOL_ACTIVITY_FILE` (the file the stall alarm
 reads; the smoke tap touches it), `GBENCH_POOL_CONCURRENCY_FILE` and `GBENCH_POOL_CONCURRENCY_MAX`
 (dynamic pool concurrency target and ceiling), `GBENCH_REUSE_ROOT` (`--skip-existing` in a pool: your
@@ -473,7 +473,7 @@ suite checks ([relay.md](relay.md)).
   `GBENCH_GAIA2_MODEL_ENDPOINT`) bypasses the tap, and its suite fails `reply`.
 - An in-process tool loop (gaia, browsecomp, deepsearch_qa, bfcl's agentic part) and the agent
   suites without a smoke relay (tau2 and tau3, whose relay passes `smoke_from_env=False`;
-  mcp_bench, mcp_atlas and agent_dojo, which have no gbench relay) run their one sample to its own
+  mcp_bench, mcp_atlas and agent_dojo, which have no gBench relay) run their one sample to its own
   end under `--smoke`, within the hang rule and the deadline. Only the other relayed agents stop
   after their first action.
 - The smoke hang rule cannot see a non-streamed request hang while the server is busy with other
@@ -489,7 +489,7 @@ suite checks ([relay.md](relay.md)).
   network stayed up after the run. List them with
   `docker ps -a --filter label=com.docker.compose.project` and remove them with `docker rm -f`
   and `docker network rm`. The pool's end-of-run WARNING names the containers, not the networks.
-- terminal_bench, aider_polyglot, tau2/tau3 and bfcl_v4_agentic always start gbench's relay, with
+- terminal_bench, aider_polyglot, tau2/tau3 and bfcl_v4_agentic always start gBench's relay, with
   or without an endpoint key (the relay adds the key only when there is one). Until 2026-10-11
   (tau2/tau3 and bfcl_v4_agentic until 2026-10-13) the relay was key-gated, and against a keyless
   endpoint nothing the relay does applied to them. All four now get the run's `max_tokens` on

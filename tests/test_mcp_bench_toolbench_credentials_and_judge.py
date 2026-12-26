@@ -785,7 +785,7 @@ def test_toolbench_simulator_patch_cascades_with_upstreams_request(tmp_path, mon
     main = tmp_path / "main.py"
     main.write_text(_UPSTREAM_SIM_BLOCK)
     patch = _read("docker", "toolbench_patch_simulator.py").replace("/stb/server/main.py",
-                                                                    str(main))
+                                                                    main.as_posix())
     exec(compile(patch, "toolbench_patch_simulator.py", "exec"), {"__name__": "patch"})
     patched = main.read_text()
     assert "model = CONFIG['model']" not in patched and "_gbench_simulate(" in patched
@@ -849,7 +849,7 @@ def test_toolbench_prerequisites_require_the_real_api_proxy(monkeypatch):
 def test_toolbench_doc_states_the_cache_miss_path():
     doc = _doc("toolbench.md")
     for needle in ("`toolbench_url: http://8.130.32.149:8080/rapidapi`", "`is_save: true`",
-                   "the gbench Gemini judge cascade in place of the model",
+                   "the gBench Gemini judge cascade in place of the model",
                    "`docker/toolbench_patch_simulator.py`", "The proxy must be reachable"):
         assert needle in doc, needle
     assert "`gemini-2.5-flash` | cache-miss simulator model" not in doc

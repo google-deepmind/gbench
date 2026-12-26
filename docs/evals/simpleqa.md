@@ -17,7 +17,7 @@ answering wrongly.
   (`simple_evals.py` at `652c89d0`, the `gpt-4o` entry, lines 236-240), with and without
   `--eval-thinking`: `ChatCompletionSampler(system_message=OPENAI_SYSTEM_MESSAGE_API,
   max_tokens=2048)`, so every request carries the system message `You are a helpful
-  assistant.`. The temperature is gbench's rule, not the sampler's default 0.5: **1.0 with
+  assistant.`. The temperature is gBench's rule, not the sampler's default 0.5: **1.0 with
   `--eval-thinking`, 0.0 without** (`official_sampling` records the 0.5 with
   `temperature_matches_official: false`).
   Without `--eval-thinking`
@@ -45,7 +45,7 @@ answering wrongly.
   (`ChatCompletionSampler(model="gpt-4.1-2025-04-14", system_message=OPENAI_SYSTEM_MESSAGE_API,
   max_tokens=2048)`): the system message `You are a helpful assistant.`, the sampler's default
   temperature **0.5**, its `max_tokens` 2048 for the reply and no response format, with the
-  gbench Gemini cascade as the model. gpt-4.1 does not think; the Gemini judge counts its thinking
+  gBench Gemini cascade as the model. gpt-4.1 does not think; the Gemini judge counts its thinking
   against `max_output_tokens`, so the grader is sent **`max_output_tokens` 10240**: the 2048 plus
   the Gemini thinking allowance of 8192 (`gemini_budget.GEMINI_THINKING_ALLOWANCE`, the rule
   wildbench's judge follows too), so its reply keeps upstream's 2048 tokens. A grader reply that
@@ -93,9 +93,9 @@ answering wrongly.
   simple-evals' parse reads the first capital A/B/C anywhere in the reply (so "Based on ..."
   reads as B); if the count is not 0, check `judge_reply` on those traces.
 - `leaderboard_comparable` is **False**. `leaderboard_comparable_reason` says why: the grader
-  is gbench's Gemini cascade, not simple-evals' `gpt-4.1-2025-04-14` (a gbench convention), and,
+  is gBench's Gemini cascade, not simple-evals' `gpt-4.1-2025-04-14` (a gBench convention), and,
   on an `--eval-limit` run, that only a subset was graded; a temperature other than
-  simple-evals' 0.5 (gbench's 1.0 with thinking or 0.0 without, or a value set with
+  simple-evals' 0.5 (gBench's 1.0 with thinking or 0.0 without, or a value set with
   `--temperature` or the variable below) is named too, and so are
   no-think requests whose prompt left less than 2048 tokens of the context window (they got a
   smaller `max_tokens`) and replies cut off by a budget other than the no-think 2048 (the run's
@@ -117,7 +117,7 @@ answering wrongly.
 - Optional judge knobs (shared by all judged suites): `GBENCH_JUDGE_MODELS` (cascade order),
   `GBENCH_JUDGE_MODEL`, `GBENCH_JUDGE_CASCADE_ROUNDS`, `GBENCH_JUDGE_BACKOFF`.
 - Sampling: `GBENCH_SIMPLEQA_TEMPERATURE` (or `--temperature`) overrides the temperature for
-  this suite, in both modes; otherwise gbench's rule applies: 1.0 with `--eval-thinking`, 0.0
+  this suite, in both modes; otherwise gBench's rule applies: 1.0 with `--eval-thinking`, 0.0
   without. `max_tokens` has no override of its own: 2048 without
   `--eval-thinking`,
   `--max-output-tokens` with it.

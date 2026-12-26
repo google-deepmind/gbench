@@ -31,7 +31,7 @@ Ported from [mohammadtavakoli78/BEAM](https://github.com/mohammadtavakoli78/BEAM
   appends the question turn to it and returns `messages[:-1]`, and `answer_generation.py` saves
   the list only once per conversation (after its first question). So from a conversation's third
   question on, upstream's prompt also carries the question turns of that conversation's questions
-  2..k-1, as consecutive user turns before its own. gbench sends the same: the question at
+  2..k-1, as consecutive user turns before its own. gBench sends the same: the question at
   position p (0-based, in `answer_generation.py`'s order: `probing_questions`' keys, then each
   list's order, which the pinned HF data keeps) gets the question turns of positions 1..p-1, then
   its own. Each trace's `extra_payload` records `question_position` and
@@ -45,7 +45,7 @@ Ported from [mohammadtavakoli78/BEAM](https://github.com/mohammadtavakoli78/BEAM
   policy). The conversations run 98k to 192k Gemma 4 tokens, so most are pruned at a
   131,072-token window and none at 262,144. Differences from upstream: upstream counts with
   `cl100k_base` (and when the history is roughly between window - 10,000 and window - 2,000
-  tokens it returns an empty history, an upstream bug that is not reproduced); gbench counts the
+  tokens it returns an empty history, an upstream bug that is not reproduced); gBench counts the
   exact prompt (the server's `/tokenize`, else the run's tokenizer, else a conservative
   estimate). Each
   conversation is pruned once, sized for the drawn question whose turns after the history (its
@@ -59,7 +59,7 @@ Ported from [mohammadtavakoli78/BEAM](https://github.com/mohammadtavakoli78/BEAM
   as upstream parses them: `parse_json_response` (fenced block, whole reply, then the first
   `{...}`), and when that fails, `json.loads(json_repair.repair_json(reply))` with upstream's
   pinned `json_repair==0.44.1` (`requirements.txt` line 59). `repair_json` is heuristic and
-  differs between releases, so gbench carries that exact release: the Python files of the PyPI
+  differs between releases, so gBench carries that exact release: the Python files of the PyPI
   wheel `json_repair-0.44.1-py3-none-any.whl` (sha256 `51d82532...`), byte-identical, under
   `gbench/third_party/_json_repair_vendor/` (MIT license kept there). The installed
   `json_repair`, if any, is not used. Before generation the suite checks the vendored files
@@ -86,7 +86,7 @@ Ported from [mohammadtavakoli78/BEAM](https://github.com/mohammadtavakoli78/BEAM
   format, so the rubric-item reply is read by upstream's parse and `json_repair` fallback. The
   result records these under `judge_sampling`.
 - **Sampling**: upstream's answer generation runs at temperature 0 (`answer_generation.py`:
-  the `--temperature` default and `model_config_default`); gbench sends the temperature of its
+  the `--temperature` default and `model_config_default`); gBench sends the temperature of its
   rule, **1.0 with `--eval-thinking`, 0.0 without**.
   `--temperature` or `GBENCH_BEAM_128K_TEMPERATURE` override it in both modes. The
   result records `official_sampling` (the reference, the temperature used, its source and
@@ -115,7 +115,7 @@ Ported from [mohammadtavakoli78/BEAM](https://github.com/mohammadtavakoli78/BEAM
   `leaderboard_comparable_reason`, and the run's `status` is `completed_with_errors`. Upstream's
   `answer_generation.py` catches a failed model call and records the text
   `Error in <ability> question type and <question> and for <file>` as the reply, which its judge
-  then scores; gbench does not score a harness failure. A run with no question scored withholds
+  then scores; gBench does not score a harness failure. A run with no question scored withholds
   its score (`accuracy: null`, `status: failed`, `accuracy_withheld_reason`). An empty response
   is judged like any other, as upstream judges it.
 - The result records `beam_window_tokens`, `beam_output_reserve_tokens` (the answer room
@@ -126,7 +126,7 @@ Ported from [mohammadtavakoli78/BEAM](https://github.com/mohammadtavakoli78/BEAM
   Each trace's `extra_payload` shows `history_messages` kept out of `history_messages_total`.
 
 `leaderboard_comparable` is always **false**: upstream judges with gpt-4.1-mini at temperature
-0, gbench with its Gemini judge cascade (named in `leaderboard_comparable_reason`). The reason
+0, gBench with its Gemini judge cascade (named in `leaderboard_comparable_reason`). The reason
 also states, on an `--eval-thinking` run, how many conversations were pruned with the
 thinking-budget reserve instead of upstream's 2,000 tokens, any harness errors, and names an `--eval-limit` subset, a temperature other than 0 and replies cut off by the
 run's token budget rather than at an official cap (`replies_cut_off_by_budget`;
@@ -139,7 +139,7 @@ answer).
   **hard-errors** (`infra_required`) before generation; there is no fallback scoring.
 - `google-genai` and `scipy` (both in the `evals` extra: `pip install -e '.[evals]'`); without
   scipy the suite hard-errors (`infra_required`) before generation. `json_repair` 0.44.1 ships
-  with gbench (vendored, see Judge above); nothing needs to be installed for it.
+  with gBench (vendored, see Judge above); nothing needs to be installed for it.
 - The served context window: read from the server (`GET /v1/models`); set
   `GBENCH_BEAM_128K_WINDOW` (tokens) when the server does not report it, otherwise the suite
   hard-errors instead of sending unpruned conversations. A window too small to hold even the

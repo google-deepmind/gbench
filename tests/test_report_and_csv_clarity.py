@@ -300,7 +300,7 @@ def test_throughput_mm_failure_label_golden_applicable_and_many_categories(capsy
     # Category breakdown must show passed/applicable (1/1), not passed/total (1/2)
     mm_line = next(line for line in out.splitlines() if "- multimodal" in line)
     assert "1/1" in mm_line and "1/2" not in mm_line
-    assert "(30 categories — see eval_summary.csv)" in out
+    assert "(30 categories - see eval_summary.csv)" in out
 
 
 def test_audio_runners_exported_in_eval_suites_all():

@@ -6,7 +6,7 @@ economically-valuable knowledge-work tasks whose answer is a **produced file del
 **expert reference deliverable** (`deliverable_files`). The other 35 ship no deliverable in the
 public subset, so they can never enter the pairwise rate (see *Edge cases*).
 
-**Dataset revision:** gbench pins `openai/gdpval` at commit
+**Dataset revision:** gBench pins `openai/gdpval` at commit
 `11e7900cdcac61bc4daf59e65feb238acda98fbf` (the task table and every attachment/deliverable
 download use it; see `_REVISION` in `gdpval.py`).
 
@@ -19,7 +19,7 @@ and Figure 5, e.g. Claude Opus 4.1 at 47.6%), with wins-only shown alongside. `r
 reproduces this:
 
 1. The model answers each task **3 times** (with input attachments; see below). The paper's
-   headline plots sample every model 3 times per task (Section 3.1, footnote 2), so gbench runs
+   headline plots sample every model 3 times per task (Section 3.1, footnote 2), so gBench runs
    3 generations per task by default; a larger `--attempt-count` is honoured.
 2. The expert reference (`deliverable_files`) is rendered to text with the same converters. The
    rendering carries **no label that marks it as the expert's** (the paper's comparisons are blind
@@ -46,21 +46,21 @@ reproduces this:
    of the position-swapped scores with a tie counted as 0.5). A generation's `is_correct` is true
    exactly when it is a win or a tie.
 
-The judge is gbench's standard Gemini cascade (a gbench convention; `judge:
+The judge is gBench's standard Gemini cascade (a gBench convention; `judge:
 "gbench-gemini-cascade"` on the result; `judge_models`, like `gdpval_report.judge_models_used`,
 counts which cascade models answered, and `judge_cascade` lists the cascade). Every comparison
 keeps both verdicts auditable in its `pairwise_detail`: `call1_winner` / `call2_winner`, the
 Gemini model that gave each (`call1_judge_model` / `call2_judge_model`) and its reply
 (`call1_judge_reply` / `call2_judge_reply`, up to 4,000 characters). OpenAI's automated grader is a trained model served at evals.openai.com whose
-prompt is not public, so the pairwise prompt (`_PAIRWISE_PROMPT` in `gdpval.py`) is gbench's own.
+prompt is not public, so the pairwise prompt (`_PAIRWISE_PROMPT` in `gdpval.py`) is gBench's own.
 
 **`leaderboard_comparable` is always False.** `leaderboard_comparable_reason` names every
 protocol difference:
 - a plain-text `/v1` endpoint cannot emit an `.xlsx`/`.docx`/`.pdf`, so the expert reference FILE
   is rendered to text and the model competes on rendered **content** only (it can never match live
   formulas/formatting);
-- the grader is the Gemini cascade with a gbench prompt rather than OpenAI's graders;
-- gbench samples each task **3 times**, like the paper's headline plots (Section 3.1, footnote
+- the grader is the Gemini cascade with a gBench prompt rather than OpenAI's graders;
+- gBench samples each task **3 times**, like the paper's headline plots (Section 3.1, footnote
   2), but judges each sample once (one position-swapped pair by the cascade), where the paper has
   **3 different human experts** grade each sample (9 comparisons per task);
 - tasks without a text-renderable reference are excluded (see *Edge cases*), with their counts by
@@ -73,7 +73,7 @@ protocol difference:
   when any task had them;
 - generations whose request failed and comparisons without a usable verdict are excluded and
   counted (see *Edge cases*);
-- the temperature sent (gbench's 1.0 with `--thinking` or 0.0 without, or a value set with
+- the temperature sent (gBench's 1.0 with `--thinking` or 0.0 without, or a value set with
   `--temperature` or `GBENCH_GDPVAL_TEMPERATURE`; the paper sets none;
   at 0.0 the 3 generations differ only through server nondeterminism), and an `--eval-limit`
   subset, are named when used;
@@ -119,7 +119,7 @@ It is a gbench-internal wins-or-ties rate, not OpenAI's GDPval number.
   parse is a hard error as well.
 ### Clipping
 The paper describes no truncation (graders get the request and the full reference files), but
-gbench clips five things to keep the model's prompt and each judge prompt inside a context budget.
+gBench clips five things to keep the model's prompt and each judge prompt inside a context budget.
 Each cap has a knob, and every clip is recorded, counted and named:
 
 | what is clipped | cap (knob, default) | recorded |
@@ -135,7 +135,7 @@ Each clip entry gives the full and kept size (`{"file", "cut": "chars" or "pdf_p
 per task), `comparisons_rubric_clipped`, `comparisons_reference_clipped`,
 `comparisons_deliverable_clipped`, `comparisons_task_prompt_clipped`, and `clip_limits` (the caps
 of the run). Non-zero counts are named in `leaderboard_comparable_reason`. Measured offline at the
-pinned revision with gbench's converters (two input files, the `reel footage.zip` and a `.pptx`,
+pinned revision with gBench's converters (two input files, the `reel footage.zip` and a `.pptx`,
 were not measured): 13 input files in 12 tasks render to more than 20,000 characters, 4 input PDFs in 3 tasks have more than 10 pages, 32 of 220 rubrics exceed 8,000
 characters (the longest 15,978), 17 deliverable files exceed 20,000 characters, 7 deliverable
 PDFs exceed 10 pages, and 4 tasks render a reference over 24,000 characters.
@@ -228,7 +228,7 @@ result as `eval_limit_plan` (`limit`, `samples`, `per_setting`, `attempts_per_sa
 
 ### Sampling
 The paper gives no sampling parameters for the models it evaluates (they were sampled 3 times
-per task through their own products and APIs). gbench sends no sampling field other than the
+per task through their own products and APIs). gBench sends no sampling field other than the
 temperature of its rule, which it always sends: **1.0 with `--thinking`, 0.0 without** (for gemma-4, 1.0 is
 its default, sent explicitly; at 0.0 the 3 samples are greedy and differ only through server
 nondeterminism). `--temperature` or

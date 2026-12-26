@@ -15,12 +15,14 @@
 
 """Generic JSONL Evaluation Suite runner for zero-code custom benchmark evaluation."""
 
+from decimal import Decimal
 import json
 import logging
+import math
 from pathlib import Path
 import re
 from typing import Any, Dict, List, Optional, Tuple, Union
-from .base import run_eval_suite
+from .base import run_eval_suite, strip_thinking_tags
 from .fc_common import base_suite_plan, run_attempts
 
 logger = logging.getLogger(__name__)
@@ -78,6 +80,8 @@ def _load_custom_jsonl_samples(
             if (eval_type == "numeric" and gold_str
                     and _numeric_gold(gold_str)[0] is None):
                 text_golds.append(idx + 1)
+            options = _numeric_options(
+                item, eval_type, gold_str, f"{path.name} line {idx + 1}")
             category = str(item.get("category") or item.get("domain") or "default")
 
             extra = {
@@ -87,7 +91,8 @@ def _load_custom_jsonl_samples(
             # The scorer only receives (response, gold), so a per-row `eval_type` recorded
             # in the sample metadata never reached it: every row was graded with every
             # strategy at once, and `"eval_type": "exact"` still passed on containment.
-            samples.append((messages, {_ET_KEY: eval_type, "gold": gold}, extra))
+            samples.append(
+                (messages, {_ET_KEY: eval_type, "gold": gold, **options}, extra))
             if limit is not None and len(samples) >= limit:
                 break
 
@@ -207,10 +212,93 @@ def _numeric_gold(gold_str: str) -> Tuple[Optional[float], bool]:
     return (-value if negative else value), as_text
 
 
-def _numeric_match(resp: str, gold_str: str) -> bool:
-    """Some number in `resp` equals the gold within 1e-4. A gold that is not
-    one number passes when the response holds it as a whole token that is not
-    part of a longer number."""
+def _numeric_options(item: Dict[str, Any], eval_type: str, gold_str: str,
+                     where: str) -> Dict[str, Any]:
+    """The row's `answer_from` and `tolerance`, those that are set (null is
+    not set). They are refused where they could not be applied."""
+    options = {key: item[key] for key in ("answer_from", "tolerance")
+               if item.get(key) is not None}
+    if not options:
+        return options
+    names = " and ".join(f"`{key}`" for key in options)
+    if eval_type != "numeric":
+        raise ValueError(f"custom_jsonl: {where} has {names} with eval_type "
+                         f"{eval_type!r}; only numeric rows take it")
+    if options.get("answer_from", "final") != "final":
+        raise ValueError(f"custom_jsonl: {where} has answer_from "
+                         f"{options['answer_from']!r}; allowed: 'final'")
+    tolerance = options.get("tolerance", 0)
+    if (isinstance(tolerance, bool) or not isinstance(tolerance, (int, float))
+            or not 0 <= tolerance < math.inf):
+        raise ValueError(f"custom_jsonl: {where} has tolerance {tolerance!r}; "
+                         "it must be a finite number, zero or more")
+    gold_num = _numeric_gold(gold_str)[0]
+    if gold_num is None or math.isinf(gold_num):
+        raise ValueError(f"custom_jsonl: {where} has {names} but its gold "
+                         f"{gold_str!r} is not one number")
+    return options
+
+
+#: What introduces a stated answer: "Answer:" (also **Answer**: and
+#: **Answer:**), or "answer is" directly before a number. Stricter than
+#: extraction_common.anchored_span, for which "The answer is based on 120
+#: deals" or "The best option is ..." after "Answer: 25" is the answer.
+_STATED_RE = re.compile(
+    r"(?:\b|final)answer(?:\*{0,3}\s*[:=]\*{0,3}\s*"
+    rf"|\s+is:?\*{{0,3}}\s+(?=[^\w\n]{{0,9}}(?:{_MONEY})?\d))", re.IGNORECASE)
+
+
+def _final_number(resp: str) -> Optional[float]:
+    """The number `resp` states as its final answer, or None.
+
+    It is read from the last \\boxed{}, else from the line after the last
+    _STATED_RE, else from the whole reply. That text must hold exactly one
+    number: picking one of several would be a guess, and could pass a number
+    of the working. As in _numbers, the digits of a label count only when
+    there is no other number."""
+    from .extraction_common import boxed_values
+    boxed = boxed_values(resp)
+    text = boxed[-1] if boxed else resp.rstrip()
+    if not boxed:
+        ends = [m.end() for m in _STATED_RE.finditer(text)
+                if m.end() < len(text)]
+        if ends:
+            text = text[ends[-1]:].split("\n", 1)[0]
+    text = text.replace("{,}", ",")
+    found = [m for m in _NUMBER_RE.finditer(text) if not m["label"]]
+    if not found:
+        labels = _numbers(text)
+        return labels[0] if len(labels) == 1 else None
+    if len(found) > 1 or found[0]["joined"]:
+        return None
+    m = found[0]
+    value = float(m["num"].replace(",", "") + (m["exp"] or ""))
+    return -value if m["sign"] else value
+
+
+def _final_match(resp: str, gold_str: str,
+                 tolerance: Optional[float]) -> bool:
+    """The final answer `resp` states equals the gold."""
+    gold_num = _numeric_gold(gold_str)[0]
+    stated = _final_number(resp)
+    return (gold_num is not None and stated is not None
+            and _close(stated, gold_num, tolerance))
+
+
+def _close(number: float, gold: float, tolerance: Optional[float]) -> bool:
+    """Within 1e-4, or at most the row's `tolerance` away, compared as the
+    decimals that were written: as floats 25.05 is over 0.05 from 25."""
+    if tolerance is None:
+        return abs(number - gold) < 1e-4
+    return (abs(Decimal(str(number)) - Decimal(str(gold)))
+            <= Decimal(str(tolerance)))
+
+
+def _numeric_match(resp: str, gold_str: str,
+                   tolerance: Optional[float] = None) -> bool:
+    """Some number in `resp` equals the gold within 1e-4, or within the row's
+    `tolerance`. A gold that is not one number passes when the response holds
+    it as a whole token that is not part of a longer number."""
     if resp.lower() == gold_str.lower():
         return True
     gold_num, as_text = _numeric_gold(gold_str)
@@ -220,7 +308,7 @@ def _numeric_match(resp: str, gold_str: str) -> bool:
             resp, re.IGNORECASE):
         return True
     return gold_num is not None and any(
-        abs(n - gold_num) < 1e-4 for n in _numbers(resp))
+        _close(n, gold_num, tolerance) for n in _numbers(resp))
 
 
 def _contains_match(resp: str, gold_str: str) -> bool:
@@ -247,7 +335,10 @@ def _eval_custom_jsonl(response_text: str, gold_answer: Any) -> bool:
     `because`.
     """
     eval_type = "contains"
+    answer_from = tolerance = None
     if isinstance(gold_answer, dict) and _ET_KEY in gold_answer:
+        answer_from = gold_answer.get("answer_from")
+        tolerance = gold_answer.get("tolerance")
         eval_type = str(gold_answer.get(_ET_KEY) or "contains").lower().strip()
         gold_answer = gold_answer.get("gold")
 
@@ -261,7 +352,9 @@ def _eval_custom_jsonl(response_text: str, gold_answer: Any) -> bool:
     if eval_type == "exact":
         return resp.lower() == gold_str.lower()
     if eval_type == "numeric":
-        return _numeric_match(resp, gold_str)
+        if answer_from == "final":
+            return _final_match(resp, gold_str, tolerance)
+        return _numeric_match(resp, gold_str, tolerance)
     if eval_type in ("multiple_choice",) + _MC_ALIASES:
         return _mc_match(resp, gold_str)
 
@@ -275,6 +368,17 @@ def _eval_custom_jsonl(response_text: str, gold_answer: Any) -> bool:
     if _NUMERIC_GOLD_RE.fullmatch(gold_str) is None:
         return False
     return _numeric_match(resp, gold_str)
+
+
+def _count_no_final_answer(traces: List[Dict[str, Any]]) -> int:
+    """How many replies to `answer_from` rows state no final answer. A request
+    that failed or came back empty is counted by base instead."""
+    return sum(
+        1 for t in traces
+        if (t.get("gold_answer") or {}).get("answer_from")
+        and not t.get("scoring_excluded")
+        and str(t.get("response_text") or "").strip()
+        and _final_number(strip_thinking_tags(t["response_text"])) is None)
 
 
 def run_custom_jsonl(
@@ -303,6 +407,13 @@ def run_custom_jsonl(
         limit=kwargs.get("limit"),
         max_output_tokens=kwargs.get("max_output_tokens"),
     )
+    if any(gold.get("answer_from") for _, gold, _ in samples):
+        missing = _count_no_final_answer(result.get("sample_traces") or [])
+        result["no_final_answer_responses"] = missing
+        if missing:
+            logger.warning(
+                f"[{eval_name}] {missing} reply(ies) state no single final "
+                "answer, scored as incorrect (no_final_answer_responses)")
     result["eval_limit_plan"] = limit_plan
     result["metric"] = "accuracy"
     result["leaderboard_comparable"] = False

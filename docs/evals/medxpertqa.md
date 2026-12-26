@@ -69,7 +69,7 @@ letter is the gold label.
   both turns got a reply and no
   reply was cut off by the run's token budget. Otherwise `leaderboard_comparable_reason` names
   what differs: an `--eval-limit` subset, a `GBENCH_SHARD` shard, a temperature other than 0
-  (gbench's 1.0 of a thinking run, or a value set with `--temperature` or
+  (gBench's 1.0 of a thinking run, or a value set with `--temperature` or
   `GBENCH_MEDXPERTQA_TEMPERATURE`),
   the requests that got no reply (failed,
   timed out or over the context window; harness errors, left out of the score), or the replies
@@ -89,7 +89,7 @@ letter is the gold label.
   to do for more models. The chat branch keeps the system message and sends temperature 0
   (`eval/scripts/run.sh` `temperature=${7:-0}`, `main.py` `--temperature` default 0) and seed 0;
   with `--eval-thinking` the request is the same except for the token limit above and the
-  temperature: gbench samples every request by its rule, **1.0 with `--eval-thinking` and 0.0
+  temperature: gBench samples every request by its rule, **1.0 with `--eval-thinking` and 0.0
   without**, whatever the upstream sends. The chat
   branch's `logprobs=True` only returns token log-probabilities for upstream's confidence field;
   it does not change the reply or the score and is not requested. The result records
@@ -109,7 +109,7 @@ letter is the gold label.
   (the pinned revision) from the Hugging Face Hub on first use and extracts the zip next to
   the cached file (`images.zip_extracted`).
 - `GBENCH_MEDXPERTQA_TEMPERATURE` (or `--temperature`) overrides the temperature for this suite,
-  in both modes; otherwise gbench's rule applies: 1.0 with `--eval-thinking`, 0.0 without.
+  in both modes; otherwise gBench's rule applies: 1.0 with `--eval-thinking`, 0.0 without.
 
 ## Run
 ```bash

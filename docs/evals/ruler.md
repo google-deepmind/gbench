@@ -27,7 +27,7 @@ per-tokenizer data on the first run, **caches it to
 `$GBENCH_CACHE_DIR/ruler/<tokenizer>/<revision[:12]>-<template-hash>/<band>/`** (default
 `~/.cache/gbench/ruler/...` when `GBENCH_CACHE_DIR` is unset), and reuses it on every later run. Pay the generation cost once (the 64k/128k bands are slow); it is reused
 until you change the tokenizer, the chat template, the bands, the sample count or the RULER
-revision. (Data cached by earlier gbench versions under
+revision. (Data cached by earlier gBench versions under
 `$GBENCH_CACHE_DIR/ruler/<tokenizer>/<band>/` was generated without the chat-template budget
 below and is not reused.)
 
@@ -41,7 +41,7 @@ below and is not reused.)
 RULER defines the band as `max_seq_length`: "max sequence length including all input tokens
 and generated tokens". The chat template, the prompt, the answer prefix and the task's
 generation cap all fit inside it. The server applies the model's chat template to every
-request, so gbench renders that template around RULER's `{task_template}` slot (with the
+request, so gBench renders that template around RULER's `{task_template}` slot (with the
 run's `--thinking` setting), registers it as a RULER model template and runs `prepare.py`
 with `--prepare_for_ns`. In that mode `prepare.py` renders the data with RULER's `base`
 template and passes the chat template's token count to the generators as
@@ -50,7 +50,7 @@ result as `ruler_template_tokens`. The generated data therefore fits a server wh
 `max_model_len` equals the band (131072 for 128k, as on Gemma 4 E2B/E4B), and the suite only
 requires `max_model_len >= band`.
 
-Pre-send context check (harness, not RULER): gbench's shared check (`base.clamp_to_context`)
+Pre-send context check (harness, not RULER): gBench's shared check (`base.clamp_to_context`)
 requires `min(256, cap)` tokens of answer room, where `cap` is the task's generation cap. On a
 vLLM endpoint it counts each prompt with the server's `/tokenize`, forwarding the same tools and
 `chat_template_kwargs` (for example `enable_thinking`) as the chat request, so a text-only
@@ -87,7 +87,7 @@ lead-in, for example `The special magic number for <key> mentioned in the provid
 
 RULER has a second path for open models served without a chat API: `prepare.py` wraps the task
 in a chat template from `scripts/data/template.py` (for example `meta-llama3` or `Phi3`) and the
-answer prefix follows the assistant header, so the model continues it as a prefill. gbench talks
+answer prefix follows the assistant header, so the model continues it as a prefill. gBench talks
 to an OpenAI-compatible chat endpoint and its requests end with the user turn and a generation
 prompt (no `continue_final_message` assistant prefill), so it follows RULER's chat-API path (the
 prefix at the end of the user turn) for every model, Gemma included.
@@ -151,17 +151,17 @@ hard-errors instead (see the pre-send context check above).
   ```
 - `git` on `PATH` (the revision check runs it).
 - pip: `wonderwords`, `nltk`, `html2text`, `tenacity`. These are **RULER's own data-generation
-  deps** (from the RULER checkout's `requirements.txt`), NOT part of gbench's `evals` extra; install them
-  into the same environment gbench runs in:
+  deps** (from the RULER checkout's `requirements.txt`), NOT part of gBench's `evals` extra; install them
+  into the same environment gBench runs in:
   ```bash
   pip install wonderwords nltk html2text tenacity
   ```
-  plus `transformers` (already present in a gbench serving environment) to load the tokenizer
+  plus `transformers` (already present in a gBench serving environment) to load the tokenizer
   and render its chat template.
 - No LLM judge, no API key.
 - **Sampling:** RULER's settings are temperature 0.0 and top_p 1.0 (`scripts/config_models.sh`),
   and seed 0 (the `--random_seed` default of `scripts/pred/call_api.py`), the fields its
-  chat-API client sends. gbench sends top_p and seed in both modes and the temperature of its
+  chat-API client sends. gBench sends top_p and seed in both modes and the temperature of its
   rule: **1.0 with `--thinking`, 0.0 without**.
   `GBENCH_RULER_TEMPERATURE` overrides the temperature for this suite, in both modes; else
   `--temperature`. The result records

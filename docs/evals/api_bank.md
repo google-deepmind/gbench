@@ -20,7 +20,7 @@ tracks each:
   `lv3_apis` + `level-3.json` gold and a shared `ToolManager`.
 - **Response quality**: ROUGE-L F over the AI-turn generations.
 - **Level-3 sample success rate**: `lv3_evaluator.py`'s `(50 - #dialogues-with-any-errored-step)/50`.
-  That formula assumes every one of the 245 Level-3 call steps was predicted, so gbench computes
+  That formula assumes every one of the 245 Level-3 call steps was predicted, so gBench computes
   it only on a run that scored all of them (`dimension_scores.L3_sample_success` is `null` on an
   `--eval-limit` subset, and `L3_sample_success_note` says why). A dialogue whose only failed steps
   are harness errors (below) has no known outcome and leaves the denominator, which the note
@@ -35,7 +35,7 @@ and a test checks them.
 
 ## Harness errors
 
-A failure of the harness, the endpoint or an API backend outside gbench's process is never the
+A failure of the harness, the endpoint or an API backend outside gBench's process is never the
 model's outcome. Such a step is not scored: it is left out of its level's mean (numerator and
 denominator), marked `status: HARNESS_ERROR` with `harness_error` on its trace, counted in
 `harness_errors` / `n_harness_errors`, and named in `leaderboard_comparable_reason`; the run's
@@ -55,11 +55,11 @@ withheld (`accuracy: null`, `status: failed`, `accuracy_withheld_reason`).
 
   A failed call step is the backend's when the model called the gold API and the execution came
   back with an exception that is plainly the harness's or the backend's, whatever the gold call
-  would give now: gbench's googletrans worker container failed, timed out or could not start
+  would give now: gBench's googletrans worker container failed, timed out or could not start
   (`translate_worker`), an httpx transport error (the request never got an answer: a connection
   error or a timeout, `translate_transport`), or Google answering HTTP 429, 5xx, 403 or 407
   (`translate_backend_status`); the kind is named in the harness error's `detail`. For any other
-  exception it is the backend's when gbench's re-run of the step's **gold** call on the same
+  exception it is the backend's when gBench's re-run of the step's **gold** call on the same
   backend fails too: then no call could have passed the step (a Hugging Face or network outage,
   the Translate service answering other than HTTP 200). A call to
   another API, a failure
@@ -74,15 +74,15 @@ Upstream has none of this: `evaluator.py` counts every failure as a wrong call a
 
 `apis/translate.py` calls `googletrans.Translator().translate(text, dest=..., src=...).text`, the
 synchronous API of the release upstream's `requirements.txt` pins, `googletrans==3.1.0a0`, which
-pins `httpx==0.13.3`. That release cannot be installed next to gbench (it would downgrade `httpx`
+pins `httpx==0.13.3`. That release cannot be installed next to gBench (it would downgrade `httpx`
 and its dependencies; the current 4.x releases are asynchronous, so upstream's code cannot use
 them), so it runs in a local image of its own, and upstream's `translate.py` runs unchanged:
 
 - **The image.** `gbench-api-bank:googletrans-3.1.0a0`, built from
   `gbench/docker/api_bank.Dockerfile` (`python:3.10-slim`, `googletrans==3.1.0a0` under
   `gbench/docker/api_bank.constraints.txt`, which pins its resolved dependency set, and the worker
-  `gbench/docker/api_bank_translate_worker.py`). gbench never pulls it; build it once from the
-  gbench repository root:
+  `gbench/docker/api_bank_translate_worker.py`). gBench never pulls it; build it once from the
+  gBench repository root:
   ```bash
   docker build -t gbench-api-bank:googletrans-3.1.0a0 -f gbench/docker/api_bank.Dockerfile gbench/docker
   ```
@@ -121,7 +121,7 @@ it answered HTTP 429 ("Sorry...", its unusual-traffic page) to every request on 
 there every Translate step whose gold call fails the same way is a `backend_unavailable` harness
 error, named in the result; a proxy (above) or another network avoids it.
 
-The Dictionary API calls `api.dictionaryapi.dev` from gbench's process. On 2026-09-28 that host
+The Dictionary API calls `api.dictionaryapi.dev` from gBench's process. On 2026-09-28 that host
 did not answer from a Google Cloud VM: its Cloudflare edge accepted the connection and returned
 HTTP 522 (the origin server timed out) after about 20 seconds, twice, while `dictionaryapi.dev`
 itself answered 200. That is an outage of the service, which a proxy or another network does not
@@ -135,7 +135,7 @@ prints 200.
 
 - L1/L2 conversations and the execution backend: an `api-bank/` checkout of
   `AlibabaResearch/DAMO-ConvAI` at commit `f30ccf22b4e2617fab32958d4c03f5c1f2e7dfcf` (the last
-  commit touching `api-bank/`; the directory is unchanged at HEAD). Before a run gbench hashes
+  commit touching `api-bank/`; the directory is unchanged at HEAD). Before a run gBench hashes
   `evaluator.py`, `tool_manager.py`, `api_call_extraction.py` and everything under `apis/`,
   `lv3_apis/` and `lv1-lv2-samples/` (git blob ids, bytecode caches ignored) and hard-errors if
   the result differs from that commit's. `init_database/` is not checked because the simulated
@@ -150,9 +150,9 @@ Headline `accuracy` = mean execution Correctness over L1/L2/L3 (call track);
 `L3_sample_success`; `category_accuracy` holds the call-track `correct` / `total` / `accuracy`
 per level (the `L{1,2,3}_call` numbers); `dataset_revision` records the two pins above.
 `leaderboard_comparable` is always `false`, and `leaderboard_comparable_reason` says why: API-Bank
-reports each level separately, so the headline is gbench's unweighted mean of the three
+reports each level separately, so the headline is gBench's unweighted mean of the three
 call-correctness levels (compare `dimension_scores` with published per-level numbers). The reason
-also lists `--eval-limit`, the temperature gbench sent (evaluator.py sends none) and any harness
+also lists `--eval-limit`, the temperature gBench sent (evaluator.py sends none) and any harness
 errors.
 `translate_backend` records where the Translate API's googletrans ran and its calls (see "The
 Translate API").
@@ -162,7 +162,7 @@ headline's), `effective_n` those scored (harness errors left out) and `correct_a
 ones; `response_track_samples` counts the ROUGE-L steps, which are not in the headline. A step whose
 request produced no reply is a harness error (above), not a 0. Inline
 reasoning (`<thought>...</thought>` and the like) is removed from each reply before the API call
-is extracted and scored, as every gbench suite scores replies; otherwise a call the model only
+is extracted and scored, as every gBench suite scores replies; otherwise a call the model only
 considered inside its reasoning would be taken as its answer. No request carries `max_tokens`,
 with or without `--thinking`, as `ChatGPTWrapper` (and `GPT4Wrapper`, which `evaluator.py`
 builds) sends none: the server grants the room left in the context window, `--max-output-tokens`
@@ -197,31 +197,31 @@ count as failed requests. L3 steps are sent as one `user` message, the row's `in
   The fetch pins the checkout to that commit, so it keeps matching if `api-bank/` ever changes
   upstream (it has not changed since). With `GBENCH_PREREQS_DIR` set,
   `$GBENCH_PREREQS_DIR/apibank/api-bank` is used when the variable is unset.
-- pip: the **checkout's own runtime deps** (NOT part of gbench's `evals` extra; install into the
-  same environment gbench runs in): `rouge` (ROUGE-L scoring in the checkout's `evaluator.py`),
+- pip: the **checkout's own runtime deps** (NOT part of gBench's `evals` extra; install into the
+  same environment gBench runs in): `rouge` (ROUGE-L scoring in the checkout's `evaluator.py`),
   `sentence-transformers` (ToolSearcher loads `paraphrase-MiniLM-L3-v2`, ~60MB, downloaded
   once), `rank-bm25` and `nltk` (the checkout's `apis/search_engine.py`):
   ```bash
   pip install rouge rank-bm25 sentence-transformers nltk
   ```
   Use the environment's current `sentence-transformers`. Do **not** downpin to the checkout's
-  `requirements.txt==2.2.2`; gbench's ToolSearcher path works with the modern release.
+  `requirements.txt==2.2.2`; gBench's ToolSearcher path works with the modern release.
 - **Docker and the googletrans image** for the Translate API (its gold steps are the 4 Level-1
   steps of `Translate-level-1-1.jsonl` to `Translate-level-1-4.jsonl`, one in each; Level 2 and
   Level 3 have none): `gbench-api-bank:googletrans-3.1.0a0`, built locally as shown in "The
   Translate API" above, and the host's metadata-server rule. `googletrans` itself is not
-  installed in gbench's environment (a copy there is not used).
+  installed in gBench's environment (a copy there is not used).
 - The ToolSearcher model must load: when it checks the checkout, before sending any request,
-  gbench loads `paraphrase-MiniLM-L3-v2` once and hard-errors (`infra_required`) when it cannot
+  gBench loads `paraphrase-MiniLM-L3-v2` once and hard-errors (`infra_required`) when it cannot
   (no `sentence-transformers`, or the model neither cached nor downloadable). ToolSearcher is the
   gold first step of every Level-2 dialogue and of many Level-3 steps.
 - ToolSearcher's encoder runs on the CPU (`TOOL_SEARCHER_DEVICE`), so no GPU memory is needed:
   upstream's `SentenceTransformer(...)` names no device and would take `cuda:0`, where the model
   server under test usually holds all the memory (the suite then failed with CUDA out of memory
-  before its first request). gbench binds the class to a CPU default while it runs the checkout;
+  before its first request). gBench binds the class to a CPU default while it runs the checkout;
   upstream's files are unchanged.
 - `ALL_PROXY`: `apis/translate.py` saves `ALL_PROXY`, sets it to `''` and assigns the saved value
-  back, which raises `TypeError` when the variable is unset. gbench sets an unset `ALL_PROXY` to
+  back, which raises `TypeError` when the variable is unset. gBench sets an unset `ALL_PROXY` to
   `''` (no proxy) for the scoring phase and unsets it afterwards; a set value is restored. The
   Translate call's own proxy is the one set when its `Translator` is built (see "The Translate
   API").
@@ -247,7 +247,7 @@ count as failed requests. L3 steps are sent as one `user` message, the row's `in
     earlier one cannot pass (`ForgotPassword`, `GetUserToken` after a password change,
     `RegisterUser` of an existing user);
   - the Translate and Dictionary steps failed in that environment because their web services
-    could not answer; in a gbench run those are harness errors, not failures.
+    could not answer; in a gBench run those are harness errors, not failures.
 
 ## Run
 ```bash
@@ -264,7 +264,7 @@ The run logs its planned workload in one line at its start (for example `[api_ba
 
 ## Notes / caveats
 
-- **Sampling:** the temperature is gbench's rule for every suite: 1.0 with `--thinking`, 0.0
+- **Sampling:** the temperature is gBench's rule for every suite: 1.0 with `--thinking`, 0.0
   without. No other sampling field is sent, as `evaluator.py` calls the model
   (`chatgpt.call(messages)`; `utils.py` `ChatGPTWrapper` posts only `model` and `messages`, no
   temperature), recorded under `official_sampling` (`temperature_matches_official: false`).

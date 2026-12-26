@@ -6,7 +6,7 @@ code reasoning over 800 short Python functions, as two tasks.
 - **CRUXEval-I** (input prediction): given `f` and an output, complete `assert f(??) == output`
   with any input that produces it.
 
-gbench runs both tasks on every function (1,600 items).
+gBench runs both tasks on every function (1,600 items).
 
 ## Dataset
 - `cruxeval-org/cruxeval`, split `test`, pinned to revision
@@ -30,7 +30,7 @@ Ported from facebookresearch/cruxeval at commit `190faf16`:
   fuzzing.`
 - **Stop and max_tokens**: `openai_run.py` sends `max_tokens=100` with the direct prompts and
   `max_tokens=1000` with the CoT prompts; each is the official cap of its mode
-  (`OfficialSampling.max_tokens`), applied by gbench's token-limit policy. A direct (no-think)
+  (`OfficialSampling.max_tokens`), applied by gBench's token-limit policy. A direct (no-think)
   run sends the stop sequence `[/ANSWER]` and `max_tokens=100` exactly, whatever
   `--max-output-tokens` says (`max_output_tokens_note` records a flag that was not applied). A
   thinking (CoT) run is sent the run's budget (`--max-output-tokens`, else the thinking floor)
@@ -51,7 +51,7 @@ Ported from facebookresearch/cruxeval at commit `190faf16`:
   string matching: `1` and `1.0` agree, as do `True` and `1`, while `'0'` and `0` do not. As
   upstream, a CRUXEval-O answer containing `f(<input>)` and a CRUXEval-I answer without `f(`
   are excluded rather than executed.
-- **Who decides pass or fail**: the program runs in gbench's bubblewrap sandbox (read-only
+- **Who decides pass or fail**: the program runs in gBench's bubblewrap sandbox (read-only
   filesystem, private `/tmp`, no network), in the grader/child process split that `lcb` uses
   for its code-execution scenario. The child process runs the program with a stand-in in place
   of the gold output (`assert _gbench_expected_ == <answer>`); the stand-in sends the value it
@@ -80,7 +80,7 @@ for the direct and the CoT prompts alike):
   temperature 0.2), and pass@5 from 10 more samples (published at temperature 0.8). A full run
   is 2 x 1,600 x 10 = 32,000 generations. Each pass records its published settings under
   `official_sampling` (the pass@5 pass under `pass_at_5_run`).
-- Both passes sample at gbench's temperature for every suite (`base.resolve_temperature`):
+- Both passes sample at gBench's temperature for every suite (`base.resolve_temperature`):
   **0.0** without `--eval-thinking`, **1.0** with it. Each pass's temperature is flagged with
   its source (`default` or `thinking`).
 - `--temperature`, or for this suite alone `GBENCH_CRUXEVAL_TEMPERATURE` (which takes
@@ -109,7 +109,7 @@ second pass (temperature, sampling, status, failed requests, `max_tokens_sent`,
 can be re-derived from the result. Each trace records its execution verdict in `cruxeval_check`.
 
 A column (its pass@1 and pass@5) is comparable for a full no-think run with 10 samples, pass@1
-at temperature 0.2 and pass@5 at 0.8 (operator-set: gbench's default is 0.0 for both), and in either pass no request without a reply (harness
+at temperature 0.2 and pass@5 at 0.8 (operator-set: gBench's default is 0.0 for both), and in either pass no request without a reply (harness
 errors) and no empty reply. Every direct request
 is sent `openai_run.py`'s `max_tokens=100`; a direct request sent another value (only when the
 prompt plus 100 does not fit the context window) or a direct reply longer than 100 tokens is
@@ -130,7 +130,7 @@ of either pass, answer length, failed requests, a thinking run, an `--eval-limit
   suite stops with an error; `GBENCH_SANDBOX=none` runs the checks unsandboxed on purpose. On
   macOS the checks run through Seatbelt, which ships with the system (see
   [toolchains.md](toolchains.md#macos-seatbelt)).
-- `numpy` and `pandas` importable by the Python that runs gbench (both are in the base
+- `numpy` and `pandas` importable by the Python that runs gBench (both are in the base
   install): the shared grader imports them before it forks.
 - The `datasets` package (base install) and network access to the Hugging Face Hub on the
   first run. No judge and no API key.

@@ -6,6 +6,17 @@ How gBench runs today (the CLI and Web UI) and the deployment modes on the roadm
 
 ## Deployment modes
 
+```mermaid
+flowchart LR
+  CLI["CLI / Docker CLI"] --> Core["gBench Runner"]
+  Web["gbench-web / Cloud Run"] --> Core
+  MCP["gbench-mcp (read-only)"] -.-> Out["results/"]
+  Core --> Perf["Performance & SpecDec"]
+  Core --> Evals["Evals, Golden & Quality"]
+  Perf --> Out
+  Evals --> Out
+```
+
 ### CLI mode (local workstation)
 Run directly from terminal for local development or remote endpoint testing.
 

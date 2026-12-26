@@ -750,5 +750,5 @@ def test_osworld_relay_stops_when_the_orchestrator_fails(monkeypatch, tmp_path):
 def test_every_swe_doc_names_the_docker_sockets_residual_risk(name):
     doc = _flat(_read("docs", "evals", f"{name}.md"))
     assert "root-equivalent" in doc and "docker daemon" in doc
-    assert "gbench keeps upstream's design" in doc
+    assert "gBench keeps upstream's design" in doc
     assert "maintainer decision this doc records" not in doc

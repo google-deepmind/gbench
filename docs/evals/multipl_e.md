@@ -17,12 +17,12 @@ the default image or language set.
 
 ## Protocol
 
-gbench follows the chat protocol of the pinned MultiPL-E revision
+gBench follows the chat protocol of the pinned MultiPL-E revision
 (`nuprl/MultiPL-E@3025a531af7450e7df8b96fe0440e9804480bbad`, `dataset_builder/chat_completions.py`,
 which the upstream README names as the way to evaluate chat models):
 
 0. **The upstream script, fetched at run time.** `chat_completions.py` is licensed BSD 3-Clause
-   with a Machine Learning Restriction, so gbench does not ship any of it. At run time the suite
+   with a Machine Learning Restriction, so gBench does not ship any of it. At run time the suite
    downloads it from
    `https://raw.githubusercontent.com/nuprl/MultiPL-E/3025a531af7450e7df8b96fe0440e9804480bbad/dataset_builder/chat_completions.py`,
    checks its sha256 (`604b7afc237ae416e02c97166759b3a56667ad76bd214f6799fcd1d3cfbef29f`), caches it
@@ -31,7 +31,7 @@ which the upstream README names as the way to evaluate chat models):
    things out of it: `stop_at_stop_token`, `postprocess_completion`, and the `Completion`
    signature (its docstring and the `lang` / `prefix` / `completion` field descriptions).
 1. **Prompt.** Upstream runs `dspy.ChainOfThought(Completion)` with DSPy 3.0.0b1's ChatAdapter.
-   gbench sends the exact messages that adapter produces (DSPy's rendering, whitespace included,
+   gBench sends the exact messages that adapter produces (DSPy's rendering, whitespace included,
    filled with the fetched signature): a system message describing the input fields `lang` and
    `prefix`, the output fields `reasoning` and `completion`, and the `Completion` instructions
    ("I will give you the prefix of an incomplete program ..."), then a user message:
@@ -56,7 +56,7 @@ which the upstream README names as the way to evaluate chat models):
    `completion: ""`. An empty reply (message content `""` or null) is different: DSPy's
    `Adapter._call_postprocess` tests the raw content (`if text:`), parses nothing and returns every
    field as `None`, and the script's `postprocess_completion` then fails on `None` outside
-   `do_task`'s error handling, which stops upstream's run. gbench scores an empty reply as an empty
+   `do_task`'s error handling, which stops upstream's run. gBench scores an empty reply as an empty
    program and reports the run as not comparable. The test is on the raw content, as DSPy's: a
    reply of whitespace only is not empty there, so `ChatAdapter.parse` rejects it and it counts as
    a parse failure (completion `""`), not as an empty reply.
@@ -71,7 +71,7 @@ No other repair is applied (no signature de-duplication, no brace balancing).
 
 **Sampling.** The upstream chat recipe (`OFFICIAL_SAMPLING` in `multipl_e.py`): 20 completions
 per problem and no `top_p` (the script sends one only when `--top-p` is given; its default is
-None). The temperature is gbench's rule for every suite (`base.resolve_temperature`), not the
+None). The temperature is gBench's rule for every suite (`base.resolve_temperature`), not the
 recipe's 0.2: **0.0** without `--eval-thinking`, **1.0** with it; such a run is not
 leaderboard-comparable. `--temperature`, or `GBENCH_MULTIPL_E_TEMPERATURE` for this suite alone
 (it takes precedence), overrides the temperature in either mode; the result records the official
@@ -84,13 +84,13 @@ comparable.
 `--max-tokens`, default 2048, which the recipe does not change, and no setting for reasoning models
 (DSPy 3.0.0b1's `dspy.LM` only refuses OpenAI o-series model names unless `temperature=1.0` and
 `max_tokens >= 20000`, an OpenAI API constraint, not a MultiPL-E setting). 2048 is
-`OFFICIAL_SAMPLING.max_tokens`, and gbench's token-limit policy (`base.resolve_token_budget`)
+`OFFICIAL_SAMPLING.max_tokens`, and gBench's token-limit policy (`base.resolve_token_budget`)
 applies it:
 
 | mode | max_tokens sent |
 | --- | --- |
 | no-think | 2048 (less only for a prompt that leaves less room in the served context window, which the result names); `--max-output-tokens` is not applied |
-| `--eval-thinking` | the run's budget (`--max-output-tokens`, else gbench's thinking floor 32768): the 2048 cap was written for non-reasoning generation and is not applied to reasoning |
+| `--eval-thinking` | the run's budget (`--max-output-tokens`, else gBench's thinking floor 32768): the 2048 cap was written for non-reasoning generation and is not applied to reasoning |
 
 `max_output_tokens_note` states the mode's choice, and `official_sampling` records `max_tokens`
 2048 with `max_tokens_applied` (`false` with `--eval-thinking`, plus `max_tokens_note` "official
@@ -125,7 +125,7 @@ no-think reply that stopped at 2048 is the recipe's own outcome.
   they do not affect comparability. `chat_adapter_empty_responses`: empty responses (for example a thinking run that
   spent its budget reasoning), scored as empty programs; upstream's script stops on one, so they
   make the run not comparable. `multipl_e_no_response`: requests that got no response from the
-  served endpoint (they failed, timed out or did not fit the served context window after gbench's
+  served endpoint (they failed, timed out or did not fit the served context window after gBench's
   retries). They are harness errors, never the model's outcome: left out of `accuracy`,
   `category_accuracy` and `attempts`, counted in `request_harness_errors` by kind, named in
   `status_reason` (status `completed_with_errors`; `failed` with `accuracy` null when nothing was
@@ -152,15 +152,15 @@ no-think reply that stopped at 2048 is the recipe's own outcome.
 The suite's only container at run time is the evaluator of the local `gbench-multipl-e:3025a531` image,
 which compiles and runs the model's programs with their tests. It runs with
 `--network none` (the programs and tests are in the mounted work directory; the evaluator needs
-nothing else), so it needs no host firewall rule and gbench's metadata-server guard has nothing to
+nothing else), so it needs no host firewall rule and gBench's metadata-server guard has nothing to
 probe; there is no host name to resolve, and the model's programs have no internet access. The
-model's replies are generated by gbench itself, outside any container. The
+model's replies are generated by gBench itself, outside any container. The
 `docker run --rm gbench-multipl-e-src:3025a531` of the build steps below only writes the checked build
 context to its standard output; it runs no model code.
 
 ## Prerequisites (else the suite hard-errors `infra_required`)
 
-- `datasets` (a base dependency of gbench) and Hugging Face Hub access to `nuprl/MultiPL-E`
+- `datasets` (a base dependency of gBench) and Hugging Face Hub access to `nuprl/MultiPL-E`
   on first run (cached afterwards).
 - **Docker** and the **`gbench-multipl-e:3025a531`** evaluator image, built **locally** (never pulled)
   with MultiPL-E's own `evaluation/Dockerfile` at the pinned commit `3025a531`:
@@ -189,12 +189,12 @@ context to its standard output; it runs no model code.
   `chat_completions.py` at the pinned commit (13 KB; cached under `$GBENCH_CACHE_DIR/multipl_e/`
   afterwards). Offline, place a copy with the sha256 above at that path. The suite hard-errors
   (`infra_required`) if the file cannot be fetched or does not match.
-- No dspy install is needed: gbench carries DSPy's ChatAdapter rendering and fills it with the
+- No dspy install is needed: gBench carries DSPy's ChatAdapter rendering and fills it with the
   fetched signature.
 
 `multipl_e.py` carries none of MultiPL-E's code or text (BSD 3-Clause License with Machine
 Learning Restriction); the DSPy ChatAdapter text and parse port in it carry DSPy's MIT notice.
-gbench does not ship MultiPL-E's evaluator recipe either: `docker/multipl_e.Dockerfile` only
+gBench does not ship MultiPL-E's evaluator recipe either: `docker/multipl_e.Dockerfile` only
 downloads and checks it, and `docker/multipl_e.sha256` lists the file names and checksums.
 
 ## Configuration
@@ -209,7 +209,7 @@ downloads and checks it, and `docker/multipl_e.sha256` lists the file names and 
 ## Run
 
 Run (the upstream chat recipe's 20 completions per problem and `max_tokens` 2048 are the
-default; the temperature is gbench's 0.0, the recipe's 0.2 only with `--temperature 0.2`):
+default; the temperature is gBench's 0.0, the recipe's 0.2 only with `--temperature 0.2`):
 ```bash
 docker build -t gbench-multipl-e-src:3025a531 -f docker/multipl_e.Dockerfile docker   # once
 docker run --rm gbench-multipl-e-src:3025a531 | docker build -t gbench-multipl-e:3025a531 -     # once
@@ -223,7 +223,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 gets `--max-output-tokens` instead (the 2048 cap is not applied to reasoning). The reply carries a `reasoning` field before the program; a reply cut off before
 its `completion` field is scored as an empty program, as upstream scores it.
 
-gbench generates the completions against the served model, writes one evaluator input file per
+gBench generates the completions against the served model, writes one evaluator input file per
 completion into a work dir, runs the evaluator once (`docker run --network none <image> --dir /out
 --output-dir /out --recursive`), and reads back the `*.results.json` files. `--sandboxes` bounds
 concurrent generation and the evaluator's `--max-workers`. Add `--eval-limit N` for a smoke run

@@ -2,7 +2,7 @@
 
 Seal-Tools (Wu et al., NLPCC 2024; [fairyshine/Seal-Tools](https://github.com/fairyshine/Seal-Tools)):
 choose the right tools from a retrieved API list and fill their parameters, including multi-tool
-and nested calls. gbench runs the repo's `LLM_eval.ToolLearning_eval` protocol.
+and nested calls. gBench runs the repo's `LLM_eval.ToolLearning_eval` protocol.
 
 ## Dataset (pinned)
 `casey-martin/Seal-Tools` `test` split at revision `d0fe2245740d01a22b8fdd22ec1f49e48fcb1fbf`:
@@ -34,8 +34,8 @@ and nested calls. gbench runs the repo's `LLM_eval.ToolLearning_eval` protocol.
   list), `tool_precision` / `tool_recall` / `tool_f1`, `parameter_precision` /
   `parameter_recall`, `per_domain` (the same metrics for in-domain and out-domain), and
   `exact_match_rate` (share of rows where every gold call and parameter was reproduced with
-  nothing extra; a gbench summary, not an upstream metric).
-- `leaderboard_comparable` is `false`: gbench always sends a temperature, which upstream does
+  nothing extra; a gBench summary, not an upstream metric).
+- `leaderboard_comparable` is `false`: gBench always sends a temperature, which upstream does
   not. `leaderboard_comparable_reason` lists the temperature and anything else that differs (a
   subset or shard, decoding penalties, more than one attempt).
 - `official_sampling`: upstream's settings (the repo's chat-model wrapper,
@@ -59,7 +59,7 @@ The run logs its planned workload in one line at its start (for example `[seal_t
 5: 5 sample(s) x 1 attempt = 5 generations`) and records it in the result as `eval_limit_plan`
 (`limit`, `samples`, `per_setting`, `attempts_per_sample`, `generations`).
 
-Sampling: the temperature is gbench's rule for every suite: 1.0 with `--thinking`, 0.0 without.
+Sampling: the temperature is gBench's rule for every suite: 1.0 with `--thinking`, 0.0 without.
 No other sampling field is sent, as upstream's `ChatGPT.py` (fairyshine/Seal-Tools at
 `ce753ecd60ed08dd376984035de531ab8421f1c6`) sends none (nor a temperature); the temperature is
 recorded under `official_sampling` and named in the comparability reason. `--temperature`, or

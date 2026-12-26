@@ -8,7 +8,7 @@ decode settings, the scoring script or the tool setup moved between two runs,
 a score change no longer tells you whether the model improved or regressed. It
 tells you that something moved, and you have no way to say what.
 
-So gbench treats the scaffold as part of the experiment, roughly as important
+So gBench treats the scaffold as part of the experiment, roughly as important
 as the weights. It is versioned, named, and printed beside every result.
 
 > Pin the scaffold as tightly as the weights, otherwise your benchmark is
@@ -66,7 +66,7 @@ weights behind it held still.
 ## Reading it from the CLI
 
 The console and `metadata.json` are two views of the same objects. Neither is
-required for the other to work, because plenty of gbench runs are headless and
+required for the other to work, because plenty of gBench runs are headless and
 some consumers only ever use the CLI.
 
 ```
@@ -151,10 +151,10 @@ like the pillar did not run.
 
 | Pillar | pinned (as the runner resolves it) |
 | --- | --- |
-| all local runs (`serving_environment`) | GPU count, tensor-parallel and data-parallel sizes, memory utilization, scheduler settings, served window, the serve arguments appended to that server's command (`--vllm-serve-args` on every server; the `--tool-call-parser` / `--reasoning-parser` flags on the native server), the vLLM version of gbench's interpreter, a `GBENCH_VLLM_BIN` override and each registered vLLM platform plugin (out-of-tree backends, whether or not vLLM activated them on the host; when none is registered, as with in-tree platforms, nothing is pinned there), the product names of the selected GPUs (on a Cloud TPU host, which selects none, the TPU generation once per chip the server shards over, for example `TPU v6e`). Against `--remote-endpoint`: the endpoint (hashed when not loopback) and nothing else. The port and the served model id are not pinned: the port changes nothing measured, and the served id names the subject (each result records it as `served_model_id`, with `served_model_id_source`; `metadata.json` records the `--served-model-id` override when one was given). |
+| all local runs (`serving_environment`) | GPU count, tensor-parallel and data-parallel sizes, memory utilization, scheduler settings, served window, the serve arguments appended to that server's command (`--vllm-serve-args` on every server; the `--tool-call-parser` / `--reasoning-parser` flags on the native server), the vLLM version of gBench's interpreter, a `GBENCH_VLLM_BIN` override and each registered vLLM platform plugin (out-of-tree backends, whether or not vLLM activated them on the host; when none is registered, as with in-tree platforms, nothing is pinned there), the product names of the selected GPUs (on a Cloud TPU host, which selects none, the TPU generation once per chip the server shards over, for example `TPU v6e`). Against `--remote-endpoint`: the endpoint (hashed when not loopback) and nothing else. The port and the served model id are not pinned: the port changes nothing measured, and the served id names the subject (each result records it as `served_model_id`, with `served_model_id_source`; `metadata.json` records the `--served-model-id` override when one was given). |
 | serving, serving_multimodal | the batch-size sweep, the first input and output length (the request shape serving uses), the request count per batch size (`BenchmarkConfig._serving_num_prompts`: auto-sized, or the `--personal` override; `--num-prompts` is not read), request rate, iterations and warmups, the dataset name and `--dataset-path` (text) or `generated` (multimodal: the runner builds its own images and text), images per request (multimodal), the measurement-method version as `dataset_snapshot.workload_version` (`methodology_record("serving")["methodology_version"]` from `gbench/analysis/perf_method.py`, built from the components serving's numbers depend on: payload, tpot_metric, cache_telemetry, serving_transport, reporting; a change to one bumps it and changes the id; offline throughput is not pinned, it uses none of that code), and the no-think protocol (`--thinking`, the no-think system prompt's sha256 and request fields) for multimodal serving and for text serving against a remote endpoint (a local text run drives `vllm bench serve` over `/v1/completions`, which carries none). |
 | throughput, throughput_multimodal | every input and output length it sweeps, its prompt count (`num_prompts_throughput`), iterations, images per request (multimodal), and the dataset as `random` (generated for multimodal): the offline benchmark reads no batch size, request rate or `--dataset`, and runs no warmup. `--thinking` never reaches it. |
-| stress_test, stress_test_multimodal | the workload the runner resolves (the pinned geometry and dataset with `--campaign` or explicit lengths, else random 128/128), reps, rate cap, requests per rate point, sample floor, images per request (multimodal), each resolved flag, else `GBENCH_STRESS_*`, else the runner default; the no-think protocol; `dataset_snapshot.workload_version` = `methodology_record("stress")["methodology_version"]`, built from the eight `METHODOLOGY_COMPONENTS` stress depends on (payload, schedule, gate, itl_metric, tpot_metric, cache_telemetry, serving_transport, reporting); and as `scoring_version` the TTFT/ITL SLOs, `keep_up_frac`, `itl_gate` (the gate component's version), `certify` (the certification mode) and `certify_budget_min`, because they decide the max-sustainable-QPS verdict and whether it is certified. Every result also records `methodology_version` and `methodology_components`; across runs the changed id is the guard (gbench has no perf compare command). The client process count follows the host's cores and is not pinned. |
+| stress_test, stress_test_multimodal | the workload the runner resolves (the pinned geometry and dataset with `--campaign` or explicit lengths, else random 128/128), reps, rate cap, requests per rate point, sample floor, images per request (multimodal), each resolved flag, else `GBENCH_STRESS_*`, else the runner default; the no-think protocol; `dataset_snapshot.workload_version` = `methodology_record("stress")["methodology_version"]`, built from the eight `METHODOLOGY_COMPONENTS` stress depends on (payload, schedule, gate, itl_metric, tpot_metric, cache_telemetry, serving_transport, reporting); and as `scoring_version` the TTFT/ITL SLOs, `keep_up_frac`, `itl_gate` (the gate component's version), `certify` (the certification mode) and `certify_budget_min`, because they decide the max-sustainable-QPS verdict and whether it is certified. Every result also records `methodology_version` and `methodology_components`; across runs the changed id is the guard (gBench has no perf compare command). The client process count follows the host's cores and is not pinned. |
 | quality | the native server's environment, the resolved GemmaClaw commit, the scenario subset. |
 | golden | the dataset content hash, sampling, attempt policy, `SCORING_VERSION`, the native server's environment. |
 | specdec | the resolved serving environment plus `specdec_algorithm`, `specdec_draft_model`, `specdec_draft_length` / `specdec_draft_lengths`, `specdec_tp_size`, and `specdec_ep_size`; `load_shape` (`concurrency` / `concurrencies`, `max_output_tokens`, `warmup`, `limit`, `random_isl`, `no_baseline`); `dataset_snapshot` (`dataset`, `speed_split`, `dataset_path`, `verify_golden`, and `workload_version` = `methodology_record("specdec")["methodology_version"]`, built from specdec_payload and tpot_metric); and `decode` (`temperature`, `thinking`, `max_output_tokens`). |
@@ -307,7 +307,8 @@ decision when it is added: run-shaping, or not and why.
 ### The scorer: canonical-sync anchors
 
 The evals pillar pins its scorer version through the per-suite canonical-sync
-registry (`gbench/runners/eval_suites/canonical_sync.py`):
+registry (`gbench/runners/eval_suites/canonical_sync_manifests/<suite>.json`,
+loaded and re-exported by `gbench/runners/eval_suites/canonical_sync.py`):
 
 - Each suite has an entry recording `synced` (the date it was last reconciled
   against upstream), `revision` (the pinned upstream commit, release or
@@ -338,6 +339,15 @@ every series on a refactor that cannot change a score. The gate below makes
 sure the declaration is made.
 
 ### Updating a suite
+
+```mermaid
+flowchart TD
+  Edit["Edit suite or shared helper"] --> Decision{"Can verdicts change?"}
+  Decision -->|Yes| Bump["Bump synced/pin in canonical_sync_manifests/suite.json"]
+  Decision -->|No| VP["Add VERDICT_PRESERVING in canonical_sync.py"]
+  Bump --> Refresh["Run --refresh-code-fp & --check-bump"]
+  VP --> Refresh
+```
 
 When you change a suite's scorer, prompt, extraction, loader or harness (or a
 shared module):
@@ -455,7 +465,8 @@ an entry, so the rule is unenforceable by construction.
 | --- | --- |
 | `gbench/canonical.py` | `canonical_json`, `strip_changelog`. Stdlib only. |
 | `gbench/core/scaffold.py` | Contract objects, id construction, console rendering. |
-| `gbench/runners/eval_suites/canonical_sync.py` | The evals registry, shared-module entries, code fingerprints and their gate. Stdlib only. |
+| `gbench/runners/eval_suites/canonical_sync.py` | Loader, shared-module entries (`SHARED_SYNC`), `VERDICT_PRESERVING`, code fingerprints and their gate. Stdlib only. |
+| `gbench/runners/eval_suites/canonical_sync_manifests/<suite>.json` | Per-suite `CANONICAL_SYNC` provenance manifests (one JSON file per suite). |
 | `gbench/changelog_gate.py` | The changelog rules. |
 | `scripts/check_golden_changelog.py` | Git plumbing for the gate. |
 | `.github/workflows/golden-changelog.yml` | CI wiring. Needs `fetch-depth: 0`. |
@@ -482,7 +493,7 @@ dropped the unused GGUF file field from the subject id, and made each block's
 `unpinned` name only its own axis. Every id moved, so no v1 id compares with a
 v2 id.
 
-The gbench commit is recorded beside the ids and never inside them. As an
+The gBench commit is recorded beside the ids and never inside them. As an
 input it would invalidate every scaffold on every commit to this repo, and an
 id that churns on changes touching nothing relevant stops carrying
 information.

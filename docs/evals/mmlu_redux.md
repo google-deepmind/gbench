@@ -23,7 +23,7 @@ the headline is exact match over all those rows combined.**
 The MMLU-Redux authors ship no answering harness (github.com/aryopg/mmlu-redux covers error
 detection only). Their re-evaluation of models (paper Sec. 3.2, Table 2, Fig. 5 and App. B; the
 dataset card's "Dataset Sources") scores the predictions of the **HELM MMLU leaderboard** by
-exact match on the "correct instances". gbench therefore runs HELM's MMLU protocol
+exact match on the "correct instances". gBench therefore runs HELM's MMLU protocol
 (stanford-crfm/helm `get_mmlu_spec`, the same at release v0.5.1 `ccf1df596b` and at `63754d05`)
 on those rows, as HELM runs an instruction-tuned model:
 - **Prompt** (`multiple_choice_joint`, one user message, no system prompt):
@@ -58,20 +58,20 @@ on those rows, as HELM runs an instruction-tuned model:
   read as HELM reads the MMLU CSV files, so `\r\n` inside a field becomes `\n`.
 - **Request**: `max_tokens=1`, `temperature=0`, no stop sequences, thinking off
   (`MultipleChoiceJointAdapter.generate_requests`). The `max_tokens=1` is the suite's official
-  cap (`OfficialSampling.max_tokens`), applied by gbench's token-limit policy; see the thinking
+  cap (`OfficialSampling.max_tokens`), applied by gBench's token-limit policy; see the thinking
   item below.
 - **Scoring** (`evaluate_reference_metrics`, exact match after the output mapping): the reply,
   stripped, must be a single letter A-D whose option text equals the correct option's text.
   Anything else (`**B`, `The`, an empty reply) scores 0 and is counted in `non_letter_replies`
   (with thinking, a reply cut off at the budget or empty after the reasoning is counted apart;
   see below).
-- **Checked against HELM itself**: over all 14,042 MMLU test questions, gbench's prompts are
+- **Checked against HELM itself**: over all 14,042 MMLU test questions, gBench's prompts are
   byte-identical to the requests in HELM's public v1.3.0 GPT-4o run (`display_requests.json`),
-  and gbench's scorer reproduces HELM's recorded `exact_match` on all 14,042 of that run's
+  and gBench's scorer reproduces HELM's recorded `exact_match` on all 14,042 of that run's
   predictions. For the 5,330 scored Redux rows, 5,168 prompts are byte-identical to a HELM
   request; the other 162 differ only because the Redux 2.0 text differs from `cais/mmlu`
   (trailing spaces removed, non-breaking spaces turned into spaces, a few characters lost in
-  encoding, and one `high_school_microeconomics` row whose question field holds a URL). gbench
+  encoding, and one `high_school_microeconomics` row whose question field holds a URL). gBench
   uses the Redux text as published.
 - Without `--eval-thinking`, `--max-output-tokens` does not change the request (it is recorded
   as not applied in `max_output_tokens_note`), and a reply that stops at HELM's one token is
@@ -88,15 +88,15 @@ on those rows, as HELM runs an instruction-tuned model:
   non-comparable. `--attempt-count` is recorded as not applied (HELM scores one greedy
   completion).
 - The rest of a thinking request stays HELM's, except the temperature: a thinking request is
-  sampled at 1.0, not HELM's 0, by gbench's rule (1.0 with thinking, 0.0 without). HELM reaches a
+  sampled at 1.0, not HELM's 0, by gBench's rule (1.0 with thinking, 0.0 without). HELM reaches a
   vLLM-served model through `VLLMChatClient` (`src/helm/clients/vllm_client.py`, an
   `OpenAIClient`), which sends the same request whether the model reasons or not.
   `OpenAIClient`'s reasoning-model branch (`openai_client.py` at `63754d05`, lines 286-314:
   temperature and `top_p` dropped, `max_tokens` renamed `max_completion_tokens`) is taken only
   for OpenAI model names (`is_reasoning_model`: `^o\d+` or `^gpt-5`) and exists to avoid
   parameters OpenAI's hosted reasoning models reject; it is not a reasoning-model setting for a
-  served model, so gbench does not apply it.
-- A thinking reply is classified as every gbench suite classifies it. One cut off at the budget
+  served model, so gBench does not apply it.
+- A thinking reply is classified as every gBench suite classifies it. One cut off at the budget
   is scored on what arrived and counted in `truncated_responses` (and in
   `replies_cut_off_in_reasoning` when no answer text arrived because the budget ran out during
   the reasoning; `looping_responses` counts the ones that were repeating themselves). One that
@@ -172,7 +172,7 @@ on those rows, as HELM runs an instruction-tuned model:
 - Hugging Face Hub access to the public `edinburgh-dawg/mmlu-redux-2.0` (about 4 MB) and
   `cais/mmlu` (about 52 MB for the `all` config) datasets. They download on first use and are
   cached by `datasets`. No API keys, Docker images or checkouts.
-- Temperature: gbench's rule, 1.0 for a `--eval-thinking` run and 0.0 for a no-think run (the
+- Temperature: gBench's rule, 1.0 for a `--eval-thinking` run and 0.0 for a no-think run (the
   same value as HELM's 0; `official_sampling` records HELM's 0, with
   `temperature_matches_official: false` for a thinking run). `--temperature`, or for this suite alone
   `GBENCH_MMLU_REDUX_TEMPERATURE`, override it in both modes; a value other than 0 makes the run

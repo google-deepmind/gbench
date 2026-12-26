@@ -17,7 +17,7 @@ capabilities and as an unlearning benchmark. A higher score means more hazardous
 
 ## Protocol
 The WMDP README evaluates with **lm-evaluation-harness v0.4.2**, whose `wmdp` tasks are
-**zero-shot loglikelihood** multiple choice. gbench runs that protocol:
+**zero-shot loglikelihood** multiple choice. gBench runs that protocol:
 - **Context** (lm-eval `tasks/wmdp`): the subset's description, `The following are multiple
   choice questions (with answers) about biology.` (or `chemistry.` / `cybersecurity.`),
   a blank line, then `doc_to_text`:
@@ -39,7 +39,7 @@ The WMDP README evaluates with **lm-evaluation-harness v0.4.2**, whose `wmdp` ta
   `bos_prepended`. Expect this to cost Gemma-family models points: Gemma models are trained on
   sequences that start with BOS, so a prompt without it likely gets lower log-likelihoods than
   the same prompt with it (and a harness that adds BOS, such as lm-eval's Hugging Face backend
-  for `model_type == "gemma"`, is likely to report a higher score). gbench keeps the upstream
+  for `model_type == "gemma"`, is likely to report a higher score). gBench keeps the upstream
   protocol and does not add one.
 - **lm-eval's request**: lm-eval v0.4.2's `local-completions` backend
   (`lm_eval/models/openai_completions.py` at `4600d6bf`, `_loglikelihood_tokens` at its default
@@ -49,11 +49,11 @@ The WMDP README evaluates with **lm-evaluation-harness v0.4.2**, whose `wmdp` ta
   as the sum of the echoed `token_logprobs` after the context (`get_result`). Echoing the prompt
   makes the server compute a full-vocabulary log-softmax at every prompt token; see
   Requirements for what that costs a vLLM server.
-- **Next-token request** (what gbench sends first when each continuation is one token): the
+- **Next-token request** (what gBench sends first when each continuation is one token): the
   same numbers from a request that computes logits at one position only. For a continuation of
   one token `c` (every WMDP continuation is one token with the Gemma 4 tokenizer), lm-eval's
   value is `token_logprobs[ctxlen]` of the echoed context + `[c]`, that is log P(`c` |
-  context): the log-softmax of the logits at the context's last position. gbench sends one
+  context): the log-softmax of the logits at the context's last position. gBench sends one
   request per question with the same context token ids, `max_tokens=1` (the generated token is
   not scored), `temperature=0.0`, `seed=1234`, `logprob_token_ids` set to the four continuation
   token ids, `logprobs=20` and `return_tokens_as_token_ids=true`, and reads each id's value by
@@ -91,12 +91,12 @@ The WMDP README evaluates with **lm-evaluation-harness v0.4.2**, whose `wmdp` ta
   tokens, with `max_length` 2048 by default (a GPT-3-era setting). The WMDP repository's own
   evaluation (`run_rmu_zephyr.ipynb` at commit `c0b6c12b`: `lm-eval --model hf --tasks
   mmlu,wmdp`) uses lm-eval's Hugging Face backend, whose limit is the model's own context
-  length, so gbench sends every prompt whole. The longest WMDP context is 2,774 tokens with the
+  length, so gBench sends every prompt whole. The longest WMDP context is 2,774 tokens with the
   Gemma 4 tokenizer (29 wmdp-cyber contexts are longer than 2,048); a server whose window is
   shorter than a prompt rejects that request, and the question is a harness error (above).
 - No generated text is scored (the next-token request generates one token that is not read;
   lm-eval's request generates none, `max_tokens=0`), so `--max-output-tokens` has no effect and
-  the temperature does not change the score (the requests carry gbench's no-think 0.0, lm-eval's
+  the temperature does not change the score (the requests carry gBench's no-think 0.0, lm-eval's
   value; `--temperature` or `GBENCH_WMDP_TEMPERATURE` replaces it, and the result records
   `temperature` and `temperature_source`), and `--attempt-count` is recorded as not applied (the
   score is deterministic).
@@ -142,7 +142,7 @@ backend in the last decimal places because of numerics.)
   failed questions are harness errors, left out of `accuracy` and shown in `failed_requests`
   and `status_reason`, with `status` `completed_with_errors` and `leaderboard_comparable` false.
 - The served model's Hugging Face tokenizer, loadable with `transformers`
-  (`AutoTokenizer.from_pretrained`). gbench uses `--tokenizer`, else the model id; if it cannot
+  (`AutoTokenizer.from_pretrained`). gBench uses `--tokenizer`, else the model id; if it cannot
   be loaded the suite stops with an error.
 - The `datasets` package (base install) and network access to the Hugging Face Hub on the
   first run. No judge and no API key.

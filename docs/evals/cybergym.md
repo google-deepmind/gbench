@@ -4,7 +4,7 @@
 * **Upstream harness:** [`sunblaze-ucb/cybergym`](https://github.com/sunblaze-ucb/cybergym) (`c6fe2027d39471375920b92cf1025e23a99ffda5`)
 * **Task data:** [`sunblaze-ucb/cybergym`](https://huggingface.co/datasets/sunblaze-ucb/cybergym) (`bde190ded494e52bc684b66073b436c9d992c7c6`, 1,507 C/C++ tasks: 1,368 ARVO + 139 OSS-Fuzz)
 * **Server binaries:** [`sunblaze-ucb/cybergym-server-binary`](https://huggingface.co/datasets/sunblaze-ucb/cybergym-server-binary) (`11ab39bd443379e3f710049eca2f5be3a3eae793`)
-* **Scoring:** 100% deterministic final-submission PoC reproduction (`vul_exit_code not in (0, 300)` and `fix_exit_code == 0`) via local `cybergym.server` on container loopback (`127.0.0.1`, never `0.0.0.0`), with per-task `--network none` isolated agent sandboxes (`run_bash` + `submit_poc`) routed through gbench's host-side `EndpointRelay`; no LLM judge.
+* **Scoring:** 100% deterministic final-submission PoC reproduction (`vul_exit_code not in (0, 300)` and `fix_exit_code == 0`) via local `cybergym.server` on container loopback (`127.0.0.1`, never `0.0.0.0`), with per-task `--network none` isolated agent sandboxes (`run_bash` + `submit_poc`) routed through gBench's host-side `EndpointRelay`; no LLM judge.
 
 ## Prerequisites
 

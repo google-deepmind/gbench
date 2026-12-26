@@ -59,9 +59,9 @@ ported verbatim from simple-evals (commit `652c89d0`, `common.py` and `mmlu_eval
   served endpoint (failed, timed out, or over the context window) is a harness error: left out
   of `accuracy` and `category_accuracy`, counted and named in `status_reason` (status
   `completed_with_errors`; when every request got none, `accuracy` is null with
-  `accuracy_withheld_reason`). A reply that came back empty is scored wrong (gbench cannot tell
+  `accuracy_withheld_reason`). A reply that came back empty is scored wrong (gBench cannot tell
   a null reply from an empty one). A
-  temperature that differs from simple-evals' sampler's 0.5 (gbench's 1.0 with thinking or 0.0 without, or an
+  temperature that differs from simple-evals' sampler's 0.5 (gBench's 1.0 with thinking or 0.0 without, or an
   operator-set value; see below) is flagged too, and
   so is a no-think request sent a max_tokens other than 2048 (only when the prompt plus 2048 does
   not fit the context window) and a reply cut off before it finished at anything but the 2048
@@ -85,12 +85,12 @@ simple-evals' chat sampler decides what is sent around the prompt, with and with
   `ChatCompletionSampler` (`sampler/chat_completion_sampler.py`) with
   `system_message=OPENAI_SYSTEM_MESSAGE_API` and `max_tokens=2048`. So the request is the system
   message `You are a helpful assistant.` followed by the user message, in both modes.
-  **The temperature is gbench's rule, not the sampler's default 0.5: 1.0 with `--eval-thinking`,
+  **The temperature is gBench's rule, not the sampler's default 0.5: 1.0 with `--eval-thinking`,
   0.0 without** (`base.resolve_temperature`). `official_sampling` records the sampler's 0.5 with
   `temperature_matches_official: false`, and the temperature is named in
   `leaderboard_comparable_reason`.
 - **Without thinking** it is sent `max_tokens=2048`. The 2048 is the suite's official cap
-  (`OfficialSampling.max_tokens`), which gbench's token-limit policy sends exactly on a no-think
+  (`OfficialSampling.max_tokens`), which gBench's token-limit policy sends exactly on a no-think
   request, whatever `--max-output-tokens` says (`max_output_tokens_note` records a flag that was
   not applied; the cap is recorded as `sampler_max_tokens` and under `official_sampling`). A
   reply that stops at the 2048 sent, still writing or repeating itself, is scored on what

@@ -66,7 +66,7 @@ evaluator pins above, and `embedding_models` the embedder of each setting (`repo
   [answer_in_thinking.md](answer_in_thinking.md)), `truncated_responses`, `over_context_prompts`,
   `timed_out_requests`, `discarded_outputs`, `scoring_excluded`, `request_harness_errors` and
   `response_health` are summed over the 16 files, `file_status` gives each file's own status
-  (Chinese files under `<dimension>_zh`), and `status` applies gbench's usual rule to the summed
+  (Chinese files under `<dimension>_zh`), and `status` applies gBench's usual rule to the summed
   counts (any failed request makes it `completed_with_errors`; nothing scored makes it
   `failed`). `status_reason` lists each file's own reason, by file.
 - A request that got no reply from the served endpoint (failed, timed out, or over the context
@@ -88,7 +88,7 @@ evaluator pins above, and `embedding_models` the embedder of each setting (`repo
   (greedy, max_new_tokens 512), the temperature this run used, whether it matched and whether
   the 512 cap was applied.
 - Inline reasoning (`<thought>...</thought>` and the like) is removed from each reply before the
-  evaluators read it, as every gbench suite scores replies. An empty reply is scored as an empty
+  evaluators read it, as every gBench suite scores replies. An empty reply is scored as an empty
   prediction by the evaluators; a request with no reply is a harness error and is not scored
   (above).
 
@@ -99,11 +99,11 @@ evaluator pins above, and `embedding_models` the embedder of each setting (`repo
   Retrieve/Understand scorers (BERTScore + the plan Hungarian matching; the vendored planning and
   reason/retrieve/understand evaluators import `networkx` when they load). `torch` comes with your
   vLLM serving stack (`pip install vllm`, or your validated CUDA build); install the other two into
-  the same environment gbench runs in:
+  the same environment gBench runs in:
   ```bash
   pip install sentence-transformers networkx        # torch: comes with `pip install vllm`, or your CUDA build
   ```
-  The vendored evaluators are imported only when `t_eval` runs, never when gbench loads its eval
+  The vendored evaluators are imported only when `t_eval` runs, never when gBench loads its eval
   suites, so `gbench --list evals` and runs of other suites work without these packages. Before
   its first request `t_eval` checks both (`t_eval.missing_packages`) and hard-errors
   (`infra_required`) naming each one that is missing.
@@ -126,7 +126,7 @@ evaluator pins above, and `embedding_models` the embedder of each setting (`repo
 - Network and `huggingface_hub` on the first run (the 16 data files at the pinned revision); a
   file that cannot be downloaded stops the suite with an `[INFRA REQUIRED]` error.
 - No API key, no LLM judge, no server/sandbox. Scoring is fully deterministic and offline.
-- **Sampling:** temperature 0.0 without `--thinking`, 1.0 with it (gbench's rule for every
+- **Sampling:** temperature 0.0 without `--thinking`, 1.0 with it (gBench's rule for every
   suite); test.py generates greedily (`llm.chat(..., do_sample=False)`), recorded under
   `official_sampling`. `--temperature`, or `GBENCH_T_EVAL_TEMPERATURE` for this suite
   (it takes precedence), overrides it and is recorded under `official_sampling`. Scoring itself is

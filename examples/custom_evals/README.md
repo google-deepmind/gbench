@@ -1,6 +1,6 @@
 # Custom evaluations: examples
 
-Two ways to evaluate your own data in gbench, from least to most code. Full reference:
+Two ways to evaluate your own data in gBench, from least to most code. Full reference:
 [`docs/evals/plugins.md`](../../docs/evals/plugins.md).
 
 ## 1. No code: a JSONL of prompts (`custom_jsonl`)

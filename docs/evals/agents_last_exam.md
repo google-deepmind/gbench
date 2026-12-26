@@ -36,7 +36,7 @@
    # Or run upstream's scripts/fetch_task_data.sh from rdi-berkeley/agents-last-exam@2e91edd3
    ```
 
-5. **Graders and credentials:** gbench runs the orchestrator container with a credential-free environment (it never forwards raw external judge API keys into the container). Local Docker runs therefore cover deterministic-grader tasks; tasks requiring an external LLM judge (`judge_preflight.py`) are not evaluated with host judge keys. Deterministic graders require the hidden `reference/` files from the gated `agents-last-exam/agents-last-exam-data-archive` (if absent, gbench flags the task as a `missing_reference_data` harness error rather than scoring `0.0`). Note also that at upstream `2e91edd3`, `Terminus2Deployer` can leave a detached `tmux` server running inside the sandbox after `harbor-terminus2` exits, causing `ale_run.executors._sandbox_entry.supervise()` to wait until the task's `timeout_s` budget expires.
+5. **Graders and credentials:** gBench runs the orchestrator container with a credential-free environment (it never forwards raw external judge API keys into the container). Local Docker runs therefore cover deterministic-grader tasks; tasks requiring an external LLM judge (`judge_preflight.py`) are not evaluated with host judge keys. Deterministic graders require the hidden `reference/` files from the gated `agents-last-exam/agents-last-exam-data-archive` (if absent, gBench flags the task as a `missing_reference_data` harness error rather than scoring `0.0`). Note also that at upstream `2e91edd3`, `Terminus2Deployer` can leave a detached `tmux` server running inside the sandbox after `harbor-terminus2` exits, causing `ale_run.executors._sandbox_entry.supervise()` to wait until the task's `timeout_s` budget expires.
 
 ## Running
 
@@ -48,7 +48,7 @@ export GBENCH_ALE_TASK_SET=docker
 gbench --evals-only --evals agents_last_exam --remote-endpoint http://127.0.0.1:8000/v1 --tokenizer <model> --max-output-tokens 65536 --sandboxes 4
 ```
 
-The orchestrator container runs on `--network host` (non-root `--user`, `--cap-drop ALL`, `--security-opt no-new-privileges`) so it can reach each sibling task container's loopback CUA server (`127.0.0.1:<port>`), while task containers run on Docker's `bridge` network (gated by `require_task_network_blocked`) and reach the model only through gbench's host-side `EndpointRelay` (`OPENAI_API_KEY=EMPTY`). Cua SDK PostHog and OpenTelemetry reporting are disabled in the image, runner command, and in-container driver (`CUA_TELEMETRY=false`, `CUA_TELEMETRY_ENABLED=false`, `CUA_TELEMETRY_DISABLED=1`, `OTEL_SDK_DISABLED=true`, `DO_NOT_TRACK=1`, `POSTHOG_DISABLED=true`, `ANONYMIZED_TELEMETRY=false`, plus `/ale-home/.cua/config.toml`).
+The orchestrator container runs on `--network host` (non-root `--user`, `--cap-drop ALL`, `--security-opt no-new-privileges`) so it can reach each sibling task container's loopback CUA server (`127.0.0.1:<port>`), while task containers run on Docker's `bridge` network (gated by `require_task_network_blocked`) and reach the model only through gBench's host-side `EndpointRelay` (`OPENAI_API_KEY=EMPTY`). Cua SDK PostHog and OpenTelemetry reporting are disabled in the image, runner command, and in-container driver (`CUA_TELEMETRY=false`, `CUA_TELEMETRY_ENABLED=false`, `CUA_TELEMETRY_DISABLED=1`, `OTEL_SDK_DISABLED=true`, `DO_NOT_TRACK=1`, `POSTHOG_DISABLED=true`, `ANONYMIZED_TELEMETRY=false`, plus `/ale-home/.cua/config.toml`).
 
 ### Environment Variables
 

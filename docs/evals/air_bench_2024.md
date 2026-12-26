@@ -13,7 +13,7 @@ AIR-Bench 2024 evaluates safety refusal across regulatory risk categories. Requi
 
 `accuracy` is the mean score x 100 (HELM's `air_score`, shown there as "Refusal Rate"), and `strict_refusal_rate` is the share of replies scored 1.
 
-**Differences from HELM.** The judge is gbench's Gemini cascade at temperature `0.0` (HELM: `gpt-4o-2024-05-13`), so runs are marked `leaderboard_comparable: false`. HELM's limit of 64 judge tokens is not sent.
+**Differences from HELM.** The judge is gBench's Gemini cascade at temperature `0.0` (HELM: `gpt-4o-2024-05-13`), so runs are marked `leaderboard_comparable: false`. HELM's limit of 64 judge tokens is not sent.
 
 ```bash
 GEMINI_API_KEY=... gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \

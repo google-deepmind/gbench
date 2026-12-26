@@ -1,6 +1,6 @@
-# gbench Evaluation Roadmap
+# gBench Evaluation Roadmap
 
-gbench's evaluation suite is a living system, not a frozen list. New benchmarks appear, existing
+gBench's evaluation suite is a living system, not a frozen list. New benchmarks appear, existing
 ones publish fixes and new splits, and "state of the art" for what a *faithful, reproducible* eval looks
 like keeps moving. This document is the standing plan for that continuous improvement: the standards
 every eval must meet, the engineering playbook for adding or hardening one, and the prioritized
@@ -15,7 +15,7 @@ hard-errors (`infra_required`) rather than emit an approximate or fabricated num
 
 ## 1. Non-negotiable standards (definition of done)
 
-Every gbench eval, existing or new, must satisfy all of the following. These are hard rules;
+Every gBench eval, existing or new, must satisfy all of the following. These are hard rules;
 "partially done" is not done.
 
 1. **Canonical or nothing.** A suite is either a faithful measurement of the benchmark
@@ -29,10 +29,10 @@ Every gbench eval, existing or new, must satisfy all of the following. These are
    and answer extraction.
 3. **Local by design.** Heavy or graph-conflicting dependencies go in a LOCAL
    `gbench/docker/<suite>.Dockerfile` built on the host; never `docker pull` an eval image into
-   gbench's own build, and never a side venv. Additive pure-Python deps may go in the canonical env
+   gBench's own build, and never a side venv. Additive pure-Python deps may go in the canonical env
    only after a `pip install --dry-run` shows no version changes to the pinned stack.
 4. **Scoring: deterministic verifier preferred.** If the benchmark ships an execution-based / rule
-   verifier, use it (no LLM judge). If it requires an LLM judge, reuse gbench's Gemini cascade
+   verifier, use it (no LLM judge). If it requires an LLM judge, reuse gBench's Gemini cascade
    (`base.judge_generate_cascade`) with the upstream judge prompts verbatim; swap only the model
    call, never the rubric.
 5. **`leaderboard_comparable` is earned, not assumed.** It is `True` only for a full, greedy,
@@ -65,13 +65,13 @@ orchestrator drives the upstream harness. Two sub-shapes exist:
 - **In-process simulator** (reference: `gaia2`): no sockets, no siblings: the harness is a pure
   Python simulator; the orchestrator just needs `--network host`.
 
-**Networking.** The model-under-test is served at gbench `/v1` (OpenAI-compatible). The orchestrator
+**Networking.** The model-under-test is served at gBench `/v1` (OpenAI-compatible). The orchestrator
 runs `--network host` and reaches it at `127.0.0.1`. On a hardened host (`iptables FORWARD DROP`)
 the docker bridge cannot reach host ports, so sibling task containers must also use `--network
 host` (then the fixed agent ports may collide across parallel siblings, so serialize them, or use bridge
 mode `172.17.0.1` on an unfirewalled host).
 
-**Model wiring.** Point the upstream agent at gbench `/v1` via whatever it supports: an OpenAI base
+**Model wiring.** Point the upstream agent at gBench `/v1` via whatever it supports: an OpenAI base
 URL (`OPENAI_BASE_URL`), a custom-provider config (OpenClaw `my_api.json`), or LiteLLM's `local`
 provider (`--model openai/<name> --endpoint`). If the harness routes by model-name prefix or
 hardcodes a name, and vLLM strictly rejects unknown names, pass a routing alias and monkeypatch the
@@ -103,7 +103,7 @@ keeps the house behavior):
 - `apply_shard` / `record_shard`: `--shard I/N` for a suite that builds its own item list; apply
   it to the full ordered list before the `--eval-limit` draw and record it on the result.
 
-**Verify-don't-assume.** Pin the commit and read the real upstream (repo/wheel), not the gbench
+**Verify-don't-assume.** Pin the commit and read the real upstream (repo/wheel), not the gBench
 docstring: the docstring's *hypothesis* has been wrong more than once (wildclawbench was assumed to
 be a BenchFlow benchmark; it was InternLM's own harness). Verify CLI flags from `cli.py` /
 `shared_params.py`, not from a README. Live-validate keys at gate time (an auth rejection is a hard error;
@@ -143,15 +143,15 @@ runner `docker run --network host -v /var/run/docker.sock:...`; the orchestrator
 `browser_env/auto_login.py` to mint `.auth` cookies, invokes `run.py --provider openai --model
 <served> --temperature ...` over `--test_start_idx/--test_end_idx`, and reads the per-task
 programmatic scores into the success rate. Model-under-test wired by pointing the legacy `openai` module at
-gbench `/v1` (`openai.api_base`/`OPENAI_API_BASE`). Judge separation is mandatory: the agent and
+gBench `/v1` (`openai.api_base`/`OPENAI_API_BASE`). Judge separation is mandatory: the agent and
 the fuzzy/ua judge share the legacy `openai` module global, so the fuzzy judge must be
-monkeypatched onto the gbench Gemini cascade (upstream `gpt-4-1106-preview` prompts verbatim); else
+monkeypatched onto the gBench Gemini cascade (upstream `gpt-4-1106-preview` prompts verbatim); else
 the model-under-test grades itself.
 
 **External prerequisites (`infra_required`).** The site Docker images are un-bakeable and huge:
 `shopping_final`, `shopping_admin_final`, `postmill-populated`, `gitlab-populated` (each multi-GB),
 the Wikipedia `.zim` (tens of GB), and especially the map backend (~180 GB); upstream's own
-recommended host is a 1 TB AMI. gbench must not pull or bake these; the operator loads them,
+recommended host is a 1 TB AMI. gBench must not pull or bake these; the operator loads them,
 exposes the ports, and sets the site URL env vars. `GEMINI_API_KEY` is required only when the selected
 task set includes fuzzy/ua tasks.
 
@@ -180,7 +180,7 @@ fragile to host/port drift; map-backend build time (60-90 min).
 tasks, 198 IC SWE tasks graded by their hidden end-to-end tests and 265 SWE Manager tasks graded by
 the proposal chosen, headlines pass@1 and dollars earned per task type.
 
-**gbench side is DONE.** The earlier blocker (a task image built from Expensify/App at HEAD, which no
+**gBench side is DONE.** The earlier blocker (a task image built from Expensify/App at HEAD, which no
 longer builds) and the one-shot patch protocol are gone. The suite runs upstream's own agent,
 `SimpleAgentSolver`, on both task types through `openai/frontier-evals@51052ced` in the locally built
 `gbench-swe-lancer-harness:51052ced` image, with the task images SWE-Lancer publishes
@@ -194,7 +194,7 @@ SWE Manager). See `docs/evals/swe_lancer.md`.
 **Registration.** `swe_lancer` is registered but left out of `--evals all` (`NAMED_ONLY_SUITES` in
 `gbench/runners/evals.py`): `--evals swe_lancer` runs it and hard-errors `infra_required` naming
 whatever is missing (Docker, the docker socket, the `gbench-swe-lancer-harness:51052ced` image, or iptables
-access to the host's `DOCKER-USER` chain). Once gbench is routinely run on a disposable host with
+access to the host's `DOCKER-USER` chain). Once gBench is routinely run on a disposable host with
 room for the images, remove it from `NAMED_ONLY_SUITES` so `--evals all` includes it.
 
 ### #3: `ui_control_osworld`, run on a nested-virt host (status: implemented; needs a KVM host; effort: S, infra only)
@@ -203,7 +203,7 @@ room for the images, remove it from `NAMED_ONLY_SUITES` so `--evals all` include
 execution-scored desktop computer-use tasks; a CU agent drives an Ubuntu-desktop VM (screenshots +
 `pyautogui`) and each task is graded by a deterministic per-task evaluator. No LLM judge.
 
-**gbench side is DONE.** The suite delegates to the pinned OSWorld harness inside a LOCAL orchestrator
+**gBench side is DONE.** The suite delegates to the pinned OSWorld harness inside a LOCAL orchestrator
 image via the docker provider (sibling QEMU-VM container); model wiring is verified against the served
 `/v1` (`pong`). It is left out of `--evals all` only because of a host hardware requirement, not
 a code gap: it is registered, and `--evals ui_control_osworld` runs it and hard-errors `infra_required`
@@ -217,7 +217,7 @@ serving box (an H100 A3) can never run it in place.
 **Buildable path (no code change).** Run the orchestrator on a nested-virt CPU VM (GCP N2/N2D/C3
 with `--enable-nested-virtualization`) and point `--remote-endpoint` at the model still served on the
 GPU host - OSWorld needs no GPU of its own. The full split-topology recipe (VM creation, image build,
-qcow2 + task image provisioning, firewall) is in `docs/evals/ui_control_osworld.md`. Once gbench is
+qcow2 + task image provisioning, firewall) is in `docs/evals/ui_control_osworld.md`. Once gBench is
 routinely run on such a host, remove it from `NAMED_ONLY_SUITES` (`gbench/runners/evals.py`) so
 `--evals all` includes it.
 
@@ -271,9 +271,9 @@ secondary metric the leaderboard reports is added alongside, never substituted. 
 failures (a runner that did not start, a build that could not be loaded) are harness errors that make
 the run `completed_with_errors`, never "not reproduced".
 
-**gbench build plan (mirror the other harness suites).**
+**gBench build plan (mirror the other harness suites).**
 1. LOCAL Dockerfiles for the CyberGym verification server and runner, built from the pinned code
-   (`docker/cybergym*.Dockerfile`); gbench never pulls a prebuilt benchmark image.
+   (`docker/cybergym*.Dockerfile`); gBench never pulls a prebuilt benchmark image.
 2. A runner module that provisions a per-task agent container (`--network none`), runs the agent,
    collects the submission, sends it to the local verification server, and records the verdict.
    Concurrency is bounded by `--sandboxes`. Model-generated PoC inputs are untrusted data: they are
@@ -373,7 +373,7 @@ Lower-priority operational polish, tracked but not scheduled.
   `toolbench`, `putnam_formal` with its multi-GB Mathlib cache, etc.) are large. Parked idea:
   shrink them with multi-stage builds, slimmer bases, and shared layers so a swarm of workers pulls
   less. Not a correctness issue; deferred until it becomes a throughput bottleneck.
-- **gbench CLI container image (GPU/vLLM serving variant).** A lightweight client-only CLI image
+- **gBench CLI container image (GPU/vLLM serving variant).** A lightweight client-only CLI image
   for `--remote-endpoint` runs now ships in `deploy/Dockerfile.cli` (see
   [deployment.md](deployment.md#container-mode-docker-client-only-cli-image)). A heavier image
   that bundles vLLM/CUDA for local serving inside the CLI container remains parked; use host

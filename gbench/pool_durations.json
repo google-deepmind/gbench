@@ -61,6 +61,12 @@
    "source": "estimate",
    "status": "success"
   },
+  "bbeh": {
+   "duration_s": 60.0,
+   "estimate": "initial estimate for reasoning puzzles with an exact answer and no judge (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "beam_128k": {
    "duration_s": 1511.7,
    "source": "smoke-lane3/10-10-193132",

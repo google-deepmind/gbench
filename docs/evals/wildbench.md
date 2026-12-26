@@ -41,7 +41,7 @@ pool plus the tested model), computed as the official pipeline computes them.
 ## Protocol (allenai/WildBench commit `d6b8dcaf377d`)
 - The model gets the task's `conversation_input` turns as chat messages. WildBench's inference
   settings are temperature 0 and top_p 1.0 (`TEMP=0; TOP_P=1.0` in `scripts/_common_vllm.sh` and
-  every per-model script, also the `configs` of the reference replies); gbench sends top_p 1.0 in
+  every per-model script, also the `configs` of the reference replies); gBench sends top_p 1.0 in
   both modes and the temperature of its rule: **1.0 with `--eval-thinking`, 0.0 without**. Without `--eval-thinking` every request carries the
   scripts' `MAX_TOKENS=4096` as its
   `max_tokens`, so `--max-output-tokens` is not applied (`max_output_tokens_note`), and a reply
@@ -52,7 +52,7 @@ pool plus the tested model), computed as the official pipeline computes them.
   `official_sampling.max_tokens: 4096`, `max_tokens_applied: false` and the budget sent).
 - The leaderboard numbers come from the batch pipeline (`EVAL.md`: `src/eval.py --batch_mode`,
   then `src/openai_batch_eval/batch_results_format.py`, `leaderboard/data_dir/_create_tables.py`
-  and `_merge_results.py`). gbench follows it: every prompt is built as `src/eval.py`
+  and `_merge_results.py`). gBench follows it: every prompt is built as `src/eval.py`
   `placeholder_generation()` builds it (checked byte-identical against upstream's own function
   on 4,096 prompts: 1,024 score and 3 x 1,024 pairwise), and every judge reply is read as
   `batch_results_format.py` reads it. The judge call follows `src/eval.py`: temperature 0 and JSON
@@ -78,7 +78,7 @@ pool plus the tested model), computed as the official pipeline computes them.
   and makes the run `completed_with_errors`.
 - The score is read as `batch_results_format.py` reads it: `json.loads` of the reply must give an
   object with a `"score"`, then `float()` as `_create_tables.py` applies it. A reply that does not
-  is dropped upstream; gbench marks it a grading failure, `JUDGE_FAILED` with
+  is dropped upstream; gBench marks it a grading failure, `JUDGE_FAILED` with
   `scoring_excluded`, excluded from the mean and counted in `judge_failures` (and
   `scoring_excluded`). A cascade outage (every model failed) is `JUDGE_OUTAGE`, excluded the same
   way and counted in `judge_outages`. A judged trace goes from `status: PENDING_JUDGE` to
@@ -169,8 +169,8 @@ pool plus the tested model), computed as the official pipeline computes them.
   `ProcessPoolExecutor` worker (even with `num_processes=1`; the published runs used 4), and
   Python reseeds `random` from OS entropy in a forked child, so the `random.seed(42)` of
   `compute_wb_elo` does not fix the shuffles and no two upstream runs give the same rounds.
-  gbench runs the 128 rounds in one process after seeding with 42 (`compute_wb_elo`'s default
-  seed; a gbench choice that makes a run deterministic), with the scores entered in a fixed
+  gBench runs the 128 rounds in one process after seeding with 42 (`compute_wb_elo`'s default
+  seed; a gBench choice that makes a run deterministic), with the scores entered in a fixed
   order (pool models in sorted name order, then the tested model; tasks in split order), where
   upstream's order follows `os.listdir` and the batch-result files. Checked against upstream: fed upstream's own 63 GPT-4o score files
   (`eval_results/v2.0625/score.v2/eval=gpt-4o-2024-05-13/` at `d6b8dcaf377d`), this code gives
@@ -226,7 +226,7 @@ pool plus the tested model), computed as the official pipeline computes them.
   the rounds, the vote counts (`votes`, `non_tie_votes`, `target_votes`), the settings, the pool
   size, how many pool replies were graded and how many verdicts came from the cache, the pool
   judge failures, outages and answering models, and the cache directory. `wb_elo_tables` holds
-  both columns for every model of the simulation (the 63 pool models graded by the gbench judge,
+  both columns for every model of the simulation (the 63 pool models graded by the gBench judge,
   the 4 Arena-only models and `gbench:model-under-test`), sorted as the leaderboard sorts them.
 - `pass_rate_at_7` (secondary): the share of scored tasks rated 7 or more.
 - The per-category table (one row per `primary_tag`) shows each category's **WB_score** (mean
@@ -265,8 +265,8 @@ pool plus the tested model), computed as the official pipeline computes them.
   stopped at the 9216; `judge_outages_after_max_output_tokens` counts judge outages where every
   answer stopped there with no text (the thinking took the whole budget).
 - `leaderboard_comparable` is **False**. `leaderboard_comparable_reason` says why: the judge is
-  gbench's Gemini cascade rather than WildBench's `gpt-4o-2024-05-13` (WB-Score) and
-  `gpt-4-turbo-2024-04-09` (WB-Reward) (a gbench convention), and WB-Elo's pool re-graded by the
+  gBench's Gemini cascade rather than WildBench's `gpt-4o-2024-05-13` (WB-Score) and
+  `gpt-4-turbo-2024-04-09` (WB-Reward) (a gBench convention), and WB-Elo's pool re-graded by the
   same cascade; it also names an `--eval-limit` subset or a `GBENCH_SHARD` shard (the pool is
   then graded on the same tasks), the task groups absent from the scored tasks
   (`wb_task_groups_absent`: upstream's `WB_score.task_macro` and `task_macro_reward` divide by all
@@ -313,7 +313,7 @@ pool plus the tested model), computed as the official pipeline computes them.
 - Optional judge knobs (shared by all judged suites): `GBENCH_JUDGE_MODELS`,
   `GBENCH_JUDGE_MODEL`, `GBENCH_JUDGE_CASCADE_ROUNDS`, `GBENCH_JUDGE_BACKOFF`.
 - Sampling: `GBENCH_WILDBENCH_TEMPERATURE` (or `--temperature`) overrides the temperature for
-  this suite, in both modes; otherwise gbench's rule applies: 1.0 with `--eval-thinking`, 0.0
+  this suite, in both modes; otherwise gBench's rule applies: 1.0 with `--eval-thinking`, 0.0
   without (`official_sampling` records WildBench's 0 and any mismatch). top_p 1.0 is sent in both modes.
 
 ## Run

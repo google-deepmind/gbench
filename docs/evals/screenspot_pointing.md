@@ -25,10 +25,10 @@ as text. The result always carries `leaderboard_comparable: false` (see Prompt).
 - One request per target: the screenshot (the bytes of the release, as a data URL whose MIME
   type is read from the bytes: 109 of the 730 screenshots are JPEG, 78 of them in files named
   `.png`, and go out as `image/jpeg`, the rest as `image/png`), then
-  `Target Element: <instruction>` and a gbench instruction to output the element's centre as
+  `Target Element: <instruction>` and a gBench instruction to output the element's centre as
   `Point: (x, y)` with x and y in [0, 1000]. With `--eval-thinking` the instruction also asks the
   model to analyse the element step by step first.
-- **Prompt**: gbench's own. ScreenSpot defines no model-agnostic prompt: its reference script asks
+- **Prompt**: gBench's own. ScreenSpot defines no model-agnostic prompt: its reference script asks
   with SeeClick's training prompt and reads SeeClick's own output format (a [0, 1] point, or a
   Qwen-VL `<box>`), and each published model is scored with its own grounding prompt. That is why
   the result is never leaderboard-comparable. The `screenspot` suite asks with a `mouse_click`
@@ -40,7 +40,7 @@ as text. The result always carries `leaderboard_comparable: false` (see Prompt).
 - **Sampling**: the reference script decodes with the model's own generation config
   (`GenerationConfig.from_pretrained`, no temperature or token limit of its own), so no
   `max_tokens` is sent; `--max-output-tokens` is not applied in either mode
-  (`max_output_tokens_note`, `official_sampling.send_max_tokens: false`). gbench always sends the
+  (`max_output_tokens_note`, `official_sampling.send_max_tokens: false`). gBench always sends the
   temperature of its rule: **1.0 with `--eval-thinking`, 0.0 without**. `--temperature` or `GBENCH_SCREENSPOT_POINTING_TEMPERATURE` override it in both
   modes (the pre-rename
   `GBENCH_SEMANTIC_KEYPOINT_TEMPERATURE` is still read as a deprecated alias);
@@ -56,8 +56,8 @@ as text. The result always carries `leaderboard_comparable: false` (see Prompt).
   keyed the same way.
 - `dataset` names the pinned release.
 - `leaderboard_comparable` is always `false`; `leaderboard_comparable_reason` says why (the
-  gbench prompt) and also names an `--eval-limit` subset, a `GBENCH_SHARD` shard, the temperature
-  sent (gbench's 1.0 with thinking or 0.0 without, or a value set with `--temperature` or the
+  gBench prompt) and also names an `--eval-limit` subset, a `GBENCH_SHARD` shard, the temperature
+  sent (gBench's 1.0 with thinking or 0.0 without, or a value set with `--temperature` or the
   variable above), requests that got
   no reply (failed, timed out
   or over the context window; harness errors, left out of the score and of
@@ -79,6 +79,6 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
        --max-output-tokens 65536 --eval-limit 20
 ```
 `--max-output-tokens` is optional (defaults to 16384 no-think / 32768 `--thinking`) and is not applied (see Sampling). Drop `--eval-limit`
-for the full run. With a server that gbench launches,
+for the full run. With a server that gBench launches,
 `--eval-max-soft-tokens` (`70`/`140`/`280`/`560`/`1120`) is accepted for this suite as well (it
 cannot be combined with `--remote-endpoint`).

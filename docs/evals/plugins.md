@@ -1,7 +1,7 @@
 # Evaluation plugins
 
 `gbench` discovers custom evaluation suites from plugin files, so a new suite can be added without
-changing gbench's code:
+changing gBench's code:
 
 ```bash
 gbench --evals-only --evals all \
@@ -87,7 +87,7 @@ def run_<name>(model_name: str, base_url: str, concurrency: int,
   gave no reply is left out of the score and named, never scored wrong) and records the result's
   traces and run shape. `extra` is a dict: its `category` groups the sample, and an id under
   `instance_id`, `task_id`, `question_id`, `id`, `uid`, `sample_id`, `problem_id` or `name` becomes
-  the sample's `sample_key` (the key `--merge` matches shards by); those keys stay in gbench
+  the sample's `sample_key` (the key `--merge` matches shards by); those keys stay in gBench
   (`base.SAMPLE_META_BOOKKEEPING_KEYS`). Every other key of `extra` is a request field, sent in the
   sample's request body (for example a per-sample `max_tokens`, which follows the token-limit
   policy), so put nothing else there.

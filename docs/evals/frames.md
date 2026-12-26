@@ -11,7 +11,7 @@ tabular, temporal, multi-constraint and post-processing reasoning.
 
 ## Protocol
 - **The paper's "Naive Prompt" single-step setting** (Section 4.1): the question alone is the
-  user turn. gbench gives the model no search tool and no Wikipedia articles, so it answers from
+  user turn. gBench gives the model no search tool and no Wikipedia articles, so it answers from
   parametric memory. This is the paper's closed-book baseline; it is not comparable with the
   paper's BM25-retrieval or Oracle rows, or with numbers from browsing / retrieval agents.
 - The autorater gets the paper's auto-rating prompt **verbatim** (appendix figure: Figure 6 in
@@ -44,13 +44,13 @@ tabular, temporal, multi-constraint and post-processing reasoning.
   Gemini model (one call per graded question) and `judge_cascade` lists the configured cascade
   order; each trace keeps `judge_reply` (the explanation and decision) and `judge_model`.
 - `leaderboard_comparable` is **False**. `leaderboard_comparable_reason` says why: the autorater
-  is gbench's Gemini cascade rather than the paper's `Gemini-Pro-1.5-0514` (a gbench
+  is gBench's Gemini cascade rather than the paper's `Gemini-Pro-1.5-0514` (a gBench
   convention), and, on an `--eval-limit` run, that only a subset was graded; it also names
   autorater replies without a Decision line and replies cut off by the run's token budget rather
   than at an official cap
   (`replies_cut_off_by_budget`; `replies_cut_off_in_reasoning` counts those that ran out inside
   the reasoning channel with no answer). The paper publishes no autorater sampling settings, so
-  the autorater runs with the paper's system turn at gbench's deterministic judge temperature 0;
+  the autorater runs with the paper's system turn at gBench's deterministic judge temperature 0;
   `judge_sampling` records this.
 
 ## Requirements

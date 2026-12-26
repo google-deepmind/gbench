@@ -49,14 +49,14 @@ user turn:
    and `Final Answer: ['<n>']`.
 4. `====== Now let's start! ======` and the test claim in the same query format.
 
-gbench checks this against the upstream code: for all 100 test queries the prompt is
+gBench checks this against the upstream code: for all 100 test queries the prompt is
 byte-identical to `concatenate_chunks(example.all_chunks).strip()` from LOFT's own registry at
 the pinned commit.
 
 **Extraction and scoring.** LOFT's `utils.extract_prediction`: the first response line that
 contains `[...]` is parsed with `ast.literal_eval` (nothing else is tried). Each predicted ID is
 mapped back to a passage; an ID outside the corpus makes LOFT drop the whole response
-(`inference/models.py` raises and `run_evaluation.py` scores the unanswered query 0), and gbench
+(`inference/models.py` raises and `run_evaluation.py` scores the unanswered query 0), and gBench
 does the same. The metric is LOFT's primary retrieval metric, **recall@1**
 (`evaluation/retrieval.py`): `|{first prediction} & gold| / |gold|`. Every test query has one
 gold passage, so recall@1 is 0 or 1 per query and the headline `accuracy` is the percentage of
@@ -67,7 +67,7 @@ request got none, `accuracy` is null with `accuracy_withheld_reason`.
 
 **Decoding:** LOFT's inference settings (`inference/models.py` @ `219f68e`:
 `TEMPERATURE = 0.0`, top_p 1.0): top_p 1.0 is sent in both modes, and the temperature follows
-gbench's rule: **1.0 with `--thinking`, 0.0 without**. The result
+gBench's rule: **1.0 with `--thinking`, 0.0 without**. The result
 records `official_sampling` (the reference, the temperature used, its source,
 `temperature_matches_official` and `send_max_tokens: false`). LOFT's `GenerationConfig` sets no
 `max_output_tokens`, so no request carries a `max_tokens`: the server grants each reply the rest
@@ -79,7 +79,7 @@ of the context window, and `--max-output-tokens` is not applied in either mode
 `leaderboard_comparable` is `true` for the full 100-query test split decoded at temperature 0.0
 without `--thinking`, and the number is then comparable with LOFT's published SciFact 128k
 recall@1 (it is not a LOFT "arXiv" number; there is none). A `--eval-limit` subset, a `--thinking`
-run, a non-zero resolved `temperature` (gbench's 1.0 of a `--thinking` run, or a value from
+run, a non-zero resolved `temperature` (gBench's 1.0 of a `--thinking` run, or a value from
 `--temperature` or `GBENCH_LOFT_SCIFACT_TEMPERATURE`) or a request that got no reply
 (failed, timed out or over the
 context window; a harness error, left out of the score) or a reply cut off by the run's token

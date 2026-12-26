@@ -125,13 +125,20 @@ def engine_above_client(snaps: Sequence[tuple], records: Sequence[dict],
     engine held more requests (running + waiting) than this client had in flight: work
     from someone else."""
     from .perf_load import in_flight_at
-    run = 0
+    times, gauges = [], []
     for t_req, t_resp, snap in snaps:
         t = (t_req + t_resp) / 2.0
         if not (t_lo <= t <= t_hi) or not snap or "running" not in snap:
             continue
+        times.append(t)
+        gauges.append(snap)
+    if not times:
+        return False
+
+    # Batch the lookups so request times are sorted once per sweep point.
+    run = 0
+    for snap, client in zip(gauges, in_flight_at(records, times)):
         engine = snap.get("running", 0.0) + snap.get("waiting", 0.0)
-        client = in_flight_at(records, [t])[0]
         run = run + 1 if engine > client else 0
         if run >= consecutive:
             return True

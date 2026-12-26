@@ -424,7 +424,7 @@ def test_the_quality_doc_describes_the_withheld_rate_the_4xx_rule_and_the_guard(
     assert "When no scenario is left to score, `pass_rate` is withheld (`null`), never `0`." in flat
     assert "`pass_rate_withheld_reason` says `no scenario could be scored: ...`" in flat
     assert ("and for any other 4xx but 400 and 422 on a request the suite makes (`GET /models`, "
-            "or a body whose `model` is the model gbench configured)") in flat
+            "or a body whose `model` is the model gBench configured)") in flat
     assert "any 4xx on a request that names another model" in flat
     assert ("or that falls in the window of a scenario summary that does not name exactly one "
             "scenario of the run") in flat

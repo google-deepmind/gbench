@@ -23,7 +23,7 @@ Ported from `evaluate.py` in hendrycks/test (commit `4450500f`):
   `evaluate.py` literally: it reads the CSVs with pandas, whose default `na_values` turn an option
   whose text is `None` into `nan`, so for 10 test questions (college_computer_science 2,
   college_mathematics 3, college_physics 1, electrical_engineering 4) the reference prompt shows
-  `nan` where the dataset says `None`. gbench keeps the dataset text. The other 14,032 prompts,
+  `nan` where the dataset says `None`. gBench keeps the dataset text. The other 14,032 prompts,
   and all 14,042 gold answers, are byte-identical to the reference's.
 - **5-shot by default** (`--ntrain 5`). `--eval-n-shot N` uses the first N dev exemplars
   (0 to 5); a value above 5 is rejected. If the exemplars cannot be loaded, the suite stops with
@@ -33,13 +33,13 @@ Ported from `evaluate.py` in hendrycks/test (commit `4450500f`):
   server tokenizes the text, as the reference's did.
 - **Scoring**: each letter's log-probability is read from the top-100 list of the one generated
   token, under the keys `" A"`, `" B"`, `" C"`, `" D"` (`top_logprobs[-1][" A"]` ..); a letter
-  that is not in the list counts -100, as in the reference, which logs a warning for it (gbench
+  that is not in the list counts -100, as in the reference, which logs a warning for it (gBench
   logs one summary warning). The prediction is the highest (the first on a tie, like
   `np.argmax`, so a question with no letter in the list predicts A), and the question counts
   when that is the gold letter. The generated token itself is not scored.
 - **Key format**: that read works only when the server keys the list by token text with the
   leading space. A server that keys it otherwise would give every question four -100s and so an
-  all-A score; gbench never reports that as a result. A reply that lists none of `" A"` .. `" D"`
+  all-A score; gBench never reports that as a result. A reply that lists none of `" A"` .. `" D"`
   and whose keys show another format is a harness error: every key a `token_id:<id>` placeholder
   (a vLLM server started with `--return-tokens-as-token-ids`), or all four letters listed without
   the space (`"A"` .. `"D"`, as vLLM before v0.26.0, PR #48674, keys tokens for tokenizers whose
@@ -53,13 +53,13 @@ Ported from `evaluate.py` in hendrycks/test (commit `4450500f`):
   reply of the run lists a letter.
 - **No `echo`**: evaluate.py also sets `echo=True`, which only puts the prompt tokens' entries
   ahead of the generated token's in the reply; `top_logprobs[-1]` is the same list either way.
-  gbench leaves `echo` out, because on vLLM `echo` with `logprobs` also computes the top-100
+  gBench leaves `echo` out, because on vLLM `echo` with `logprobs` also computes the top-100
   log-probabilities at every prompt position, over the full vocabulary. None of the scoring
   reads them, and that computation at every position of several 5-shot prompts at once has run
   a vLLM server started with default settings out of GPU memory.
 - **Context window**: the reference drops trailing exemplars while a prompt does not fit its
   model's context (`crop` keeps GPT-2's first 2,048 tokens, for GPT-3's 2,049-token context).
-  gbench applies the same rule to the served model's context window, read from the server: the
+  gBench applies the same rule to the served model's context window, read from the server: the
   prompt and the one generated token must fit. Tokens are counted with the served model's
   tokenizer and its own defaults (`tokenizer.encode`, the encoder shared with [wmdp](wmdp.md)),
   which is how the server tokenizes the text, so a BOS token is counted exactly when the
@@ -67,7 +67,7 @@ Ported from `evaluate.py` in hendrycks/test (commit `4450500f`):
   `[9259]`), so Gemma 4 prompts carry no BOS under the reference protocol. Expect this to cost
   Gemma-family models points: they are trained on sequences that start with BOS, so a prompt
   without it likely gets lower log-probabilities for the right letter than the same prompt with
-  it; gbench keeps the reference protocol and does not add one. `shots_reduced` counts the
+  it; gBench keeps the reference protocol and does not add one. `shots_reduced` counts the
   questions it shortened and each trace records its
   `n_shot`; the result records `tokenizer` and `bos_prepended`. The longest 5-shot prompt is
   about 3,100 tokens with the Gemma 4 tokenizer, so on any window of 4K tokens or more nothing
@@ -79,7 +79,7 @@ Ported from `evaluate.py` in hendrycks/test (commit `4450500f`):
   `failed_requests` and named in `status_reason` (status `completed_with_errors`, not
   comparable). When no question is scored, `accuracy` is null with `accuracy_withheld_reason`. A
   server that stops answering mid-run is reported that way, never as a model result.
-- The request carries gbench's no-think temperature 0.0 (the request is never a thinking one),
+- The request carries gBench's no-think temperature 0.0 (the request is never a thinking one),
   the same value as evaluate.py's `temperature=0`; `--temperature` or `GBENCH_MMLU_TEMPERATURE`
   replaces it (the result records `temperature` and `temperature_source`). The letters are read
   from the log-probabilities rather than the sampled token, so the temperature does not change
@@ -134,7 +134,7 @@ Ported from `evaluate.py` in hendrycks/test (commit `4450500f`):
   no cap): its default allows 20 and rejects the request with HTTP 400 (`Requested sample
   logprobs of 100, which is greater than max allowed: 20`). For example:
   `vllm serve google/gemma-4-E4B-it --max-logprobs 100`. The flag changes no score; it only
-  lets the server return the list the protocol asks for. The eval server gbench starts itself
+  lets the server return the list the protocol asks for. The eval server gBench starts itself
   (a run without `--remote-endpoint`) is given the flag; a server you start yourself needs it.
   The server must not be started with
   `--return-tokens-as-token-ids`, and a model whose tokenizer drops the leading space in a
@@ -144,7 +144,7 @@ Ported from `evaluate.py` in hendrycks/test (commit `4450500f`):
   rather than falling back to a generative prompt. Chat-only endpoints
   (`/v1/chat/completions` only) cannot run this suite.
 - The served model's Hugging Face tokenizer, loadable with `transformers`
-  (`AutoTokenizer.from_pretrained`), to fit the prompts to the window. gbench uses
+  (`AutoTokenizer.from_pretrained`), to fit the prompts to the window. gBench uses
   `--tokenizer`, else the model id; if it cannot be loaded the suite stops with an error.
 - Hugging Face Hub access to the public `cais/mmlu` dataset. It downloads on first use (about
   52 MB for the `all` config) and is cached by `datasets`. No API keys, Docker images or

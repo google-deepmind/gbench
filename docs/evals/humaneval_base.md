@@ -3,7 +3,7 @@
 **Pillar:** 8. Pretraining & Base-Model Evals (`--evals pt`, named-only)
 **Dataset:** `evalplus/humanevalplus` (`test` split, 164 tasks, pinned revision `d32357cf`)
 
-HumanEval Base evaluates raw Python function completion over `/v1/completions` without a chat template. Each model completion is appended to the function signature and docstring, then executed against the task's unit tests inside gbench's `bubblewrap` sandbox.
+HumanEval Base evaluates raw Python function completion over `/v1/completions` without a chat template. Each model completion is appended to the function signature and docstring, then executed against the task's unit tests inside gBench's `bubblewrap` sandbox.
 
 Two checks in this revision of the dataset are not those of EvalPlus's evaluator, and the suite corrects them:
 

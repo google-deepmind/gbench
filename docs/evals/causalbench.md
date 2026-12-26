@@ -12,8 +12,8 @@ own normalizer, and the headline is the F1 of the valid class.**
 - `causal-nlp/corr2cause`, split `test`, pinned to revision
   `42ba12c769e11ff6427c9f52d7db58e3f9bf3e53`: 1,162 items, 180 valid (label 1) and 982 invalid
   (label 0). Each row's `input` is `Premise: <premise>\nHypothesis: <hypothesis>`, which is
-  upstream's `prompt_tmpl_generic`; gbench splits it back into premise and hypothesis.
-- `--shard I/N` and `--eval-limit N` are applied by gbench's common runner, shard first; the
+  upstream's `prompt_tmpl_generic`; gBench splits it back into premise and hypothesis.
+- `--shard I/N` and `--eval-limit N` are applied by gBench's common runner, shard first; the
   subset is stratified over the number of variables with a fixed seed; a shard of more than one is
   not leaderboard-comparable (the shard reason is named in `leaderboard_comparable_reason`), and
   `gbench --merge` computes the F1 again over the shards' predictions.
@@ -31,7 +31,7 @@ zhijing-jin/efficiency (`efficiency/nlp.py` at commit
   "No."\n\nAnswer:`, with the hypothesis stripped and its final period removed.
 - **Generation**: temperature 0 (`Chatbot.raw_query`'s default) and `max_tokens=10`
   (`GPT.query_unseen_text` for a prompt ending in `Answer:`). The 10 is the suite's official cap
-  (`OfficialSampling.max_tokens`), applied by gbench's token-limit policy: a no-think request
+  (`OfficialSampling.max_tokens`), applied by gBench's token-limit policy: a no-think request
   carries `max_tokens=10` exactly, whatever `--max-output-tokens` says (`max_output_tokens_note`
   records a flag that was not applied; `causalbench_report.max_tokens_sent` is `[10]`), and a
   reply that stops at 10 tokens is the protocol's outcome (`replies_at_official_max_tokens`),
@@ -80,17 +80,17 @@ and `accuracy_withheld_reason` says why.
 `leaderboard_comparable` is true for a full run at temperature 0 without thinking in which every
 request was answered. Otherwise `leaderboard_comparable_reason` names each cause: more than one
 sample per item (`--attempt-count`, pooled into the metric), a `--eval-thinking` run (the
-published protocol reads a direct answer), a temperature other than 0 (gbench's 1.0 of a
+published protocol reads a direct answer), a temperature other than 0 (gBench's 1.0 of a
 thinking run, or an operator-set value), a no-think request sent
 a `max_tokens` other than 10 (only when the prompt plus 10 does not fit the context window),
 requests that got no reply (harness errors, left out of the score; upstream's Chatbot retries
-them), replies still null after gbench's re-asks (below), or an `--eval-limit` subset.
+them), replies still null after gBench's re-asks (below), or an `--eval-limit` subset.
 
 **Null replies are asked again, as the Chatbot does.** zhijing-jin/efficiency's `Chatbot.raw_query`
 (commit 69d191bc) calls `response_text.strip()` on the reply's `message.content`; on None that
 raises, and `Chatbot.ask` catches it ("Unknown exception when calling openai") and asks again
 after a doubling wait, with no limit. An empty-string reply is not asked again: it is read as
-"contradiction". gbench's requests go through a loopback relay that applies the same rule
+"contradiction". gBench's requests go through a loopback relay that applies the same rule
 (`swebench_common.upstream_reask_relay`, `reply_content_is_null`), up to `NULL_REPLY_REASKS` = 5
 re-asks of the same request (the waits are not reproduced; they change nothing that is
 sampled). A reply with its answer inside the thinking channel has null content, so it is asked
@@ -110,7 +110,7 @@ named in `leaderboard_comparable_reason`. The result's `upstream_reask` records 
 [answer_in_thinking.md](answer_in_thinking.md).
 
 ## Sampling
-gbench's rule: temperature 1.0 with `--eval-thinking`, 0.0 without (Corr2Cause's 0). The result
+gBench's rule: temperature 1.0 with `--eval-thinking`, 0.0 without (Corr2Cause's 0). The result
 records Corr2Cause's setting under `official_sampling`
 (`temperature_matches_official: false` for a thinking run). `--temperature`, or for this suite
 alone `GBENCH_CAUSALBENCH_TEMPERATURE` (which takes precedence), overrides it in both modes; a
@@ -118,7 +118,7 @@ value other than 0 makes the run non-comparable.
 
 ## Requirements
 - A running OpenAI-compatible `/v1` chat endpoint. No judge, no sandbox, no API key.
-- `nltk` (in gbench's `evals` extra, `pip install -e ".[evals]"`, or `pip install nltk`) with its
+- `nltk` (in gBench's `evals` extra, `pip install -e ".[evals]"`, or `pip install nltk`) with its
   punkt tokenizer data: `python -m nltk.downloader punkt punkt_tab` (set `NLTK_DATA` if the data
   lives elsewhere). Without them the suite stops with an INFRA REQUIRED error before generating.
 - The `datasets` package (base install) and network access to the Hugging Face Hub on the

@@ -18,7 +18,7 @@ order, and all 2,500 images are pixel-identical (checked row by row), so the sco
   carries temperature 0 and **`max_tokens` 16**, so `--max-output-tokens` is not applied
   (`max_output_tokens_note` says so), and a reply that stops at 16 tokens is scored as it arrived,
   as lmms-eval scores it (`replies_at_official_max_tokens` counts them). With `--thinking`
-  lmms-eval's sampling is the same, temperature 0, but gbench
+  lmms-eval's sampling is the same, temperature 0, but gBench
   samples every thinking request at **temperature 1.0**, by its rule
   (1.0 with `--thinking`, 0.0 without)
   (`official_sampling` records `temperature_matches_official: false`). lmms-eval's client runs a

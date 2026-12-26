@@ -384,3 +384,206 @@ def test_multiple_choice_still_reads_a_stated_choice(reply, letter):
     for gold in "ABCDEFGHIJ":
         got = _CJ._eval_custom_jsonl(reply, _row(gold, "multiple_choice"))
         assert got is (gold == letter), (gold, reply)
+
+
+# --------------------------------------------------------------------------- #
+# numeric: the stated final answer, and a tolerance                           #
+# --------------------------------------------------------------------------- #
+def _final(gold, **options):
+    return {**_row(gold, "numeric"), "answer_from": "final", **options}
+
+
+# 30 won of 100 closed is 30%; 30 of 120 opportunities is 25%.
+_WORKING = ("30 won out of 120 opportunities (30 won, 70 lost, 20 open), so the "
+            "win rate is ")
+
+
+@_pytest.mark.parametrize("reply, stated", [
+    # the working holds other numbers; only the stated answer counts
+    (_WORKING + "30%.\nAnswer: 30%", 30),
+    (_WORKING + "25%.\nAnswer: 25%", 25),
+    (_WORKING + "$\\boxed{25\\%}$.", 25),
+    # the last anchor, and the last box, which goes before an anchor
+    ("The answer is 30. No, 20 are open.\nFinal answer: 25", 25),
+    ("Final Answer: 30\nChecking again.\nAnswer: 25", 25),
+    ("\\boxed{30}, corrected: \\boxed{25}\nAnswer: 30", 25),
+    # what follows the answer line is not read
+    ("Answer: 25%\nThat is 30 of 120.", 25),
+    # a later sentence about the answer or an option does not replace it
+    ("Answer: 25%\nThe answer is based on 120 opportunities.", 25),
+    ("Answer: 25%\nSo the answer is rounded to 2 decimals.", 25),
+    ("Answer: 25%\nThe best option is to chase the 20 open deals.", 25),
+    ("Answer: 25%\nThe second option is 20% cheaper.", 25),
+    # a corrected answer does
+    ("Answer: 30\nNo, the answer is 25.", 25),
+    # an anchor with nothing after it does not
+    ("Answer: 25\nIn short, 30 of 120.\nAnswer:", 25),
+    # markup around the anchor
+    ("**Answer**: 25", 25), ("**Answer:** 25", 25), ("**Answer: 25%**", 25),
+    ("120 deals.\n**Final answer:**\n25%", 25),
+    ("Of 120, the answer is: 25", 25), ("Of 120, **the answer is:** 25", 25),
+    ("Of 120, the answer is **25**.", 25),
+    # signs, currency, thousands, units, exponents, labels
+    ("From 3 deals.\nAnswer: -$1,200.50", -1200.5),
+    ("From 3 deals.\nAnswer: \u2212$1,200", -1200),
+    ("From 3 deals.\nAnswer: $-45", -45),
+    ("From 3 deals, the answer is -US$45.", -45),
+    ("From 3 deals, the answer is \\(\\$45\\).", 45),
+    # a spaced minus is no sign, as in any reply
+    ("From 3 deals.\nAnswer: - 1,200", 1200),
+    ("From 3 deals.\nAnswer: $1{,}200$", 1200),
+    ("From 3 deals.\nAnswer: 1.2e6 USD", 1200000),
+    ("From 3 deals.\nAnswer: 45 days in Q3", 45),
+    ("From 3 deals.\nAnswer: Q3", 3),
+    # no anchor: the reply's only number
+    ("25%", 25), ("The win rate is 25% in Q3.", 25),
+    # no single final answer: not guessed
+    (_WORKING + "25%.", None),
+    ("The win rate is 30%, from 100 closed deals", None),
+    ("Of 120, the answer is about 25%.", None),
+    ("Answer: 25% (30 of 120)", None), ("Answer: 30/120 = 25%", None),
+    ("Answer: 10-20", None), ("Answer: 2025-12-23", None),
+    ("\\boxed{\\frac{1}{2}}", None), ("Answer: 1.2 x 10^6", None),
+    ("Answer: 85,90,100", None), ("Answer: 1 200", None),
+    ("The answer is 25.\nFinal answer: cannot be determined", None),
+    ("\\boxed{\\text{N/A}}\nAnswer: 25", None),
+    ("I cannot tell.", None),
+    # cut off before the answer
+    (_WORKING, None), ("30 won out of 120.\nAnswer:", None),
+])
+def test_answer_from_final_reads_only_the_stated_answer(reply, stated):
+    assert _CJ._final_number(reply) == stated
+    for gold in (25, 30, 120, 100, 20, 3, 45, 1, 200, 10, 2, 1200, 1200000,
+                 -1200, -1200.5, -45):
+        assert _CJ._eval_custom_jsonl(reply, _final(gold)) is (gold == stated), gold
+
+
+def test_a_wrong_answer_passes_on_its_working_only_without_the_option():
+    reply = _WORKING + "25%.\nAnswer: 25%"
+    assert _CJ._eval_custom_jsonl(reply, _row(30, "numeric")) is True
+    assert _CJ._eval_custom_jsonl(reply, _final(30)) is False
+    # nor through a gold that is also looked for as text
+    assert _CJ._eval_custom_jsonl("1 200 leads.\nAnswer: 7", _final("1 200")) is False
+    assert _CJ._eval_custom_jsonl("Up on Q3.\nAnswer: Q2", _final("Q3")) is False
+
+
+@_pytest.mark.parametrize("gold, tolerance, number, ok", [
+    (66.67, 0.05, "66.7", True), (66.67, 0.05, "66.72", True),
+    (66.67, 0.05, "66.62", True), (66.67, 0.05, "66.73", False),
+    (66.67, 0.05, "66.61", False), (66.67, 0.05, "67", False),
+    # on the bound, though not as floats: 25.05 - 25 > 0.05, 0.4 - 0.3 > 0.1
+    (25, 0.05, "25.05", True), (25, 0.05, "24.95", True), (25, 0.05, "25.051", False),
+    (0.3, 0.1, "0.4", True), (33.33, 0.1, "33.23", True),
+    (-1200, 5, "-$1,205", True), (-1200, 5, "-$1,206", False), (-1200, 5, "1,200", False),
+    ("$1,200", 50, "$1,250", True), ("12%", 1, "13%", True), ("12%", 1, "13.1%", False),
+    # zero is exact, and tighter than the default
+    (5, 0, "5.0", True), (5, 0, "5.00001", False), (5, None, "5.00001", True),
+    (5, None, "5.0001001", False), (5, 1, "1e999", False),
+])
+def test_tolerance_is_absolute_and_includes_its_bound(gold, tolerance, number, ok):
+    for row in (_final(gold, tolerance=tolerance),
+                {**_row(gold, "numeric"), "tolerance": tolerance}):
+        assert _CJ._eval_custom_jsonl(f"Answer: {number}", row) is ok
+    if tolerance is None:
+        assert _CJ._eval_custom_jsonl(f"Answer: {number}", _row(gold, "numeric")) is ok
+
+
+def test_tolerance_alone_still_reads_every_number():
+    row = {**_row(66.67, "numeric"), "tolerance": 0.05}
+    assert _CJ._eval_custom_jsonl("66.7% (2 of 3)", row) is True
+    assert _CJ._eval_custom_jsonl("66.7% (2 of 3)", _row(66.67, "numeric")) is False
+
+
+def _load_rows(tmp_path, *rows):
+    path = tmp_path / "rows.jsonl"
+    path.write_text("".join(json.dumps({"prompt": "?", **r}) + "\n" for r in rows))
+    return _CJ._load_custom_jsonl_samples(path)
+
+
+def test_the_options_are_loaded_with_the_gold_and_absent_ones_leave_no_trace(tmp_path):
+    numeric = {"gold": "$1,200", "eval_type": "numeric"}
+    samples = _load_rows(
+        tmp_path, numeric, {**numeric, "answer_from": "final", "tolerance": 0},
+        {**numeric, "answer_from": None, "tolerance": None},
+        {"gold": "Paris", "answer_from": None, "tolerance": None})
+    plain = _row("$1,200", "numeric")
+    assert [s[1] for s in samples] == [
+        plain, {**plain, "answer_from": "final", "tolerance": 0}, plain, _row("Paris")]
+    # the third item is sent with the request
+    assert all(set(s[2]) == {"eval_type", "category"} for s in samples)
+
+
+@_pytest.mark.parametrize("row, message", [
+    ({"tolerance": 0.05, "eval_type": "exact"}, "`tolerance` with eval_type 'exact'"),
+    ({"tolerance": 0.05, "eval_type": None}, "`tolerance` with eval_type 'contains'"),
+    ({"answer_from": "final", "eval_type": "mc"}, "`answer_from` with eval_type 'mc'"),
+    ({"answer_from": "last"}, "answer_from 'last'; allowed: 'final'"),
+    ({"answer_from": ""}, "answer_from ''"),
+    ({"answer_from": True}, "answer_from True"),
+    ({"tolerance": -0.1}, "tolerance -0.1; it must be a finite number"),
+    ({"tolerance": "0.05"}, "tolerance '0.05'"),
+    ({"tolerance": True}, "tolerance True"),
+    ({"tolerance": [1]}, r"tolerance \[1\]"),
+    ({"tolerance": float("nan")}, "tolerance nan"),
+    ({"tolerance": float("inf")}, "tolerance inf"),
+    ({"tolerance": 1, "gold": "10-20"}, "its gold '10-20' is not one number"),
+    ({"answer_from": "final", "gold": "N/A"}, "its gold 'N/A' is not one number"),
+    ({"answer_from": "final", "gold": None}, "its gold '' is not one number"),
+    ({"tolerance": 1, "gold": "1e999"}, "its gold '1e999' is not one number"),
+])
+def test_an_option_that_cannot_be_applied_stops_the_run(tmp_path, row, message):
+    good = {"gold": 4, "eval_type": "numeric"}
+    with _pytest.raises(ValueError, match=f"rows.jsonl line 2 has .*{message}"):
+        _load_rows(tmp_path, good, {**good, **row})
+
+
+@_pytest.mark.parametrize("unit", [
+    "Answer: x\n", "Answer:\n", "answer ", "\\boxed{3} ", "\\boxed{", "12 ", "123,",
+    "1", "a", "a1", "*", "\\", "-", " ", "1.",
+])
+def test_the_final_answer_of_a_long_reply_is_read_in_linear_time(unit):
+    import time
+    reply = unit * (200_000 // len(unit))
+    start = time.process_time()
+    _CJ._final_number(reply)
+    _CJ._final_number(reply + "\nAnswer: 25")
+    assert time.process_time() - start < 10
+
+
+def test_a_run_counts_the_replies_that_state_no_final_answer(tmp_path, monkeypatch):
+    from gbench.merge import generic_merge
+    from gbench.runners.eval_suites import base
+
+    replies = ["30 of 120.\nAnswer: 25%", "It is 25%, from 120 deals.",
+               "<thought>30 of 120</thought>25%", "30 of 120.\nAnswer: 30%", None, ""]
+
+    async def reply(**kw):
+        text = replies[int(kw["messages"][-1]["content"])]
+        return base.Reply(text, None, "stop" if text else None,
+                          error=None if text is not None else "connection refused")
+
+    monkeypatch.setattr(base, "_send_single_request", reply)
+
+    def run(**options):
+        path = tmp_path / "wins.jsonl"
+        path.write_text("".join(json.dumps(
+            {"prompt": str(i), "gold": 25, "eval_type": "numeric", **options}) + "\n"
+            for i in range(len(replies))))
+        return _CJ.run_custom_jsonl(path, "m", "http://127.0.0.1:9/v1", 1)
+
+    result = run(answer_from="final")
+    right = {t["messages"][-1]["content"] for t in result["sample_traces"] if t["is_correct"]}
+    assert right == {"0", "2"}
+    # The failed request and the empty reply are counted by base.
+    assert result["no_final_answer_responses"] == 1
+    assert result["correct_answers"] == 2
+    assert result["sample_traces"][0]["gold_answer"]["answer_from"] == "final"
+    halves = [{**result, "shard": f"{i + 1}/2", "sample_traces": half,
+               "accuracy": None if not any(map(base.is_scored, half)) else round(
+                   100 * sum(t["is_correct"] for t in half)
+                   / sum(map(base.is_scored, half)), 2)}
+              for i, half in enumerate((result["sample_traces"][::2],
+                                        result["sample_traces"][1::2]))]
+    assert generic_merge("custom_jsonl", halves)["no_final_answer_responses"] == 2
+    assert "no_final_answer_responses" not in run()
+    assert "no_final_answer_responses" not in run(tolerance=1)

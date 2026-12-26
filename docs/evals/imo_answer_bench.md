@@ -25,7 +25,7 @@ grader, with no partial credit.
 - `--eval-limit N` draws a subset stratified over the four categories.
 
 ## Protocol
-- **Solver prompt**: the paper does not publish the prompt it used to query models. gbench sends
+- **Solver prompt**: the paper does not publish the prompt it used to query models. gBench sends
   `Solve the following olympiad problem:` + the problem + a request for the final answer as
   `Final Answer: \boxed{answer}` (with `--eval-thinking`, preceded by "Reason step by step").
   The grader extracts the answer from the whole solution, so the format request only has to make
@@ -63,10 +63,10 @@ grader, with no partial credit.
 records `dataset` (repo, commit, file), `judge` (`gbench-gemini-cascade`), `judge_models`
 (answered grader calls per model, retries included), `judge_cascade` (the configured cascade
 order) and `judge_sampling`: the paper publishes no grader sampling settings, so the grader runs
-at gbench's deterministic judge temperature 0.
+at gBench's deterministic judge temperature 0.
 
 `leaderboard_comparable` is always **false**, and `leaderboard_comparable_reason` says why: the
-paper's AnswerAutoGrader runs on Gemini 2.5 Pro, while gbench runs the same prompt on its Gemini
+paper's AnswerAutoGrader runs on Gemini 2.5 Pro, while gBench runs the same prompt on its Gemini
 judge cascade (the models that answered are named). On a no-think run the reason also notes that
 the 8 runs are greedy (temperature 0.0), so they differ only through server nondeterminism
 rather than sampling. An `--eval-limit` subset is also named, and so are replies cut off by the

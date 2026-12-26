@@ -24,13 +24,13 @@ A third shape looks the same in the reply but is not this: the thought is closed
 writes a native tool call (`<channel|><|tool_call>call:search_dir:...<tool_call|><|tool_response>`)
 that the server's tool-call parser removes because the request declared no tools. The reply
 reaches the harness with reasoning, no content and no tool call. That is a server-parser artifact
-(base's server-parser policy), not the model's answer, and gbench counts it apart wherever it can
+(base's server-parser policy), not the model's answer, and gBench counts it apart wherever it can
 see the token ids (see "Telling the shapes apart" below).
 
 ## How it is scored
 
 An upstream harness reads `content`, finds no answer, and scores the sample the way it scores an
-empty answer. gbench does the same, except where the upstream harness asks again (gpqa,
+empty answer. gBench does the same, except where the upstream harness asks again (gpqa,
 gpqa_diamond, causalbench, longbench_v2_code) or re-prompts (aime, hmmt); see "Suites whose
 upstream asks again" below.
 
@@ -63,7 +63,7 @@ count. It is a truncated reply under the token-limit policy (`truncated_response
 base reads every reply with its token ids (`return_token_ids`) and recovers text a parser removed
 (SERVER_PARSER_DROPPED_TEXT), so in base suites the parser-removed tool call is already the
 server-parser path, not `empty_reasoned`. The agentic suites see only what their scaffold sees,
-so the classification is done where the token ids pass: gbench's relay
+so the classification is done where the token ids pass: gBench's relay
 (`swebench_common.EndpointRelay`) and agent_dojo's endpoint watch.
 
 - The tool-call token is looked up once in the served tokenizer: `POST /tokenize` with
@@ -91,7 +91,7 @@ so the classification is done where the token ids pass: gbench's relay
 
 ## Per suite
 
-- **base.run_eval_suite suites** (most of gbench): as above, per sample.
+- **base.run_eval_suite suites** (most of gBench): as above, per sample.
 - **mmlu_redux** (its own requests): a `--thinking` reply with reasoning and no answer text, or
   with a content holding only an inline thought block, counts in `answer_in_thinking`.
   `empty_responses` keeps only replies with nothing.
@@ -115,7 +115,7 @@ so the classification is done where the token ids pass: gbench's relay
   `empty_responses` / `empty_after_reasoning` are kept as before. See "agent_dojo and the tool-call
   token" below for why `tool_call_dropped` is a parser artifact even though AgentDojo declares
   tools.
-- **Agentic suites behind gbench's relay** (multi_swe_bench, swe_bench_live): the relay counts the
+- **Agentic suites behind gBench's relay** (multi_swe_bench, swe_bench_live): the relay counts the
   reply choices that carry reasoning but neither content nor a tool call
   (`relay.replies_empty_after_reasoning`), and splits the ones that stopped on their own into
   `relay.replies_answer_in_thinking`, `relay.replies_tool_call_dropped` and
@@ -144,13 +144,13 @@ so the classification is done where the token ids pass: gbench's relay
 
 ## Suites whose upstream asks again
 
-Three upstream harnesses do not score a null reply; they ask the same request again. gbench does
+Three upstream harnesses do not score a null reply; they ask the same request again. gBench does
 the same, through a loopback relay in front of the served endpoint
 (`swebench_common.upstream_reask_relay`): base's requests go through it, and a reply that matches
 the upstream's rule is sent again, the same request body (same prompt, sampling and
 `max_tokens`), before base reads it. Base then scores the reply the upstream harness would get.
 
-| Suite | Upstream code | Rule | gbench |
+| Suite | Upstream code | Rule | gBench |
 |---|---|---|---|
 | gpqa, gpqa_diamond | simple-evals `ChatCompletionSampler.__call__` (sampler/chat_completion_sampler.py) | `content is None` raises "OpenAI API returned empty response; retrying" inside its retry loop (back-off `2**trial` s, no limit). An empty string is returned as the reply. | `reply_content_is_null`, up to `gpqa.NULL_REPLY_REASKS` = 5 re-asks |
 | causalbench | zhijing-jin/efficiency `Chatbot.raw_query` / `Chatbot.ask` (nlp.py, commit 69d191bc) | `response_text.strip()` raises on None; `ask` catches it ("Unknown exception when calling openai") and asks again after a doubling wait, no limit. An empty string is read as "contradiction". | `reply_content_is_null`, up to `causalbench.NULL_REPLY_REASKS` = 5 |
@@ -162,7 +162,7 @@ the upstream's rule is sent again, the same request body (same prompt, sampling 
 - **A reply cut off at the token budget is never re-asked** (`finish_reason` "length", e.g. a
   `--thinking` reply that ran out of budget inside its reasoning). That is the model's own outcome
   under the run's budget: base scores it as a truncated reply (wrong), exactly as without the
-  relay. The upstream rules look only at the content, so they would ask it again; gbench does
+  relay. The upstream rules look only at the content, so they would ask it again; gBench does
   not, counts it in `upstream_reask.cut_off_not_reasked` and names it as a comparability reason.
   (Re-asking it would only buy up to 5 more full-budget generations per such request.)
 - **The re-asks fit inside the client's request timeout.** All re-asks of a request happen inside
@@ -171,10 +171,10 @@ the upstream's rule is sent again, the same request body (same prompt, sampling 
   base's shortest timeout when it sends none, x0.9 less 15 s). Each re-ask is sent with the time
   left as its timeout, none is started with less than 5 s left, and a re-ask still running at the
   deadline is given up (its connection closed, so the server stops generating).
-- **A chain never turns a scored reply into an exclusion.** When gbench stops re-asking on a
+- **A chain never turns a scored reply into an exclusion.** When gBench stops re-asking on a
   reply that still matches the rule, base gets that last reply and scores it as upstream would
   score it (gpqa: wrong; causalbench: "contradiction"; longbench: wrong). This happens after 5
-  re-asks (upstream has no limit; gbench stops so a run ends), at the deadline, or when a
+  re-asks (upstream has no limit; gBench stops so a run ends), at the deadline, or when a
   re-ask gets no 2xx reply (counted as an endpoint failure; the deadline itself is not one).
   All of these count in `upstream_reask.reasks_exhausted`; the ones that ended before the 5th
   re-ask also count in `reasks_cut_short`. They make the run not comparable, and are never
@@ -192,9 +192,9 @@ the upstream's rule is sent again, the same request body (same prompt, sampling 
   above), and `upstream_reask` records those counts: `answer_in_thinking_seen`,
   `tool_call_dropped_seen`, `unclassified_empty_seen`, and `answer_in_thinking_rate_seen`
   (`answer_in_thinking_seen / replies_seen`). That rate is how often the model ended a reply
-  with its answer inside the thinking channel, before gbench asked again.
+  with its answer inside the thinking channel, before gBench asked again.
 - longbench_v2_code w/ CoT: pred.py --cot skips a question whose answer query came back empty,
-  and a resumed run asks its CoT query again before a new answer query. gbench asks the answer
+  and a resumed run asks its CoT query again before a new answer query. gBench asks the answer
   query again with the CoT it already has. When that happens, the setting names it as a
   comparability reason.
 - multilingual_mmlu shares gpqa's comparability check but not the relay: there an empty reply is
@@ -243,12 +243,12 @@ chat_completion_full_generator; `validate_tool_names` is False for Gemma 4):
   the model's visible output.
 - What is still open: decoding the ids after the 48 would tell the two causes apart (a
   well-formed `call:` dropped by the server's configuration, or malformed call text). The second
-  is arguably the model's error, but gbench does not reclassify it without that evidence;
+  is arguably the model's error, but gBench does not reclassify it without that evidence;
   agent_dojo does not keep the token ids.
 
 ## Why this is not a harness error
 
-On 2026-10-10 we checked whether gbench's rendering of the conversation causes these replies:
+On 2026-10-10 we checked whether gBench's rendering of the conversation causes these replies:
 
 - **What the harnesses send.** In multi_swe_bench, MSWE-agent sends each earlier assistant turn
   as its `content` only (`history_to_messages` keeps role and content, after its

@@ -39,7 +39,7 @@ newgrp docker
 ---
 
 ### 2. The harness image: Harbor 0.28.0, built locally
-gbench runs Harbor from a local image, `gbench-terminal-bench:harbor-0.28.0`
+gBench runs Harbor from a local image, `gbench-terminal-bench:harbor-0.28.0`
 ([`gbench/docker/terminal_bench.Dockerfile`](../../gbench/docker/terminal_bench.Dockerfile)),
 never from its own Python environment and never from a `harbor` executable on `PATH`. The image
 holds Harbor at the TB2.1 leaderboard's release (terminal-bench-2-1 `leaderboard/uv.lock` at
@@ -48,7 +48,7 @@ that lock resolves
 ([`terminal_bench.constraints.txt`](../../gbench/docker/terminal_bench.constraints.txt); the build
 fails if anything else ends up installed), plus the Docker CLI 29.1.3 with its compose 2.40.3 and
 buildx 0.37.1 plugins (each checked against its sha256), on `python:3.12-slim` at a fixed digest
-(Harbor 0.28.0 needs Python 3.12 or later). Build it once, from the repository root (gbench never
+(Harbor 0.28.0 needs Python 3.12 or later). Build it once, from the repository root (gBench never
 pulls it):
 
 ```bash
@@ -56,7 +56,7 @@ docker build -t gbench-terminal-bench:harbor-0.28.0 -f gbench/docker/terminal_be
 docker run --rm gbench-terminal-bench:harbor-0.28.0 harbor --version   # 0.28.0
 ```
 
-Before a run, gbench checks that the image is on the host and that its labels name Harbor 0.28.0
+Before a run, gBench checks that the image is on the host and that its labels name Harbor 0.28.0
 and that lock (`org.gbench.harbor`, `org.gbench.terminal_bench_lock`); a missing image, or one built
 from anything else, **hard-errors** (`infra_required`) with the build command. The result records
 `harbor_version`, `harness_image` (the tag, the image id, the Harbor release and the lock
@@ -64,29 +64,29 @@ commit) and `harness_telemetry` (Harbor's telemetry off, step 3).
 
 How the harness container runs (`terminal_bench.harbor_command`): Harbor's local docker backend
 starts each task's containers on this host's docker daemon through the mounted docker socket
-(docker-out-of-docker). The socket is the one the docker CLI talks to, the daemon gbench checks
+(docker-out-of-docker). The socket is the one the docker CLI talks to, the daemon gBench checks
 and probes: `DOCKER_HOST` when set, else the current docker context's endpoint (`docker context
 inspect`), else `/var/run/docker.sock`; it must exist, and it is mounted at `/var/run/docker.sock`
 in the container (with its group). A `tcp://`, `ssh://` or other non-unix endpoint is
-`infra_required`: Harbor in the container can only drive a mounted unix socket. gbench mounts Harbor's jobs
+`infra_required`: Harbor in the container can only drive a mounted unix socket. gBench mounts Harbor's jobs
 directory at the same path inside and outside the container, because Harbor bind-mounts each
 trial's directories into its task container. The container runs as your user (with the socket's
 group), on the host network, with every capability dropped and `no-new-privileges`. It gets no
 credential: its environment is only `OPENAI_API_KEY=EMPTY`, `OPENAI_BASE_URL`, `HARBOR_TELEMETRY=0`
-(step 3) and the other `HARBOR_*` and proxy variables of gbench's credential-free environment that
-are set, and nothing of this host is mounted besides the docker socket, the jobs directory, gbench's Harbor cache and the salvage
+(step 3) and the other `HARBOR_*` and proxy variables of gBench's credential-free environment that
+are set, and nothing of this host is mounted besides the docker socket, the jobs directory, gBench's Harbor cache and the salvage
 patch (read-only). The model's commands never run in it: Terminus-2 types them into tmux in the
 task containers, which the metadata check in step 4 covers.
 
 ---
 
 ### 3. The Terminal-Bench 2.1 (TB2.1) dataset
-gbench runs the dataset pinned to the TB2.1 leaderboard's content hash (`DATASET_REF` in
+gBench runs the dataset pinned to the TB2.1 leaderboard's content hash (`DATASET_REF` in
 terminal-bench-2-1 `leaderboard/src/leaderboard/core/hub.py`, the `ref` of every leaderboard
 config), so a registry push cannot change the tasks a run executes: `harbor run -d
 terminal-bench/terminal-bench-2-1@sha256:7d7bdc1cbedad549fc1140404bd4dc45e5fd0ea7c4186773687d177ad3a0699a`
 (89 tasks). The result records `dataset` and `dataset_ref`. Harbor keeps the tasks it downloads in
-gbench's Harbor cache, `$GBENCH_CACHE_DIR/harbor` (default `~/.cache/gbench/harbor`), which gbench
+gBench's Harbor cache, `$GBENCH_CACHE_DIR/harbor` (default `~/.cache/gbench/harbor`), which gbench
 mounts as the harness container's `~/.cache/harbor` (a `~/.cache/harbor` of a Harbor installed on
 the host is not used). Download the pinned version there with the image, from the
 [Harbor Registry](https://hub.harborframework.com/datasets):
@@ -100,9 +100,9 @@ docker run --rm --network host --user "$(id -u):$(id -g)" \
 ```
 
 (`--cache` writes Harbor's content-addressed cache layout, the one `harbor run` reads; without it
-Harbor 0.28.0 exports the tasks into the working directory.) gbench also reads the task images from
+Harbor 0.28.0 exports the tasks into the working directory.) gBench also reads the task images from
 this cache (`$CACHE/tasks/packages/terminal-bench/<task>/<content hash>/task.toml`,
-`[environment] docker_image`) for the check in step 4 and for the pre-pull. gbench runs that
+`[environment] docker_image`) for the check in step 4 and for the pre-pull. gBench runs that
 download itself before a run whose tasks the cache lacks (`dataset_cache` in the result: the tasks
 cached before, the download's exit and the tasks cached after; a failed download is logged, and
 Harbor downloads the tasks itself). It then pulls the run's task images that are not on the host
@@ -115,11 +115,11 @@ environment then cannot start is a harness error (below). The check in step 4 ru
 and probes with a task image already on the host, else with the harness image (the network
 verdict does not depend on the image); nothing is pulled for it.
 
-With `--shard` or `--eval-limit`, gbench lists the pinned dataset's tasks with Harbor's own
+With `--shard` or `--eval-limit`, gBench lists the pinned dataset's tasks with Harbor's own
 resolver in the same image (`terminal_bench.TASK_NAMES_SCRIPT`, without the docker socket).
 
 Harbor 0.28.0 sends usage telemetry to PostHog by default (its `harbor/telemetry.py`: the command,
-the agent and model names, the dataset refs, the job's mean reward, token counts and cost). gbench
+the agent and model names, the dataset refs, the job's mean reward, token counts and cost). gBench
 turns it off: every harness container it starts gets `HARBOR_TELEMETRY=0` (Harbor's own opt-out,
 `_telemetry_disabled`), whatever your shell sets `HARBOR_TELEMETRY` to, and the image sets the same
 value, so a `docker run` of the image by hand sends nothing either (the download command above
@@ -132,8 +132,8 @@ passes it too). It changes nothing Harbor runs or scores. The result records it 
 The agent's commands and the verifier's tests run in each task's container, on the compose network
 Harbor creates for it (a user-defined bridge network), with network access, and a docker container
 reaches the VM's metadata server at `169.254.169.254`, which hands out the VM's service-account
-token. Before Harbor starts, gbench checks that it is unreachable from docker's default bridge and
-from a user-defined bridge network (gbench creates a temporary one, `gbench-metadata-probe-<id>`,
+token. Before Harbor starts, gBench checks that it is unreachable from docker's default bridge and
+from a user-defined bridge network (gBench creates a temporary one, `gbench-metadata-probe-<id>`,
 and removes it right after): a short-lived probe container (`--pull never`) opens and closes a TCP
 connection to `169.254.169.254:80` and sends nothing. The probe runs in a task image from the local
 task cache that is already on the host (the images of a `--shard` run's own tasks first); nothing
@@ -145,7 +145,7 @@ test packages from PyPI), so the same probe container also resolves `archive.ubu
 `deb.debian.org`, `astral.sh`, `github.com`, `pypi.org` and `files.pythonhosted.org`
 (`swebench_common.TASK_INSTALL_HOSTS`); a name that does not resolve **hard-errors** too, naming
 the DNS-preserving rule below. A connection that opens, or a probe without a clear verdict,
-**hard-errors** (`infra_required`) naming the fix. Block it once on the host; gbench never runs
+**hard-errors** (`infra_required`) naming the fix. Block it once on the host; gBench never runs
 sudo or changes the host's firewall itself:
 
 ```bash
@@ -157,7 +157,7 @@ See [toolchains.md](toolchains.md#cloud-vms-the-metadata-server).
 
 ---
 
-## Running the Evaluation in gbench
+## Running the Evaluation in gBench
 
 ### Full Benchmark Run (All Tasks)
 ```bash
@@ -203,14 +203,14 @@ gbench --evals-only \
        --sandboxes 16
 ```
 
-`--max-output-tokens` is sent on every agent turn. Terminus-2 sends no `max_tokens`, so gbench's
+`--max-output-tokens` is sent on every agent turn. Terminus-2 sends no `max_tokens`, so gBench's
 relay puts the run's `--max-output-tokens` on each request that carries none
 (`GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` turns this off, and then none is sent, as upstream). The
 result records `agent_max_tokens_from_run`, `max_tokens_sent`, `max_output_tokens_note` and
 `model_endpoint_relay.max_tokens_from_run`, and names the cap in `leaderboard_comparable_reason`.
 
 ### Task selection (`--eval-limit`, `--shard`)
-With `--eval-limit` or `--shard I/N`, gbench enumerates the pinned dataset's task names through
+With `--eval-limit` or `--shard I/N`, gBench enumerates the pinned dataset's task names through
 Harbor's own resolver, sorts them, takes the shard first (task I, I+N, ... of the sorted list),
 then draws `--eval-limit` tasks from it with a fixed seed (`sampling.stratified_sample`, seed
 `terminal_bench`), and passes each as `--include-task-name`; `--n-tasks` (Harbor's first N in
@@ -240,7 +240,7 @@ when every shard's image carries the same Harbor release and lock commit, else n
 Terminus-2 runs in Harbor's process in the harness container (step 2), on the host network; the
 model's commands run in the task containers, whose compose environment Harbor builds from its own.
 Harbor gets no credential (only the variables named in step 2) and `OPENAI_API_KEY=EMPTY`.
-Terminus-2 always reaches the endpoint through gbench's relay on `127.0.0.1`
+Terminus-2 always reaches the endpoint through gBench's relay on `127.0.0.1`
 (`swebench_common.EndpointRelay`; reachable on the host network, not from the task containers'
 bridge networks), with or without a key (since 2026-10-11). The relay adds the key only when there
 is one (`VLLM_API_KEY`, else `OPENAI_API_KEY`). It also puts the run's `--max-output-tokens` on
@@ -255,7 +255,7 @@ Harbor's LiteLLM wrapper calls `litellm.acompletion` without a timeout, and Lite
 harness image's) then gives each request 600 s (`COMPLETION_HTTP_FALLBACK_SECONDS`), with the OpenAI
 SDK's 2 retries; Harbor retries a failed call 3 times itself. Terminus-2 sends no `max_tokens`, so
 a turn that needed more than 600 s of decode was dropped and asked again: a hidden cap on the turn's
-length (found by the 2026-10-10 investigation). gbench now passes `timeout` and `max_retries` in
+length (found by the 2026-10-10 investigation). gBench now passes `timeout` and `max_retries` in
 Terminus-2's `llm_call_kwargs`, which Harbor's `LiteLLM.call` merges into its completion kwargs:
 `timeout` is `base.request_timeout_s` of the served context window (33,968 s for a 262,144-token
 window), or of `GBENCH_TB_TURN_MAX_TOKENS` when that opt-in cap is set, and `max_retries` is 0, so
@@ -269,7 +269,7 @@ hidden_cap_removed}`); results from before 2026-10-11 are not comparable on long
 Additionally, for local/vLLM models not in LiteLLM's static model table, Harbor 0.28.0 falls back
 to a 1,000,000-token context limit, preventing Terminus-2's proactive summarization and reactive
 unwinding from firing before vLLM rejects overflowing prompts with HTTP 400. When the served
-endpoint reports `max_model_len`, gbench passes `--agent-kwarg model_info=...` (applied across all
+endpoint reports `max_model_len`, gBench passes `--agent-kwarg model_info=...` (applied across all
 Harbor suites via `run_harbor_suite`) with `max_input_tokens` equal to `max_model_len` minus the
 per-turn output budget (`GBENCH_TB_TURN_MAX_TOKENS` or the relay's `--max-output-tokens`) and
 `max_output_tokens` equal to that budget, recorded under `model_info` on the result.
@@ -334,7 +334,7 @@ the model's outcome ones included.
   (`VerifierTimeoutError`, `RewardFileNotFoundError`, `RewardFileEmptyError`,
   `VerifierOutputParseError`), the exceptions in Harbor's default `RetryConfig.exclude_exceptions`;
   and `NonZeroAgentExitCodeError`, `ContextLengthExceededError` and `OutputLengthExceededError`,
-  gbench's own attribution (the model's process, context or output ran past a limit; Harbor's
+  gBench's own attribution (the model's process, context or output ran past a limit; Harbor's
   default retry policy would retry them). Any other exception raised while the agent ran is not a
   known harness failure, so the trial stays the model's outcome, as Harbor's metrics count every
   trial without a reward as 0: for example the `RuntimeError` tmux send-keys raises (`failed to
@@ -361,11 +361,11 @@ the model's outcome ones included.
 
 ## Harbor version
 
-gbench runs Harbor **0.28.0** (pinned in `gbench/docker/terminal_bench.constraints.txt`), and the result parsing here
+gBench runs Harbor **0.28.0** (pinned in `gbench/docker/terminal_bench.constraints.txt`), and the result parsing here
 follows its `result.json` schema (`n_completed_trials`, `evals[<name>].metrics[].mean`,
 `verifier_result.rewards`) and its Terminus-2 source (the salvage patch). The prerequisite check
 requires the harness image built with exactly that release and the lock's package versions (step 2)
-and the result records `harbor_version` and `harness_image`. If gbench is interrupted, it stops the
+and the result records `harbor_version` and `harness_image`. If gBench is interrupted, it stops the
 harness container (`docker stop`, which gives Harbor 30 seconds to stop its task containers) and
 removes it.
 
@@ -373,9 +373,9 @@ removes it.
 
 | Env var | Default | Effect |
 | --- | --- | --- |
-| `GBENCH_TERMINAL_BENCH_TEMPERATURE` | *(unset)* | replaces the agent's temperature (default: gbench's rule for every suite, 1.0 with `--thinking`, `temperature_source` `"thinking"`, and 0.0 without, `temperature_source` `"default"`; sent as Terminus-2's `temperature` agent kwarg). Precedes `--temperature`. A temperature other than the TB2.1 leaderboard's 1 (so every no-think run) is named in `leaderboard_comparable_reason`. |
+| `GBENCH_TERMINAL_BENCH_TEMPERATURE` | *(unset)* | replaces the agent's temperature (default: gBench's rule for every suite, 1.0 with `--thinking`, `temperature_source` `"thinking"`, and 0.0 without, `temperature_source` `"default"`; sent as Terminus-2's `temperature` agent kwarg). Precedes `--temperature`. A temperature other than the TB2.1 leaderboard's 1 (so every no-think run) is named in `leaderboard_comparable_reason`. |
 | `GBENCH_TB_PARSER` | `json` | Terminus-2 action parser. `json` is Terminus-2's default (canonical). `xml` (opt-in, non-canonical) can salvage a turn that hit a `GBENCH_TB_TURN_MAX_TOKENS` cap, which `json` cannot (a truncated turn is re-asked, and can livelock). |
-| `GBENCH_TB_TURN_MAX_TOKENS` | `0` (Terminus-2 sends none) | a per-turn `max_tokens` that Terminus-2 itself sends on its LLM calls. At `0` Terminus-2 sends no `max_tokens`, and gbench's relay sends the run's `--max-output-tokens` (none with `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`). It replaces the run's `--max-output-tokens`, because the relay fills only requests that carry none. A value (e.g. `32768` with `--thinking`, paired with `GBENCH_TB_PARSER=xml`) is an opt-in backstop for a slow endpoint, where one uncapped turn can use most of a task's agent budget; non-canonical. |
+| `GBENCH_TB_TURN_MAX_TOKENS` | `0` (Terminus-2 sends none) | a per-turn `max_tokens` that Terminus-2 itself sends on its LLM calls. At `0` Terminus-2 sends no `max_tokens`, and gBench's relay sends the run's `--max-output-tokens` (none with `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`). It replaces the run's `--max-output-tokens`, because the relay fills only requests that carry none. A value (e.g. `32768` with `--thinking`, paired with `GBENCH_TB_PARSER=xml`) is an opt-in backstop for a slow endpoint, where one uncapped turn can use most of a task's agent budget; non-canonical. |
 | `GBENCH_TB_TIMEOUT_MULTIPLIER` | `1.0` | multiplies Harbor's per-task agent timeout (`--agent-timeout-multiplier`). The leaderboard requires `1.0`; another value (for a slow local endpoint) is non-canonical. The verifier timeout is never scaled. |
 | `GBENCH_TB_CONTAINER_THREADS` | `0` (none) | opt-in thread cap (`OMP/OPENBLAS/MKL/NUMEXPR/VECLIB/RAYON_NUM_THREADS`) injected into the agent's shell (`--agent-env`) and the verifier's environment (`--verifier-env`). Tasks pin `cpus=1`, but `nproc` still reports the host's cores, so a runtime can oversubscribe; the leaderboard requires no resource overrides, so any value is non-canonical. |
 | `GBENCH_TB_SALVAGE_PATCH` | *(on)* | the coercion of Harbor's XML-salvage return value (reachable only with `GBENCH_TB_PARSER=xml` and a turn cap), mounted read-only into the harness container and installed before Harbor's CLI starts. `0` runs the image's `harbor` unpatched. |
@@ -383,12 +383,12 @@ removes it.
 
 ## Leaderboard comparability
 
-The defaults are the TB2.1 leaderboard's settings, except the temperature (gbench's rule above):
+The defaults are the TB2.1 leaderboard's settings, except the temperature (gBench's rule above):
 Harbor 0.28.0 (in the harness image, with the
 lock's package versions), the dataset at its pinned
 content hash, Terminus-2 at `temperature: 1` (configs/leaderboard.yaml; its `reasoning_effort`
 values are keyed on hosted models and do not apply to a served model) with its default `json`
-parser (Terminus-2 itself sends no `max_tokens`; by default gbench's relay sends the run's
+parser (Terminus-2 itself sends no `max_tokens`; by default gBench's relay sends the run's
 `--max-output-tokens`, a recorded deviation that makes the run not comparable;
 `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` restores upstream's none), `timeout_multiplier` 1.0 and no environment overrides in the task
 container or the verifier (leaderboard/SUBMIT.md). The result records them (`harbor_version`,
@@ -401,10 +401,10 @@ the agent and verifier timeouts, a missing, empty or unreadable reward, a usage 
 refusal, an authentication error and an unknown model) is run again up to 3 times
 (`retry: max_retries: 3` in configs/leaderboard.yaml; `harbor run --max-retries 3`,
 `trial_max_retries` in the result). Harbor removes the failed attempt's directory and reruns the
-trial under the same name, so its result, and the exception gbench classifies, are the last
+trial under the same name, so its result, and the exception gBench classifies, are the last
 attempt's. The suite itself marks a full `--thinking` run with every default
 `leaderboard_comparable: true` (`leaderboard_comparable_reason: "full canonical run"`), and that is
-the result's verdict only when gbench's relay filled no `max_tokens` (no `--max-output-tokens`, or
+the result's verdict only when gBench's relay filled no `max_tokens` (no `--max-output-tokens`, or
 `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`). With the default fill the eval runner
 (`evals._stamp_agent_max_tokens`) sets `leaderboard_comparable: false` and appends the cap
 (`max_tokens=<N> (the run's --max-output-tokens) sent with <n> agent request(s) whose upstream

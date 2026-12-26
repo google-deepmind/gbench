@@ -104,7 +104,7 @@ folding, whitespace `[ \t\n\v\f\r]`).
 
 Some problems accept **multiple valid outputs** and need a checker program to grade (45 of the
 422 `verifiable`/`test` problems ship a `generated_checker`). Exact stdout match marks correct
-solutions wrong. Where `generated_checker` is present, gbench runs it as the `run` script does:
+solutions wrong. Where `generated_checker` is present, gBench runs it as the `run` script does:
 
 - argv is `checker.py <input> <reference/jury answer> <submission/model output>`, the three files
   prepared as above;

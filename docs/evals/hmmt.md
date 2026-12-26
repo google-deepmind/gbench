@@ -4,7 +4,7 @@ HMMT February 2026 (Harvard-MIT Mathematics Tournament), the 33 final-answer pro
 publishes as [`MathArena/hmmt_feb_2026`](https://huggingface.co/datasets/MathArena/hmmt_feb_2026)
 and lists among its current final-answer competitions (README of
 [eth-sri/matharena](https://github.com/eth-sri/matharena) at commit `b89f2f0a`). Answers are exact
-competition values (integers, fractions, radicals, closed forms). gbench runs MathArena's whole
+competition values (integers, fractions, radicals, closed forms). gBench runs MathArena's whole
 protocol, including its own grader.
 
 ## Dataset
@@ -56,7 +56,7 @@ flag, output budget), as MathArena reuses the solver's client arguments.
 **Sampling.** MathArena runs each model with the settings of its
 `configs/models/<provider>/<model>.yaml`, which carry the provider's recommended sampling and the
 model's `max_tokens` (for example `qwen/qwen3.5_27b.yaml`: temperature 1.0, top_p 0.95,
-presence_penalty 1.5, top_k 20, min_p 0.0, repetition_penalty 1.0, max_tokens 192000). gbench
+presence_penalty 1.5, top_k 20, min_p 0.0, repetition_penalty 1.0, max_tokens 192000). gBench
 applies the same rule to the served model before generation, on the first request and on the
 last-chance request, with and without `--eval-thinking` (`hmmt.served_model_sampling`, shared by
 hmmt and aime):
@@ -71,7 +71,7 @@ hmmt and aime):
   `reasoning_effort`, and `max_tokens` (a temperature, top_p or top_k of `null` is not sent, nor a
   temperature for a model name containing o1, o3 or o4; an `api: vllm` config sends only the
   fields MathArena's offline vLLM path passes to `SamplingParams`). `max_tokens` is the model's own setting, for reasoning too, applied
-  by gbench's token-limit policy: exactly without `--eval-thinking`, and never below
+  by gBench's token-limit policy: exactly without `--eval-thinking`, and never below
   `--max-output-tokens` with it; a config with no `max_tokens` sends none. The config's reasoning
   switch (`extra_body.chat_template_kwargs.enable_thinking`, or GLM's `extra_body.thinking`) must
   match `--eval-thinking`; OpenRouter `provider` routing and a `harness` (these competitions set no
@@ -80,7 +80,7 @@ hmmt and aime):
   picks a provider's batch API and never reaches the request) are not request fields; any other
   field is not reproduced and makes the run not comparable. The result records the config under
   `matharena_model_config`. MathArena's offline vLLM path (`api: vllm`) renders the model's
-  default chat template (no `chat_template_kwargs`), while gbench's requests carry the run's
+  default chat template (no `chat_template_kwargs`), while gBench's requests carry the run's
   thinking switch; `matharena_model_config.chat_template` says so for such a config (a template
   that does not read `enable_thinking` renders the same either way).
 - **MathArena ships none** (no Gemma model has one): the served model's own `generation_config.json`
@@ -89,14 +89,14 @@ hmmt and aime):
   set is not sent). Gemma 4's is **temperature 1.0, top_p 0.95, top_k 64**
   (`matharena_common.SAMPLING`). If the file cannot be read the suite hard-errors
   (`infra_required`) rather than send another model's settings. MathArena ships no config for the
-  model, so it defines no `max_tokens` for it; gbench sends `--max-output-tokens` (its house
-  budget, base's token-limit policy). This is gbench's choice for a model MathArena never ran, not
+  model, so it defines no `max_tokens` for it; gBench sends `--max-output-tokens` (its house
+  budget, base's token-limit policy). This is gBench's choice for a model MathArena never ran, not
   an upstream setting: the token policy's "none when upstream sends none" applies to a config that
   sets no `max_tokens`, and a reply cut off at the house budget makes the run not comparable
   (below).
 
 **Temperature: 1.0 with `--thinking`, 0.0 without**, whatever the config or
-`generation_config.json` says: gbench's rule for every suite (`base.resolve_temperature`). For
+`generation_config.json` says: gBench's rule for every suite (`base.resolve_temperature`). For
 Gemma 4 the thinking run's 1.0 is its recommended value; a run whose temperature is not the
 config's or the file's (every no-think run of Gemma 4, or a thinking run of a model whose
 MathArena config sets 0.6, say) is not comparable, and the reason names the temperature and its
@@ -116,7 +116,7 @@ MIT `LICENSE`); `matharena_common.py` checks each file's git blob sha before eve
 
 It runs in the local `gbench-matharena:b89f2f0a` image because MathArena pins
 `antlr4-python3-runtime==4.11`: its parser falls back to sympy's LaTeX parser, which refuses any
-other antlr runtime, and the gbench environment carries 4.13. Without that runtime two of the 33
+other antlr runtime, and the gBench environment carries 4.13. Without that runtime two of the 33
 gold answers (`(3+\sqrt{6})^{-1/3}` and `50(1 - \frac{1}{2^{101} - 1})`) do not even match
 themselves. Before generation the suite grades three known answers in the image (one of them needs
 the LaTeX parser) and stops if any comes out wrong.
@@ -171,15 +171,15 @@ the LaTeX parser) and stops if any comes out wrong.
 ## Requirements
 
 - A running OpenAI-compatible `/v1` endpoint.
-- **Docker** and the locally built grader image (about 0.3 GB; gbench never pulls it). From the
-  gbench repository root:
+- **Docker** and the locally built grader image (about 0.3 GB; gBench never pulls it). From the
+  gBench repository root:
 
   ```bash
   docker build -t gbench-matharena:b89f2f0a -f docker/matharena.Dockerfile docker
   ```
 
   The build needs network access to PyPI; the image holds only pinned Python packages (sympy,
-  antlr4-python3-runtime 4.11, regex, loguru, PyYAML, axiom-axle and their dependencies). gbench
+  antlr4-python3-runtime 4.11, regex, loguru, PyYAML, axiom-axle and their dependencies). gBench
   streams the vendored grader into it at run time and runs it with `--network none`. The suite
   **hard-errors** (`infra_required`) if Docker or the image is missing or fails the self-check.
 - `GBENCH_MATHARENA_IMAGE` selects a differently tagged image (default `gbench-matharena:b89f2f0a`).
@@ -208,8 +208,8 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 - `--eval-limit N` runs a stratified subset of N problems (flagged in the result); MathArena's 4
   runs per problem are attempts, not more problems. The run logs its plan on its first line and records it as `eval_limit_plan`.
 - The sampling is MathArena's for Gemma 4 (top_p 0.95, top_k 64) with and without
-  `--eval-thinking`, at gbench's temperature (1.0 with `--eval-thinking`, 0.0 without); a model
-  MathArena ships a config for gets that config's settings (at gbench's temperature whatever the
+  `--eval-thinking`, at gBench's temperature (1.0 with `--eval-thinking`, 0.0 without); a model
+  MathArena ships a config for gets that config's settings (at gBench's temperature whatever the
   config says), and its
   `max_tokens` replaces `--max-output-tokens` without `--eval-thinking` (with it, the larger of the
   two is sent). `GBENCH_HMMT_TEMPERATURE` overrides the temperature for this suite (it takes

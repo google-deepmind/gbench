@@ -1,4 +1,4 @@
-# Contributing to gbench
+# Contributing to gBench
 
 Thank you for your interest in contributing to `gbench`. This suite provides performance benchmarking and capability evaluation for open large language models (LLMs) and vision-language models (VLMs).
 
@@ -25,7 +25,7 @@ We welcome contributions from developers, researchers, hardware partners, and fr
    The `omnidocbench` extra carries the TEDS and formula edit-distance metrics the OmniDocBench
    unit tests exercise. The system tools the tests exercise are bubblewrap, a Java runtime and
    Docker. `transformers`
-   (the serving stack's tokenizer library) is not a gbench dependency; torch's CPU build is
+   (the serving stack's tokenizer library) is not a gBench dependency; torch's CPU build is
    enough for it. Keep this test environment apart from the one that serves your models: the
    `dev` extra's `bfcl-eval` pins `numpy==1.26.4` and `filelock==3.20.0` (see
    [tests/README.md](tests/README.md)).
@@ -64,15 +64,16 @@ All pull requests must pass the existing test suite and preserve core evaluation
 * **CI checks** (`.github/workflows/`): **Unit Tests** (`test.yml`, which runs a fast `fast-checks` job for `ruff`, workflow/Dockerfile policies, license headers, and Markdown links, installs the test environment under constraints exported from `uv.lock` with `uv`, and runs pytest with the
   `ci_skip_gate` plugin, which fails the run when a test skipped because a declared dependency is
   missing: a `pytest.importorskip` of it, or a skip whose reason says "No module named" it; a skip
-  with a reason of its own is not seen by the gate), **Leak Gate** (no internal names or credentials, and no tracked backup files),
+  with a reason of its own is not seen by the gate), **Leak Gate** (no internal names or credentials, no tracked backup files, and no AI tools listed as authors or in `Co-authored-by:` / `Signed-off-by:` trailers),
   **Golden Changelog** (a Golden Set change comes with its changelog entry), **Canonical Sync
   Gate** (`canonical_sync.py --check-bump`: a scoring-code change needs a moved anchor or a
   `VERDICT_PRESERVING` declaration, then `python gbench/runners/eval_suites/canonical_sync.py
-  --refresh-code-fp`), and **Weekly Unpinned Dependencies** (scheduled compatibility check against unpinned PyPI releases without `[dev]` pins).
+  --refresh-code-fp`), **Weekly Unpinned Dependencies** (scheduled compatibility check against unpinned PyPI releases without `[dev]` pins), and grouped security-only `.github/dependabot.yml` updates.
 * **Definition of done for a change to an eval suite or a shared eval module**: reconcile it
-  against upstream; when a verdict can change, bump the suite's `canonical_sync` entry
+  against upstream; when a verdict can change, bump the suite's provenance manifest in
+  `gbench/runners/eval_suites/canonical_sync_manifests/<suite>.json`
   (`synced`, and `revision` / `checksum` / `dataset` when the pin moved; a shared module's entry
-  is in `SHARED_SYNC`), else declare the change in `VERDICT_PRESERVING` with the new code
+  is in `SHARED_SYNC` inside `canonical_sync.py`), else declare the change in `VERDICT_PRESERVING` inside `canonical_sync.py` with the new code
   fingerprint and the reason; run `python gbench/runners/eval_suites/canonical_sync.py
   --refresh-code-fp` (the refresh refuses, and writes nothing, while a moved fingerprint has
   neither; when the entry was already bumped the same day, use a serial such as `2026-09-28.2`);
@@ -101,6 +102,8 @@ Documentation (the `README` and everything under `docs/`) is written to read as 
   tapestry, testament, and the like). Say what a thing does directly.
 * **Code identifiers stay in backticks.** Do not spell `snake_case` or `camelCase` names as prose
   words; wrap real identifiers in backticks and use ordinary words otherwise.
+* **Product vs. CLI casing.** Write `gBench` in prose when referring to the project or its features;
+  keep `gbench` lowercase in CLI commands, package names, paths, and identifiers.
 * **Accurate policy language.** A suite that lacks a prerequisite hard-errors (`infra_required`)
   rather than emitting a fabricated score; it does not report a `skipped` status (a code-execution
   suite without a working sandbox hard-errors too). Do not describe behavior the suites no longer

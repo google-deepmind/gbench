@@ -38,7 +38,7 @@ answer trees are scored by **ToolEval**:
 **Evaluation count.** StableToolBench runs every model once and evaluates it three times, then
 reports the average (README: "we run all models once, evaluate them three times, and take the
 average results"; `--evaluate_times 3` in its `run_pass_rate.sh` / `run_preference.sh` and in the
-README commands). gbench does the same by default (`GBENCH_TOOLBENCH_EVAL_TIMES=3`); a different
+README commands). gBench does the same by default (`GBENCH_TOOLBENCH_EVAL_TIMES=3`); a different
 value is named in `leaderboard_comparable_reason`. `sopr_std_by_group` reports the spread of the
 per-pass SoPR in each group (the "Std" `eval_pass_rate.py` prints and the "+-" of the README
 tables).
@@ -62,7 +62,7 @@ HF `stabletoolbench/Cache` `server_cache.zip` response cache at revision
 StableToolBench publishes with the other baselines ("The inference results (run in Feb 2024) can
 be found on Huggingface"): `stabletoolbench/baselines` at revision
 `ea70398f955e7b58f8807187936818e794ce5140`, `data_baselines.zip` (38 MB, Apache-2.0, sha256
-`c3c755f68ccd006788d247eb73d644b4c4ea13620ea4702621d921958a80b79c`, checked). On first use gbench
+`c3c755f68ccd006788d247eb73d644b4c4ea13620ea4702621d921958a80b79c`, checked). On first use gBench
 downloads it, converts the reference model's answer trees with the image's
 `convert_to_answer_format.py` (as the README converts any model's answers before
 `eval_preference.py`; `chatgpt_cot` holds 163 / 153 / 158 / 124 / 106 / 61 answers, one per test
@@ -78,11 +78,11 @@ reference answer: a missing or empty group file, or missing ids, is `infra_requi
 groups and the directory, because SoWR is a leaderboard column. The result's `reference_source`
 names which was used.
 
-**Self-contained by design.** gbench bundles StableToolBench (pinned) + the 236 MB response cache +
+**Self-contained by design.** gBench bundles StableToolBench (pinned) + the 236 MB response cache +
 the cached `/virtual` server into a **local Docker image built from `docker/toolbench.Dockerfile`**
 (built locally, never pulled). The runner `docker run`s it (with `--pull never`, as every image it starts): the container starts the server, runs the
-DFSDT loop against your served `/v1`, and converts the answer trees; gbench then scores them with its
-**Gemini cascade judge** (`base.judge_generate_cascade`), the same judge every gbench judged suite
+DFSDT loop against your served `/v1`, and converts the answer trees; gBench then scores them with its
+**Gemini cascade judge** (`base.judge_generate_cascade`), the same judge every gBench judged suite
 uses, NOT the canonical gpt-4-turbo. Only the judge model changes; the rest of ToolEval is kept:
 
 - **Prompts**: the `<description>` texts of `evaluators/tooleval_gpt-3.5-turbo_default/template.txt`,
@@ -92,7 +92,7 @@ uses, NOT the canonical gpt-4-turbo. Only the judge model changes; the rest of T
   `parse_answer_status` or `select_better_answer`: its name, its description, e.g. "Select the
   better answer with a comprehensive investigation on given aspects. You should ignore the impact
   of the order of candidate answers.", and its parameters) as the one tool and forces the call
-  (`tool_choice`). gbench sends the cascade the same function through Gemini function calling
+  (`tool_choice`). gBench sends the cascade the same function through Gemini function calling
   (mode `ANY`, only that function allowed) and reads the call's arguments, with the `reason`
   parameter added where the scripts ask for it (`return_reason=True`: the pass-rate checks and
   `select_better_answer`). A reply needs what `rtl.py` reads from it: `answer_status`, plus
@@ -130,7 +130,7 @@ commit: a call it has not cached goes first to the ToolBench real-API proxy
 the proxy answers as unauthorized, and then to the API simulator, whose response `is_save: true`
 caches for the rest of the run. The simulator is the one other LLM in the harness: upstream
 calls `gpt-4-turbo` (temperature 0, `max_tokens` 1024, `response_format` json_object, 3 tries
-for valid JSON); gbench's image keeps that request and puts the gbench Gemini judge cascade in
+for valid JSON); gBench's image keeps that request and puts the gBench Gemini judge cascade in
 place of the model. One field changes: the Gemini models think, and on the OpenAI-compatible
 endpoint their thinking counts against `max_tokens`, where `gpt-4-turbo` does not think, so the
 simulator is sent `max_tokens` 9216, upstream's 1024 for the JSON plus the Gemini thinking
@@ -142,16 +142,16 @@ no content makes the cascade ask its next model
 (`simulator_usage.simulator_empty_replies_at_max_tokens`); a call no model then served is a server
 error, also counted in `simulator_usage.simulator_outages_after_max_tokens`. Any of the three is
 named in `leaderboard_comparable_reason`, and a sharded run's merge sums them and names them once
-over the union. The cascade is the models gbench passes as `GBENCH_JUDGE_MODELS`
+over the union. The cascade is the models gBench passes as `GBENCH_JUDGE_MODELS`
 (`base.judge_cascade()`), with the judge's rounds and backoff; a model the API answers HTTP 404 for is not asked again in that
 call (`docker/toolbench_patch_simulator.py`), on the Gemini API's OpenAI-compatible endpoint
-(`https://generativelanguage.googleapis.com/v1beta/openai/`), reached through gbench's Gemini relay
+(`https://generativelanguage.googleapis.com/v1beta/openai/`), reached through gBench's Gemini relay
 (the entrypoint writes the relay's URL into `config.yml`). That is the only path:
 no variable points the simulator or the
 grader at another provider, base URL, key or model (the judge cascade's own
 `GBENCH_JUDGE_MODELS` / `GBENCH_JUDGE_MODEL` pick the Gemini models of both). So **the only key
 you need is a Gemini API key** (`GEMINI_API_KEYS`, else `GEMINI_API_KEY`), no OpenAI anywhere, and
-it stays with the gbench process (see [Network and credentials](#network-and-credentials)).
+it stays with the gBench process (see [Network and credentials](#network-and-credentials)).
 The patched server gives the real-API proxy call a read timeout of 120 s (upstream sends none, so a
 proxy that never answers would hang the query and the run); a proxy that answers goes on as
 upstream. The result's `simulator` field records the models, the provider
@@ -161,7 +161,7 @@ substitutions (the ToolEval grader and the simulator, each with upstream's model
 models and the API), and `leaderboard_comparable_reason` names them.
 The proxy must
 be reachable (checked before the run, `infra_required` otherwise): without it every uncached
-call would end in a server error. It is not a model service and gbench keeps it as upstream's
+call would end in a server error. It is not a model service and gBench keeps it as upstream's
 `server/config.yml` sets it (with the README's empty key it answers every call as unauthorized, so
 the simulator answers); it receives the tool name and the model's tool arguments of every call the
 cache does not hold.
@@ -184,7 +184,7 @@ records
 
 ## Selection (`--shard` and `--eval-limit`)
 
-gbench selects the queries on the host, then the container runs exactly those:
+gBench selects the queries on the host, then the container runs exactly those:
 
 1. It reads each run group's test ids from the image (`solvable_queries/test_query_ids/<group>.json`,
    the ids `eval_pass_rate.py` and `eval_preference.py` score, among the queries of
@@ -221,14 +221,14 @@ rule for containers that run model-controlled actions:
   found the cloud metadata server blocked on that network (see
   [toolchains.md](toolchains.md#cloud-vms-the-metadata-server) for the host rule, `sudo iptables
   -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP`). The container reaches the
-  real-API proxy by IP address and gbench's relays at the bridge gateway, so no host name has to
+  real-API proxy by IP address and gBench's relays at the bridge gateway, so no host name has to
   resolve there.
-- It holds **no real key**. The simulator's Gemini calls go to gbench's Gemini relay
-  (`gemini_relay.GeminiRelay`, a thread of the gbench process on the bridge gateway,
+- It holds **no real key**. The simulator's Gemini calls go to gBench's Gemini relay
+  (`gemini_relay.GeminiRelay`, a thread of the gBench process on the bridge gateway,
   `POST /v1beta/openai/chat/completions` only, which adds the Gemini key); the container gets the
   relay's per-run placeholder as `GEMINI_API_KEYS` / `GEMINI_API_KEY` and the relay's address, and
   the entrypoint refuses to start with a key that is not a relay placeholder. The model requests go
-  to gbench's endpoint relay (`swebench_common.EndpointRelay`, which adds the endpoint's key,
+  to gBench's endpoint relay (`swebench_common.EndpointRelay`, which adds the endpoint's key,
   `VLLM_API_KEY`, else `OPENAI_API_KEY`, when one is set); an endpoint URL with user info is refused
   (`infra_required`), because nothing may carry a credential into the container. Besides the `/v1`
   model routes (chat completions, completions, models), toolbench's relay forwards one route
@@ -243,10 +243,10 @@ rule for containers that run model-controlled actions:
   a backlog of 128 connections, so at high `--concurrency` (two connections per model request,
   `/tokenize` then the completion) the kernel does not reset connections before the relay sees
   them, which no relay counter would show. The model id the
-  container sends (`TB_MODEL`) is the served id gbench's eval runner resolved against `--models`,
+  container sends (`TB_MODEL`) is the served id gBench's eval runner resolved against `--models`,
   unchanged; the endpoint's model list is not re-read.
 - The placeholder and the relays' addresses reach the container by name (`docker run -e NAME`, the
-  value taken from the environment gbench passes to docker), never as values on the command line.
+  value taken from the environment gBench passes to docker), never as values on the command line.
   The entrypoint writes the placeholder into the server's `config.yml` and then unsets it, so the
   server, the DFSDT loop that talks to the model under test and the converter run without it in
   their environment. Container output quoted in an error message has every credential value
@@ -276,8 +276,8 @@ client records every DFSDT step with a model request that failed at the endpoint
 endpoint rejected for its content (HTTP 400/422, not an endpoint failure;
 `docker/toolbench_patch_llm.py`), it counts each query's failure observations
 (`docker/toolbench_observations.py`), and its entrypoint takes the Gemini cascade from
-`GBENCH_JUDGE_MODELS` and only relay placeholders, and it runs exactly the queries gbench selects
-(`TB_QUERY_IDS_FILE`, below); gbench refuses an image without it. It also
+`GBENCH_JUDGE_MODELS` and only relay placeholders, and it runs exactly the queries gBench selects
+(`TB_QUERY_IDS_FILE`, below); gBench refuses an image without it. It also
 carries the label `org.gbench.model-request-policy=2`:
 its `chat_completion_request` sends every DFSDT request through the run's model request settings,
 the request timeout of a `--thinking` run included, and counts failed requests
@@ -285,7 +285,7 @@ the request timeout of a `--thinking` run included, and counts failed requests
 Dockerfile lacks it (or carries `=1`), and the suite hard-errors (`infra_required`) until it is
 rebuilt. Rebuild after pulling changes to `docker/toolbench_entrypoint.sh` as well (with the earlier
 layers still in Docker's build cache, only the last layers are rebuilt): the entrypoint is what fixes the
-simulator to gbench's Gemini relay and removes the placeholder from the environment of the
+simulator to gBench's Gemini relay and removes the placeholder from the environment of the
 processes it starts.
 
 ## Run
@@ -297,7 +297,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 `--max-output-tokens` is optional (defaults to 16384 no-think / 32768 `--thinking`). Without `--thinking` it is not applied
 (recorded in `max_output_tokens_note`): upstream's `max_tokens=1024` is sent on every turn. With
 `--thinking` it is every turn's budget (see [Sampling](#sampling)).
-The runner starts the image on docker's bridge network with gbench's relays (see
+The runner starts the image on docker's bridge network with gBench's relays (see
 [Network and credentials](#network-and-credentials)), reads back the converted answers and the
 image's records, and computes SoPR/SoWR with the Gemini judge. The model under test writes the
 arguments of RapidAPI tool calls, which the DFSDT loop posts to the in-container cached server
@@ -314,7 +314,7 @@ simulator failing; `get_virtual_response` has no handler), and upstream's client
 (`rapidapi_multithread.py` `_step`) hands the model the observation
 `{"error": "request invalid, data error. status_code=500", "response": ""}` as if it were the
 tool's answer; after three simulator replies without valid JSON the server answers
-`{"error": "Failed to generate fake response"}` (and caches it). gbench leaves every query that met
+`{"error": "Failed to generate fake response"}` (and caches it). gBench leaves every query that met
 such a failure out of SoPR and SoWR. A query is a harness error (kinds in
 `harness_error_query_kinds`, per group in `harness_error_queries_by_group`, the count in
 `n_harness_error_queries`) when:
@@ -340,7 +340,7 @@ such a failure out of SoPR and SoWR. A query is a harness error (kinds in
   step a later try answered left the search unchanged, so its query is scored; those steps are
   counted (`model_request_failures`, `steps_recovered`) and named in
   `leaderboard_comparable_reason`. A request the endpoint rejected for its content (HTTP 400 or
-  422) is not an endpoint failure but the model's outcome, as gbench's quality runner and gaia2
+  422) is not an endpoint failure but the model's outcome, as gBench's quality runner and gaia2
   count it (the request carried the model's own conversation; base-run suites, bfcl, mcp_bench and
   the SWE family count a 400/422 as a harness error, see
   [env-knobs.md](env-knobs.md)): a step that ended on one
@@ -394,7 +394,7 @@ counted per process in the request log (`model_replies.failed_requests`, see
   call, every SoPR pass (status and the ToolEval calls behind it: function, verdict, `reason` up to
   300 characters, the answering model, attempts) and every SoWR comparison (the vote, the order of
   the two answers, their statuses and how the choice was made).
-- With a results directory (`GBENCH_RESULTS_DIR`, set by gbench's run manager),
+- With a results directory (`GBENCH_RESULTS_DIR`, set by gBench's run manager),
   `toolbench_artifacts/run_<id>/` keeps the image's `model_requests.jsonl`,
   `toolbench_server_calls.jsonl`, `tool_observations.json`, `model_request_failures.jsonl` and the
   converted answers
@@ -404,8 +404,8 @@ counted per process in the request log (`model_replies.failed_requests`, see
 
 | Env var | Default | Effect |
 | --- | --- | --- |
-| `GEMINI_API_KEYS` / `GEMINI_API_KEY` | *(one required)* | the gbench Gemini cascade judge **and** the cache-miss simulator, both on the Gemini API; `GEMINI_API_KEYS` (a key list, rotated through by both) wins when both are set. The keys stay with the gbench process: the container gets the Gemini relay's placeholder |
-| `VLLM_API_KEY` / `OPENAI_API_KEY` | *(none)* | the model endpoint's key (`VLLM_API_KEY` first; a placeholder such as `EMPTY` counts as unset), added by gbench's endpoint relay (never in the container) |
+| `GEMINI_API_KEYS` / `GEMINI_API_KEY` | *(one required)* | the gBench Gemini cascade judge **and** the cache-miss simulator, both on the Gemini API; `GEMINI_API_KEYS` (a key list, rotated through by both) wins when both are set. The keys stay with the gBench process: the container gets the Gemini relay's placeholder |
+| `VLLM_API_KEY` / `OPENAI_API_KEY` | *(none)* | the model endpoint's key (`VLLM_API_KEY` first; a placeholder such as `EMPTY` counts as unset), added by gBench's endpoint relay (never in the container) |
 | `GBENCH_TOOLBENCH_IMAGE` | `gbench-toolbench:aa4ed9f4-v5` | the locally-built image tag |
 | `GBENCH_TOOLBENCH_GROUPS` | all 6 | comma/space test groups; a subset makes the headline an Average over those groups only (named in `leaderboard_comparable_reason`) |
 | `GBENCH_TOOLBENCH_METHOD` | `DFS_woFilter_w2` | inference method (canonical DFSDT) |
@@ -413,20 +413,20 @@ counted per process in the request log (`model_replies.failed_requests`, see
 | `GBENCH_TOOLBENCH_REFERENCE_DIR` | *(the published baselines, converted and cached)* | host `model_predictions_converted` dir for SoWR, laid out as upstream's `<dir>/<reference model>/<group>.json`. Every test id the run covers needs an answer there: a missing or empty group file, or missing ids, hard-errors (`infra_required`) before the container runs |
 | `GBENCH_TOOLBENCH_EVAL_TIMES` | `3` | evaluation passes over the answers (StableToolBench's `--evaluate_times 3`); SoPR is their mean, SoWR counts each query's votes over the passes. A value other than 3 is named in `leaderboard_comparable_reason`; a non-positive or non-integer value hard-errors |
 | `GBENCH_TOOLBENCH_MAX_QUERY_COUNT` | `200` | per-task DFS **search budget** (canonical StableToolBench default). This is NOT a task count - `--shard` / `--eval-limit` select the queries (see [Selection](#selection---shard-and---eval-limit)); `--max_query_count` bounds the search within each task. |
-| `GBENCH_JUDGE_MODELS` / `GBENCH_JUDGE_MODEL` / `GBENCH_JUDGE_CASCADE_ROUNDS` / `GBENCH_JUDGE_BACKOFF` | gbench's defaults (`base.GEMINI_CASCADE`) | the Gemini judge cascade, which the simulator also uses (the same models, rounds and backoff, on the Gemini API; the container gets the list as `GBENCH_JUDGE_MODELS`) |
+| `GBENCH_JUDGE_MODELS` / `GBENCH_JUDGE_MODEL` / `GBENCH_JUDGE_CASCADE_ROUNDS` / `GBENCH_JUDGE_BACKOFF` | gBench's defaults (`base.GEMINI_CASCADE`) | the Gemini judge cascade, which the simulator also uses (the same models, rounds and backoff, on the Gemini API; the container gets the list as `GBENCH_JUDGE_MODELS`) |
 
 ## Sampling
 
 StableToolBench's DFSDT loop builds the model-under-test's requests as upstream does
 (`toolbench/inference/LLM/chatgpt_function_model.py` `chat_completion_request`: `max_tokens`
 1024, `frequency_penalty` 0, `presence_penalty` 0, no temperature). The image sends each request
-through gbench's request settings (`docker/toolbench_request_policy.py`, hooked into
+through gBench's request settings (`docker/toolbench_request_policy.py`, hooked into
 `chat_completion_request` by `docker/toolbench_patch_llm.py`), which change only these fields:
 
 - **Thinking switch**: every request carries `chat_template_kwargs.enable_thinking` (in
   `extra_body`) set to the run's mode, `true` with `--thinking`, `false` without.
-- **Temperature**: gbench's rule for every suite: 1.0 with `--thinking`, 0.0 without. Upstream
-  sends none; gbench always sends one (`TB_TEMPERATURE`, which the image's request settings put on
+- **Temperature**: gBench's rule for every suite: 1.0 with `--thinking`, 0.0 without. Upstream
+  sends none; gBench always sends one (`TB_TEMPERATURE`, which the image's request settings put on
   every request). `--temperature`, or `GBENCH_TOOLBENCH_TEMPERATURE` (which takes precedence),
   sets another in either mode. The temperature is recorded under `official_sampling` and named in
   `leaderboard_comparable_reason`.
@@ -442,7 +442,7 @@ through gbench's request settings (`docker/toolbench_request_policy.py`, hooked 
   counted as a failed request). A prompt that leaves less than 256 tokens is sent as it is, and
   the server's rejection reaches the DFSDT loop as upstream's error reply.
 - **Request timeout**: with `--thinking` every turn carries a timeout sized to the budget as
-  gbench's own requests are (`request_timeout_s` in `base.py`: `GBENCH_REQUEST_TIMEOUT_S`, default
+  gBench's own requests are (`request_timeout_s` in `base.py`: `GBENCH_REQUEST_TIMEOUT_S`, default
   1200, plus the budget divided by `GBENCH_MIN_DECODE_TOK_S`, default 8; 9392 s for a 65,536
   budget) to read the reply, and 5 s to connect as in the openai client's default. Upstream builds
   `OpenAI(base_url=..., api_key=...)` with no timeout, so the openai default (600 s to read the
@@ -451,7 +451,7 @@ through gbench's request settings (`docker/toolbench_request_policy.py`, hooked 
   `--thinking` the client's own timeout applies (`model_request_timeout_s: null`).
 
 The image appends the settings it applied and the counts of the model-under-test's requests to
-`/out/model_requests.jsonl` (one line per inference process); gbench records them as
+`/out/model_requests.jsonl` (one line per inference process); gBench records them as
 `model_request_settings`, `model_replies` (`replies`, `cut_at_max_tokens`: stopped at max_tokens,
 `cut_in_reasoning`: stopped there with no answer text and no tool call, `fitted_to_context`,
 `refitted_after_rejection`, `failed_requests`, `timed_out`, `rejected_over_context`,
@@ -475,7 +475,7 @@ A request that ends in an error (after the openai client's own retries, up to 2)
   last try failed that way is left out of SoPR and SoWR (the `model_endpoint` kind in
   [Harness errors](#harness-errors)). A rejection of the request's content (HTTP 400 or 422, among
   them a context-window rejection of the `--thinking` budget that the refits did not resolve) is
-  the model's outcome, as gbench's quality runner and gaia2 count it (gbench does not apply one
+  the model's outcome, as gBench's quality runner and gaia2 count it (gBench does not apply one
   rule in every suite yet: base-run suites, bfcl, mcp_bench and the SWE family count a 400/422 as
   a harness error, see [env-knobs.md](env-knobs.md)): it is taken out of the
   harness errors and counted in `model_content_rejections` (named in the reason), and its query
@@ -493,12 +493,12 @@ thinking allowance) and evaluates 3 times, as upstream's README does with its gp
 
 ## Reading the result
 
-`leaderboard_comparable` is **always `false`**: judged by gbench's Gemini cascade, not the canonical
+`leaderboard_comparable` is **always `false`**: judged by gBench's Gemini cascade, not the canonical
 gpt-4-turbo ToolEval judge the published StableToolBench leaderboard uses, and cache misses are
 simulated by the Gemini cascade instead of gpt-4-turbo. The aggregation matches
 upstream (per-group SoPR averaged over 3 evaluation passes, headline = their unweighted
 Average); `leaderboard_comparable_reason` names the Gemini models of the grader and of the
-simulator, and also the temperature gbench sends (upstream sends none), replies cut at a `--thinking`
+simulator, and also the temperature gBench sends (upstream sends none), replies cut at a `--thinking`
 budget, model requests that failed (harness errors; the status is then `completed_with_errors`),
 queries left out as harness errors, queries without a preference verdict, the share of tool calls
 the simulator answered, requests the context window rejected, a missing model request record, a
@@ -521,7 +521,7 @@ ToolEval calls left without a verdict, when present. `evaluate_times`, `sopr_pas
 `model_content_rejections`) and `harness_errors`
 are on the result. The number is a
 faithful gbench-internal SoPR/SoWR (ToolEval prompts, reply format and protocol kept), consistent
-with every other Gemini-judged gbench suite.
+with every other Gemini-judged gBench suite.
 
 A group whose converted answers are missing or empty makes the run hard-error (`infra_required`);
 one for which the judge returned no verdict at all, or for which no SoWR could be computed, leaves

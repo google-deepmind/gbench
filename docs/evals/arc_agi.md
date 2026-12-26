@@ -12,7 +12,7 @@ This is not `allenai/ai2_arc` (a grade-school science multiple-choice set).
   clones into `data/arc-agi`): 400 tasks with 419 test pairs (19 tasks have two or three test
   inputs), read in task-id order. This includes upstream's 2024 corrections to nine tasks
   (for example the test outputs of `310f3251` and `79fb03f4`), which older mirrors lack.
-- gbench downloads the commit's archive
+- gBench downloads the commit's archive
   (`https://codeload.github.com/fchollet/ARC-AGI/tar.gz/<commit>`, about 300 KB) and checks the
   400 files against the commit's git tree id for `data/evaluation`,
   `4a19f8327d45dda5e1809ee47be08bf1484b493b`, so every file is byte-identical to upstream's. The
@@ -44,7 +44,7 @@ This is not `allenai/ai2_arc` (a grade-school science multiple-choice set).
   does, so integer-valued floats, bools and digit strings (`1.0`, `true`, `"1"`) become ints.
 - Retries: when building the `Attempt` fails (the request got no reply, the parser found no
   list of lists, or pydantic rejected a cell such as `1.5` or `"a"`), ARCTester tries the
-  attempt again, up to `--retry_attempts 2` tries in all (`main.py`); gbench sends such an
+  attempt again, up to `--retry_attempts 2` tries in all (`main.py`); gBench sends such an
   attempt once more in the same way. An attempt still without an answer after its tries
   (nothing parseable, an empty reply, or cells pydantic rejects) is a null attempt and is scored
   wrong, as upstream scores it; an attempt whose last try got no reply from the served endpoint
@@ -83,7 +83,7 @@ Also reported:
 - `attempts`: base's @k report (per pair, first tries).
 
 `leaderboard_comparable` is true for a full run (all 400 tasks) with exactly 2 attempts, no
-temperature sent (gbench always sends one, see Sampling, so its runs are not), and in which every
+temperature sent (gBench always sends one, see Sampling, so its runs are not), and in which every
 attempt got a reply from the server and none was cut off at the max_tokens budget.
 Null attempts whose complete replies held no valid grid are part of the upstream protocol and
 do not change the flag. Otherwise
@@ -94,7 +94,7 @@ out or did not fit the context window: harness errors, left out of the score), a
 last try came back empty, or attempts whose last try was cut off at the max_tokens budget.
 
 An attempt counts as cut off when the server stopped it at the budget (`finish_reason`
-`length`), whatever label gbench's reply health gives it: `truncated`, `looping` (repeating
+`length`), whatever label gBench's reply health gives it: `truncated`, `looping` (repeating
 itself) or `non_convergent` (a budget hit far longer than the run's typical reply, relabelled
 after the run). Cut-off attempts are scored on what arrived and counted in `attempts_cut_off`,
 and the reason says how many had no answer text and how many were looping or non-convergent. A
@@ -106,7 +106,7 @@ cut off (`status_reason` names each), and `failed` when no task is scored.
 ## Sampling
 arc-agi-benchmarking sends a model only the fields its entry in `models.yml` sets
 (`schemas.ModelConfig` collects them into the API kwargs; `adapters/openai_base.py` passes them
-on), and most entries set no temperature, so upstream's request carries none. gbench always
+on), and most entries set no temperature, so upstream's request carries none. gBench always
 sends one, by its rule for every suite (`base.resolve_temperature`): **0.0** without
 `--eval-thinking`, **1.0** with it; so its requests carry a field arc-agi-benchmarking does not
 send and the run is not comparable. The result records upstream's setting under
@@ -116,7 +116,7 @@ overrides the temperature in either mode. `--max-output-tokens` must fit a full 
 
 ## Requirements
 - A running OpenAI-compatible `/v1` chat endpoint. No judge, no sandbox, no API key.
-- `pydantic` 2 (a gbench base dependency) for the `Attempt` validation.
+- `pydantic` 2 (a gBench base dependency) for the `Attempt` validation.
 - Network access to `codeload.github.com` on the first run (the verified data is cached
   afterwards), or the 400 files of `data/evaluation` at the pinned commit placed in the cache
   directory above.

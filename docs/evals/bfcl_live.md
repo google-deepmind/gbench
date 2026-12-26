@@ -33,7 +33,7 @@ entries that were mislabelled `live_relevance` into `live_irrelevance`.
 
 ## Protocol
 Identical to [`bfcl`](bfcl.md#protocol) (the two suites share the code in `bfcl.py`): the entry's
-turn-0 messages are sent verbatim, system messages included and no gbench system prompt; the
+turn-0 messages are sent verbatim, system messages included and no gBench system prompt; the
 function docs go on the request as `tools` after BFCL's "Note that the provided function is in
 Python 3 syntax." hint and `convert_to_tool` (Gorilla types to JSON-schema types, dots in names to
 underscores); the request carries no `max_tokens`, as BFCL's handler sends none. Each reply
@@ -46,7 +46,7 @@ a reply without structured tool calls makes no call, whatever its text says (a J
 like a call included). Irrelevance is correct iff the reply makes no call; an empty reply or a
 plain-language refusal is correct.
 
-Sampling: gbench's rule for every suite: temperature 1.0 with `--thinking`, 0.0 without (BFCL's
+Sampling: gBench's rule for every suite: temperature 1.0 with `--thinking`, 0.0 without (BFCL's
 own 0.001, the default of `bfcl generate --temperature`, is recorded). No `max_tokens` (`--max-output-tokens` is not applied;
 `max_output_tokens_note` says so); override the temperature with `--temperature`, or
 `GBENCH_BFCL_LIVE_TEMPERATURE` for this suite alone (it takes precedence). `official_sampling` on
@@ -94,11 +94,11 @@ The run logs its planned workload in one line at its start (for example `[bfcl_l
 ## Requirements
 - An OpenAI-compatible `/v1` endpoint that returns structured `tool_calls`: vLLM needs
   `--enable-auto-tool-choice --tool-call-parser <the model's parser>` (e.g. `gemma4`). vLLM
-  rejects requests that declare tools with HTTP 400 when it has no parser, and a server gbench
+  rejects requests that declare tools with HTTP 400 when it has no parser, and a server gBench
   launches itself does not enable one yet, so serve the model yourself with those flags and point
   `--remote-endpoint` at it.
 - **Docker and the local harness image `gbench-bfcl:2026.3.23`** (shared with `bfcl`), built once
-  from the gbench repository root:
+  from the gBench repository root:
   ```bash
   docker build -t gbench-bfcl:2026.3.23 -f gbench/docker/bfcl.Dockerfile gbench/docker
   ```
@@ -106,7 +106,7 @@ The run logs its planned workload in one line at its start (for example `[bfcl_l
   release, or a checker file that differs from the pinned commit stops the suite with an
   `[INFRA REQUIRED]` error before anything is generated. Both of this suite's containers, the
   image probe and the single-turn checker, run with `--network none`, so it needs no host
-  firewall rule and gbench's metadata-server guard has nothing to probe (see
+  firewall rule and gBench's metadata-server guard has nothing to probe (see
   [`bfcl`](bfcl.md#containers-and-network)).
 - Network access to `raw.githubusercontent.com` on the first run: the Live data files are
   downloaded from the pinned commit into `$GBENCH_CACHE_DIR/bfcl_data/<commit>/` (default

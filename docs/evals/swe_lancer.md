@@ -14,7 +14,7 @@
 
 ## What it measures
 **SWE-Lancer** (OpenAI): real freelance software-engineering tasks from the Expensify repository,
-each priced at what it paid. gbench runs it the way its current upstream does:
+each priced at what it paid. gBench runs it the way its current upstream does:
 `openai/frontier-evals` `project/swelancer` at `51052cede8cc608f95bb00346635e03759013e5a`
 (`openai/SWELancer-Benchmark` is archived and its README points there; `project/swelancer` last
 changed in `5305e936`, 2025-12-02).
@@ -58,7 +58,7 @@ runner.enable_slackbot=False runner.recorder=nanoeval.recorder:dummy_recorder ru
 plus `swelancer.runs_dir` (the run directory), `swelancer.report_path` (below) and, for a subset
 run, `swelancer.taskset`.
 
-## How gbench runs it
+## How gBench runs it
 - **The harness** runs in the local image `gbench-swe-lancer-harness:51052ced`
   (`gbench/docker/swe_lancer_harness.Dockerfile`): `ubuntu:24.04` pinned by digest with its
   packages from the Ubuntu archive snapshot `20260925T120000Z`, the pinned
@@ -69,13 +69,13 @@ run, `swelancer.taskset`.
   same command line. Its one addition is a report: nanoeval returns only a summary, so the eval
   is SWE-Lancer's `SWELancerEval` with a `report_path` field whose `get_full_summary` calls
   upstream's unchanged and then writes one row per task (question id, task type, price, solved,
-  dollars earned, the system error of a rollout that failed) for gbench to read.
-- **The task table** gbench selects tasks from is read from the image once (a
+  dollars earned, the system error of a rollout that failed) for gBench to read.
+- **The task table** gBench selects tasks from is read from the image once (a
   `docker run --network none` of the image's Python over `all_swelancer_tasks.csv`: question id,
   task type, set, price, and the file's sha256) and cached in
-  `swe_lancer/issues_manifest.json` under gbench's cache root (`GBENCH_CACHE_DIR`, else
+  `swe_lancer/issues_manifest.json` under gBench's cache root (`GBENCH_CACHE_DIR`, else
   `~/.cache/gbench`). A cache file that does not hold that
-  table with the pinned sha256 (for example the list of issues an older gbench kept under the
+  table with the pinned sha256 (for example the list of issues an older gBench kept under the
   same name) is read again from the image and replaced; a table in the image with another
   sha256 stops the run with an error.
 - The harness container runs **docker-out-of-docker** on the host network with `NET_ADMIN` and
@@ -90,14 +90,14 @@ run, `swelancer.taskset`.
   The residual risk: the harness process, which turns the model's replies into those commands,
   holds root-equivalent access to the host's docker daemon, the host's network namespace and the
   right to change the host's firewall rules; a flaw in SWE-Lancer, nanoeval or alcatraz that let
-  model output run inside the harness container would reach all three. gbench keeps upstream's
+  model output run inside the harness container would reach all three. gBench keeps upstream's
   design (the harness cannot run without them) and keeps credentials out of that container: it
   gets `OPENAI_API_KEY=EMPTY` and no Docker client configuration, and the relay (below) adds the
   endpoint's key.
 - **The model**: SimpleAgentSolver builds its OpenAI client with `OPENAI_API_KEY` and, for an
-  `openai/<model>` name, no `base_url`, so the SDK reads `OPENAI_BASE_URL`. gbench sets
+  `openai/<model>` name, no `base_url`, so the SDK reads `OPENAI_BASE_URL`. gBench sets
   `swelancer.solver.model=openai/<served model>` and points `OPENAI_BASE_URL` at its relay
-  (`swebench_common.EndpointRelay`, a thread of the gbench process on 127.0.0.1). The relay
+  (`swebench_common.EndpointRelay`, a thread of the gBench process on 127.0.0.1). The relay
   forwards only GET and POST requests for `/v1/chat/completions`, `/v1/completions` and
   `/v1/models` to the served endpoint (any other path is refused with 400) and adds the
   endpoint's key; the
@@ -108,17 +108,17 @@ run, `swelancer.taskset`.
 
 > **CRITICAL: running upstream as shipped benchmarks the wrong model.** SimpleAgentSolver's
 > default model is `openai/gpt-4o`, and an unconfigured run produces a real, plausible SWE-Lancer
-> number for **GPT-4o**, with nothing in the output saying so. gbench always passes
+> number for **GPT-4o**, with nothing in the output saying so. gBench always passes
 > `swelancer.solver.model=openai/<served model>` and `OPENAI_BASE_URL` (the relay), and the result
 > records both (`agent.model`, `relay.relays_to`).
 
 - **Sampling**: SimpleAgentSolver sends no temperature and no `max_tokens` (`get_model_response`:
-  `chat.completions.create(messages=..., model=..., reasoning_effort=NotGiven)`). gbench's relay
+  `chat.completions.create(messages=..., model=..., reasoning_effort=NotGiven)`). gBench's relay
   puts the run's `--max-output-tokens` on every request as `max_tokens`
   (`relay.max_tokens_from_run`, `agent_max_tokens_from_run`, `max_tokens_sent`, named in
   `leaderboard_comparable_reason`; `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` turns it off, and then the
   server grants the room left in the context window). The relay sets the temperature on every
-  request by gbench's rule for every suite: 1.0 with `--thinking`
+  request by gBench's rule for every suite: 1.0 with `--thinking`
   (`temperature_source` `"thinking"`), 0.0 without (`temperature_source` `"default"`). An explicit
   `--temperature` or `GBENCH_SWE_LANCER_TEMPERATURE` (which wins) replaces it. The temperature is
   recorded and, since SimpleAgentSolver sends none, makes the run not comparable. SimpleAgentSolver trims old messages
@@ -126,7 +126,7 @@ run, `swelancer.taskset`.
   with gpt-4's tokenizer); a served context window smaller than that makes the endpoint refuse
   turns, which upstream retries and then records as a system error.
 - **Request timeout**: SimpleAgentSolver's `AsyncOpenAI` client keeps the OpenAI SDK's default
-  600 s request timeout and 2 retries (gbench does not change them). A turn that needs more than
+  600 s request timeout and 2 retries (gBench does not change them). A turn that needs more than
   600 s of decode is abandoned and sent again. The relay stops the abandoned generation and counts
   the close in `relay.client_timeouts_suspected` / `relay.client_close_ages` (see
   [relay.md](../relay.md)). Removing this cap is a code change, not yet made.
@@ -138,7 +138,7 @@ run, `swelancer.taskset`.
   iptables (the default), and permission to run a container with `--network host --cap-add
   NET_ADMIN`. The prerequisite check runs the image's probe, which only lists the
   `DOCKER-USER` chain.
-- **The harness image, built LOCALLY** (gbench never pulls it):
+- **The harness image, built LOCALLY** (gBench never pulls it):
 
   ```bash
   docker build -t gbench-swe-lancer-harness:51052ced -f gbench/docker/swe_lancer_harness.Dockerfile gbench/docker
@@ -164,13 +164,13 @@ run, `swelancer.taskset`.
   blocks and the tests run in the task containers, on the network alcatraz creates for them (a
   user-defined bridge network), and alcatraz disables their internet only once each has
   started; a docker container reaches the VM's metadata server at `169.254.169.254`, which hands
-  out the VM's service-account token. Before the first task, gbench checks that it is
-  unreachable from docker's default bridge and from a user-defined bridge network (gbench
+  out the VM's service-account token. Before the first task, gBench checks that it is
+  unreachable from docker's default bridge and from a user-defined bridge network (gBench
   creates a temporary one, `gbench-metadata-probe-<id>`, and removes it right after): a
   short-lived probe container of `gbench-swe-lancer-harness:51052ced` (`--pull never`) opens and closes a
   TCP connection to `169.254.169.254:80` and sends nothing. A connection that opens, or a probe
   without a clear verdict, **hard-errors** (`infra_required`) naming the fix. Block it once on
-  the host; gbench never runs sudo or changes the host's firewall itself (alcatraz's own
+  the host; gBench never runs sudo or changes the host's firewall itself (alcatraz's own
   per-task rules are its own, added and removed while it runs):
 
   ```bash
@@ -184,7 +184,7 @@ If Docker, the socket, the image or the iptables access is missing, or the metad
 fails, the suite **hard-errors** (`infra_required`) and names it; it never skips.
 
 **Licenses.** `openai/frontier-evals` (including `project/swelancer` and its task table) is MIT;
-gbench fetches it into the local image at build time and vendors none of it. The task images are
+gBench fetches it into the local image at build time and vendors none of it. The task images are
 the ones SWE-Lancer publishes on Docker Hub (`swelancer/*`), built from that project and the
 Expensify/App repository (MIT). `docker/swe_lancer.Dockerfile` (the earlier locally built task
 image) is no longer used by the suite.
@@ -236,7 +236,7 @@ type. Start small: the first IC SWE run of a task pulls its ~6.4 GB compressed (
   and refused),
   `temperature` / `official_sampling` / `max_output_tokens_note`, and `reference_note`.
 - `leaderboard_comparable` is `true` only for a clean run of both task types on the full task
-  set with no temperature sent (gbench always sends one, so today no run is comparable). A task
+  set with no temperature sent (gBench always sends one, so today no run is comparable). A task
   type not run, `--eval-limit`, `--shard`, the sent temperature, a system error or a failed task type is named in
   `leaderboard_comparable_reason`. SWE-Lancer publishes no leaderboard; its paper's IC SWE
   Diamond numbers were measured on 237 tasks, so an IC SWE number compares with runs on the

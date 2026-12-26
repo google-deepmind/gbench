@@ -122,6 +122,7 @@ BUILTIN_PILLARS = [
         [
             "arc_agi",
             "arc_agi_2",
+            "bbeh",
             "biomysterybench",
             "causalbench",
             "complex_constraints",
