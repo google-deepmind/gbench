@@ -661,10 +661,11 @@ export function CompareView({
                         </div>
                       </div>
                       {Object.entries(fdiff.failures ?? {}).map(([rid, info]) => {
+                        const showFormat = info.format && (!fdiff.model || info.format !== fdiff.format);
                         const subjLabel =
-                          info.model && info.model !== fdiff.model
+                          info.model && (info.model !== fdiff.model || showFormat)
                             ? `${info.model}${info.format ? ` (${info.format})` : ''} · `
-                            : '';
+                            : showFormat ? `${info.format} · ` : '';
                         const detailText = failureReasonText(info);
                         return (
                           <div
