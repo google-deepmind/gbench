@@ -516,7 +516,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
   const activeDetail = telemetry.stage.detail ?? progress?.phase ?? null;
 
   return (
-    <div className="panel-surface rounded-md flex flex-col h-[580px]">
+    <div className="panel-surface rounded-md flex flex-col h-[580px] min-w-0 overflow-hidden">
       {/* Header with Segmented Control */}
       <div className="px-3.5 py-2.5 border-b border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -532,7 +532,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
           </span>
           {job && (
             <span
-              className={`px-1.5 py-0.5 rounded text-[10px] font-mono ${
+              className={`shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] font-mono ${
                 streamState === 'streaming'
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
                   : streamState === 'error'
@@ -637,7 +637,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
                       <button
                         type="button"
                         onClick={() => onOpenRun(job.run_id!)}
-                        className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/40 hover:bg-[var(--accent)] hover:text-slate-950 transition-colors cursor-pointer"
+                        className="px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent)]/40 hover:bg-[var(--accent)] hover:text-[var(--accent-ink)] transition-colors cursor-pointer"
                       >
                         Inspect Full Results →
                       </button>
@@ -656,9 +656,9 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
 
                 {telemetry.stage.sampleProgress && (
                   <div className="space-y-1 pt-0.5">
-                    <div className="flex items-center justify-between text-[10px] font-mono tabular-nums text-[var(--ink-secondary)]">
-                      <span>{telemetry.stage.sampleProgress.label}</span>
-                      <span>
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums text-[var(--ink-secondary)]">
+                      <span className="truncate min-w-0">{telemetry.stage.sampleProgress.label}</span>
+                      <span className="shrink-0">
                         {telemetry.stage.sampleProgress.completed} /{' '}
                         {telemetry.stage.sampleProgress.total}
                       </span>
@@ -705,7 +705,10 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
                     </span>
                   )}
                   {activeDetail && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono panel-inset text-[var(--ink-primary)] border border-[var(--border-hairline)] truncate max-w-[220px]">
+                    <span
+                      className="px-2 py-0.5 rounded text-[10px] font-mono panel-inset text-[var(--ink-primary)] border border-[var(--border-hairline)] truncate max-w-full"
+                      title={activeDetail}
+                    >
                       {activeDetail}
                     </span>
                   )}
@@ -1058,7 +1061,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
                                           Stress Cert
                                         </div>
                                         <span
-                                          className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-semibold border ${
+                                          className={`inline-block mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${
                                             cert.tone === 'emerald'
                                               ? 'bg-[var(--emerald-soft)] text-[var(--emerald)] border-[var(--emerald)]/30'
                                               : cert.tone === 'rose'
@@ -1156,12 +1159,12 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
                                 {suiteName}
                               </span>
                               {rec.leaderboard_comparable === true && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--emerald-soft)] text-[var(--emerald)]">
+                                <span className="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] bg-[var(--emerald-soft)] text-[var(--emerald)]">
                                   Comparable
                                 </span>
                               )}
                               {rec.leaderboard_comparable === false && (
-                                <span className="px-1.5 py-0.5 rounded text-[10px] bg-[var(--amber-soft)] text-[var(--amber)]">
+                                <span className="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded text-[10px] bg-[var(--amber-soft)] text-[var(--amber)]">
                                   Non-Comparable
                                 </span>
                               )}
@@ -1200,7 +1203,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
                             className="panel-elevated rounded-md px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
                           >
                             <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-semibold text-[var(--ink-primary)]">
+                              <span className="shrink-0 whitespace-nowrap font-semibold text-[var(--ink-primary)]">
                                 Golden Set
                               </span>
                               {rec.model_short && (
@@ -1241,7 +1244,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
                           className="panel-elevated rounded-md px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono"
                         >
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="font-semibold text-[var(--ink-primary)]">
+                            <span className="shrink-0 whitespace-nowrap font-semibold text-[var(--ink-primary)]">
                               Quality
                             </span>
                             {rec.model_short && (
@@ -1280,7 +1283,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
 
               {/* Latest Error Banner */}
               {telemetry.latestError && (
-                <div className="rounded-md p-2.5 bg-[var(--crimson-soft)] border border-[var(--crimson)]/35 flex items-start justify-between gap-2.5">
+                <div className="rounded-md p-2.5 bg-[var(--crimson-soft)] border border-[var(--crimson)]/35 flex flex-wrap items-start justify-between gap-2.5">
                   <div className="flex items-start gap-2 min-w-0">
                     <AlertOctagon className="w-4 h-4 text-[var(--crimson)] shrink-0 mt-0.5" />
                     <div className="min-w-0">
@@ -1379,7 +1382,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
           )}
         </div>
       ) : (
-        <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex-1 flex flex-col min-h-0 min-w-0">
           {/* Raw Logs Toolbar */}
           <div className="px-3.5 py-2 border-b border-[var(--border-hairline)] flex items-center justify-between gap-2 bg-[var(--bg-elevated)]/30">
             <div className="relative flex-1 max-w-xs">
@@ -1428,7 +1431,7 @@ export function LogViewer({ job, onOpenRun }: LogViewerProps) {
           {/* Strictly plain text rendering via JSX text nodes inside <pre> (zero HTML parsing) */}
           <pre
             ref={preRef}
-            className="flex-1 p-3.5 overflow-auto text-[11px] font-mono leading-relaxed panel-inset border-0 rounded-none rounded-b-md whitespace-pre-wrap break-words text-[var(--ink-primary)]"
+            className="flex-1 min-w-0 p-3.5 overflow-auto text-[11px] font-mono leading-relaxed bg-[var(--bg-inset)] border-0 rounded-none rounded-b-md whitespace-pre-wrap break-words text-[var(--ink-primary)]"
           >
             {filteredLines.length > 0
               ? filteredLines.join('\n')

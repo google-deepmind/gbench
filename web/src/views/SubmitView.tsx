@@ -385,7 +385,7 @@ export function SubmitView({
             >
               <div className="flex items-center gap-2 mb-1">
                 <Icon
-                  className={`w-4 h-4 ${
+                  className={`w-4 h-4 shrink-0 ${
                     active ? 'text-[var(--accent)]' : 'text-[var(--ink-secondary)]'
                   }`}
                 />
@@ -403,12 +403,12 @@ export function SubmitView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left 8 cols: 3-tier progressive disclosure */}
-        <div className="lg:col-span-8 space-y-5">
+        <div className="lg:col-span-8 min-w-0 space-y-5">
           {/* Tier 1: Target & Hardware */}
           <section className="panel-surface rounded-md p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3">
               <div className="flex items-center gap-2">
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--accent-soft)] text-[var(--accent)]">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
                   TIER 1
                 </span>
                 <h2 className="text-xs font-semibold uppercase tracking-wider">
@@ -424,12 +424,12 @@ export function SubmitView({
                   onClick={() => {
                     if (canUseLocalVllm) setTargetType(false);
                   }}
-                  className={`px-3 py-1 rounded text-[11px] font-medium flex items-center gap-1.5 ${
+                  className={`px-3 py-1 rounded text-[11px] font-medium flex items-center gap-1.5 border ${
                     !canUseLocalVllm
-                      ? 'text-[var(--ink-muted)] opacity-50 cursor-not-allowed'
+                      ? 'text-[var(--ink-muted)] border-transparent opacity-50 cursor-not-allowed'
                       : !isRemote
-                        ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)] border border-[var(--border-strong)] cursor-pointer'
-                        : 'text-[var(--ink-secondary)] cursor-pointer'
+                        ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)] border-[var(--border-strong)] cursor-pointer'
+                        : 'text-[var(--ink-secondary)] border-transparent cursor-pointer'
                   }`}
                 >
                   <Cpu className="w-3.5 h-3.5" />
@@ -438,10 +438,10 @@ export function SubmitView({
                 <button
                   type="button"
                   onClick={() => setTargetType(true)}
-                  className={`px-3 py-1 rounded text-[11px] font-medium flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1 rounded text-[11px] font-medium flex items-center gap-1.5 border cursor-pointer ${
                     isRemote
-                      ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)] border border-[var(--border-strong)]'
-                      : 'text-[var(--ink-secondary)]'
+                      ? 'bg-[var(--bg-elevated)] text-[var(--ink-primary)] border-[var(--border-strong)]'
+                      : 'text-[var(--ink-secondary)] border-transparent'
                   }`}
                 >
                   <Globe className="w-3.5 h-3.5" />
@@ -451,7 +451,7 @@ export function SubmitView({
             </div>
 
             {!canUseLocalVllm && (
-              <div className="rounded px-3 py-2 panel-inset border border-[var(--border-hairline)] text-[11px] font-mono text-[var(--ink-secondary)]">
+              <div className="rounded px-3 py-2 panel-inset border border-[var(--border-hairline)] text-[11px] font-mono text-[var(--ink-secondary)] break-words">
                 Remote-only host: {localServingReason}
               </div>
             )}
@@ -524,7 +524,7 @@ export function SubmitView({
                             compute_profile: selected ? null : profile.id,
                           })
                         }
-                        className={`text-left p-2.5 rounded border text-[11px] transition-colors ${
+                        className={`min-w-0 text-left p-2.5 rounded border text-[11px] transition-colors ${
                           !profile.available
                             ? 'panel-inset opacity-60 cursor-not-allowed'
                             : selected
@@ -537,7 +537,7 @@ export function SubmitView({
                             {profile.label}
                           </span>
                           {!profile.available && (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-[var(--amber-soft)] text-[var(--amber)] border border-[var(--amber)]/30 shrink-0">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--amber-soft)] text-[var(--amber)] border border-[var(--amber)]/30 shrink-0 max-w-[55%] truncate">
                               {profile.reason || 'Unavailable'}
                             </span>
                           )}
@@ -622,7 +622,7 @@ export function SubmitView({
                                 {gpu.gpu_name ? ` · ${gpu.gpu_name}` : ''} · {gpu.uuid.slice(0, 14)}
                               </span>
                               <span
-                                className={`px-1.5 py-0.2 rounded text-[10px] shrink-0 ${
+                                className={`px-1.5 py-0.5 rounded text-[10px] shrink-0 ${
                                   leased
                                     ? 'bg-[var(--amber-soft)] text-[var(--amber)]'
                                     : gpu.idle
@@ -643,7 +643,7 @@ export function SubmitView({
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
                   <div>
                     <div className="flex items-center gap-1 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -898,7 +898,7 @@ export function SubmitView({
           {/* Tier 2: Mode Matrix */}
           <section className="panel-surface rounded-md p-4 space-y-4">
             <div className="flex items-center gap-2 border-b border-[var(--border-hairline)] pb-3">
-              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--accent-soft)] text-[var(--accent)]">
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
                 TIER 2
               </span>
               <h2 className="text-xs font-semibold uppercase tracking-wider">
@@ -1113,7 +1113,7 @@ export function SubmitView({
                         onChange={(e) =>
                           onChange({ ...spec, eval_thinking: e.target.checked })
                         }
-                        className="accent-[var(--accent)]"
+                        className="accent-[var(--accent)] shrink-0"
                       />
                       <span className="font-mono text-[11px]">--eval-thinking</span>
                     </label>
@@ -1123,7 +1123,7 @@ export function SubmitView({
                     />
                   </div>
                   <div className="flex items-center gap-1.5 py-1.5">
-                    <label className="flex items-center gap-2 text-xs cursor-pointer">
+                    <label className="flex items-center gap-2 text-xs cursor-pointer min-w-0">
                       <input
                         type="checkbox"
                         checked={spec.personal}
@@ -1141,7 +1141,7 @@ export function SubmitView({
                               : {}),
                           });
                         }}
-                        className="accent-[var(--accent)]"
+                        className="accent-[var(--accent)] shrink-0"
                       />
                       <span className="font-mono text-[11px]">--personal (single-stream)</span>
                     </label>
@@ -1190,7 +1190,7 @@ export function SubmitView({
                                   : {}),
                               })
                             }
-                            className="accent-[var(--accent)] disabled:opacity-45"
+                            className="accent-[var(--accent)] disabled:opacity-45 shrink-0"
                           />
                           --stress-test (stress only)
                         </label>
@@ -1211,7 +1211,7 @@ export function SubmitView({
                                 stress_test: e.target.checked ? false : spec.stress_test,
                               })
                             }
-                            className="accent-[var(--accent)]"
+                            className="accent-[var(--accent)] shrink-0"
                           />
                           --no-stress-test
                         </label>
@@ -1223,7 +1223,7 @@ export function SubmitView({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 items-end">
                     <div>
                       <div className="flex items-center gap-1 mb-1">
                         <label className="text-[10px] font-mono text-[var(--ink-secondary)]">
@@ -1329,7 +1329,7 @@ export function SubmitView({
 
             {spec.mode === 'evals' && (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-end">
                   <div>
                     <div className="flex items-center gap-1 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -1432,7 +1432,7 @@ export function SubmitView({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 items-end">
                   <div>
                     <div className="flex items-center gap-1 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -1584,7 +1584,7 @@ export function SubmitView({
                                 : spec.max_output_tokens,
                             });
                           }}
-                          className="accent-[var(--accent)]"
+                          className="accent-[var(--accent)] shrink-0"
                         />
                         --eval-thinking
                       </label>
@@ -1605,7 +1605,7 @@ export function SubmitView({
                               smoke: e.target.checked ? false : spec.smoke,
                             })
                           }
-                          className="accent-[var(--accent)]"
+                          className="accent-[var(--accent)] shrink-0"
                         />
                         --preflight
                       </label>
@@ -1634,7 +1634,7 @@ export function SubmitView({
                               shard: e.target.checked ? null : spec.shard,
                             })
                           }
-                          className="accent-[var(--accent)] disabled:opacity-45"
+                          className="accent-[var(--accent)] disabled:opacity-45 shrink-0"
                         />
                         --smoke
                       </label>
@@ -1721,7 +1721,7 @@ export function SubmitView({
                       text="Deterministic capability and API contract smoke tests (exit 0 pass, exit 1 failure, exit 2 harness error). Leaving 0 selected runs every task in the selected track."
                     />
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <span className="px-2 py-0.5 rounded text-[11px] font-mono panel-inset text-[var(--ink-secondary)]">
                       {spec.golden_tasks.length === 0
                         ? `0 selected → runs ${goldenTrack === 'all' ? 'full Golden Set' : `${goldenTrack} track`} (${filteredGoldenTasks.length})`
@@ -1762,10 +1762,10 @@ export function SubmitView({
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleGoldenTask(task.id)}
-                          className="accent-[var(--accent)] mt-0.5"
+                          className="accent-[var(--accent)] mt-0.5 shrink-0"
                         />
                         <div className="min-w-0">
-                          <div className="text-xs font-mono font-semibold">{task.id}</div>
+                          <div className="text-xs font-mono font-semibold break-all">{task.id}</div>
                           <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
                             <span
                               className={`px-1.5 py-0.5 rounded ${
@@ -1793,7 +1793,7 @@ export function SubmitView({
 
             {spec.mode === 'quality' && (
               <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                   <div>
                     <div className="flex items-center gap-1 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -1847,7 +1847,7 @@ export function SubmitView({
                       onChange={(e) =>
                         onChange({ ...spec, eval_thinking: e.target.checked })
                       }
-                      className="accent-[var(--accent)]"
+                      className="accent-[var(--accent)] shrink-0"
                     />
                     --eval-thinking
                   </label>
@@ -1861,7 +1861,7 @@ export function SubmitView({
 
             {spec.mode === 'specdec' && (
               <div className="space-y-3">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                   <div>
                     <div className="flex items-center gap-1.5 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -1941,7 +1941,7 @@ export function SubmitView({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                   <div>
                     <div className="flex items-center gap-1.5 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -2053,7 +2053,7 @@ export function SubmitView({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                   <div>
                     <div className="flex items-center gap-1.5 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -2125,7 +2125,10 @@ export function SubmitView({
                       className="input-instrument w-full px-2.5 py-1.5 rounded text-xs font-mono"
                     />
                   </div>
-                  <div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <div className="sm:col-span-2">
                     <div className="flex items-center gap-1.5 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
                         --specdec-dataset-path
@@ -2185,7 +2188,7 @@ export function SubmitView({
                         onChange={(e) =>
                           onChange({ ...spec, eval_thinking: e.target.checked })
                         }
-                        className="accent-[var(--accent)]"
+                        className="accent-[var(--accent)] shrink-0"
                       />
                       --eval-thinking
                     </label>
@@ -2202,7 +2205,7 @@ export function SubmitView({
                         onChange={(e) =>
                           onChange({ ...spec, specdec_verify_golden: e.target.checked })
                         }
-                        className="accent-[var(--accent)]"
+                        className="accent-[var(--accent)] shrink-0"
                       />
                       --specdec-verify-golden
                     </label>
@@ -2219,7 +2222,7 @@ export function SubmitView({
                         onChange={(e) =>
                           onChange({ ...spec, specdec_no_baseline: e.target.checked })
                         }
-                        className="accent-[var(--accent)]"
+                        className="accent-[var(--accent)] shrink-0"
                       />
                       --specdec-no-baseline
                     </label>
@@ -2241,10 +2244,10 @@ export function SubmitView({
               className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-[var(--bg-elevated)]/40 cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono panel-elevated text-[var(--ink-secondary)]">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono panel-elevated text-[var(--ink-secondary)] shrink-0">
                   TIER 3
                 </span>
-                <Layers className="w-4 h-4 text-[var(--ink-secondary)]" />
+                <Layers className="w-4 h-4 text-[var(--ink-secondary)] shrink-0" />
                 <span className="text-xs font-semibold uppercase tracking-wider">
                   {spec.mode === 'evals'
                     ? 'Advanced Overrides, Sharding, Tags & Private GCS Sync'
@@ -2252,9 +2255,9 @@ export function SubmitView({
                 </span>
               </div>
               {advancedOpen ? (
-                <ChevronDown className="w-4 h-4 text-[var(--ink-secondary)]" />
+                <ChevronDown className="w-4 h-4 text-[var(--ink-secondary)] shrink-0" />
               ) : (
-                <ChevronRight className="w-4 h-4 text-[var(--ink-secondary)]" />
+                <ChevronRight className="w-4 h-4 text-[var(--ink-secondary)] shrink-0" />
               )}
             </button>
 
@@ -2262,7 +2265,7 @@ export function SubmitView({
               <div className="p-4 pt-3 border-t border-[var(--border-hairline)] space-y-4">
                 {spec.mode === 'performance' && (
                   <>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
                       <div>
                         <div className="flex items-center gap-1 mb-1">
                           <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -2446,7 +2449,7 @@ export function SubmitView({
                         <div className="text-[10px] font-mono uppercase tracking-wider text-[var(--ink-secondary)]">
                           Stress Sweep Load &amp; Certification Overrides
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 items-end">
                           <div>
                             <div className="flex items-center gap-1 mb-1">
                               <label className="text-[10px] font-mono text-[var(--ink-secondary)]">
@@ -2585,7 +2588,7 @@ export function SubmitView({
                 )}
 
                 {spec.mode === 'evals' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                     <div>
                       <div className="flex items-center gap-1 mb-1">
                         <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -2681,7 +2684,7 @@ export function SubmitView({
                 )}
 
                 {!isRemote ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                     <div className="sm:col-span-2">
                       <div className="flex items-center gap-1 mb-1">
                         <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -2787,7 +2790,7 @@ export function SubmitView({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                   <div className="sm:col-span-2">
-                    <div className="flex items-center justify-between gap-2 mb-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                       <div className="flex items-center gap-1">
                         <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
                           --tags (key:value)
@@ -2800,7 +2803,7 @@ export function SubmitView({
                       <button
                         type="button"
                         onClick={resetAutoTags}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono panel-elevated hover:border-[var(--border-strong)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono panel-elevated hover:border-[var(--border-strong)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer shrink-0"
                       >
                         <RotateCcw className="w-2.5 h-2.5" />
                         <span>Reset auto-tags</span>
@@ -2826,7 +2829,7 @@ export function SubmitView({
                         onChange={(e) =>
                           onChange({ ...spec, skip_existing: e.target.checked })
                         }
-                        className="accent-[var(--accent)]"
+                        className="accent-[var(--accent)] shrink-0"
                       />
                       --skip-existing
                     </label>
@@ -2846,7 +2849,7 @@ export function SubmitView({
                         onChange={(e) =>
                           onChange({ ...spec, gcs_sync: e.target.checked })
                         }
-                        className="accent-[var(--accent)]"
+                        className="accent-[var(--accent)] shrink-0"
                       />
                       <span>Sync redacted run to GCS on completion</span>
                     </label>
@@ -2866,7 +2869,7 @@ export function SubmitView({
                         ? `bucket: ${hardwareData.gcs.bucket}`
                         : 'gs://bucket override'
                     }
-                    className="input-instrument px-2.5 py-1.5 rounded text-xs font-mono"
+                    className="input-instrument w-full min-w-0 px-2.5 py-1.5 rounded text-xs font-mono"
                   />
                   <input
                     type="text"
@@ -2879,7 +2882,7 @@ export function SubmitView({
                         ? `prefix: ${hardwareData.gcs.prefix}`
                         : 'gbench-runs'
                     }
-                    className="input-instrument px-2.5 py-1.5 rounded text-xs font-mono"
+                    className="input-instrument w-full min-w-0 px-2.5 py-1.5 rounded text-xs font-mono"
                   />
                 </div>
               </div>
@@ -2888,7 +2891,7 @@ export function SubmitView({
         </div>
 
         {/* Right 4 cols: Sticky CLI Preview + Dry-Run + Preflight + Enqueue */}
-        <div className="lg:col-span-4">
+        <div className="lg:col-span-4 min-w-0">
           <CliPreviewRail
             spec={spec}
             catalog={catalog}
