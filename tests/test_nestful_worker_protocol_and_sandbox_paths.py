@@ -25,6 +25,7 @@ import time
 
 import pytest
 
+from gbench.runners.eval_suites import acebench as AB
 from gbench.runners.eval_suites import nestful as N
 
 
@@ -100,6 +101,24 @@ def test_an_interpreter_under_tmp_is_bound_after_the_private_tmp(monkeypatch, tm
     opt = [i for i, a in enumerate(argv) if a == "/opt/py"]
     assert venv and min(venv) > tmpfs, "the /tmp interpreter must come after the private /tmp"
     assert opt and max(opt) < tmpfs
+
+
+@pytest.mark.parametrize("module, command", [
+    (AB, lambda: AB._evaluator_argv()),
+    (N, lambda: N._sandbox_argv("/funcs", hosts_fd=3))], ids=["acebench", "nestful"])
+def test_bubblewrap_0_4_1_gets_only_options_it_knows(monkeypatch, module, command):
+    """RHEL 9 ships 0.4.1, which refuses to start with an option it doesn't know."""
+    monkeypatch.setattr(module.shutil, "which", lambda name: "/usr/bin/bwrap")
+    monkeypatch.setattr(module, "_bwrap_options", lambda: frozenset())
+    argv = command()
+    used = {a for a in argv[:argv.index(sys.executable)] if a.startswith("--")}
+    assert used <= {"--unshare-all", "--unshare-user", "--die-with-parent", "--new-session",
+                    "--cap-drop", "--setenv", "--ro-bind", "--ro-bind-data", "--symlink", "--dev",
+                    "--tmpfs", "--chdir"}
+    # a newer one starts with the same command and more
+    newer = {"--clearenv", "--disable-userns", "--size"}
+    monkeypatch.setattr(module, "_bwrap_options", lambda: frozenset(newer))
+    assert newer <= set(command())
 
 
 def test_a_sandbox_that_does_not_start_names_the_interpreter(monkeypatch, tmp_path):

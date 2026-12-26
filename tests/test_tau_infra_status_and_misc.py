@@ -297,7 +297,7 @@ def test_the_docs_state_the_infrastructure_error_rule():
                  "`infrastructure_error_simulations`", "`error_types`", "`example_error`",
                  "cut to 300 characters", "status `completed_with_errors` instead of `success`",
                  "an outage of the Gemini user simulator or judge",
-                 "gbench leaves it out of `tau2_report.mean_reward`",
+                 "gBench leaves it out of `tau2_report.mean_reward`",
                  "infrastructure errors from harness failures, not the agent's outcome (<domain> "
                  "<n> [<source>/<error class> x<n>], ...)"):
         assert text in tau2, text
@@ -373,7 +373,7 @@ def test_complexfuncbench_comment_and_doc_follow_the_code():
     assert any(d.split(">")[0].split("=")[0].strip() == "scipy" for d in extras["evals"])
     assert not any(d.split(">")[0].split("=")[0].strip() == "scipy" for d in extras["dev"])
     doc = _read("docs", "evals", "complexfuncbench.md")
-    assert "it is in gbench's `evals` extra" in doc and "`dev` extra" not in doc
+    assert "it is in gBench's `evals` extra" in doc and "`dev` extra" not in doc
     for text in (C.HF_REVISION, C.HF_SHA256, "`dataset_sha256`", "`embedding_dtype`",
                  "`embedding_upstream`", "`use_fp16=True`"):
         assert text in doc, text

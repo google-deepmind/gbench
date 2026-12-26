@@ -103,7 +103,7 @@ Do this **before** the sweep, never during; pruning races networks your own in-f
 are still attaching.
 
 `swe_bench_live` labels every SWE-agent task container `org.gbench.sweagent_batch=<batch>` and
-removes them and its `gbench-sweagent-<hex>` batch container on every exit path gbench can catch.
+removes them and its `gbench-sweagent-<hex>` batch container on every exit path gBench can catch.
 After a SIGKILL, clean up with
 `docker rm -f $(docker ps -aq --filter label=org.gbench.sweagent_batch)` and
 `docker rm -f $(docker ps -aq --filter name=gbench-sweagent-)`.
@@ -117,7 +117,7 @@ slower, but it avoids the silent 0-score failures above.
 
 ## What a rebuild of a local image reproduces
 
-gbench builds every image it runs locally (never pulled), each FROM a base image pinned by
+gBench builds every image it runs locally (never pulled), each FROM a base image pinned by
 digest. On top of the base, each image pins what it installs as listed below, and the build
 fails when a pinned install resolves to anything else. The rest resolves when the image is
 built (a build-time float): a rebuild on another day can get newer versions of it. Where the
@@ -143,7 +143,7 @@ can be compared (`docker run --rm --entrypoint cat IMAGE FILE`).
 | `gbench-biomysterybench`, `gbench-cybergym`, `gbench-programbench` (gbench/docker) | the Ubuntu packages from the Ubuntu archive snapshot `20260925T120000Z`, exact Docker CLI (cybergym, programbench), and upstream repo commits | the Python packages installed into each image's venv (recorded: `/opt/gbench/dpkg-versions.txt` and `/opt/{bio,cybergym,programbench}/pip-freeze.txt`) |
 | `gbench-mobilegym` (gbench/docker) | `python:3.11-slim` by digest, Node.js (`22.14.0` by sha256), upstream `mobilegym` / `mobilegym-pp` commits, and the offline data archive by sha256 | the Debian and Python packages (recorded: `/opt/gbench/dpkg-versions.txt`, `/opt/gbench/pip-freeze.txt`) |
 
-The quality pillar's image is built by gbench itself; see [quality.md](../quality.md).
+The quality pillar's image is built by gBench itself; see [quality.md](../quality.md).
 
 ---
 For the `/tmp` inode limit (the other resource a big sweep exhausts) and a full pre-sweep checklist, see [large-sweep-setup.md](large-sweep-setup.md).

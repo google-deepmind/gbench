@@ -13,7 +13,7 @@ rate**: the patch is applied and the task's tests run inside its Docker image vi
 the prediction schema (`{org, repo, number, fix_patch}`) and per-language test fields differ.
 
 **Dataset.** `ByteDance-Seed/Multi-SWE-bench`, pinned to commit
-`56ff018c04a38e27ada1e9d0a6d5839a51f88f0d`. gbench reads only the seven benchmark language
+`56ff018c04a38e27ada1e9d0a6d5839a51f88f0d`. gBench reads only the seven benchmark language
 directories (`c/ cpp/ go/ java/ js/ rust/ ts/`: 128 + 129 + 428 + 128 + 356 + 239 + 224 = 1,632
 instances). The repository also carries `kotlin/` (105 instances outside the published set; the
 harness's `scripts/images_verified.txt` has no Kotlin images) and a `python/` file; neither is
@@ -24,7 +24,7 @@ the harness consumes, so gold/tests always match the predictions.
 ## Protocol (default: agentic)
 The leaderboard's reference scaffolds are MagentLess, MSWE-agent and MopenHands
 (`multi-swe-bench/experiments` `evaluation/<language>/verified/*_{MagentLess,MSWE-agent,MopenHands}_*`).
-gbench runs **MSWE-agent** (`github.com/multi-swe-bench/MSWE-agent`, the team's SWE-agent for the
+gBench runs **MSWE-agent** (`github.com/multi-swe-bench/MSWE-agent`, the team's SWE-agent for the
 benchmark) at `88217624b637646b886cb0462995c07559e96f58` (its last commit, 2025-04-02) from the
 local image `gbench-mswe-agent:88217624`, as its README runs it:
 
@@ -35,15 +35,15 @@ local image `gbench-mswe-agent:88217624`, as its README runs it:
    --max_workers_build_image 16`, the served model as `--model_name`, and the pinned rows of one
    language as `--pr_file data/<language>_verified.jsonl` (MSWE-agent reads the language, and
    with it the tools and demo lines of its instance template, from that file name, and keeps one
-   data file per process, so gbench runs one container per language). `config/default.yaml` is
+   data file per process, so gBench runs one container per language). `config/default.yaml` is
    unmodified (sha256 `913fc5fd89b3bdffe261b9cd2e38b2e45ad9612ea57bf314bcda9f7e314b4537`):
    its system and instance templates, the editor and search commands, the Python demonstration,
    `Last5Observations`, DISCUSSION + fenced-command actions.
 2. **Instance images.** MSWE-agent starts each instance from the image its vendored harness names
    (`<org>/<repo>:pr-<number>`, lower-cased) and builds that image when it is missing. Its README
    offers the images the team publishes on Docker Hub instead
-   (`mswebench/<org>_m_<repo>:pr-<number>`). Before a language's container starts, gbench pulls
-   each of its published images with the host's Docker CLI from the gbench process
+   (`mswebench/<org>_m_<repo>:pr-<number>`). Before a language's container starts, gBench pulls
+   each of its published images with the host's Docker CLI from the gBench process
    (`swebench_common.host_pull_images`: `docker image inspect`, then `docker pull` only for a
    missing image), so the pulls use your Docker client configuration (`docker login`, credential
    helpers, `DOCKER_CONFIG`). The MSWE-agent container gets no Docker client configuration
@@ -51,7 +51,7 @@ local image `gbench-mswe-agent:88217624`, as its README runs it:
    task container. An instance whose image cannot be pulled is not handed to MSWE-agent: it is an
    infrastructure failure (`instance image: docker pull ... failed: ...` in `agent_error`). The
    outcome of every pull is in `image_pulls` (per language) and in
-   `<agent_output_dir>/<language>/image_pulls.json`. gbench's driver
+   `<agent_output_dir>/<language>/image_pulls.json`. gBench's driver
    (`gbench/docker/mswe_agent_run.py`) then finds each published image present, tags it with the
    name MSWE-agent looks for (`--pre_build_all_images False`, so MSWE-agent builds nothing), and
    removes the tags it created when the language is done.
@@ -73,7 +73,7 @@ local image `gbench-mswe-agent:88217624`, as its README runs it:
    buster. The other bases (Ubuntu 16.04 to 22.04 and `latest`, `node:18`/`node:20`,
    `gcc:11`/`gcc:12`/`gcc:latest`, `golang:latest`, `rust:latest`) are releases the mirrors
    still serve (checked 2026-09-28: `archive.ubuntu.com` answers for xenial and bionic,
-   `deb.debian.org` for bullseye). gbench's driver does what SWE-bench_Pro-os's
+   `deb.debian.org` for bullseye). gBench's driver does what SWE-bench_Pro-os's
    `LockedMiniSwe.install` does for old Debian images (it also covers wheezy, jessie and
    stretch, and bullseye once the mirrors drop it): when that first `apt-get update` fails
    because a suite is gone from its mirror, it points the container's apt sources at
@@ -91,7 +91,7 @@ local image `gbench-mswe-agent:88217624`, as its README runs it:
 4. **The model.** MSWE-agent's `OpenAIModel` drives only the model names it registers, so the
    driver registers the served model (zero cost, the served context window) and routes it to
    `OpenAIModel`, which reads `OPENAI_API_BASE_URL` and `OPENAI_API_KEY` from its environment:
-   gbench's relay (`swebench_common.EndpointRelay` on 127.0.0.1; it forwards only
+   gBench's relay (`swebench_common.EndpointRelay` on 127.0.0.1; it forwards only
    `/v1/chat/completions`, `/v1/completions` and `/v1/models`, adds the endpoint's key and sets
    `chat_template_kwargs.enable_thinking` from `--eval-thinking`) and the placeholder `EMPTY`. The
    container gets no other credential. `OpenAIModel` builds its client as
@@ -125,7 +125,7 @@ local image `gbench-mswe-agent:88217624`, as its README runs it:
    run's `--max-output-tokens` on every agent request and sizes both limits for it. MSWE-agent
    sends no max_tokens, so such a run records `official_sampling.agent_max_tokens_from_run` and
    `max_output_tokens_per_turn`, and is not comparable.
-5. **Sampling.** The temperature is gbench's rule for every suite, passed as MSWE-agent's own
+5. **Sampling.** The temperature is gBench's rule for every suite, passed as MSWE-agent's own
    `--temperature`: 1.0 with `--thinking` (`temperature_source` `"thinking"`), 0.0 without
    (`temperature_source` `"default"`); `--temperature` / `GBENCH_MULTI_SWE_BENCH_TEMPERATURE`
    replace it. top_p 0.95, run.py / multirun.py `get_args` default (whose temperature default
@@ -147,7 +147,7 @@ local image `gbench-mswe-agent:88217624`, as its README runs it:
    `multi-swe-bench/multi-swe-bench` at `e0dcb3c4ce0ae27997fb213f2a5294e1eaa487b8` (the commit
    that announced them), with `from __future__ import annotations` added so they import on Python
    3.9; they inherit the vendored harness's image naming. Every one of the 1,632 instances loads.
-8. **Scoring.** gbench writes `preds.jsonl` + `config.json` and runs the harness's
+8. **Scoring.** gBench writes `preds.jsonl` + `config.json` and runs the harness's
    `multi_swe_bench.harness.run_evaluation --config ...` (release 1.1.2) through
    `gbench/runners/eval_suites/mswe_harness_build.py` (below), then reads
    `resolved_ids` from `final_report.json` (matched by `instance_id`, with a repo+number
@@ -189,7 +189,7 @@ local image `gbench-mswe-agent:88217624`, as its README runs it:
    that base when the mirrors still served buster. buster's final point release and its final
    security updates are what the archive serves. With the checkperf reference pinned (below), the
    harness then scored the gold patch of simdjson-949 as resolved (checked 2026-10-10 through
-   gbench's own scorer: 46 passing tests, `harness_checkperf_reference.pinned` 1). The other bases the dataset's 1,632 instances build FROM (Ubuntu
+   gBench's own scorer: 46 passing tests, `harness_checkperf_reference.pinned` 1). The other bases the dataset's 1,632 instances build FROM (Ubuntu
    16.04/18.04/20.04/22.04/`latest`, `gcc:11`/`gcc:12`/`gcc:latest`, `golang:latest`,
    `rust:latest`, `node:18`/`node:20`) are releases their mirrors still serve. In the same smoke
    run the C, Go, Java and TS instances' base images (`ponylang_m_ponyc:base-16V2`,
@@ -199,13 +199,13 @@ local image `gbench-mswe-agent:88217624`, as its README runs it:
 **The docker socket.** The MSWE-agent container mounts `/var/run/docker.sock` and runs on the
 host network, as upstream's design needs: MSWE-agent starts each instance container itself with
 `docker run` on the host's daemon and sends the model's commands to that container's shell
-(docker-out-of-docker), and it reaches gbench's relay on `127.0.0.1`. The model's commands run
+(docker-out-of-docker), and it reaches gBench's relay on `127.0.0.1`. The model's commands run
 in the instance container, which gets no socket. The residual risk: the socket gives the
 MSWE-agent process, which turns the model's replies into those commands, root-equivalent access
 to the host's docker daemon (and so to whatever the host can reach), and the host network lets
 it reach every service listening on the host; a flaw in MSWE-agent or the driver that let model
 output run inside the MSWE-agent container would reach both. That container holds no
-credential (`OPENAI_API_KEY=EMPTY`, no Docker client configuration). gbench keeps upstream's
+credential (`OPENAI_API_KEY=EMPTY`, no Docker client configuration). gBench keeps upstream's
 design because MSWE-agent cannot run without a daemon it can reach.
 
 Exit statuses: an instance whose image could not be pulled, one MSWE-agent did not finish
@@ -234,7 +234,7 @@ command: the command raised (e.g. the model killed the container's shell), broke
 timed out and could not be interrupted. It is the model's outcome of that run (unresolved, an
 empty submission), as a single pass of upstream's run scores it; upstream's resume
 (`multirun.py` `should_skip` with `--skip_existing`) would roll such an instance out again, and
-gbench rolls each instance out once. The kept `exit_error` and `early_exit` endings carry
+gBench rolls each instance out once. The kept `exit_error` and `early_exit` endings carry
 `agent_exit_note` on their traces and are counted in `exits_kept_as_model_outcome` (ids in
 `exits_kept_as_model_outcome_ids`).
 
@@ -260,7 +260,7 @@ completions reply that is not JSON, an error event in a stream, a request the re
 are harness errors, listed in `endpoint_failures`; the run's `status` becomes
 `completed_with_errors` and it is not comparable. This also catches a 400 that is not about the
 context window, which MSWE-agent itself records as `exit_cost`. Model turns that stopped at a
-limit (`finish_reason: length`: the run's `--max-output-tokens`, which gbench's relay sends as
+limit (`finish_reason: length`: the run's `--max-output-tokens`, which gBench's relay sends as
 max_tokens with every agent request while MSWE-agent sends none; the end of the served context
 window with `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`) are counted in `truncated_turns`, which above zero makes the run not comparable. Turns
 that stopped on their own with reasoning but no content are counted in
@@ -285,9 +285,9 @@ Run knobs:
 
 | Knob | Effect |
 | --- | --- |
-| `--temperature` / `GBENCH_MULTI_SWE_BENCH_TEMPERATURE` | MSWE-agent's `--temperature` (default: gbench's rule, 0.0 without `--thinking`, 1.0 with it); `GBENCH_MULTI_SWE_BENCH_TEMPERATURE` wins over `--temperature`; another value than 0.0 is recorded and makes the run not comparable |
+| `--temperature` / `GBENCH_MULTI_SWE_BENCH_TEMPERATURE` | MSWE-agent's `--temperature` (default: gBench's rule, 0.0 without `--thinking`, 1.0 with it); `GBENCH_MULTI_SWE_BENCH_TEMPERATURE` wins over `--temperature`; another value than 0.0 is recorded and makes the run not comparable |
 | `--eval-thinking` | `chat_template_kwargs.enable_thinking` on every request (set by the relay) |
-| `--max-output-tokens` | sent as every agent turn's `max_tokens` (set by gbench's relay as a body field), on by default since 2026-10-11, a recorded deviation (MSWE-agent sends none). `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` restores upstream's none (the server grants each turn what the context window has left). The one-shot mode sends it as its single request's `max_tokens` |
+| `--max-output-tokens` | sent as every agent turn's `max_tokens` (set by gBench's relay as a body field), on by default since 2026-10-11, a recorded deviation (MSWE-agent sends none). `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` restores upstream's none (the server grants each turn what the context window has left). The one-shot mode sends it as its single request's `max_tokens` |
 | `--sandboxes` (or the eval concurrency) | MSWE-agent's `RUNNING_THREADS`, the host image pulls in parallel, and the harness `max_workers` |
 | `--eval-limit` / `--shard` | `--eval-limit N` is N instances for the whole suite, one stratified draw over the flattened (language, instance) list (never N per language; the planned workload is logged on one line at the start and recorded as `eval_limit_plan`) / round-robin shard |
 | `GBENCH_MULTI_SWE_REPO_DIR` | where the harness clones repositories (default `~/.cache/gbench/multi_swe_bench/repos`, reused across runs) |
@@ -302,7 +302,7 @@ harness. Always `leaderboard_comparable: false`.
 ## Reading the result
 - `accuracy` = resolved rate; `category_accuracy` is per language; `multi_swe_bench_report`
   carries the harness's total / submitted / completed / incomplete / resolved / unresolved /
-  error / empty-patch counts, its `error_ids` and `incomplete_ids`, and gbench's check of the
+  error / empty-patch counts, its `error_ids` and `incomplete_ids`, and gBench's check of the
   submissions: `gbench_submitted_instances`, `empty_submission_instances`,
   `harness_unscored_ids` (a non-empty submission with no harness verdict) and
   `harness_missing_ids` (the part of those the report does not mention at all: the harness only
@@ -318,7 +318,7 @@ harness. Always `leaderboard_comparable: false`.
   base's endpoint failures), `harness_error_ids`, `scoring_excluded` (their count) and
   `failed_requests`.
 - `mode`, `agent` (MSWE-agent: commit, config and sha256, entry, step limit, top_p, the added
-  Java definitions, gbench's driver and its label, model, image, `openai_client_timeout_s` and
+  Java definitions, gBench's driver and its label, model, image, `openai_client_timeout_s` and
   `openai_client`: the timeout, read timeout and retries MSWE-agent's OpenAI client carried, per
   language), `empty_reply_crashes` / `empty_reply_crash_ids` (when any), `apt_archive_fallback` (when
   the driver's archive.debian.org fallback acted: `instances`, `applied`, `releases`,
@@ -337,9 +337,9 @@ harness. Always `leaderboard_comparable: false`.
   `agent_apt_archive` (when the fallback acted) and `trajectory_file` (MSWE-agent's own
   `.traj`). `agent_output_dir` is a fresh directory under
   `<run results dir>/agent_trajectories/` (next to the result JSON), or in the system temp dir
-  outside a gbench run, with one subdirectory per language: MSWE-agent's `trajectories/`,
+  outside a gBench run, with one subdirectory per language: MSWE-agent's `trajectories/`,
   `data/`, `logs/`, the driver's `spec.json`, `rows.jsonl`, `summary.json` and `mswe_agent.log`,
-  and gbench's `image_pulls.json`. No key is in them (MSWE-agent only ever sees `EMPTY`; gbench
+  and gBench's `image_pulls.json`. No key is in them (MSWE-agent only ever sees `EMPTY`; gBench
   also replaces any credential value of the environment found in the log, the summary or a
   trajectory file with `[REDACTED]`).
 - A harness that produced no report is `status: "error"` with its stderr tail and `accuracy`
@@ -399,7 +399,7 @@ harness. Always `leaderboard_comparable: false`.
   Upstream's published instance images `mswebench/simdjson_m_simdjson:pr-949/954/958` were built
   on 2025-03-18 and pushed together on 2025-03-27; the clone inside pr-949 has `master` (and
   `origin/master`) at `726c3eb611a15f7ad8690bfe800e5f5dbf95376d` (2025-03-17), the master those
-  test runs fetched when upstream recorded the instances' results. gbench pins the fetch to that
+  test runs fetched when upstream recorded the instances' results. gBench pins the fetch to that
   commit (`CHECKPERF_REFERENCE` in `gbench/runners/eval_suites/mswe_harness_build.py`): for those
   three instances only, the harness's test container first runs a short setup that makes a bare
   clone of the image's own `/home/simdjson` (objects shared, so instant, and no network), sets its
@@ -415,7 +415,7 @@ harness. Always `leaderboard_comparable: false`.
   pin, upstream's gold `fix_patch` builds the reference (`HEAD is now at 726c3eb`) and the
   harness's own `Simdjson.parse_log` finds exactly the dataset's `fix_patch_result`: the same 46
   passing tests, 0 failed. (The `checkperf` ctest itself fails in that run; upstream's
-  failed-test pattern does not match ctest's `***Failed  0.18 sec` line, so neither gbench's nor
+  failed-test pattern does not match ctest's `***Failed  0.18 sec` line, so neither gBench's nor
   upstream's parsing counts it, and the recording cannot tell whether it also failed upstream.) Each pinned run is
   recorded in the result's `harness_checkperf_reference` (`commit`, `pinned`, `failed`, and per
   run `records`: `image`, `number`, `commit`, `pinned`, `detail`). When the pin could not be set up
@@ -432,13 +432,13 @@ harness. Always `leaderboard_comparable: false`.
   added to the reason when they apply.
 
 ## Prerequisites
-- **Docker** with a reachable daemon and plenty of disk: gbench pulls each instance image from
+- **Docker** with a reachable daemon and plenty of disk: gBench pulls each instance image from
   Docker Hub (`mswebench/*`, ~1,632 images) with the host's Docker CLI from its own process, so
   `docker login` on this host (recommended for Docker Hub's pull-rate limit) applies to them, and
   the harness (run on the host) may build missing ones. Optional prefetch with the harness's list:
   `bash scripts/download_images.sh scripts/images_verified.txt` from a
   `multi-swe-bench/multi-swe-bench` checkout.
-- **Python packages** (`multi-swe-bench` is in gbench's `evals` extra, `huggingface_hub` in the
+- **Python packages** (`multi-swe-bench` is in gBench's `evals` extra, `huggingface_hub` in the
   base install):
   ```bash
   pip install 'multi-swe-bench==1.1.2' huggingface_hub
@@ -462,7 +462,7 @@ harness. Always `leaderboard_comparable: false`.
   pinned by `gbench/docker/mswe_agent.constraints.txt` (the set PyPI served on 2025-04-03, the day
   after that commit: `openai` 1.70.0, `swebench` 3.0.15, ...; resolved set recorded in
   `/opt/mswe-agent-pip-freeze.txt`), adds the six Java repository definitions described above
-  (the build checks they register) and copies gbench's driver (`gbench/docker/mswe_agent_run.py`,
+  (the build checks they register) and copies gBench's driver (`gbench/docker/mswe_agent_run.py`,
   label `org.gbench.mswe_agent_driver`, version `5`: with the archive.debian.org fallback above,
   raising `SWEEnv.reset` repository-cleanup `timeout_duration` and `no_output_timeout_duration`
   to at least 300 s (so silent `git clean -fdxq` on large JS/TS trees does not hit the 25 s
@@ -475,16 +475,16 @@ harness. Always `leaderboard_comparable: false`.
   whose labels `org.gbench.mswe_agent`, `org.gbench.mswe_agent_config_sha256`,
   `org.gbench.mswe_agent_java_repos` and `org.gbench.mswe_agent_driver` differ (an image built
   with an older driver has to be rebuilt), and needs `/var/run/docker.sock`. MSWE-agent's README
-  states the Apache License 2.0; gbench fetches it into the image and vendors none of it.
+  states the Apache License 2.0; gBench fetches it into the image and vendors none of it.
 - A served model at an OpenAI-compatible `/v1` endpoint (`VLLM_API_KEY`, else `OPENAI_API_KEY`,
-  if it needs a key; gbench's relay adds it outside the agent containers);
+  if it needs a key; gBench's relay adds it outside the agent containers);
   MSWE-agent parses DISCUSSION + fenced-command replies, so no tool-call support is needed.
 - **On a cloud VM, the metadata server blocked for docker containers.** MSWE-agent runs the
   model's commands in each instance container, and the harness runs the tests over each patch in
   its own containers, both with network access; a docker container reaches the VM's metadata
   server at `169.254.169.254`, which hands out the VM's service-account token. Before MSWE-agent
-  starts, and before the harness pass, gbench checks that it is unreachable from docker's
-  default bridge and from a user-defined bridge network (gbench creates a temporary one,
+  starts, and before the harness pass, gBench checks that it is unreachable from docker's
+  default bridge and from a user-defined bridge network (gBench creates a temporary one,
   `gbench-metadata-probe-<id>`, and removes it right after): a short-lived probe container
   (`--pull never`) opens and closes a TCP connection to `169.254.169.254:80` and sends nothing.
   The same probe container resolves the package hosts the instance containers' builds fetch
@@ -500,7 +500,7 @@ harness. Always `leaderboard_comparable: false`.
   submitted instance's published image and the MSWE-agent build. Each network's verdict, and
   each name that resolved there, is cached for the rest of the run. A connection that opens, or
   a probe without a clear verdict, **hard-errors** (`infra_required`) naming the fix. Block it
-  once on the host; gbench never runs sudo or changes the host's firewall itself:
+  once on the host; gBench never runs sudo or changes the host's firewall itself:
   ```bash
   sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
   sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save   # keep it

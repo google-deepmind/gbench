@@ -41,11 +41,11 @@ ends the process (`sys.exit`) on a TLS error or a checksum mismatch, is never as
 
 ## Protocol
 
-- **Prompt** (gbench's own; WMT defines no prompt for a language model), one user turn per
+- **Prompt** (gBench's own; WMT defines no prompt for a language model), one user turn per
   segment: `Translate the following text from <Source> into <Target>. Output only the
   translation:\n\n<source segment>`, with the language names Czech, German, English, Finnish,
   French, Gujarati, Kazakh, Lithuanian, Russian and Chinese.
-- **Decoding:** gbench's temperature rule (0.0 greedy for a no-think run, 1.0 with
+- **Decoding:** gBench's temperature rule (0.0 greedy for a no-think run, 1.0 with
   `--eval-thinking`; `--temperature` or `GBENCH_I18N_TRANSLATE_TEMPERATURE` replaces it); WMT
   defines none.
 - **Post-processing:** none beyond removing surrounding whitespace. The reply is scored as the
@@ -72,7 +72,7 @@ named in `status_reason`; when no segment is scored, `accuracy` is null with
 
 - `accuracy` (headline) = the **mean of the 19 directions' BLEU**, taken over the exact
   (unrounded) corpus scores and rounded once. WMT19 reports each direction on its own; the
-  average is gbench's single number. `headline_metrics` holds it with the mean chrF.
+  average is gBench's single number. `headline_metrics` holds it with the mean chrF.
 - `i18n_bleu` / `i18n_chrf`: BLEU and chrF per direction (the values comparable with WMT19
   systems' sacreBLEU scores); `mean_chrf`: their chrF mean (over the exact scores, rounded
   once); `i18n_directions`: per direction the BLEU and chrF (2 decimals, and `bleu_exact` /
@@ -84,7 +84,7 @@ named in `status_reason`; when no segment is scored, `accuracy` is null with
   `correct_answers_note`), and a per-trace sentence `chrf` for inspection.
 - `leaderboard_comparable` is always `false`, and `leaderboard_comparable_reason` says why: the
   headline averages the directions (no WMT number is such an average) and the prompt is
-  gbench's; it also names an `--eval-limit` subset, a `GBENCH_SHARD` shard, directions missing
+  gBench's; it also names an `--eval-limit` subset, a `GBENCH_SHARD` shard, directions missing
   from the scored traces, a sacrebleu release other than 2.6.0, requests that got no reply
   (failed, timed out or over the context window; harness errors, left out of the score), and
   replies cut

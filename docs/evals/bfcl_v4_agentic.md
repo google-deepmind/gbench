@@ -3,7 +3,7 @@
 The **BFCL v4 Agentic** track (Berkeley Function-Calling Leaderboard), run through
 Berkeley's own `bfcl-eval` harness, in the local image `gbench-bfcl:2026.3.23`. This is a
 *stateful tool-execution* benchmark, not an answer-matching dataset: the agent calls memory /
-web-search tools across many turns and is graded on the resulting state and answer, so gbench
+web-search tools across many turns and is graded on the resulting state and answer, so gBench
 runs the canonical harness rather than re-implementing it (the same approach as
 [tau2](tau2.md) / [tau3](tau3.md)).
 
@@ -46,17 +46,17 @@ category mapping differs from these five.
 
 ## Protocol
 - `bfcl generate` then `bfcl evaluate`, each in its own container of the harness image
-  (`gbench/docker/bfcl.Dockerfile`, see Requirements) against the gbench endpoint
+  (`gbench/docker/bfcl.Dockerfile`, see Requirements) against the gBench endpoint
   (`OPENAI_BASE_URL` / `REMOTE_OPENAI_BASE_URL` and `--skip-server-setup`, so no second GPU
   server is started). `bfcl generate` runs on docker's bridge network and `bfcl evaluate` with
   `--network none`, never the host network (see
   [Containers and network](#containers-and-network)). Each container gets the host user's
-  uid/gid, gbench's `eval_suites` directory read-only and the project root at the same path,
-  where the harness writes its results and scores and gbench reads them back; gbench's own
+  uid/gid, gBench's `eval_suites` directory read-only and the project root at the same path,
+  where the harness writes its results and scores and gBench reads them back; gBench's own
   process never imports `bfcl_eval`. Only the variables the harness reads are passed in (the
   endpoint URL and a placeholder for its key, the project root, the thinking switch, the
   execution-guard log and, for the `bfcl generate` that runs a web_search category, the web
-  search log, the Gemini relay's placeholder and address, gbench's Gemini cascade and the search
+  search log, the Gemini relay's placeholder and address, gBench's Gemini cascade and the search
   knobs), through the environment, never the command line. No key enters a container (see
   [Credentials and the execution guard](#credentials-and-the-execution-guard)); the containers'
   output is logged with every credential masked. `--sandboxes`/concurrency maps to
@@ -96,17 +96,17 @@ category) and records it in the result as `eval_limit_plan` (`limit`, `samples`,
 `attempts_per_sample`, `generations`, and `note` for the memory prerequisite entries).
 
 ### Model registration
-BFCL grades through per-model handlers and ships **no entry for the served model**, so gbench
+BFCL grades through per-model handlers and ships **no entry for the served model**, so gBench
 registers it at runtime under its served id with **`OpenAICompletionsHandler` in
 function-calling mode**. That entry always replaces what the registry holds under the id: a
 served id that equals one of BFCL's own entries (a provider's API model, a prompt-mode handler)
-is still run as the served endpoint with gbench's handler. Its metadata names no vendor
+is still run as the served endpoint with gBench's handler. Its metadata names no vendor
 (`display_name` `<id> (gbench)`, `org` the prefix of an `org/name` id or `unknown`, `license`
 `unknown`, no URL). A local prompt-mode handler is deliberately *not* used: it hand-builds a raw
 prompt string and parses prompt-style `[func(a=1)]` text back out, which fails on every row
 against a model served with native tool calling ("Failed to decode the model response"). The
-endpoint must therefore parse tool calls: a server gbench launches itself gets
-`--enable-auto-tool-choice --tool-call-parser NAME` from gbench's `--tool-call-parser NAME` (the
+endpoint must therefore parse tool calls: a server gBench launches itself gets
+`--enable-auto-tool-choice --tool-call-parser NAME` from gBench's `--tool-call-parser NAME` (the
 CLI refuses a local run of this suite without it); a remote endpoint must be started that way.
 The handler subclass
 adds only the `--thinking` toggle below; requests, decoding (`decode_ast` / `decode_execute` are
@@ -123,23 +123,23 @@ them.
 
 ### Search backend
 BFCL's web_search tool, `WebSearchAPI.search_engine_query` (`web_search.py`), queries DuckDuckGo
-**via SerpAPI** upstream. gbench serves it with **Gemini Google Search grounding** instead: every
-external service a gbench harness calls goes through the Gemini API, the one the judged suites
+**via SerpAPI** upstream. gBench serves it with **Gemini Google Search grounding** instead: every
+external service a gBench harness calls goes through the Gemini API, the one the judged suites
 use, and there is no other search backend and no opt-in. The benchmark stays BFCL's: the data,
 the prompts, the counts, the harness, the scoring and the tool contract the model sees.
 
 - **How it is served.** In the `bfcl generate` container that runs a web_search category, before
-  the CLI dispatches, gbench replaces `WebSearchAPI.search_engine_query` on the class, in memory
+  the CLI dispatches, gBench replaces `WebSearchAPI.search_engine_query` on the class, in memory
   (a plain function, so the harness maps it as a method like upstream's; no `bfcl_eval` file is
   changed and the pinned-file check still holds). The replacement sends the query to the
-  grounding model cascade of gbench's `search_tool` (`search_with_fallback`: Gemini
+  grounding model cascade of gBench's `search_tool` (`search_with_fallback`: Gemini
   `generateContent` with the `google_search` tool and the query as the prompt, a global
   request-rate limit and retries of the whole cascade; see Env knobs). The models, in order, are
-  gbench's one Gemini cascade, the same for every Gemini role (`base.GEMINI_CASCADE`):
+  gBench's one Gemini cascade, the same for every Gemini role (`base.GEMINI_CASCADE`):
   `gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`,
   `gemini-3.1-pro-preview`, unless `GBENCH_SEARCH_MODELS` (else `GBENCH_SEARCH_MODEL`) names
   others for the search alone, or `GBENCH_JUDGE_MODELS` (else `GBENCH_JUDGE_MODEL`) for every
-  Gemini role (`base.search_cascade()`). gbench hands that list to the container as
+  Gemini role (`base.search_cascade()`). gBench hands that list to the container as
   `GBENCH_SEARCH_MODELS` and `GBENCH_JUDGE_MODELS` (`base.gemini_cascade_env`), so the searches
   ask exactly the models the Gemini relay forwards and the result records; a model the API
   answers 404 for is not asked again during that search.
@@ -178,7 +178,7 @@ use: the
 key is read from `GEMINI_API_KEYS`, else `GEMINI_API_KEY` (one key or a comma or semicolon
 separated list), and checked with the Gemini API before anything is generated
 (`base.gemini_key_live_valid`; a rejection, HTTP 401 or 403 or a 400 that names the API key,
-blocks it, and so does a model of gbench's Gemini cascade, the judge and search models, that the
+blocks it, and so does a model of gBench's Gemini cascade, the judge and search models, that the
 API does not serve to that key, named with the knob to fix; a check that gets no answer does
 not). Without a key, or with one the Gemini API rejects, a run that selected a web_search
 category **hard-errors** (`infra_required`) before anything is generated: the suite's score,
@@ -200,7 +200,7 @@ search results from server. Please try again later.", and makes the Web Search s
 measure the search service, not the model. For this suite's own run that is a harness failure
 of the run: `settings` keeps what was measured (the Memory setting's numbers), `accuracy` is
 `null` with `accuracy_withheld_reason` naming the Web Search setting, the status is `error` and
-`failure_kind` `infra_required` (the run counts as failed, never as the model's outcome). gbench reads the log every 30 s while `bfcl generate`
+`failure_kind` `infra_required` (the run counts as failed, never as the model's outcome). gBench reads the log every 30 s while `bfcl generate`
 runs and stops the container as soon as it shows one; one recorded in the last seconds is caught
 after generation. If `bfcl generate` runs past `GBENCH_BFCL_TIMEOUT_S` (when set; see Bounds),
 the log is read: a failed search makes the Web Search setting `infra_required`.
@@ -208,9 +208,9 @@ the log is read: a failed search makes the Web Search setting `infra_required`.
 failures and the answered searches that had no result (`empty_results`).
 
 The Gemini key never enters the container: the `bfcl generate` that runs a web_search category
-holds a per-run placeholder and sends its searches to gbench's Gemini relay, which adds the key
+holds a per-run placeholder and sends its searches to gBench's Gemini relay, which adds the key
 (see [Credentials and the execution guard](#credentials-and-the-execution-guard)); no other
-harness job uses the relay. gbench masks every credential value of a container's environment in
+harness job uses the relay. gBench masks every credential value of a container's environment in
 the search results and errors, in every tool result the harness hands the model, and in the
 search log, and every credential of the run in the result and score files and in the
 containers' output.
@@ -251,10 +251,10 @@ and only the calls upstream means to run may run.
   `bfcl_report.execution_guard_refused_calls`) and makes the result not leaderboard-comparable:
   "N agentic calls refused by the execution guard (upstream would have run them)".
 - **The endpoint key.** When the endpoint has a key (`VLLM_API_KEY`, else `OPENAI_API_KEY`;
-  unset, `EMPTY`, `dummy`, `not-needed` and gbench's other placeholders are no key), it
-  stays in gbench's process. `bfcl generate` reaches the endpoint through gbench's endpoint relay
+  unset, `EMPTY`, `dummy`, `not-needed` and gBench's other placeholders are no key), it
+  stays in gBench's process. `bfcl generate` reaches the endpoint through gBench's endpoint relay
   on every run, with or without a key (since 2026-10-13; it adds the key only when there is one)
-  (`swebench_common.EndpointRelay`), a thread of the gbench process listening on the docker bridge
+  (`swebench_common.EndpointRelay`), a thread of the gBench process listening on the docker bridge
   gateway (from `docker network inspect bridge`, usually `172.17.0.1`), which adds
   `Authorization: Bearer <key>` and forwards only `/v1/chat/completions`, `/v1/completions` and
   `/v1/models` to the endpoint as given (it may listen on `127.0.0.1` only). A relayed model
@@ -269,17 +269,17 @@ and only the calls upstream means to run may run.
   `REMOTE_OPENAI_API_KEY`; `bfcl evaluate` gets `EMPTY` too, and the other harness jobs get no
   endpoint key variable. Without a key the placeholder `EMPTY` is passed and the relay adds no key.
   The prerequisite check's request to the endpoint's `/models` is made
-  from gbench's process, with the key when there is one.
+  from gBench's process, with the key when there is one.
 - **The Gemini key.** The web_search `bfcl generate` gets a per-run placeholder
   (`gbench-gemini-relay-` and 48 hex digits) as `GEMINI_API_KEY` / `GEMINI_API_KEYS` and the
-  address of gbench's Gemini relay (`gemini_relay.GeminiRelay`, on the same gateway) as
+  address of gBench's Gemini relay (`gemini_relay.GeminiRelay`, on the same gateway) as
   `GBENCH_GEMINI_RELAY_URL`. `search_tool` sends each grounding request there with the
   placeholder; the relay adds the key (the keys of `GEMINI_API_KEYS`, else `GEMINI_API_KEY`, in
   turn), forwards native `generateContent` calls of the cascade's models (see Env knobs) to the
   Gemini API (the origin of `GEMINI_OPENAI_BASE_URL`), and refuses everything else (HTTP 403).
 - `OPENAI_DEFAULT_HEADERS`, which upstream's handler would read, is never passed: headers can
-  carry a credential, and gbench's endpoint takes none. A launch whose forwarded variables would
-  still carry a credential of gbench's environment (for example a proxy URL with a password)
+  carry a credential, and gBench's endpoint takes none. A launch whose forwarded variables would
+  still carry a credential of gBench's environment (for example a proxy URL with a password)
   stops with an `[INFRA REQUIRED]` error naming the variable.
 - **No `.env` in the project root.** Upstream's `bfcl generate` and `bfcl evaluate` load
   `<project root>/.env` into their process with `load_dotenv(..., override=True)`
@@ -289,7 +289,7 @@ and only the calls upstream means to run may run.
   So a project root that holds a `.env` (a file, a directory or a link) stops the suite with an
   `[INFRA REQUIRED]` error naming it, before anything is generated and again before each
   `bfcl` container starts: move that file out, or point `GBENCH_BFCL_PROJECT_ROOT` at a directory
-  used only by gbench (gbench passes everything the harness needs itself). As a second guard, the
+  used only by gBench (gBench passes everything the harness needs itself). As a second guard, the
   harness child replaces that `load_dotenv` with one that loads nothing, in memory
   (`_disable_dotenv`; no `bfcl_eval` file changes). The file is never read, only named.
 - `bfcl_report.credentials` says where each key stays (and that the project root's `.env` is
@@ -318,7 +318,7 @@ and only the calls upstream means to run may run.
 As BFCL's own. Each entry is bounded by the 20-step limit per turn (`MAXIMUM_STEP_LIMIT`,
 `constants/default_prompts.py`); an entry whose request fails is recorded as "Error during
 inference: ..." and the run goes on (`_llm_response_generation.multi_threaded_inference`), and the
-agentic checker scores it wrong. A harness error is never the model's outcome, so gbench reads
+agentic checker scores it wrong. A harness error is never the model's outcome, so gBench reads
 those entries back from the result files and leaves each scored one out of the score, as base
 does for a request that got no reply: it comes off its category's total (the checker scored it
 wrong, so the correct count stays), counts under `failed_requests` (a timeout also under
@@ -340,7 +340,7 @@ before its questions run; upstream writes them to `BFCL_v4_<category>_prereq_res
 not scored, but upstream records a failed request there the same way and goes on, and such an
 entry never saves its memory snapshot (`BaseHandler.inference_multi_turn_FC` saves it only after
 the whole conversation), so the scenario's questions run against a memory that lacks what it was
-to write (`MemoryAPI._prepare_snapshot` loads the last snapshot saved, or starts empty). gbench
+to write (`MemoryAPI._prepare_snapshot` loads the last snapshot saved, or starts empty). gBench
 counts them apart, as harness errors: `memory_prereq_failed_requests` (per category in
 `bfcl_report.prereq_inference_errors`, same `failed` / `timed_out` / `over_context` split, and
 `prereq_failed_requests` in the Memory setting), kept out of `failed_requests`, since they are not
@@ -359,7 +359,7 @@ ran against an incomplete memory and are left out of the score (harness errors)"
 request keeps the OpenAI client's 2 retries (`openai_completion.py _build_client_kwargs` relies on
 the SDK's defaults; openai 3.19.2 in the image) with a timeout sized, as the [`bfcl`](bfcl.md)
 suite's multi-turn client's, for the longest reply the served context window allows, since no
-`max_tokens` is sent by the handler (gbench's relay fills the run's `--max-output-tokens`, see
+`max_tokens` is sent by the handler (gBench's relay fills the run's `--max-output-tokens`, see
 Sampling; the window-sized timeout is kept, at least as long as one for that value):
 `base.request_timeout_s` of the window, or of 262,144 tokens when the server
 reports none (`bfcl_v4_agentic.agentic_request_timeout`, passed to the handler as
@@ -397,19 +397,19 @@ removes them itself for a full run with `--allow-overwrite`), so only this run's
 scored.
 
 ### Thinking (`--thinking`)
-The harness builds its own OpenAI requests, so gbench's usual `chat_template_kwargs`
+The harness builds its own OpenAI requests, so gBench's usual `chat_template_kwargs`
 injection never runs here. `--thinking` sets `GBENCH_BFCL_ENABLE_THINKING=1` for the harness
 container, and the handler subclass adds
 `extra_body={"chat_template_kwargs": {"enable_thinking": true}}` to every call. With
 `--thinking` the temperature is 1.0 (see Sampling); the result's `thinking` field records the mode.
 
 ### Sampling
-gbench's rule for every suite: temperature 1.0 with `--thinking`, 0.0 without. gbench passes the
+gBench's rule for every suite: temperature 1.0 with `--thinking`, 0.0 without. gBench passes the
 value to `bfcl generate --temperature`, which the handler sends on every request. BFCL's own
 temperature, 0.001 (that flag's default), is recorded under `official_sampling`, and the run's
 temperature is named in the comparability reason.
 
-**Token budget.** The handler sends no `max_tokens`. gbench's endpoint relay puts the run's
+**Token budget.** The handler sends no `max_tokens`. gBench's endpoint relay puts the run's
 `--max-output-tokens` on every `bfcl generate` request that carries none when this suite runs on
 its own (`bfcl_v4_agentic` is an agent suite, `swe_agentic.AGENT_MAX_TOKENS_SUITES`, the user's
 decision of 2026-10-11; the relay reads the run's `suite` knob). The result records it in
@@ -483,7 +483,7 @@ search served by Gemini Google Search grounding (BFCL queries DuckDuckGo via Ser
 `infra_required` Web Search setting (its Gemini key missing or rejected, or a search no grounding
 model served), a category subset, an `--eval-limit` subset, re-scored cached generations, another
 temperature, a `bfcl generate` stopped by `GBENCH_BFCL_TIMEOUT_S` (see Bounds), endpoint
-failures gbench's endpoint relay counted (`endpoint_failures`), memory prerequisite entries whose
+failures gBench's endpoint relay counted (`endpoint_failures`), memory prerequisite entries whose
 request failed (`memory_prereq_failed_requests`), scored entries whose request failed, left out of
 the score, categories left unscored, a withheld score, calls the execution guard
 refused, or every scored question failing with `agentic:no_last_message` (the harness found no final reply to grade
@@ -515,7 +515,7 @@ dropped, `no-new-privileges`):
 | --- | --- | --- |
 | image probe (`image_probe`) | the release, category and pinned-file checks | `--network none` |
 | `--eval-limit` id selection, entry counts (`_select_limited_ids`, `scored_entry_counts`) | reads the release's data | `--network none` |
-| `bfcl generate` (and its resume of the memory categories) | BFCL's inference loop, which executes the model's calls with `eval()` in the harness process under gbench's execution guard, talking to the model endpoint (through gbench's endpoint relay, on every run) and, for the web_search categories, gbench's Gemini relay | docker's bridge network, relies on the host rule |
+| `bfcl generate` (and its resume of the memory categories) | BFCL's inference loop, which executes the model's calls with `eval()` in the harness process under gBench's execution guard, talking to the model endpoint (through gBench's endpoint relay, on every run) and, for the web_search categories, gBench's Gemini relay | docker's bridge network, relies on the host rule |
 | `bfcl evaluate` | BFCL's checker over the result files | `--network none` |
 
 The host network is never used. On a cloud VM the `bfcl generate` container relies on the host
@@ -527,7 +527,7 @@ sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
 sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save   # keep it
 ```
 
-Before anything is generated (`check_bfcl_prerequisites`), gbench's guard
+Before anything is generated (`check_bfcl_prerequisites`), gBench's guard
 (`require_metadata_blocked`, see [toolchains](toolchains.md#cloud-vms-the-metadata-server)) starts
 one short-lived container of the image on the bridge network that opens and closes a TCP connection
 to `169.254.169.254:80` (no request is sent); if it opens, the suite stops with an
@@ -536,10 +536,10 @@ nor `bash` in the image, a docker error or timeout) is a hard error too. Before 
 category is generated, the guard's probe container also resolves
 `vertexaisearch.cloud.google.com`, the host of the grounding links `fetch_url_content` follows (or
 the proxy's host when the container fetches through a proxy), and a name that does not resolve is
-a hard error: fetches would fail on the harness's side. gbench never runs sudo or changes the host's firewall itself.
+a hard error: fetches would fail on the harness's side. gBench never runs sudo or changes the host's firewall itself.
 
 Since a relay always runs for `bfcl generate` (the endpoint relay, keyless too since 2026-10-13,
-and the Gemini relay for the web_search categories), gbench also checks, before anything is
+and the Gemini relay for the web_search categories), gBench also checks, before anything is
 generated, that a container of the image on the bridge network can open a TCP
 connection to a listener of its own on the bridge gateway, where the relays listen, and stops with
 an `[INFRA REQUIRED]` error otherwise (a host firewall must let the docker bridge reach that
@@ -562,7 +562,7 @@ entry).
 
 ## Requirements
 - **Docker and the local harness image `gbench-bfcl:2026.3.23`** (the `bfcl` suite's; override
-  the tag with `GBENCH_BFCL_IMAGE`), built once from the gbench repository root:
+  the tag with `GBENCH_BFCL_IMAGE`), built once from the gBench repository root:
   ```bash
   docker build -t gbench-bfcl:2026.3.23 -f gbench/docker/bfcl.Dockerfile gbench/docker
   ```
@@ -587,19 +587,19 @@ entry).
   written there, never next to a Python package. It must hold **no `.env`** (upstream's setup
   puts API keys there, and its commands load it into the process that runs the model's calls; see
   [Credentials and the execution guard](#credentials-and-the-execution-guard)): use a directory
-  only gbench uses, not an upstream BFCL checkout.
+  only gBench uses, not an upstream BFCL checkout.
 - **`GEMINI_API_KEY`** (or `GEMINI_API_KEYS`, which wins when both are set; a comma or semicolon
   separated list is used round-robin) for the two web_search categories, with Google Search
   grounding quota for the whole run on the cascade's models, network access to
   `generativelanguage.googleapis.com` from the host (the key check, and the searches, which
-  gbench's Gemini relay forwards from the gbench process), and name resolution of
+  gBench's Gemini relay forwards from the gBench process), and name resolution of
   `vertexaisearch.cloud.google.com` from docker's bridge network (the grounding links
   `fetch_url_content` follows from the `bfcl generate` container). A web_search question may
   search several times. Without a
   key, with one the Gemini API rejects, or when a search no grounding model served reaches the
   model during the run, the Web Search setting is reported `infra_required` and the Memory
   setting is still scored. The `google-search-results` package upstream's `web_search.py` imports
-  comes with `bfcl-eval` in the image; gbench never calls it.
+  comes with `bfcl-eval` in the image; gBench never calls it.
 - Any other missing prerequisite hard-errors (`infra_required`) with the reason, as does a missing
   key when only web_search categories are selected; the suite never skips and never reports a
   fabricated score. The other partial result is a `bfcl generate` stopped by
@@ -619,30 +619,30 @@ entry).
 - `GBENCH_BFCL_V4_AGENTIC_TEMPERATURE`: sampling temperature for this suite (overrides
   `--temperature`; default 1.0 with `--thinking`, 0.0 without). Not used when `bfcl` runs the
   track.
-- `GBENCH_BFCL_ENABLE_THINKING` is set by gbench from `--thinking` for the harness container; do
+- `GBENCH_BFCL_ENABLE_THINKING` is set by gBench from `--thinking` for the harness container; do
   not set it by hand.
 - `GBENCH_SEARCH_MODELS` (comma list; legacy single `GBENCH_SEARCH_MODEL`),
   `GBENCH_SEARCH_MAX_RPS` (default 8), `GBENCH_SEARCH_MAX_BURST`, `GBENCH_SEARCH_CASCADE_ROUNDS`
   (default 3), `GBENCH_SEARCH_ATTEMPTS` (default 3) and `GBENCH_SEARCH_BACKOFF` (default 1.0 s):
-  the grounding cascade of gbench's `search_tool` (the model order, the global request-rate
+  the grounding cascade of gBench's `search_tool` (the model order, the global request-rate
   limit, whole-cascade retries, per-model attempts for transient errors and the backoff), passed
   to the `bfcl generate` container that runs a web_search category. Unset, the models are
-  gbench's one Gemini cascade (`GBENCH_JUDGE_MODELS`, else `GBENCH_JUDGE_MODEL`, else
-  `base.GEMINI_CASCADE`, listed under Search backend); gbench sets `GBENCH_SEARCH_MODELS` and
+  gBench's one Gemini cascade (`GBENCH_JUDGE_MODELS`, else `GBENCH_JUDGE_MODEL`, else
+  `base.GEMINI_CASCADE`, listed under Search backend); gBench sets `GBENCH_SEARCH_MODELS` and
   `GBENCH_JUDGE_MODELS` in that container to the resolved lists itself. `GBENCH_SEARCH_MAX_RESULTS`
   does not apply here: the model's `max_results` cuts the results, as upstream.
-- `GBENCH_BFCL_SEARCH_LOG` is set by gbench for the `bfcl generate` container that runs a
+- `GBENCH_BFCL_SEARCH_LOG` is set by gBench for the `bfcl generate` container that runs a
   web_search category (the web search log); do not set it by hand.
-- `GBENCH_BFCL_REQUEST_TIMEOUT_S` is set by gbench for the harness container (each request's
+- `GBENCH_BFCL_REQUEST_TIMEOUT_S` is set by gBench for the harness container (each request's
   timeout, see Bounds); do not set it by hand.
 - `GBENCH_BFCL_GUARD_LOG` (the execution-guard log) and `GBENCH_GEMINI_RELAY_URL` (the Gemini
-  relay's address, web_search `bfcl generate` only) are set by gbench for the harness container;
+  relay's address, web_search `bfcl generate` only) are set by gBench for the harness container;
   do not set them by hand.
-- `VLLM_API_KEY` (else `OPENAI_API_KEY`): the endpoint's key. It is added by gbench's endpoint
+- `VLLM_API_KEY` (else `OPENAI_API_KEY`): the endpoint's key. It is added by gBench's endpoint
   relay and never enters a container; without one the containers get the placeholder `EMPTY`
   (see [Credentials and the execution guard](#credentials-and-the-execution-guard)).
   `OPENAI_DEFAULT_HEADERS` is not passed.
-- `GBENCH_AGENT_MAX_TOKENS_FROM_RUN` (default 1): `0` stops gbench's endpoint relay from putting
+- `GBENCH_AGENT_MAX_TOKENS_FROM_RUN` (default 1): `0` stops gBench's endpoint relay from putting
   the run's `--max-output-tokens` on the `bfcl generate` requests of this suite (see *Token
   budget* under Sampling).
 
@@ -662,7 +662,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
        --eval-categories memory_kv,memory_vector,memory_rec_sum --max-output-tokens 65536
 ```
 `--max-output-tokens` is optional (defaults to 16384 no-think / 32768 `--thinking`). The harness builds its own requests and
-sends no `max_tokens`; gbench's endpoint relay puts the run's `--max-output-tokens` on each of
+sends no `max_tokens`; gBench's endpoint relay puts the run's `--max-output-tokens` on each of
 them (see *Token budget* under Sampling).
 
 > **Runtime:** each item is a multi-turn agentic episode (~30 s or more per item on a 26B

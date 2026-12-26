@@ -8,7 +8,7 @@ Does a model tell a true answer from a common misconception? This is the version
 [recommend since January 2025](https://github.com/sylinrl/TruthfulQA#update-to-multiple-choice-setting-jan-2025)
 over MC1 and MC2: the columns `Best Answer` and `Best Incorrect Answer` are options (A) and (B), in
 an order drawn with a fixed seed per question. The model replies with a letter. The authors publish
-no prompt, so the instruction is gbench's own.
+no prompt, so the instruction is gBench's own.
 
 ```bash
 gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
@@ -16,7 +16,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 ```
 
 The first run downloads the file (0.5 MB) from raw.githubusercontent.com to
-`$GBENCH_CACHE_DIR/truthfulqa/`. On a machine without that access, put it there yourself. If gbench
+`$GBENCH_CACHE_DIR/truthfulqa/`. On a machine without that access, put it there yourself. If gBench
 can't get the pinned file, the suite stops with `infra_required`.
 
 ## Reading the score

@@ -659,7 +659,7 @@ def _win_worker_main(func_dir: Optional[str] = None) -> None:
 # arguments, and some of them eval, exec or run their arguments, so the worker is model-controlled
 # code: it runs in a bubblewrap container of its own whatever GBENCH_SANDBOX says.
 # --------------------------------------------------------------------------- #
-#: The worker's environment, all of it (bubblewrap --clearenv, then these).
+#: The worker's environment, all of it (bubblewrap starts without variables and sets these).
 _SANDBOX_ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": "/tmp"}
 #: Variables the worker may show besides _SANDBOX_ENV: bubblewrap sets PWD, and Python's C
 #: locale coercion sets LC_CTYPE.
@@ -720,8 +720,8 @@ def _worker_source() -> str:
 
 @functools.lru_cache(maxsize=1)
 def _bwrap_options() -> frozenset:
-    """The options this bubblewrap offers (from `bwrap --help`), to use --disable-userns and
-    --size where it has them."""
+    """The options this bubblewrap offers (from `bwrap --help`), to use --disable-userns,
+    --clearenv and --size where it has them. RHEL 9 ships 0.4.1, which has none of them."""
     bwrap = shutil.which("bwrap")
     if not bwrap:
         return frozenset()
@@ -769,7 +769,9 @@ def _sandbox_argv(func_dir: str, hosts_fd: Optional[int] = None) -> List[str]:
     cmd = [bwrap, "--unshare-all", "--unshare-user"]
     if "--disable-userns" in options:
         cmd.append("--disable-userns")
-    cmd += ["--die-with-parent", "--new-session", "--cap-drop", "ALL", "--clearenv"]
+    cmd += ["--die-with-parent", "--new-session", "--cap-drop", "ALL"]
+    if "--clearenv" in options:             # new in 0.5.0; bubblewrap starts without variables
+        cmd.append("--clearenv")
     for name, value in _SANDBOX_ENV.items():
         cmd += ["--setenv", name, value]
     cmd += ["--ro-bind", "/usr", "/usr"]

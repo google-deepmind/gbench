@@ -6,7 +6,7 @@
 
 ## Protocol & Scoring
 - Reuses `humanitys_last_exam.py`'s exact `SYSTEM_PROMPT`, `JUDGE_PROMPT`, structured `ExtractedAnswer` schema, Wald 95% CI, and official RMS calibration error (`calib_err(beta=100)`).
-- Graded by gbench's Gemini judge cascade (`GEMINI_API_KEY` / `GEMINI_API_KEYS`); marked `leaderboard_comparable=False` because upstream uses `o3-mini-2025-01-31`.
+- Graded by gBench's Gemini judge cascade (`GEMINI_API_KEY` / `GEMINI_API_KEYS`); marked `leaderboard_comparable=False` because upstream uses `o3-mini-2025-01-31`.
 
 ## Prerequisites
 - `cais/hle-diamond` is a **gated** HuggingFace dataset. Accept the dataset terms at `https://huggingface.co/datasets/cais/hle-diamond` and export `HF_TOKEN`. Missing/unauthorized credentials fail closed (`infra_required`).

@@ -70,7 +70,7 @@ import logging
 import os
 import re
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +161,19 @@ def _group(found) -> Dict[Tuple[str, str, str], List[Tuple[Dict[str, Any], Dict[
     return groups
 
 
+def _check_output_names(results: Iterable[Tuple[str, Dict[str, Any]]]) -> None:
+    """Distinct (suite, model, format) groups can map to the same output file."""
+    seen: Dict[Path, str] = {}
+    for name, result in results:
+        group = (f"{result.get('eval_name')} "
+                 f"({result.get('model_short')}, {result.get('format')})")
+        path = Path(name)
+        if path in seen:
+            raise MergeError(f"{seen[path]} and {group} would both write {name}; "
+                             "merge them into separate directories")
+        seen[path] = group
+
+
 def check_shards(key: Tuple[str, str, str], entries) -> int:
     """The shard count N after checking `entries` are shards 1..N of one run (MergeError)."""
     suite, model, fmt = key
@@ -236,7 +249,7 @@ SUMMED_COUNTS = (
     "replies_at_context_window", "server_aborted_requests", "letters_missing",
     "questions_without_a_letter", "short_top_logprobs", "shots_reduced",
     "replies_cut_off_by_budget", "replies_cut_off_in_reasoning", "answer_in_thinking",
-    "answer_in_thinking_of",
+    "answer_in_thinking_of", "no_final_answer_responses",
     # a Gemini grader's replies still cut at upstream's cap plus the thinking allowance, and its
     # outages after such replies (gemini_budget; simple-evals' grader, wildbench's judge)
     "judge_replies_at_max_output_tokens", "judge_outages_after_max_output_tokens")
@@ -783,6 +796,7 @@ def merge_runs(dirs: List[Path], out_dir: Path, *, dry_run: bool = False,
         suite, model, fmt = key
         planned.append((f"eval_{suite}_{model}_{fmt}.json", merged))
         merged_meta["suites"][suite] = {"shards": n, "files": merged["merged_from"]}
+    _check_output_names(planned)
     if dry_run:
         for name, _m in planned:
             logger.info("dry run: would write %s", out_dir / name)
@@ -841,6 +855,7 @@ def union_runs(dirs: List[Path], out_dir: Path, *, dry_run: bool = False, unique
         result, _meta, path = entries[0]
         seen[key] = path
         planned.append((path.name, result, path))
+    _check_output_names((name, result) for name, result, _ in planned)
     if dry_run:
         return [out_dir / name for name, _r, _p in planned]
     if unique:

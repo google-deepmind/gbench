@@ -2,7 +2,7 @@
 
 Zero-shot object detection by a chat VLM on the MS-COCO 2017 validation set (all 5,000 val2017
 images, 80 categories), scored by the COCO detection challenge's own evaluator (pycocotools
-`COCOeval`). The prompt is gbench's, because COCO defines none for a chat model, so the result
+`COCOeval`). The prompt is gBench's, because COCO defines none for a chat model, so the result
 always carries `leaderboard_comparable: false`.
 
 ## Dataset (pinned, official COCO release)
@@ -22,7 +22,7 @@ always carries `leaderboard_comparable: false`.
   category list and the instruction to output ONLY a JSON array of
   `{"label", "box_2d", "confidence"}`, with `box_2d` as `[ymin, xmin, ymax, xmax]` normalized to
   [0, 1000] and `confidence` in [0, 1]. The prompt does not reveal which categories are present.
-  This prompt is gbench's own.
+  This prompt is gBench's own.
 - Parsing: the first JSON array of objects in the reply; a box given in [0, 1] is scaled to
   [0, 1000]; a missing confidence counts as 1.0.
 - Each detection becomes a COCO result: `category_id` from its label (a label outside the 80
@@ -41,7 +41,7 @@ always carries `leaderboard_comparable: false`.
   ground truth file, the
   suite's numbers equal a direct pycocotools evaluation bit for bit (subsets of 200 and 500
   images and the full 5,000).
-- Sampling: gbench's temperature rule (0.0 greedy without `--eval-thinking`, 1.0 with it); COCO
+- Sampling: gBench's temperature rule (0.0 greedy without `--eval-thinking`, 1.0 with it); COCO
   defines none. `--temperature` or `GBENCH_BUNDLED_DETECTION_TEMPERATURE` override it.
 
 ## Reading the result
@@ -57,7 +57,7 @@ always carries `leaderboard_comparable: false`.
   `category_hit_rate` tallies them by each image's most frequent ground-truth category). COCOeval
   AP is a corpus metric, so `category_accuracy` is empty and `correct_answers` is `null`
   (`correct_answers_note`): the summary shows no per-image flag next to the AP headline.
-- `leaderboard_comparable` is always `false`: the prompt is gbench's and the detections are
+- `leaderboard_comparable` is always `false`: the prompt is gBench's and the detections are
   ranked by the model's self-reported confidences. `leaderboard_comparable_reason` says so,
   gives the number of images scored (naming an `--eval-limit` subset or a `GBENCH_SHARD` shard),
   and counts requests that got no reply (harness errors, left out of the score) and replies cut

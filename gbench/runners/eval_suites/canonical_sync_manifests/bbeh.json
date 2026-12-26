@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-24",
+  "upstream": "google-deepmind/bbeh bbeh/evaluate.py (Apache-2.0) + BIG-Bench Extra Hard (arXiv 2502.19187), appendix C",
+  "revision": "80d12ca916b7158f22293fcf3144f4d3d854d4be",
+  "dataset": "BBEH/bbeh (train, 4,520 rows) @ 08e07a803851822c04399782ece3c4a07ce419f9, the questions of the repository's 23 task.json files (CC-BY-4.0)",
+  "method": "the question, a blank line and the paper's instruction as the only message; greedy with max_tokens 8192 (the authors'), a --thinking run at temperature 1.0 with the run's budget is not comparable; evaluate.py's extraction and fuzzy match copied, an empty reply is wrong; accuracy = micro average, headline_metrics.harmonic_mean = the paper's main score (harmonic mean of the task accuracies + 1), mini_accuracy = BBEH Mini; no judge"
+}

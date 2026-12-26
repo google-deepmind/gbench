@@ -1,4 +1,4 @@
-# What gbench is and who it is for
+# What gBench is and who it is for
 
 ## The problem
 
@@ -14,9 +14,9 @@ Three things make that harder:
 2. Benchmark scripts often bind to one serving framework, so testing another means rewriting them.
 3. Without fixed resource rules and workload shapes, numbers from different GPUs are not comparable.
 
-## What gbench does
+## What gBench does
 
-gbench measures serving performance and model capability through the same OpenAI-compatible `/v1`
+gBench measures serving performance and model capability through the same OpenAI-compatible `/v1`
 HTTP interface, so any endpoint that speaks `/v1` can be tested without changing the harness. It has:
 
 * Serving performance: TTFT, TPOT, inter-token latency, and throughput/knee under fixed workload
@@ -41,7 +41,7 @@ emitting a misleading 0, and a run that deviates from a benchmark's canonical pr
   the `--num-gpus` a run passes) and fixed workload shapes, so a platform can be compared without a
   custom harness.
 * Serving-framework maintainers: benchmark a new optimization over the same `/v1` endpoint and
-  check for throughput or correctness regressions. gbench works with any OpenAI-compatible `/v1`
+  check for throughput or correctness regressions. gBench works with any OpenAI-compatible `/v1`
   server and is validated on vLLM and Ollama.
-* Model researchers: reproducible baselines; gbench derives model metadata from the model config, so
+* Model researchers: reproducible baselines; gBench derives model metadata from the model config, so
   there is less manual setup between a checkpoint and a number.

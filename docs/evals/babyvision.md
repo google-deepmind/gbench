@@ -7,7 +7,7 @@
 ## Protocol & Scoring
 - Follows the verbatim `UniPat-AI/BabyVision` (`babyvision_eval/`) prompt format (`format_choices` for MCQ rows + `\boxed{Answer}` suffix).
 - Extracts the last `\boxed{...}` (supporting nested braces) or `<|begin_of_box|>...<|end_of_box|>`.
-- Grades extracted answers with the verbatim `LLM_JUDGE_PROMPT` (`True`/`False`) over gbench's Gemini judge cascade (`leaderboard_comparable=False`), reporting overall accuracy and per-`type` breakdown (`by_type`).
+- Grades extracted answers with the verbatim `LLM_JUDGE_PROMPT` (`True`/`False`) over gBench's Gemini judge cascade (`leaderboard_comparable=False`), reporting overall accuracy and per-`type` breakdown (`by_type`).
 
 ## Prerequisites
 - Export `GEMINI_API_KEY` (or `GEMINI_API_KEYS`) for the Gemini judge cascade.

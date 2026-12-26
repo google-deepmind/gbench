@@ -4,7 +4,7 @@ LAB-Bench (Future-House, [arXiv:2407.10362](https://arxiv.org/abs/2407.10362)), 
 Agent Biology Benchmark: multiple-choice questions on capabilities biology research needs, in
 8 categories: literature (`LitQA2`), databases (`DbQA`), supplementary material (`SuppQA`),
 figures (`FigQA`), tables (`TableQA`), protocol troubleshooting (`ProtocolQA`), sequence
-manipulation (`SeqQA`) and molecular cloning (`CloningScenarios`). gbench runs all 8 with the
+manipulation (`SeqQA`) and molecular cloning (`CloningScenarios`). gBench runs all 8 with the
 repository's zero-shot baseline harness. **Scoring: LAB-Bench's own parse of the reply (an
 `[ANSWER]` tag, or a reply made only of letters); accuracy, precision and coverage per
 category, and the headline is the mean of the 8 category accuracies.**
@@ -38,7 +38,7 @@ runs `labbench.Evaluator` with the zero-shot agent and `use_cot=True`):
 - **Choices**: `utils.randomize_choices`. The ideal answer (for 5 LitQA2 questions it is the
   literal `null`, as upstream shows it), the refusal choice `Insufficient information to answer
   the question` and the distractors are shuffled and shown as `(A) ...`. Upstream shuffles with
-  the unseeded global random generator; gbench seeds the shuffle per question, so a rerun asks
+  the unseeded global random generator; gBench seeds the shuffle per question, so a rerun asks
   the same questions.
 - **Prompt**: `zero_shot.MCQ_INSTRUCT_TEMPLATE` verbatim, with chembench's `COT_PROMPT`
   (`Think step by step.`), after chembench's `post_process_prompts` (removes `\ce{}`, `$..$`,
@@ -50,12 +50,12 @@ runs `labbench.Evaluator` with the zero-shot agent and `use_cot=True`):
   return_first=True)` takes the first offered letter. Any other reply has no answer and is
   wrong, including `Final Answer: C` without a tag and a letter padded with spaces or
   newlines. Where upstream's `run_regex` would raise (a reply with no tag, no comma and no
-  space, or an empty reply), gbench records no answer instead of stopping the run.
+  space, or an empty reply), gBench records no answer instead of stopping the run.
 - A request that gets no reply from the served endpoint is a harness error, never the model's
   answer: one that fails after retries (upstream's tenacity gives up and the run stops), one
   that times out, and a prompt the server rejects as longer than its context window (upstream's
   `UnanswerableError` counts that one as unsure and wrong; the served window is a serving
-  setting, so gbench does not score it). Each is left out of every metric below, counted and
+  setting, so gBench does not score it). Each is left out of every metric below, counted and
   named in `status_reason` and in `leaderboard_comparable_reason`; when every request got none,
   `accuracy` is null with `accuracy_withheld_reason`. An empty reply has no answer and is wrong.
 
@@ -89,10 +89,10 @@ agent sends only those fields (`labbench/openai_utils.py`:
 `chat.completions.create(messages=[msg], **self.model_kwargs)`; the Anyscale and Vertex agents
 reuse it), so upstream's request carries **no temperature** and **no `max_tokens`**, and the
 server's defaults apply (for a vLLM server, the model's `generation_config.json`, 1.0 for Gemma 4,
-and the rest of the context window). gbench sends no `max_tokens` either, in both
+and the rest of the context window). gBench sends no `max_tokens` either, in both
 modes, but always sends a temperature, by its rule: **1.0 with `--eval-thinking`, 0.0
 without**. The result records this under `official_sampling` (`send_max_tokens: false`;
-`temperature_matches_official: false`, which `leaderboard_comparable_reason` names). Under gbench's token-limit policy
+`temperature_matches_official: false`, which `leaderboard_comparable_reason` names). Under gBench's token-limit policy
 `--max-output-tokens` is not applied (`max_output_tokens_note` says so); each prompt is still
 counted, and one that cannot fit the context window is recorded as over-context.
 `--temperature` or `GBENCH_LAB_BENCH_TEMPERATURE` replaces that temperature, in both modes,

@@ -32,7 +32,7 @@ the described element with a `mouse_click` tool. The result always carries
   at your disposal.`, then the screenshot (the bytes of the release, as a data URL whose MIME type
   is read from the bytes), in one user turn, with the `mouse_click` tool (`button`, `repeats`,
   and `x` / `y` in [0, 1000]) offered with `tool_choice: auto`.
-- **Prompt**: gbench's own. ScreenSpot defines no model-agnostic prompt: its reference script asks
+- **Prompt**: gBench's own. ScreenSpot defines no model-agnostic prompt: its reference script asks
   with SeeClick's training prompt and reads SeeClick's own output format, and each published model
   is scored with its own grounding prompt. That is why the result is never
   leaderboard-comparable. `screenspot_pointing` asks for a `Point: (x, y)` in text instead.
@@ -42,7 +42,7 @@ the described element with a `mouse_click` tool. The result always carries
   point falls inside the target box, edges included.
 - **Sampling**: the reference script decodes with the model's own generation config (no
   temperature or token limit of its own), so no `max_tokens` is sent; `--max-output-tokens` is not
-  applied in either mode (`max_output_tokens_note`). gbench always sends the temperature of its
+  applied in either mode (`max_output_tokens_note`). gBench always sends the temperature of its
   rule: **1.0 with `--eval-thinking`, 0.0 without**.
   `--temperature` or `GBENCH_SCREENSPOT_TEMPERATURE` override the temperature in both modes;
   `official_sampling` records the
@@ -56,9 +56,9 @@ the described element with a `mouse_click` tool. The result always carries
   keyed the same way. A ScreenSpot-Pro run has no `screenspot_v2_cells` and keys
   `category_accuracy` by the entries' `ui_type`.
 - `dataset` names the pinned release (or the ScreenSpot-Pro dir).
-- `leaderboard_comparable` is always `false`; `leaderboard_comparable_reason` says why (the gbench
+- `leaderboard_comparable` is always `false`; `leaderboard_comparable_reason` says why (the gBench
   prompt) and also names a ScreenSpot-Pro run, an `--eval-limit` subset, the shard of a `--shard
-  I/N` run, the temperature sent (gbench's 1.0 with thinking or 0.0
+  I/N` run, the temperature sent (gBench's 1.0 with thinking or 0.0
   without, or a value set with `--temperature` or the variable above), requests that got no
   reply (failed, timed out or over the context window; harness errors, left out of the score and
   of `screenspot_v2_cells`), and replies cut off by the run's token budget rather than at an
@@ -80,7 +80,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
        --max-output-tokens 65536 --eval-limit 20
 ```
 `--max-output-tokens` is optional (defaults to 16384 no-think / 32768 `--thinking`) and is not applied (see Sampling). Drop `--eval-limit`
-for the full run. With a server that gbench launches, `--eval-max-soft-tokens`
+for the full run. With a server that gBench launches, `--eval-max-soft-tokens`
 (`70`/`140`/`280`/`560`/`1120`) sets the image soft-token budget; grounding benefits from a
 higher budget (it cannot be combined with `--remote-endpoint`).
 

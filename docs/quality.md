@@ -3,7 +3,7 @@
 `--quality` / `--quality-only` runs GemmaClaw's QA suite against the model under test:
 `pnpm openclaw qa suite --provider-mode live-frontier --model vllm/<model> --alt-model
 google/gemini-3.1-pro-preview --output-dir gbench_qa_out` (plus `--scenario <id>` for each selected
-scenario), in gbench's local Docker container built from a GemmaClaw commit (the pinned
+scenario), in gBench's local Docker container built from a GemmaClaw commit (the pinned
 `DEFAULT_GEMMACLAW_COMMIT` in `gbench/core/config.py`, `--gemmaclaw-commit` to change it,
 `--gemmaclaw-path` for a checkout of your own). The model under test is the suite's primary model,
 served by the native vLLM server the CLI starts for a local run (the same server the Golden Set
@@ -31,10 +31,10 @@ helpers `docker/quality_entrypoint.sh`, `docker/quality_relay_forwarder.py` and
 ## External models: the Gemini API only
 
 Besides the model under test, the live-frontier lane calls OpenAI models (its `openai` plugin,
-keyed). gbench runs each of them on the Gemini API through GemmaClaw's `google` plugin instead.
+keyed). gBench runs each of them on the Gemini API through GemmaClaw's `google` plugin instead.
 There is no option for another model or provider.
 
-| Capability | GemmaClaw live-frontier default | gbench runs | How |
+| Capability | GemmaClaw live-frontier default | gBench runs | How |
 | --- | --- | --- | --- |
 | alternate model (model-switch scenarios) | `openai/gpt-5.4` | `google/gemini-3.1-pro-preview` | `--alt-model` |
 | image-generation model (the media scenarios' `ensureImageGenerationConfigured`) | `openai/gpt-image-1` | `google/gemini-3.1-flash-image-preview` | an edit of the checkout (below) |
@@ -63,20 +63,20 @@ There is no option for another model or provider.
 ## The container
 
 The suite (the QA lab, its gateways, and every tool the model under test runs, `exec` included)
-runs only in a Docker container of gbench's own image. It always does: `GBENCH_SANDBOX` (the
+runs only in a Docker container of gBench's own image. It always does: `GBENCH_SANDBOX` (the
 setting of the suites that execute model-written code) does not apply here, and there is no mode
 without the container.
 
 ### The image
 
-gbench builds the image itself when it is missing, before the run (this takes several minutes the
+gBench builds the image itself when it is missing, before the run (this takes several minutes the
 first time): `docker build -t gbench-quality:<commit[:12]>-<digest[:12]> --build-arg
 GEMMACLAW_COMMIT=<commit> --build-arg MIN_NODE=22.19 -f <context>/quality.Dockerfile <context>`,
-where `<digest>` is a sha256 over the Dockerfile, its three helpers and gbench's edits, so a
+where `<digest>` is a sha256 over the Dockerfile, its three helpers and gBench's edits, so a
 change to any of them builds a new image. The build context is a temporary directory:
 
 - `src/`: `git archive <commit>` of the checkout (the commit's tree only: no working-tree change,
-  no `.git`), with gbench's three edits applied (below). Before the edits, every file of it is
+  no `.git`), with gBench's three edits applied (below). Before the edits, every file of it is
   searched for the Gemini keys and `VLLM_API_KEY`: a match stops the setup with `infra_required:
   <path> at GemmaClaw commit <commit> holds a Gemini key or the endpoint's key, and the quality
   image would show it to the model under test; remove it from that commit` (the path only, never
@@ -106,7 +106,7 @@ The image is based on the image GemmaClaw's own Dockerfile pins at the default c
   stable Chrome at build time), and the packages GemmaClaw's runtime image installs (`procps`,
   `hostname`, `curl`, `git`, `lsof`, `openssl`), plus `python3` for the forwarder.
 - `/opt/gbench`: the entrypoint, the forwarder, the edit records, the commit, and a metadata bundle
-  (the QA scenarios and the plugin manifests). Before a run gbench reads these from a container
+  (the QA scenarios and the plugin manifests). Before a run gBench reads these from a container
   created (never started) from the image: the scenarios and manifests for the scenario and plugin
   lists below, the edit records for `gemmaclaw_patches`.
 - The users `qa` (uid 10001), which runs the suite, and `gbrelay` (uid 10002), which runs the
@@ -126,7 +126,7 @@ One container per run, started with
 
 - `--network none`: the container has only a loopback interface. No host, no cloud metadata
   server (`169.254.169.254`, `metadata.google.internal`), no registry and no web is reachable from
-  it. Its one way out is the relay's unix socket (below). gbench calls its cloud metadata server
+  it. Its one way out is the relay's unix socket (below). gBench calls its cloud metadata server
   guard (`container_guard.require_metadata_blocked`) with the network of this very command line
   before the container starts; `--network none` needs no probe, so the guard starts no container
   and contacts nothing, and the result records its verdict (`no-network`) in
@@ -139,32 +139,32 @@ One container per run, started with
   to `/tmp` and `/home/qa` (tmpfs, the fresh home), and to four anonymous volumes that are
   removed with the container: the suite's output directory `/opt/gemmaclaw/gbench_qa_out`, the
   checkout's `.artifacts` (where the suite stages each gateway's bundled-plugin tree,
-  `.artifacts/qa-runtime/...`), gbench's status directory `/gbench-status` (the entrypoint's and
+  `.artifacts/qa-runtime/...`), gBench's status directory `/gbench-status` (the entrypoint's and
   the forwarder's; user `qa` can neither read nor write it) and a per-container copy of the npm
   cache.
-- It has its own process namespace: in `/proc` it sees only its own processes, not gbench or any
+- It has its own process namespace: in `/proc` it sees only its own processes, not gBench or any
   other process of the host.
-- The only host paths it sees are the relay's socket directory and gbench's `openclaw.json`, both
+- The only host paths it sees are the relay's socket directory and gBench's `openclaw.json`, both
   read-only. Not the host's home (`~/.bashrc`, gcloud credentials), not its processes, not `/run`
   (agent sockets), not the Docker socket, not any checkout, and no pnpm store or other host
   directory is writable.
 - The entrypoint (`quality_entrypoint.sh`) starts as root with only `CAP_SETUID` and
-  `CAP_SETGID`. It reads the relay token from the first line of its standard input (gbench writes
+  `CAP_SETGID`. It reads the relay token from the first line of its standard input (gBench writes
   it there; it is never on a command line, in an environment or in a file), starts the forwarder
   as user `gbrelay` with the token on a pipe, waits until it listens, and runs its arguments in
   `/opt/gemmaclaw` as user `qa`. A process whose user changes from root drops every capability,
   and `no-new-privileges` keeps it from gaining any back: the suite and every tool the model
   under test runs hold none, run as a user other than the forwarder's, and so cannot read the
   forwarder's memory, environment or file descriptors.
-- The container's environment is a fixed set of variables (below); nothing of gbench's
+- The container's environment is a fixed set of variables (below); nothing of gBench's
   environment is passed.
 - The suite writes its summaries where the model's tools can write too (its output directory
-  belongs to user `qa`), as in GemmaClaw's own runs; gbench only reads them as data.
-- After the suite ends, gbench reads the suite summary (`gbench_qa_out/qa-suite-summary.json`),
+  belongs to user `qa`), as in GemmaClaw's own runs; gBench only reads them as data.
+- After the suite ends, gBench reads the suite summary (`gbench_qa_out/qa-suite-summary.json`),
   each scenario's own summary (`gbench_qa_out/scenarios/<id>/qa-suite-summary.json`) and its
   status files from the stopped container with `docker cp` into memory: regular files of those
   names only (links and other files are skipped, a file over 64 MiB is left out), parsed as JSON.
-  Nothing the container wrote is extracted to the host, and gbench never runs anything from it.
+  Nothing the container wrote is extracted to the host, and gBench never runs anything from it.
   Then it removes the container and its volumes (`docker rm -f -v`).
 - The entrypoint exits with 94 to 98 when the container fails before the suite runs (no
   `/opt/gemmaclaw`, no command, not started as root, no relay token, the forwarder did not
@@ -188,7 +188,7 @@ the relay directory and `/usr` fail with `EROFS`.
 
 ## The key relay
 
-Every credential of a run stays in gbench's process, with a relay that listens on a unix socket
+Every credential of a run stays in gBench's process, with a relay that listens on a unix socket
 in a temporary directory of the host (directory mode 0711, socket mode 0666), mounted read-only
 into the container at `/run/gbench-relay`. Inside the container, the forwarder listens on
 `127.0.0.1:18431` and hands every request to the relay over that socket, adding the per-run relay
@@ -201,7 +201,7 @@ and the placeholder `gbench-relay` where a key would go:
   refuses the loopback address unless the provider allows a private network), and
   `GBENCH_GEMINI_RELAY_BASE_URL` is set to the same base URL for the second edit below.
 - `models.providers.vllm` has `"baseUrl": "http://127.0.0.1:18431/model"` and `"apiKey":
-  "gbench-relay"`, for gbench's own vLLM server as for `--remote-endpoint`, so the model
+  "gbench-relay"`, for gBench's own vLLM server as for `--remote-endpoint`, so the model
   endpoint's failures are counted too.
 
 The relay:
@@ -228,7 +228,7 @@ The relay:
   Responses stream back as they arrive;
 - answers a request whose body is over 64 MiB with 413 without reading it, and handles at most
   128 requests at once (more wait), so the container cannot make it hold unbounded memory or
-  threads in gbench's process. Such a request is recorded in `relay_refused_requests`, except a
+  threads in gBench's process. Such a request is recorded in `relay_refused_requests`, except a
   model-endpoint call the suite makes (an allowed call, with the token): its body cannot be shown
   to name another model, so it is the harness error `relay_body_too_large` (below).
 
@@ -250,7 +250,7 @@ request arrived:
   `gemini_truncated` for a Gemini reply that ends with `MAX_TOKENS` or a stream that ends without
   a finish reason, `model_http_<status>` for a model-endpoint answer of 401, 403, 408, 429 or 5xx,
   and for any other 4xx but 400 and 422 on a request the suite makes (`GET /models`, or a body
-  whose `model` is the model gbench configured): for example the 404 of an endpoint that serves
+  whose `model` is the model gBench configured): for example the 404 of an endpoint that serves
   the model under another name (vLLM's ``The model `x` does not exist``) or has no such path, a
   405, 413 or 415. A 400 or 422 is the endpoint's answer to the request's content (an over-long or
   invalid request) and is the model's side, and so is any 4xx on a request that names another
@@ -285,12 +285,12 @@ prints `withheld` for a withheld pass rate.
 
 ## The three edits of the checkout
 
-gbench makes three recorded edits, each block exactly once in its file, in the image's build
+gBench makes three recorded edits, each block exactly once in its file, in the image's build
 context (never in a checkout).
 
 1. The QA lab hard-codes the image-generation model in
    `extensions/qa-lab/src/providers/live-frontier/index.ts` and has no CLI option or variable for
-   it, so gbench replaces these three lines:
+   it, so gBench replaces these three lines:
 
    ```ts
      defaultImageGenerationProviderIds: ["openai"],
@@ -311,7 +311,7 @@ context (never in a checkout).
    `https://generativelanguage.googleapis.com` as its base URL, with no private network, so
    `extensions/google/api.ts` also accepts exactly the relay's base URL
    (`GBENCH_GEMINI_RELAY_BASE_URL`) and, for it, the loopback address. Every other base URL is
-   checked as before. gbench replaces the start of `resolveTrustedGoogleGenerativeAiBaseUrl` with:
+   checked as before. gBench replaces the start of `resolveTrustedGoogleGenerativeAiBaseUrl` with:
 
    ```ts
    // gbench: the Gemini API through gbench's local key relay, see gbench docs/quality.md.
@@ -345,7 +345,7 @@ context (never in a checkout).
 3. In `extensions/qa-lab/src/suite.ts`, when `runQaSuite` launches an isolated single-scenario
    gateway child (`selectedCatalogScenarios.length === 1`, including every worker of a
    `concurrency > 1` run), `mutateConfig` appends `/s/<scenario_id>` to
-   `models.providers.vllm.baseUrl` when it points at gbench's loopback `/model` relay. `KeyRelay`
+   `models.providers.vllm.baseUrl` when it points at gBench's loopback `/model` relay. `KeyRelay`
    strips that prefix before checking `ALLOWED_MODEL_CALLS` and forwarding upstream, and counts
    inference calls (`/chat/completions`, `/completions`) per scenario in `model_calls_by_scenario`
    so sibling scenarios cannot mask a scenario that timed out before calling the model.
@@ -353,7 +353,7 @@ context (never in a checkout).
 - The edits are applied to the `git archive` copy of the commit in the build context, before the
   image installs or builds anything, so the built suite carries them. The checkout the archive is
   taken from is only read.
-- If a file does not hold upstream's block (or gbench's) exactly once, nothing in it is changed,
+- If a file does not hold upstream's block (or gBench's) exactly once, nothing in it is changed,
   the setup stops with `infra_required: <file> does not hold the block gbench replaces (...)
   exactly once; the checkout differs from the pinned GemmaClaw commit`, and the run fails with
   `Failed to set up gemmaclaw repository: <that message>`. A commit that differs from the pinned
@@ -364,7 +364,7 @@ The result records them in `gemmaclaw_patches` (one entry per file: `file`, `cha
 
 ## Credentials
 
-- **The QA suite** gets none of gbench's environment. Its container's environment is exactly:
+- **The QA suite** gets none of gBench's environment. Its container's environment is exactly:
   `HOME=/home/qa`, `TMPDIR=/tmp`, `LANG=C.UTF-8`, `npm_config_cache=/opt/gbench/npm-cache`,
   `npm_config_offline=true`, `npm_config_update_notifier=false`,
   `COREPACK_ENABLE_DOWNLOAD_PROMPT=0`, `OPENCLAW_CONFIG_PATH=/etc/gbench/openclaw.json`,
@@ -381,17 +381,17 @@ The result records them in `gemmaclaw_patches` (one entry per file: `file`, `cha
   `GOOGLE_`, `VERTEX`, `MINIMAX_`, `FAL_` or `HUGGINGFACE_`, or named `HF_TOKEN`,
   `HUGGING_FACE_HUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, `COPILOT_GITHUB_TOKEN` or `FAL_KEY`, is a
   provider variable (except `GEMINI_API_KEY`, `GEMINI_API_KEYS` and `VLLM_API_KEY`, which gbench
-  itself reads). The names (never the values) of those in gbench's environment are logged and
+  itself reads). The names (never the values) of those in gBench's environment are logged and
   recorded in `non_gemini_env_removed`.
 - **The host-side commands** (`git clone` / `fetch` / `rev-parse` / `archive`, and `docker`) run
-  with gbench's environment without the provider variables, without the Gemini keys, without any
+  with gBench's environment without the provider variables, without the Gemini keys, without any
   variable named like a key (`*_KEY`, `*_KEYS`, `*_KEY_<n>`), and without any variable whose value
   holds a Gemini key, the endpoint key or another credential value (a credential variable's
   value, the password of a URL). git runs with `-c core.hooksPath=/dev/null -c
   core.fsmonitor=false`: no hook or fsmonitor of the checkout runs. A git proxy that needs a
   password therefore goes in the git config `GBENCH_QUALITY_GIT_CONFIG_GLOBAL` names, not in
   `HTTPS_PROXY`.
-- The relay token is redacted like a key. What gbench echoes of the container's output to the
+- The relay token is redacted like a key. What gBench echoes of the container's output to the
   console is redacted of every credential value of the environment, and so is the suite's log file
   (`quality_<model>_<format>.log`) once the suite ends.
 - A scenario that selects a model of another provider finds no key for it; see below.
@@ -426,10 +426,10 @@ Checked before anything else (preflight); a missing one fails the run with
   succeed; for example membership in the `docker` group). Otherwise `infra_required: Docker (the
   docker CLI) is not on PATH; ...` or `infra_required: the Docker daemon is not reachable:
   <message>; ...`. Node.js, pnpm and bubblewrap are not needed on the host.
-- **gbench's `docker/` directory**, which holds the image's Dockerfile: run gbench from its source
+- **gBench's `docker/` directory**, which holds the image's Dockerfile: run gBench from its source
   checkout (a wheel install does not carry it; the error says `... quality.Dockerfile is not in
   this gbench installation ...`).
-- Network access to GitHub: gbench clones `https://github.com/gemmaclaw/gemmaclaw.git` into
+- Network access to GitHub: gBench clones `https://github.com/gemmaclaw/gemmaclaw.git` into
   `$GBENCH_CACHE_DIR/gemmaclaw` (default `~/.cache/gbench/gemmaclaw`) without a working tree on
   first use and fetches it at the start of every run (`--gemmaclaw-path` fetches nothing). On
   the first run for a commit, the image build also needs Docker Hub (the base image), GitHub and
@@ -455,12 +455,12 @@ endpoint's listing cannot be read, the configured id is used and the run says so
 | Env var | Default | Effect |
 | --- | --- | --- |
 | `GEMINI_API_KEYS` / `GEMINI_API_KEY` | *(one required)* | the Gemini API key(s) the relay adds to the suite's Gemini calls; `GEMINI_API_KEYS` wins when both are set |
-| `VLLM_API_KEY` (a remote endpoint: else `OPENAI_API_KEY`) | `local-vllm` | the model-under-test endpoint's key: a remote endpoint's is `VLLM_API_KEY`, else `OPENAI_API_KEY` (`base.endpoint_api_key`); gbench's own server uses `VLLM_API_KEY` only (the key `vllm serve` reads from its environment); it stays with the relay |
+| `VLLM_API_KEY` (a remote endpoint: else `OPENAI_API_KEY`) | `local-vllm` | the model-under-test endpoint's key: a remote endpoint's is `VLLM_API_KEY`, else `OPENAI_API_KEY` (`base.endpoint_api_key`); gBench's own server uses `VLLM_API_KEY` only (the key `vllm serve` reads from its environment); it stays with the relay |
 | `GBENCH_GCP_AUTH` | unset | `1` fetches a GCP identity token (metadata server, then `gcloud`) for a `*.run.app` / `*.googleapis.com` endpoint when `VLLM_API_KEY` is unset; it stays with the relay. The CLI's endpoint check, which runs before the quality pillar, sends no token, so an endpoint that refuses unauthenticated calls (an IAM-protected Cloud Run service) stops the run before this applies |
-| `GBENCH_QUALITY_GIT_CONFIG_GLOBAL` | `/dev/null` | the git global config of gbench's host-side git commands (blank by default, so a host `insteadOf` rewrite of GitHub HTTPS to SSH does not apply) |
-| `GBENCH_CACHE_DIR` | `~/.cache/gbench` | where gbench's GemmaClaw clone lives (`gemmaclaw/`) |
+| `GBENCH_QUALITY_GIT_CONFIG_GLOBAL` | `/dev/null` | the git global config of gBench's host-side git commands (blank by default, so a host `insteadOf` rewrite of GitHub HTTPS to SSH does not apply) |
+| `GBENCH_CACHE_DIR` | `~/.cache/gbench` | where gBench's GemmaClaw clone lives (`gemmaclaw/`) |
 
-`GBENCH_GEMINI_RELAY_BASE_URL` is set by gbench for the suite; it is not a knob.
+`GBENCH_GEMINI_RELAY_BASE_URL` is set by gBench for the suite; it is not a knob.
 
 ## Reading the result
 
@@ -476,7 +476,7 @@ and:
   `image_input_declared`: whether the model under test was declared with image input;
 - `gemini_substitutions`: one entry per capability of the table above that applies to this run
   (the image-understanding row only for a text-only model under test), with GemmaClaw's default
-  (`upstream`), the Gemini model, the API and how gbench set it;
+  (`upstream`), the Gemini model, the API and how gBench set it;
 - `gemini_calls`: every Gemini API call the relay forwarded, by `capability` (`alternate model`,
   `image generation`, `memory embeddings`, `media understanding`, `web search (Google Search
   grounding)` for a grounded call to one of the models above, `text generation`, `other`; the
@@ -492,7 +492,7 @@ and:
   `suite_stopped_after_summary` (above);
 - `sandbox`: the container (`tool`: `docker`, the image, network, `metadata_guard` (the cloud
   metadata server guard's verdict, `no-network`), root file system, suite user, what the suite can
-  write, gbench's status directory, and the two host paths it sees read-only);
+  write, gBench's status directory, and the two host paths it sees read-only);
 - `gemmaclaw_patches`, `suite_env` and `non_gemini_env_removed` (above);
 - `leaderboard_comparable: false`, with `leaderboard_comparable_reason` naming every substitution
   (the live-frontier lane's defaults are OpenAI models, so a pass rate here is not the lane's own

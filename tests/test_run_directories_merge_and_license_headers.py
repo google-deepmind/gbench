@@ -400,6 +400,36 @@ def test_the_cli_merge_dry_run_creates_nothing(tmp_path, monkeypatch, capsys):
     assert "nothing was written" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("shards", [1, 2])
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_merge_refuses_colliding_output_names(tmp_path, shards, dry_run):
+    from gbench.merge import MergeError, merge_runs
+    from gbench.runners.evals import eval_result_filename
+
+    # Both groups produce eval_gsm8k_base_m_hf.json even with standard filenames.
+    dirs = []
+    for suite, model in [("gsm8k", "base_m"), ("gsm8k_base", "m")]:
+        for i in range(1, shards + 1):
+            d = tmp_path / suite / str(i)
+            d.mkdir(parents=True)
+            dirs.append(d)
+            result = _shard(i, shards, [_t(str(i), i - 1, True)],
+                            eval_name=suite, model_short=model)
+            if shards == 1:
+                result.pop("shard")
+            else:
+                result.update(shard_index=i, shard_count=shards)
+            name = eval_result_filename(suite, model, "hf", shard=result)
+            (d / name).write_text(json.dumps(result))
+
+    out = tmp_path / "out"
+    with pytest.raises(MergeError, match=r"eval_gsm8k_base_m_hf\.json") as exc:
+        merge_runs(dirs, out, dry_run=dry_run)
+    assert "gsm8k (base_m, hf)" in str(exc.value)
+    assert "gsm8k_base (m, hf)" in str(exc.value)
+    assert not out.exists()
+
+
 def test_merges_started_in_the_same_second_get_their_own_directory(tmp_path, monkeypatch):
     from gbench import cli
     d1 = _write(tmp_path / "a", 1, 2, [_t("id:a", 0, True)])

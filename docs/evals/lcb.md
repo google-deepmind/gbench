@@ -2,7 +2,7 @@
 
 [LiveCodeBench](https://livecodebench.github.io): contamination-controlled algorithmic coding
 problems (LeetCode, AtCoder, Codeforces) tagged with their contest date, so a model can be scored
-only on problems published after its training cutoff. gbench follows LiveCodeBench's own runner,
+only on problems published after its training cutoff. gBench follows LiveCodeBench's own runner,
 `lcb_runner` ([github.com/LiveCodeBench/LiveCodeBench](https://github.com/LiveCodeBench/LiveCodeBench)
 at commit `28fef95e`), for an OpenAI-compatible chat model (`LMStyle.OpenAIChat`).
 
@@ -23,7 +23,7 @@ the scenarios that ran in `lcb_scenarios`). The code-generation window is chosen
 - **`GBENCH_LCB_VERSION`** (default `release_v6`): a cumulative release (`release_v1` ...
   `release_v6`, `release_latest` = `release_v6`), a single release's new problems (`v5`), or a
   window of new problems (`v4_v6`). The shard mapping is copied from the dataset's own loading
-  script (`datasets` 5.x no longer runs dataset scripts, so gbench reads the shards directly).
+  script (`datasets` 5.x no longer runs dataset scripts, so gBench reads the shards directly).
   `release_v1` (2023-05 to 2024-03) predates every current model and is flagged non-comparable.
 - **`GBENCH_LCB_MIN_DATE`** (e.g. `2025-01`): keep only problems whose `contest_date` is on or
   after this value, the precise contamination control (upstream's `--start_date`). Release tags
@@ -50,7 +50,7 @@ The result's `contest_date_range` says which problem dates the score actually co
   one JSON argument per input line, and accept a tuple where a list is expected. A problem passes
   only if every test passes.
 - *Verdict isolation:* the process that runs the model's program never holds the expected
-  outputs, so it cannot produce a pass it did not earn. gbench sends the grader two
+  outputs, so it cannot produce a pass it did not earn. gBench sends the grader two
   length-prefixed parts and then a per-call nonce: the part the program may see (its code, the
   test inputs, the entry point) and the expected outputs. The grader process reads only the first
   part, keeps a private copy of stdout, marks itself non-dumpable (so no other process of this
@@ -63,7 +63,7 @@ The result's `contest_date_range` says which problem dates the score actually co
   to the grader. The grader, which never runs model code, applies upstream's comparison
   (`grade_stdio`'s line-wise check with the `Decimal` fallback, `grade_call_based`'s
   `prediction == gt_out`), builds upstream's per-test result list, reads the nonce once the child
-  is gone and writes the verdict tagged with it; gbench ignores any line without its nonce. So a
+  is gone and writes the verdict tagged with it; gBench ignores any line without its nonce. So a
   program that writes a fake pass to every file descriptor, steals the nonce through `/proc`,
   imitates the child's messages, or reads the expected output from its own memory scores a fail
   unless the output it reports is the right one (regression tests
@@ -119,7 +119,7 @@ LiveCodeBench had when self-repair was added (commit `8eac093f`): a program that
 first test (it does not compile, or has no entry point) comes back as error code -4 without the
 test fields, and a grading run that returned nothing comes back as -5. The earlier grader reported
 the first as a compilation error (error code -1 with the error text) and the second with no
-metadata, so gbench gives them the compilation-error message and no failure message respectively.
+metadata, so gBench gives them the compilation-error message and no failure message respectively.
 The result counts the messages sent by kind in `self_repair.failure_messages`. Before generation,
 the grader self-check also requires the failure metadata of a known wrong answer.
 
@@ -133,7 +133,7 @@ of c_i/n_i, where n_i is the number of problem i's generations that were scored.
 error leaves a problem with fewer scored generations, this is not the pooled correct / total
 (`correct_answers` / `effective_n`), and a problem with no scored generation is left out.
 
-**Temperature: 1.0 with `--eval-thinking`, 0.0 without.** gbench samples every suite this way
+**Temperature: 1.0 with `--eval-thinking`, 0.0 without.** gBench samples every suite this way
 (`base.resolve_temperature`), not at lcb_runner's 0.2 (at 0.2 Gemma's reasoning looped until the
 token budget ended in 40 of 50 replies of a 2026-10-06 run), self-repair included; top_p 0.95 and
 the penalties stay lcb_runner's. Such a run is not leaderboard-comparable (its reason names the
@@ -144,13 +144,13 @@ records the official values and whether the run matched them under `official_sam
 request, self-repair included, and is named there too unless it is the 0 lcb_runner sends.
 
 **max_tokens, per mode.** lcb_runner's `max_tokens` 2000 (`parser.py --max_tokens` default, sent by
-`runner/oai_runner.py`) is `OFFICIAL_SAMPLING.max_tokens`, and gbench's token-limit policy
+`runner/oai_runner.py`) is `OFFICIAL_SAMPLING.max_tokens`, and gBench's token-limit policy
 (`base.resolve_token_budget`) applies it to every request, self-repair included:
 
 | mode | max_tokens sent | why |
 | --- | --- | --- |
-| no-think | 2000 (less only for a prompt that leaves less room in the served context window, which the result names); `--max-output-tokens` is not applied | the official cap of the `LMStyle.OpenAIChat` runner gbench follows |
-| `--eval-thinking` | the run's budget: `--max-output-tokens`, else gbench's thinking floor (32768) | the 2000 cap was written for non-reasoning generation, so it is not applied to reasoning. lcb_runner has no reasoning-model setting for the OpenAIChat style: its reasoning styles are vendor-API variants with their own prompts (`OpenAIReason`: no max_tokens, temperature or top_p; `OpenAIReasonPreview`: `max_completion_tokens` 25000; `Claude3Thinking`: `max_tokens` 32000 with a 24000 thinking budget; `GeminiThinking`: no `max_output_tokens`), and its open reasoning models (`LMStyle.DeepSeekR1`, `LMStyle.QwQ`) run through `runner/vllm_runner.py` with `--max_tokens` given on the command line |
+| no-think | 2000 (less only for a prompt that leaves less room in the served context window, which the result names); `--max-output-tokens` is not applied | the official cap of the `LMStyle.OpenAIChat` runner gBench follows |
+| `--eval-thinking` | the run's budget: `--max-output-tokens`, else gBench's thinking floor (32768) | the 2000 cap was written for non-reasoning generation, so it is not applied to reasoning. lcb_runner has no reasoning-model setting for the OpenAIChat style: its reasoning styles are vendor-API variants with their own prompts (`OpenAIReason`: no max_tokens, temperature or top_p; `OpenAIReasonPreview`: `max_completion_tokens` 25000; `Claude3Thinking`: `max_tokens` 32000 with a 24000 thinking budget; `GeminiThinking`: no `max_output_tokens`), and its open reasoning models (`LMStyle.DeepSeekR1`, `LMStyle.QwQ`) run through `runner/vllm_runner.py` with `--max_tokens` given on the command line |
 
 `max_output_tokens_note` states the mode's choice, and `official_sampling` records `max_tokens`
 2000 with `max_tokens_applied` (`false` with `--eval-thinking`, plus `max_tokens_note` "official
@@ -207,7 +207,7 @@ range.
   unavailable. `GBENCH_SANDBOX=none` runs it unsandboxed on purpose. On macOS the code runs
   through Seatbelt, which ships with the system (see
   [toolchains.md](toolchains.md#macos-seatbelt)).
-- **`numpy` and `pandas`** in the Python that runs gbench (the graders pre-load them as
+- **`numpy` and `pandas`** in the Python that runs gBench (the graders pre-load them as
   upstream's evaluator process does, and code-execution checks import both); both come with
   `datasets`.
 - `os.fork` in the grading interpreter: the grader forks the process that runs the model's

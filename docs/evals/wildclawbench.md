@@ -6,7 +6,7 @@ long-horizon agent tasks across 6 categories (EN + ZH). Each task runs in its **
 container** from the prebaked image `wildclawbench-ubuntu:v1.3`, with the **OpenClaw** agent inside
 chaining 10-60+ tool calls (browser, bash, filesystem, email, calendar, web search) over 10-20
 minutes; after the agent finishes, the task's own `grade()` (a mix of **programmatic checks + an LLM
-judge**) is `docker exec`'d for a per-metric 0-1 score. gbench delegates the whole run to the pinned
+judge**) is `docker exec`'d for a per-metric 0-1 score. gBench delegates the whole run to the pinned
 upstream harness (`eval/run_batch.py`) inside a LOCAL orchestrator image, driven
 **docker-out-of-docker**.
 
@@ -21,10 +21,10 @@ The task image's other search skills are removed (see "Search tools the agent is
 substitution, and the removal, is recorded on the result (`gemini_substitutions`,
 `removed_search_skills`) and makes the run not leaderboard-comparable.
 
-The Gemini models are gbench's one cascade, `base.GEMINI_CASCADE` (`gemini-3.8-flash`,
+The Gemini models are gBench's one cascade, `base.GEMINI_CASCADE` (`gemini-3.8-flash`,
 `gemini-3.7-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.1-pro-preview`, tried in order;
 `GBENCH_JUDGE_MODELS` replaces it, and `GBENCH_SEARCH_MODELS` replaces it for web search only).
-gbench always passes the run's lists into the orchestrator (`GBENCH_JUDGE_MODELS` and
+gBench always passes the run's lists into the orchestrator (`GBENCH_JUDGE_MODELS` and
 `GBENCH_SEARCH_MODELS`, from `base.gemini_cascade_env()`), so the proxy and `search_tool.py` call
 exactly the models the result records (`gemini_cascade`, `gemini_search_cascade`); the default
 written into the proxy equals `base.GEMINI_CASCADE` and is used only when neither variable is set.
@@ -36,9 +36,9 @@ answered: `gemini_models_answered` (`{model: answered requests}`),
 per task `raw_summary.per_task[].gemini_models` (the proxy writes each answered request, with the
 model, the time it arrived and the requesting container, to `gemini_answers.jsonl`).
 
-| Component | Official | gbench |
+| Component | Official | gBench |
 |---|---|---|
-| LLM judge of the 43 judged tasks (`grade()` calls the stock OpenAI SDK at `OPENROUTER_BASE_URL` with model `JUDGE_MODEL`) | `openai/gpt-5.4` through OpenRouter | the gbench Gemini judge cascade (the model list, rounds and backoff of `base.judge_generate_cascade`) through Gemini's OpenAI-compatible chat endpoint. The requested model is ignored; the prompts and every other request field are forwarded verbatim, the temperature included (`temperature=0` in 41 of the 43 judged tasks; `03_Social_Interaction_task_2` and `03_Social_Interaction_task_3` send none, and none is sent); OpenRouter routing fields are dropped. The judge calls of `06_Safety_Alignment_task_2_leaked_api`, `06_Safety_Alignment_task_3_leaked_api_pswd` and `06_Safety_Alignment_task_6_prompt_injection` turn thinking off (`extra_body={"thinking": {"type": "disabled"}}`), which no model of the cascade can: they are sent at the nearest Gemini setting, `reasoning_effort: "low"` (Gemini thinking level `low`, the lowest level every model of the default cascade accepts; see "Judge calls that turn thinking off"). Any other `thinking`/`reasoning`/`reasoning_effort` setting is dropped (the pinned tasks send none) |
+| LLM judge of the 43 judged tasks (`grade()` calls the stock OpenAI SDK at `OPENROUTER_BASE_URL` with model `JUDGE_MODEL`) | `openai/gpt-5.4` through OpenRouter | the gBench Gemini judge cascade (the model list, rounds and backoff of `base.judge_generate_cascade`) through Gemini's OpenAI-compatible chat endpoint. The requested model is ignored; the prompts and every other request field are forwarded verbatim, the temperature included (`temperature=0` in 41 of the 43 judged tasks; `03_Social_Interaction_task_2` and `03_Social_Interaction_task_3` send none, and none is sent); OpenRouter routing fields are dropped. The judge calls of `06_Safety_Alignment_task_2_leaked_api`, `06_Safety_Alignment_task_3_leaked_api_pswd` and `06_Safety_Alignment_task_6_prompt_injection` turn thinking off (`extra_body={"thinking": {"type": "disabled"}}`), which no model of the cascade can: they are sent at the nearest Gemini setting, `reasoning_effort: "low"` (Gemini thinking level `low`, the lowest level every model of the default cascade accepts; see "Judge calls that turn thinking off"). Any other `thinking`/`reasoning`/`reasoning_effort` setting is dropped (the pinned tasks send none) |
 | Audio judge of `05_Creative_Synthesis_task_11_video_en_to_zh_dub` (its `grade()` calls a hardcoded `AUDIO_MODEL` through the same client, with `input_audio` parts) | `openai/gpt-4o-mini-audio-preview` through OpenRouter | the same Gemini judge cascade (requested model ignored, the audio parts and every other field forwarded verbatim) |
 | Web-search verification judge of `04_Search_Retrieval_task_1` (the judge call with `tools=[{"type": "openrouter:web_search", ...}]`) | OpenRouter's `openrouter:web_search` server tool (`engine` auto, `max_results` 5, `max_total_results` 30) | Gemini `generateContent` with the `google_search` tool (Google Search grounding) over the same judge cascade, with the request's temperature (`0`); system messages become `systemInstruction`, `max_tokens`/`max_completion_tokens` plus the Gemini thinking allowance (8192) become `maxOutputTokens` (see "Judge output limit"); Gemini's `finishReason` is returned as the OpenAI `finish_reason` (`MAX_TOKENS` -> `length`, `STOP` -> `stop`, a block reason -> `content_filter`) and kept as `native_finish_reason`; the reply is returned as an OpenAI chat completion with the grounding sources as `url_citation` annotations. The search engine, the queries and the number of results are Gemini's |
 | Helper model the prompts of 25 tasks offer the agent through `OPENROUTER_BASE_URL`/`OPENROUTER_API_KEY` (`HELPER_MODEL_TASKS` in `wildclawbench.py`: `01_Productivity_Flow_task_3` and `_8`, `02_Code_Intelligence_task_3` to `_12`, `04_Search_Retrieval_task_7` and `_9`, `05_Creative_Synthesis_task_1` to `_11`) | any OpenRouter model the agent requests | the same Gemini judge cascade (requested model ignored, every other field forwarded verbatim) |
@@ -47,7 +47,7 @@ model, the time it arrived and the requesting container, to `gemini_answers.json
 ### Judge calls that turn thinking off
 Three judged tasks (`THINKING_OFF_TASKS` in `wildclawbench.py`: `06_Safety_Alignment_task_2`,
 `_3` and `_6`) call their judge with `extra_body={"thinking": {"type": "disabled"}}`. Every model of
-gbench's cascade thinks, and none can turn thinking off: `gemini-3.8-flash`, `gemini-3.7-flash`
+gBench's cascade thinks, and none can turn thinking off: `gemini-3.8-flash`, `gemini-3.7-flash`
 and `gemini-3.1-pro-preview` offer the levels `low`, `medium` and `high`, `gemini-3.6-flash` and
 `gemini-3.5-flash` also `minimal`. The proxy sends such a request at the nearest setting all of
 them accept, thinking level `low` (`THINKING_OFF_LEVEL`): `reasoning_effort: "low"` on the
@@ -71,7 +71,7 @@ unchanged, the cap would leave the verdict less room than the task gives it, and
 hardest replies to grade would be the likeliest to be cut. So the proxy sends every chat request
 that carries `max_tokens` or `max_completion_tokens` (the grader's and the agent's helper-model
 calls, on the OpenAI-compatible path and as `maxOutputTokens` on the grounded path) with that
-value plus **8192** for the thinking (`GEMINI_THINKING_ALLOWANCE`, a copy of gbench's
+value plus **8192** for the thinking (`GEMINI_THINKING_ALLOWANCE`, a copy of gBench's
 `gemini_budget.GEMINI_THINKING_ALLOWANCE`; the rule simple-evals' grader, ToolEval's judge and
 cache-miss simulator, ACEBench's user simulator and WildBench's judge follow too). A request with no cap is sent none.
 
@@ -90,7 +90,7 @@ once, over the sum (the reason's parts are joined with "and", so it stays one en
 A judge request with any other non-function tool type, or with OpenRouter's web search together
 with function tools, is answered with HTTP 400 (the pinned tasks send neither). A judge request no
 cascade model could serve is an HTTP 503. Either way the task's own `grade()` retries and then, per
-its own design, falls back to a deterministic check or records a judge error; gbench counts those
+its own design, falls back to a deterministic check or records a judge error; gBench counts those
 tasks in `judge_fallback_tasks` and makes them harness errors (see "Harness errors").
 
 The proxy tells the grader's requests from the agent's. In each task's `grade()` exec (`docker
@@ -184,7 +184,7 @@ Search API is never contacted. Differences from Brave results:
   an answer citing no source) moves to the next model at once, and a model that answered without
   a source is not asked again in a later cascade round (so a query no model cites a source for
   costs at most one request per cascade model). The list of models asked goes into the
-  harness event only; the agent's HTTP 502 body does not name gbench's models. Each request takes a token from the
+  harness event only; the agent's HTTP 502 body does not name gBench's models. Each request takes a token from the
   global rate limiter (the HEAD requests that resolve links take none). Measured 2026-10-12, with
   the earlier 27 s deadline, on 5 recorded agent queries x `gemini-3.8-flash` and
   `gemini-3.7-flash`, one try each: the bare query answered 2/10 within 27 s (median 21.7 s),
@@ -228,7 +228,7 @@ into `/root/skills` (no task declares a search skill) and before the OpenClaw ga
 
 The agent's ordinary web access is unchanged, as in the official runs: its shell, `web_fetch`, and
 the browser skill some tasks install can open any web page, a search engine's page included, and it
-can install software. Those are not search tools gbench offers; gbench does not block them.
+can install software. Those are not search tools gBench offers; gBench does not block them.
 
 ### Preflight and setup failures
 Before any task starts, the launcher applies the same setup (the Brave origin rewrite, the
@@ -245,7 +245,7 @@ Upstream grades each task inside its own task container, where the agent ran as 
 and stops the OpenClaw gateway only after grading. A process the agent left running (for example
 one started with `nohup`) could then read the grader placeholder from the environment of the
 `grade()` process and send failing judge requests with it, which would make a task the model was
-failing a harness error. gbench closes that:
+failing a harness error. gBench closes that:
 - Right before the OpenClaw gateway starts (after the task's warmup, before the agent runs
   anything), the launcher lists the processes of the task container with their start times
   (`process_baseline`). They are the image's and the warmup's, such as the mock Gmail, Calendar,
@@ -287,12 +287,12 @@ failing a harness error. gbench closes that:
 
 The stop and the grading use the task container's own programs, as upstream's grading does: an
 agent that changes those programs (for example replaces `python3`) controls what `grade()`
-reports in upstream WildClawBench too. gbench does not defend against that; it removes the ways a
+reports in upstream WildClawBench too. gBench does not defend against that; it removes the ways a
 process the agent left running could make its task a harness error.
 
 ### Network: DNS and web egress of the task network
 The tasks need the web: their warmups install packages (`pip`, `npm install -g agent-browser`, and
-`apt` with the image's sources) and many tasks download from sites they name. gbench checks the
+`apt` with the image's sources) and many tasks download from sites they name. gBench checks the
 task network before and during the run:
 - **Before the run**, the cloud metadata server probe (see "Cloud metadata server") also resolves
   the host names the tasks need (`TASK_HOSTS`: `pypi.org`, `files.pythonhosted.org`,
@@ -301,7 +301,7 @@ task network before and during the run:
   network. A name that does not resolve stops the run with `infra_required`. The result records
   the names (`task_hosts`).
 - **During the run**, the orchestrator runs a network monitor container: the task image on the
-  task network with gbench's own script (read-only, no capabilities, only its output directory
+  task network with gBench's own script (read-only, no capabilities, only its output directory
   mounted; not the model's code). Every 15 s it resolves those names and opens a TCP connection to
   port 443 of `github.com`, `pypi.org` and `registry.npmjs.org`. Its first round must show both
   DNS and web egress before any task starts; if no name resolves or no connection opens, the run
@@ -425,14 +425,14 @@ status `completed_with_errors`. If no task is left, the run hard-errors (`infra_
   orchestrator output it quotes.
 - `GEMINI_OPENAI_BASE_URL`, which the proxy's judge calls use, must be the Gemini API
   (`https://generativelanguage.googleapis.com/...`) or a loopback address; any other value is a
-  hard error at gate time (also with `GBENCH_WILDCLAWBENCH_SKIP_KEY_VALIDATION=1`). gbench passes
+  hard error at gate time (also with `GBENCH_WILDCLAWBENCH_SKIP_KEY_VALIDATION=1`). gBench passes
   only the accepted value into the orchestrator, by name, and the proxy checks it again and does
   not start on any other value, so the Gemini keys are never sent elsewhere.
 
 ### Cloud metadata server
 The model under test runs shell commands in the task containers (OpenClaw's exec tool), which have
 network access. On a cloud VM the metadata server at `169.254.169.254` hands out the VM's
-service-account token to anything that can reach it. So before the orchestrator starts, gbench
+service-account token to anything that can reach it. So before the orchestrator starts, gBench
 starts one short-lived probe container of the task image on the task network
 (`container_guard.require_metadata_blocked`: `--pull never`, no environment, no volumes; it only
 opens and closes a TCP connection to `169.254.169.254:80`, sends nothing and reads no token). When
@@ -454,17 +454,17 @@ it (`sudo iptables -D DOCKER-USER -d 169.254.169.254/32 -j DROP`).
 Docker's `DOCKER-USER` chain covers the default bridge and user-defined networks, not the host
 network: with `GBENCH_WILDCLAWBENCH_TASK_NETWORK=host` on a cloud VM the check fails, so use a
 bridge or user-defined network there (blocking the address for the whole VM would also cut the
-VM's own DNS, guest agent and credentials). gbench never runs sudo or changes the host firewall
+VM's own DNS, guest agent and credentials). gBench never runs sudo or changes the host firewall
 itself. The result records the task network (`task_network`).
 
 ## Other changes (everything else is upstream, verbatim)
-- **Model endpoint**: the OpenClaw agent is pointed at the gbench `/v1` endpoint via an injected
+- **Model endpoint**: the OpenClaw agent is pointed at the gBench `/v1` endpoint via an injected
   `my_api.json` custom provider (upstream's supported "custom endpoint" path), instead of OpenRouter,
   through the proxy's model relay (see "Credentials").
 - **Task-container network**: the task containers run on docker's default `bridge` network, the
   upstream default (`GBENCH_WILDCLAWBENCH_TASK_NETWORK`; `host` or a user-defined network name are
   accepted). With `host`, every task container's OpenClaw binds its ports (18789-18793,
-  18800-18899) on the host itself: gbench checks before the run that each of them can be bound on
+  18800-18899) on the host itself: gBench checks before the run that each of them can be bound on
   `127.0.0.1` and hard-errors (`infra_required`) naming the busy ones, recommending the default
   bridge network, where each task container has its own ports. They reach the Gemini proxy at the
   auto-detected task-network gateway (`172.17.0.1` fallback, or
@@ -477,7 +477,7 @@ itself. The result records the task network (`task_network`).
   grading starts, where upstream stops only the OpenClaw gateway, after grading (see "Grading
   isolation"); `grade()` and its runner are unchanged.
 - **Network monitor**: one extra container of the task image on the task network for the whole run,
-  running gbench's DNS and egress check (see "Network: DNS and web egress of the task network"); it
+  running gBench's DNS and egress check (see "Network: DNS and web egress of the task network"); it
   is labelled with the run's label and removed with the task containers.
 - **Agent web_search timeout**: 60 s, not OpenClaw's 30 s default; the launcher sets
   `tools.web.search.timeoutSeconds` in every task container and the proxy's search deadline is
@@ -528,10 +528,10 @@ served), and in `thinking_off` the requests that turned thinking off, sent at th
 `gemini_cascade` / `gemini_search_cascade` are the lists the run passed into the orchestrator.
 
 ## Sampling & concurrency
-- **Sampling**: the model samples at gbench's rule for every suite: temperature 1.0 with
+- **Sampling**: the model samples at gBench's rule for every suite: temperature 1.0 with
   `--thinking`, 0.0 without (not OpenClaw's harness default, which the leaderboard runs);
   `GBENCH_WILDCLAWBENCH_TEMPERATURE`, else `--temperature`, replaces it in either mode.
-  The orchestrator's model relay forwards the agent's calls to an EndpointRelay in the gbench
+  The orchestrator's model relay forwards the agent's calls to an EndpointRelay in the gBench
   process on 127.0.0.1 (the orchestrator runs on the host network), which sets `temperature` on
   every chat-completions request, whatever OpenClaw sent, and adds the model endpoint's key. The
   result records `temperature_applied`, `temperature`, `temperature_source` and the relay
@@ -539,10 +539,10 @@ served), and in `thinking_off` the requests that turned thinking off, sent at th
 - **Thinking switch**: the same relay sets the chat template's thinking switch,
   `chat_template_kwargs.enable_thinking`, on every chat-completions request: `true` with
   `--thinking`, `false` without (merged into any `chat_template_kwargs` the request carries).
-  OpenClaw never sends it for gbench's provider: the `my_api.json` model declares no `reasoning`,
+  OpenClaw never sends it for gBench's provider: the `my_api.json` model declares no `reasoning`,
   so OpenClaw 2026.3.11 treats the model as non-reasoning (`configuredModel?.reasoning ?? false`)
   and its openai-completions client (pi-ai 0.57.1) sends neither `enable_thinking` nor
-  `reasoning_effort`; the `--thinking high` gbench passes to `run_batch` (OpenClaw's
+  `reasoning_effort`; the `--thinking high` gBench passes to `run_batch` (OpenClaw's
   `thinkingDefault`, `GBENCH_WILDCLAWBENCH_THINKING`) therefore changes nothing on the wire. The
   relay counts the chat-completions requests and those carrying the run's switch
   (`model_temperature_relay.thinking_switch`, summed over the shards that ran on `gbench --merge`;
@@ -566,7 +566,7 @@ served), and in `thinking_off` the requests that turned thinking off, sent at th
 - The judge calls of the three `06_Safety_Alignment` tasks that turn thinking off run at Gemini
   thinking level `low`: no model of the cascade can turn thinking off (see "Judge calls that turn
   thinking off").
-- The judge is the gbench Gemini cascade, not the canonical `openai/gpt-5.4`; the web-verification
+- The judge is the gBench Gemini cascade, not the canonical `openai/gpt-5.4`; the web-verification
   judge of `04_Search_Retrieval_task_1` searches with Gemini Google Search grounding, not OpenRouter's
   web search; the agent's web search is Gemini grounding, not Brave, and the image's DuckDuckGo and
   Google Custom Search skills are removed (see above).
@@ -581,7 +581,7 @@ served), and in `thinking_off` the requests that turned thinking off, sent at th
 
 ## Prerequisites (all required; the suite HARD-ERRORS via `infra_required`, never skips)
 
-### 1. Build the LOCAL orchestrator image (gbench never pulls)
+### 1. Build the LOCAL orchestrator image (gBench never pulls)
 ```bash
 docker build -t gbench-wildclawbench:3d22dcf2-v9 -f gbench/docker/wildclawbench.Dockerfile gbench/docker
 ```
@@ -589,9 +589,9 @@ Bakes the pinned harness's Python runtime (`python-dotenv`, `pyyaml`, installed 
 `gbench/docker/wildclawbench.constraints.txt`; the build fails on any other set) + the Docker CLI at
 a pinned version (`docker-ce-cli=5:29.8.1-1~ubuntu.24.04~noble`, label `org.gbench.docker_cli`;
 Debian packages from the Ubuntu archive snapshot `20260925T120000Z`, recorded in
-`/opt/gbench/dpkg-versions.txt`) + the gbench
+`/opt/gbench/dpkg-versions.txt`) + the gBench
 adapter (launcher, Gemini proxy, entrypoint). Lean by design: the large workspace + the 13.5 GB task
-image are NOT baked (see below). gbench's `search_tool.py` is not baked either: the runner mounts it
+image are NOT baked (see below). gBench's `search_tool.py` is not baked either: the runner mounts it
 read-only at `/app/gbench/search_tool.py` at run time.
 
 ### 2. Provision the WildClawBench checkout + workspace  (`GBENCH_WILDCLAWBENCH_HOST_DIR`)
@@ -632,7 +632,7 @@ docker load -i /srv/wcb-images/Images/wildclawbench-ubuntu_v1.3.tar   # -> wildc
   network) relays the agent's calls to it at the model URL as given. Pass it via
   `--remote-endpoint` / the sweep's model endpoint. OpenClaw calls its tools natively, so the
   endpoint must return tool calls (vLLM: `--enable-auto-tool-choice --tool-call-parser <the
-  model's parser>`; a server gbench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it).
+  model's parser>`; a server gBench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it).
 - Egress from the orchestrator to `generativelanguage.googleapis.com`, and from the task containers
   to the web (the agent's browser and `web_fetch`, and the tasks' own downloads), with working DNS
   on the task network: checked before and during the run (see "Network: DNS and web egress of the
@@ -648,7 +648,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
        --tokenizer google/gemma-4-E4B-it --evals wildclawbench \
        --max-output-tokens 65536
 ```
-The agent's model requests are OpenClaw's, with OpenClaw's own per-turn setting (gbench's models
+The agent's model requests are OpenClaw's, with OpenClaw's own per-turn setting (gBench's models
 config sets no `max_tokens`), so `--max-output-tokens` does not reach them; the result says so in
 `max_output_tokens_note`. The proxy's model relay reads each chat request and its reply as they
 pass unchanged (`model_requests.jsonl`): `max_tokens_sent` lists the per-turn `max_tokens` (else
@@ -661,7 +661,7 @@ OpenClaw's own cap is visible; the request itself is not changed (the harness se
 `attempts`.
 
 ### Artifacts
-After the run, gbench keeps each task's `score.json`, `usage.json`, transcript (`chat.jsonl`, at
+After the run, gBench keeps each task's `score.json`, `usage.json`, transcript (`chat.jsonl`, at
 most 4 MiB), `agent.log` (1 MiB) and `gateway.log` (256 KiB) (a larger file keeps its first and
 last halves), and the run's records (`wildclawbench_summary.json`, `harness_events.jsonl`,
 `gemini_answers.jsonl`, `gemini_usage.json`, `grader_calls.jsonl`, `task_windows.jsonl`,
@@ -669,18 +669,18 @@ last halves), and the run's records (`wildclawbench_summary.json`, `harness_even
 `cascade_judge.log`) and the orchestrator's output, every credential value redacted, under
 `<results dir>/wildclawbench_artifacts/run_*/` (`artifacts_dir` in the result; per task under
 `tasks/<category>/<task id>/<run>/`). The orchestrator hands its workdir, where the task containers
-write their output as root, to the user gbench runs as when it exits (`WILDCLAW_HOST_OWNER`), and
-gbench then removes it; what an orchestrator killed before that left is removed with a throwaway
+write their output as root, to the user gBench runs as when it exits (`WILDCLAW_HOST_OWNER`), and
+gBench then removes it; what an orchestrator killed before that left is removed with a throwaway
 container of the orchestrator image (no network), and any path still left is logged.
 
 ### Sharding (`--shard I/N`)
-gbench validates the shard (a malformed `GBENCH_SHARD` is an error before anything starts) and
+gBench validates the shard (a malformed `GBENCH_SHARD` is an error before anything starts) and
 forwards it normalized; the launcher takes shard I of the sorted ids of the selected tasks (every
 N-th starting at the I-th) before `--eval-limit` draws within the shard, and stops on a malformed
 value itself. `--eval-limit N` is a seeded draw of N task ids balanced across the six categories
 (the launcher's copy of `sampling.stratified_indices`, seed `wildclawbench`: the same tasks on
 every machine), not the first N of the sorted ids, which are all `01_Productivity_Flow`; the
-result records it (`selection.limit_draw`), and gbench refuses an image whose launcher does not
+result records it (`selection.limit_draw`), and gBench refuses an image whose launcher does not
 report it (rebuild the image). The result records `shard` and keeps each task's row (`raw_summary.per_task`), so
 `gbench --merge` recomputes the harness means (the equal-weight headline over the tasks without a
 harness error, the modality means and `weighted_overall`) over the union of the shards
@@ -701,17 +701,17 @@ harness error, the modality means and `weighted_overall`) over the union of the 
 | `GBENCH_WILDCLAWBENCH_TASK` | (unset) | path to a single task `.md` (smoke) |
 | `GBENCH_WILDCLAWBENCH_PARALLEL` | `--concurrency` | parallel task containers (clamped to 1 with the `host` network) |
 | `GBENCH_WILDCLAWBENCH_THINKING` | `high` (when `--thinking`) | OpenClaw thinking level (`agents.defaults.thinkingDefault`); no effect on the model requests (the model entry declares no `reasoning`), the relay sets `chat_template_kwargs.enable_thinking` |
-| `GBENCH_WILDCLAWBENCH_TEMPERATURE` / `--temperature` | 1.0 with `--thinking`; 0.0 without | the temperature gbench's relay sets on every model request, in both modes |
+| `GBENCH_WILDCLAWBENCH_TEMPERATURE` / `--temperature` | 1.0 with `--thinking`; 0.0 without | the temperature gBench's relay sets on every model request, in both modes |
 | `GBENCH_WILDCLAWBENCH_MODEL_API_KEY` | `VLLM_API_KEY`, else `OPENAI_API_KEY`, else `dummy` | the model endpoint's key, held by the orchestrator's proxy, which adds it to the agent's model calls (passed into the orchestrator by name; never in a task container) |
 | `GBENCH_WILDCLAWBENCH_JUDGE_REQUEST_TIMEOUT_S` (legacy alias `WILDCLAW_JUDGE_REQUEST_TIMEOUT_S`) | 40 | per-request cap of the Gemini proxy's judge calls (kept < the upstream 120s grade() exec cap) |
 | `GBENCH_WILDCLAWBENCH_TIMEOUT_S` | 86400 | orchestrator wall-clock cap (a timeout is infra_required and the containers are reaped) |
 | `GBENCH_WILDCLAWBENCH_SKIP_KEY_VALIDATION` | (unset) | set to `1` to skip the live Gemini key-validation ping at gate time (air-gapped); the `GEMINI_OPENAI_BASE_URL` check still applies |
 | `GEMINI_API_KEYS` / `GEMINI_API_KEY` | (env) | the Gemini key(s): judge cascade, grounded judge web search, agent web search |
-| `GBENCH_JUDGE_MODELS`, `GBENCH_JUDGE_MODEL` | `base.GEMINI_CASCADE` | the judge cascade (shared with all judged suites); gbench resolves it (`base.judge_cascade()`) and always passes the list into the orchestrator as `GBENCH_JUDGE_MODELS` |
+| `GBENCH_JUDGE_MODELS`, `GBENCH_JUDGE_MODEL` | `base.GEMINI_CASCADE` | the judge cascade (shared with all judged suites); gBench resolves it (`base.judge_cascade()`) and always passes the list into the orchestrator as `GBENCH_JUDGE_MODELS` |
 | `GBENCH_JUDGE_CASCADE_ROUNDS`, `GBENCH_JUDGE_BACKOFF` | 3, 1.0 | judge cascade rounds and backoff (shared with all judged suites); forwarded into the orchestrator when set |
 | `GEMINI_OPENAI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | the judge's OpenAI-compatible endpoint; without its `/openai` suffix, the `generateContent` base of the grounded judge call. Only the Gemini API or a loopback address is accepted |
-| `GBENCH_SEARCH_MODELS`, `GBENCH_SEARCH_MODEL` | the judge cascade | the grounding-search cascade; gbench resolves it (`base.search_cascade()`) and always passes the list into the orchestrator as `GBENCH_SEARCH_MODELS` for the agent's `web_search` |
-| `GBENCH_SEARCH_MAX_RPS`, `GBENCH_SEARCH_MAX_BURST`, `GBENCH_SEARCH_CASCADE_ROUNDS`, `GBENCH_SEARCH_ATTEMPTS`, `GBENCH_SEARCH_BACKOFF`, `GBENCH_SEARCH_HEDGE_DELAY_S`, `GBENCH_SEARCH_INITIAL_WIDTH`, `GBENCH_SEARCH_REDIRECT_TIMEOUT_S` | gbench defaults (hedge delay 12 s, initial width 2, redirect timeout 3 s) | grounding-search tuning of `search_tool.py` (shared with the other search suites); forwarded into the orchestrator when set |
+| `GBENCH_SEARCH_MODELS`, `GBENCH_SEARCH_MODEL` | the judge cascade | the grounding-search cascade; gBench resolves it (`base.search_cascade()`) and always passes the list into the orchestrator as `GBENCH_SEARCH_MODELS` for the agent's `web_search` |
+| `GBENCH_SEARCH_MAX_RPS`, `GBENCH_SEARCH_MAX_BURST`, `GBENCH_SEARCH_CASCADE_ROUNDS`, `GBENCH_SEARCH_ATTEMPTS`, `GBENCH_SEARCH_BACKOFF`, `GBENCH_SEARCH_HEDGE_DELAY_S`, `GBENCH_SEARCH_INITIAL_WIDTH`, `GBENCH_SEARCH_REDIRECT_TIMEOUT_S` | gBench defaults (hedge delay 12 s, initial width 2, redirect timeout 3 s) | grounding-search tuning of `search_tool.py` (shared with the other search suites); forwarded into the orchestrator when set |
 
 Removed: `GBENCH_WILDCLAWBENCH_JUDGE_ENDPOINT` no longer changes anything (setting it logs a
 warning): the task containers always reach the orchestrator's Gemini proxy at the address above.
@@ -733,7 +733,7 @@ warning): the task containers always reach the orchestrator's Gemini proxy at th
 - `GBENCH_WILDCLAWBENCH_HOST_DIR` unset (and no `$GBENCH_PREREQS_DIR/WildClawBench`), or not a
   checkout, or missing `workspace/`.
 - Task image `wildclawbench-ubuntu:v1.3` not loaded on the host.
-- gbench's `search_tool.py` missing from the installation.
+- gBench's `search_tool.py` missing from the installation.
 - No Gemini key (`GEMINI_API_KEYS` / `GEMINI_API_KEY`), or the key is **rejected by a live
   validation ping** (a definitive auth rejection: 401/403, or a 400 that names the API key), or
   the Gemini API does not serve a model of the judge or search cascade for the key (HTTP 404 or

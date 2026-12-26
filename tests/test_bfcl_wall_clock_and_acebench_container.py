@@ -506,8 +506,7 @@ def test_the_evaluator_runs_in_its_own_container_whatever_gbench_sandbox_says(mo
     monkeypatch.setenv("GBENCH_SANDBOX", "none")
     argv = AB._evaluator_argv()
     assert os.path.basename(argv[0]) == "bwrap"
-    for flag in ("--unshare-all", "--unshare-user", "--clearenv", "--new-session",
-                 "--die-with-parent"):
+    for flag in ("--unshare-all", "--unshare-user", "--new-session", "--die-with-parent"):
         assert flag in argv
     assert argv[argv.index("--cap-drop") + 1] == "ALL"
     binds = [argv[i + 1] for i, a in enumerate(argv) if a in ("--ro-bind", "--bind")]
@@ -551,7 +550,12 @@ def test_acebench_interpreter_under_tmp_is_bound_after_private_tmp(
     assert "/tmp" not in ro_targets and "/tmp/" not in ro_targets
 
 
-def test_the_container_has_its_own_pid_namespace_and_no_host_proc_or_docker_socket(monkeypatch):
+@pytest.mark.parametrize("newer_options", [True, False])
+def test_the_container_has_its_own_pid_namespace_and_no_host_proc_or_docker_socket(
+        monkeypatch, newer_options):
+    if not newer_options:                                  # bubblewrap 0.4.1, as RHEL 9 has it
+        options = AB._bwrap_options() - {"--clearenv", "--disable-userns", "--size"}
+        monkeypatch.setattr(AB, "_bwrap_options", lambda: options)
     monkeypatch.setenv("SERPAPI_API_KEY", KEY)
     probe = ("[__import__('os').getpid(), __import__('os').path.exists('/proc'), "
              "__import__('os').path.exists('/run'), "
@@ -561,12 +565,20 @@ def test_the_container_has_its_own_pid_namespace_and_no_host_proc_or_docker_sock
     pid, has_proc, has_run, var_sock, run_sock, env, root = AB._isolated_eval(probe, "normal")
     assert pid <= 16                                       # one of the first in its namespace
     assert not (has_proc or has_run or var_sock or run_sock)
-    assert "SERPAPI_API_KEY" not in env
+    assert set(env) <= {"PWD", "LC_CTYPE"}                 # bubblewrap's and Python's own
     allowed = set(AB._CONTAINER_ROOT) | {p.strip("/").split("/")[0]
                                          for p in AB._interpreter_dirs()}
     assert set(root) <= allowed
     assert AB.container_problem() is None
     AB.check_binop_evaluator()
+
+
+def test_a_container_that_does_not_start_gives_bubblewraps_reason(monkeypatch):
+    monkeypatch.setattr(AB.shutil, "which", lambda _name: "/usr/bin/bwrap")
+    monkeypatch.setattr(AB, "_bwrap_options", lambda: frozenset())
+    monkeypatch.setattr(AB.subprocess, "run", lambda argv, **_kw: subprocess.CompletedProcess(
+        argv, 1, stdout="", stderr="bwrap: Unknown option --clearenv\n"))
+    assert "(exit 1, bwrap: Unknown option --clearenv)" in AB.container_problem()
 
 
 def test_a_container_that_is_not_isolated_stops_the_suite(monkeypatch):

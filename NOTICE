@@ -404,6 +404,12 @@ Apache License 2.0 (license text: LICENSE)
     prathameshbang/facts-grounding-v2-benchmark-starter (version 4). The FACTS
     authors.
 
+* gbench/third_party/eval_suites/bbeh.py
+    The extraction and the comparison of the answers from bbeh/evaluate.py of
+    github.com/google-deepmind/bbeh at commit 80d12ca9. Google LLC. The
+    instruction is from appendix C of the paper (arXiv 2502.19187, licensed
+    CC BY 4.0).
+
 * gbench/third_party/eval_suites/aa_lcr.py
     Prompt template and equality-checker prompts from the
     ArtificialAnalysis/AA-LCR dataset card (dataset license: apache-2.0).

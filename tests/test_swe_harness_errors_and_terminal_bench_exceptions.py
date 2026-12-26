@@ -178,7 +178,7 @@ def test_the_docstrings_attribute_only_harbors_own_exclusions_to_harbor():
         assert exc in excluded
     doc = open(os.path.join(REPO, "docs", "evals", "terminal_bench.md"), encoding="utf-8").read()
     text = " ".join(doc.split())
-    assert "gbench's own attribution" in text and "exceptions_kept_as_model_outcome" in text
+    assert "gBench's own attribution" in text and "exceptions_kept_as_model_outcome" in text
     assert "as Harbor's own default retry policy and metrics treat it" not in text
     src = " ".join(TB.__doc__.split())
     assert "gbench's own attribution" in src

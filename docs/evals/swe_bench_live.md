@@ -14,7 +14,7 @@ execution-based **resolved rate** (apply the patch, run `FAIL_TO_PASS` / `PASS_T
 tabs (`index.html` tab buttons; `leaderboard.js` `validSets`): **Lite**, **Full** and
 **Verified** for the Python dataset, **C/C++**, **C#**, **Java**, **TS/JS**, **Go** and
 **Rust** for the multi-language dataset, and **Windows**. Each tab ranks resolved / total of its
-own rows (`leaderboard.js`: `resolved_percentage = resolved / report.total`). A gbench run
+own rows (`leaderboard.js`: `resolved_percentage = resolved / report.total`). A gBench run
 evaluates all ten by default. Each setting gets its own rollouts, its own harness pass and its
 own headline. The settings run at the same time within `--sandboxes` (see "Tabs run at the same
 time" below), except the three Python tabs, which run one after the other.
@@ -94,17 +94,17 @@ language splits), and the Windows tab, from
   MultiLang commit current then (`3430730b`).
 - The multi-language and Windows datasets grow, and each leaderboard row keeps the total of the
   snapshot it ran on (`reports-0605.jsonl`: C/C++ 48, 66; C# 20, 28, 78; Java 39, 62, 102, 109,
-  160; TS/JS 162, 204; Go 68, 98, 138; Rust 45, 64, 94; Windows 50, 60). gbench pins the current
+  160; TS/JS 162, 204; Go 68, 98, 138; Rust 45, 64, 94; Windows 50, 60). gBench pins the current
   upstream snapshot. A number compares directly only with board rows of the same total: today
   the Java (160) and Go (138) tabs have such rows. The result records the board's totals of each
   tab (`settings.<name>.leaderboard_totals`) and, when none equals the pinned row count, says so
   in `leaderboard_totals_note` and in the setting's `leaderboard_comparable_reason`.
 - Upstream's evaluation README lets a submission divide by the instances that pass with the gold
-  patch on its machine. gbench divides by every row of the pinned snapshot, the dataset as
+  patch on its machine. gBench divides by every row of the pinned snapshot, the dataset as
   published.
 
 `--eval-categories` picks a subset, for example `--eval-categories verified` or
-`--eval-categories lite,java,go` (gbench routes these names to this suite through
+`--eval-categories lite,java,go` (gBench routes these names to this suite through
 `gbench/runners/evals.py` `eval_category_names`, which reads the suite's `SETTINGS`). Called
 from Python, `run_swe_bench_live(..., split="verified")` runs one setting.
 
@@ -118,7 +118,7 @@ directions (`swe_bench_live.missing_prerequisites`):
 
 - The Windows tab needs a Windows Docker host (below) and a passing cloud metadata server check
   of its own (`check_windows_metadata_guard`, see Prerequisites): its task containers run
-  model-controlled code with network access, so the tab never starts on a verdict gbench could
+  model-controlled code with network access, so the tab never starts on a verdict gBench could
   not establish. The default ten on Linux run the nine other tabs and report `settings.windows`
   as `infra_required` (the engine runs Linux containers).
 - The Python and multi-language tabs need the Linux images (the harness image with the labels
@@ -134,7 +134,7 @@ to name the settings it stops. When every selected setting lacks its prerequisit
 (`--eval-categories windows` on Linux, or no reachable Docker daemon), the suite hard-errors
 (`infra_required`), naming each missing prerequisite once with the tabs it stops.
 
-**Dataset snapshots.** On first use gbench writes each split a setting reads to
+**Dataset snapshots.** On first use gBench writes each split a setting reads to
 `$GBENCH_CACHE_DIR/swebench_snapshots/<dataset with / -> __>@<commit>/<split>.jsonl` (default
 `GBENCH_CACHE_DIR` is `~/.cache/gbench`) and reuses it afterwards, also offline. The rows are
 checked before they are written, and the file is checked again before every reuse. The checks
@@ -182,14 +182,14 @@ with no hints, tests or test patch.
 **Python and multi-language tabs: SWE-agent-for-eval.** The evaluation README lists "the forked
 source codes of the agents we used to run SWE-bench-Live": SWE-agent
 (`github.com/njukenanli/SWE-agent-for-eval`), OpenHands and Claude Code (and Win-Agent for
-Windows tasks). gbench runs the first, the SWE-agent fork, the scaffold of the leaderboard's
+Windows tasks). gBench runs the first, the SWE-agent fork, the scaffold of the leaderboard's
 SWE-agent rows (`SWE-bench-Live/submission` `submissions/multilang/all_languages/sweagent/*`,
 `submissions/lite/sweagent/*`).
 
 1. The fork runs at `824224225e1e952b48da91f2d1bde38adb2115f2` (main, 2026-06-02) from the
    local image `gbench-sweagent-for-eval:82422422-rex3`, installed as its README says (Python 3.12
    venv, `pip install --editable .`, its vendored `swerex` 1.4.0 copied into the venv, plus
-   gbench's fix of the task containers' runtime, see "The task containers' runtime" below, and a
+   gBench's fix of the task containers' runtime, see "The task containers' runtime" below, and a
    fix of SWE-agent's read of the model's edited files at submit:
    `gbench/docker/sweagent_for_eval_review_decode.patch` makes PatchFormatter (which records the
    edited regions in the trajectory's info) read each file the model's patch modified with
@@ -217,7 +217,7 @@ SWE-agent rows (`SWE-bench-Live/submission` `submissions/multilang/all_languages
    ToolConfig's default `execution_timeout` of 30 seconds says, in `sweagent/tools/tools.py`;
    `config/default.yaml` does not override it), 5 hours of command time per instance, `exit`
    wrapped in a subshell, no repository reset. See "Time limits, hangs and cleanup" below.
-2. gbench starts its README's rollout command once per tab (tabs in different lanes at the same
+2. gBench starts its README's rollout command once per tab (tabs in different lanes at the same
    time, see "Tabs run at the same time"), in that image:
    `sweagent run-batch --config config/default.yaml --agent.model.name openai/<served model>
    --agent.model.api_base <relay>/v1 --instances.type swe_bench --instances.subset
@@ -229,9 +229,9 @@ SWE-agent rows (`SWE-bench-Live/submission` `submissions/multilang/all_languages
    `image_name`, the image the tab's harness scores in: the row's `docker_image` for the
    multi-language tabs, and for the Python tabs `starryzhang/sweb.eval.x86_64.<instance_id with
    __ -> _1776_>` (upstream's `get_default_image_name`). Nothing else from the row reaches it.
-3. Before the batch starts, gbench pulls each selected instance image, and
+3. Before the batch starts, gBench pulls each selected instance image, and
    `python:3.11.9-slim-bookworm` (the builder stage of SWE-ReX's runtime layer,
-   `swerex/deployment/docker.py` `glibc_dockerfile`), with the host's Docker CLI from the gbench
+   `swerex/deployment/docker.py` `glibc_dockerfile`), with the host's Docker CLI from the gBench
    process
    (`swebench_common.host_pull_images`: `docker image inspect`, then `docker pull` only for a
    missing image). The pulls use your Docker client configuration (`docker login`, credential
@@ -245,7 +245,7 @@ SWE-agent rows (`SWE-bench-Live/submission` `submissions/multilang/all_languages
    `<agent_output_dir>/image_pulls.json`.
 4. SWE-agent's `DockerDeployment` builds a derived image of each instance image with a standalone
    Python for its runtime (Python 3.11.8 from python.org as upstream; swe-rex 1.4.0 and its
-   dependencies from PyPI at pinned versions with gbench's patched session code, where upstream
+   dependencies from PyPI at pinned versions with gBench's patched session code, where upstream
    takes the latest swe-rex; on the host daemon, cached per instance image) and starts it with the
    runtime's port published; the
    agent drives a bash session in it. The container runs with docker-out-of-docker and the host
@@ -257,7 +257,7 @@ SWE-agent rows (`SWE-bench-Live/submission` `submissions/multilang/all_languages
    root-equivalent access to the host's docker daemon (and so to whatever the host can reach),
    and the host network lets it reach every service listening on the host; a flaw in SWE-agent,
    SWE-ReX or litellm that let model output run inside the SWE-agent container would reach both.
-   gbench keeps upstream's design (the rollout cannot run without a daemon it can reach) and
+   gBench keeps upstream's design (the rollout cannot run without a daemon it can reach) and
    keeps credentials out of that container (`OPENAI_API_KEY=EMPTY`, no Docker client
    configuration; the relay adds the endpoint's key).
 5. The submission is the fork's: its `submit` tool shows a review message first and submits on
@@ -266,7 +266,7 @@ SWE-agent rows (`SWE-bench-Live/submission` `submissions/multilang/all_languages
    leaderboard's SWE-agent rows submitted: 7 of the 224 patches of
    `multilang/all_languages/sweagent/gpt-5.5-medium` contain `Binary files ... differ`, which
    `git diff --cached` writes and the `git --no-pager diff HEAD --text` of upstream's
-   `evaluation/README.md` would not. gbench reads each instance's `<id>/<id>.pred`
+   `evaluation/README.md` would not. gBench reads each instance's `<id>/<id>.pred`
    (`model_patch`) and `<id>/<id>.traj` (`info.exit_status`, `info.model_stats`, and the
    message of its last step). The patch goes to the harness verbatim.
 6. Scoring: the Python tabs run the **SWE-bench-Live fork** of
@@ -282,7 +282,7 @@ SWE-agent rows (`SWE-bench-Live/submission` `submissions/multilang/all_languages
    `FAIL_TO_PASS` test passed; `evaluation.py` `run_instance`). That harness starts each task
    container with 4 CPUs and 16 GB (RepoLaunch's limits; its README notes some C++ repositories
    need more) and prunes dangling images on the host daemon when a container is cleaned up.
-   Before either harness pass, gbench pulls each submitted instance's image on the host the same
+   Before either harness pass, gBench pulls each submitted instance's image on the host the same
    way (the harness image has no Docker client configuration either): the Python tabs'
    `starryzhang/sweb.eval.x86_64.<instance_id with __ -> _1776_>`, the multi-language tabs'
    `docker_image`. The outcome is in `settings.<name>.harness_image_pulls`. An image that could
@@ -290,17 +290,17 @@ SWE-agent rows (`SWE-bench-Live/submission` `submissions/multilang/all_languages
    the instance as an error (a harness error, not the model's verdict). After the agentic
    rollouts these images are already present.
 
-The model: the fork's `LiteLLMModel` (litellm, `openai/<served model>`) goes through gbench's
-relay (`swebench_common.EndpointRelay`, a thread of the gbench process on 127.0.0.1). The relay
+The model: the fork's `LiteLLMModel` (litellm, `openai/<served model>`) goes through gBench's
+relay (`swebench_common.EndpointRelay`, a thread of the gBench process on 127.0.0.1). The relay
 forwards only `/v1/chat/completions`, `/v1/completions` and `/v1/models` to the served endpoint
 (any other path is refused with 400) and adds the endpoint's key; the SWE-agent container gets
 the placeholder `OPENAI_API_KEY=EMPTY`. It also sets `chat_template_kwargs.enable_thinking` from
 `--eval-thinking`, which the fork's request cannot carry. The fork's model call sends the
 function-calling `tools` but no temperature, top_p or max_tokens (they are commented out in
 `sweagent/agent/models.py` `LiteLLMModel._single_query` for every non-Azure model). The relay
-sets the temperature on every request: gbench's rule for every suite: 1.0 with `--thinking` (`temperature_source` `"thinking"`), 0.0 without (`temperature_source` `"default"`), unless the operator sets one. The served endpoint
+sets the temperature on every request: gBench's rule for every suite: 1.0 with `--thinking` (`temperature_source` `"thinking"`), 0.0 without (`temperature_source` `"default"`), unless the operator sets one. The served endpoint
 must return tool calls (for vLLM, `--enable-auto-tool-choice` with the model's tool-call parser;
-a server gbench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it).
+a server gBench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it).
 
 Exit statuses. These are infrastructure failures (harness errors, `harness_error:
 "agent_infra"` on the trace: left out of the setting's resolved rate, numerator and denominator,
@@ -333,7 +333,7 @@ and listed under the setting's `partial_evaluation`, never the model's outcome):
   instance: one endpoint failure the relay saw anywhere in the tab makes every endpoint-named
   exit of that tab a harness error. The text alone is not enough: SWE-agent talks to a SWE-ReX runtime
   inside the task container, where the model's commands run as root, and SWE-ReX rebuilds the
-  exception that runtime reports from the class path and message it sends. gbench gives the
+  exception that runtime reports from the class path and message it sends. gBench gives the
   fork's litellm calls a client timeout 60 s longer than the relay's safety cap on a model
   request, with no transport retries (see "Model request timeout"), so a real endpoint failure is always one the
   relay saw.
@@ -371,7 +371,7 @@ applies the counts (`swebench_common.relay_result_reasons`):
   itself, and a request cannot be tied to an instance, so an instance is classified by its own
   exit status as above.
 - Model turns that stopped at a limit (`finish_reason: length`: the run's `--max-output-tokens`,
-  which gbench's relay sends as max_tokens with every agent request while the scaffold sends
+  which gBench's relay sends as max_tokens with every agent request while the scaffold sends
   none; the end of the served context window with `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`) are counted in `truncated_turns`, which above zero
   makes the tab not comparable. Turns that stopped on their own with reasoning but neither
   content nor a tool call are counted in `empty_after_reasoning_turns` and split by their token
@@ -395,7 +395,7 @@ rollout ends once its commands took more than 5 hours in all (`exit_total_execut
 The fork sets no wall-clock limit per instance or per batch, so one instance can take several
 hours, and an outer timeout (a `timeout` wrapper, a job scheduler) has to allow for that.
 
-The task containers' runtime (fixed by gbench on 2026-10-08). The model's commands run in a bash
+The task containers' runtime (fixed by gBench on 2026-10-08). The model's commands run in a bash
 session that SWE-ReX's runtime server drives inside each task container. Upstream's
 DockerDeployment installs the latest swe-rex from PyPI into each instance's runtime layer
 (swe-rex 1.4.0 with bashlex 0.18 at the time), and its session split every command with bashlex
@@ -406,11 +406,11 @@ command got that command on its terminator's line (`EOF ; python3 file`), so the
 a terminator that never came until the fork's 90-minute command limit ended the step, although the
 command is valid bash. Gemma writes its reproduction scripts that way in almost every instance:
 on the 2026-10-08 smoke run each instance hit it 2 to 4 times, and 5 instances took 6 hours. That
-defect is in the harness, not in the model, so gbench fixes it:
+defect is in the harness, not in the model, so gBench fixes it:
 `gbench/docker/sweagent_for_eval_swerex_heredoc.patch`, applied by the image build to the SWE-ReX
 the fork vendors, makes the runtime layer install swe-rex 1.4.0 and its dependencies at pinned
 versions (`swe_bench_live.SWEREX_RUNTIME_PINS`, the versions pip resolved on 2026-10-08, installed
-with `--no-deps` and checked with `pip check`) and write gbench's session code over swe-rex 1.4.0's
+with `--no-deps` and checked with `pip check`) and write gBench's session code over swe-rex 1.4.0's
 `swerex/runtime/local.py` (both files checked by sha256; the patched one is
 `d67d68966754cc73a3c2ae084fdfe90e7fb274e3ae36da6e619e1c4155372ed4`, the image label
 `org.gbench.sweagent_for_eval_swerex_runtime`). In that session code a command holding a heredoc
@@ -429,7 +429,7 @@ codes, quoted and `<<-` delimiters, two heredocs, `cat <<EOF | sh`, `python3 - <
 `<<<`, background jobs, a 5000-line heredoc and the command-timeout and interrupt path behave as
 in bash.
 
-gbench adds a watchdog (`swe_bench_live.SweagentWatch`) that only acts when nothing moves for
+gBench adds a watchdog (`swe_bench_live.SweagentWatch`) that only acts when nothing moves for
 longer than those limits allow. SWE-agent writes each instance's logs and trajectory as the
 rollout goes. Outside a model request the longest a live rollout stays silent is one command
 (90 minutes); during a model request it is SWE-agent's client timeout (the relay's safety cap on
@@ -447,7 +447,7 @@ reply is still being generated. Every 30 s it checks the batch's files:
   `agent_watchdog.model_request_stall_limit_s` with `model_request_limit_s`: 35,048 s on a
   262,144-token window at the default `GBENCH_MIN_DECODE_TOK_S` of 8). A wedged command, runtime
   or docker call is therefore still found after 6300 s (2026-10-11 review: one limit sized for
-  the longest model request would have left it undetected for 9.7 h). gbench removes its
+  the longest model request would have left it undetected for 9.7 h). gBench removes its
   task container, and the instance is a harness error of kind `agent_stalled`
   (`agent_infra_error` true, the reason in `agent_error`, which names the first line of the
   command it was running: the last `Input:` record of `<agent_output_dir>/<id>/<id>.trace.log`
@@ -455,7 +455,7 @@ reply is still being generated. Every 30 s it checks the batch's files:
   for it; it is left out of the tab's resolved rate, numerator and denominator;
 - a batch in which no file has changed for 115 minutes (6900 s: the stall limit plus 10;
   `batch_stop_limit_s`), or for the model-request limit plus 10 minutes while one of its live
-  instances waits for a model request (`model_request_batch_stop_limit_s`), is stopped: gbench removes the SWE-agent container and every task container of the batch, and
+  instances waits for a model request (`model_request_batch_stop_limit_s`), is stopped: gBench removes the SWE-agent container and every task container of the batch, and
   every instance without a `.pred` is a harness error (`agent_infra`, its `agent_error` naming
   the stop).
 
@@ -470,10 +470,10 @@ What the watchdog saw is in `settings.<name>.agent_watchdog` and
 `model_request_limit_s`, `model_request_stall_limit_s`, `model_request_batch_stop_limit_s`;
 `stalled_instances`, `removed_task_containers`, `batch_stopped`). Every task container SWE-ReX starts carries the
 label `org.gbench.sweagent_batch=<batch container name>`. When the batch ends, however it ends,
-gbench removes the SWE-agent container (`gbench-sweagent-<hex>`, started with `--init` so a
+gBench removes the SWE-agent container (`gbench-sweagent-<hex>`, started with `--init` so a
 SIGTERM the docker CLI forwards stops SWE-agent) and every container with that label (SWE-ReX
 removes a task container itself only when its rollout ends normally). A SIGTERM or SIGHUP to a
-gbench run while a batch runs (for example from `timeout`) goes the same way: the CLI turns it
+gBench run while a batch runs (for example from `timeout`) goes the same way: the CLI turns it
 into an exit that runs this cleanup. The signal is also recorded for the rest of the run: a
 suite on a worker thread (`--suite-timeout`) gets it handed over, and from there every tab
 running at that moment gets it (within a second): each tab's watchdog stops its batch within
@@ -489,21 +489,21 @@ A SIGKILL cannot be caught: remove what is left with
 
 **Windows tab.** Its instance images (`starryzhang/sweb.eval.win.*`) are Windows containers. The
 leaderboard's Windows rows all run **Win-Agent** (`github.com/njukenanli/Win-Agent`, named for
-Windows tasks in upstream's `evaluation/README.md`), so gbench runs Win-Agent at
+Windows tasks in upstream's `evaluation/README.md`), so gBench runs Win-Agent at
 `47d85cffd5342a513fa3fb72ec4b5347ced9bb36` with its own `config/default.yaml` (tools shell,
 read, create, string_replace, submit; prompt; `max_steps` 100; `instance_timeout` 480 min;
-`platform: windows`). gbench changes only the dataset file (the selected rows of the pinned
+`platform: windows`). gBench changes only the dataset file (the selected rows of the pinned
 snapshot), the model (`openai/<served model>`), its endpoint and `workers` (`--sandboxes`). It
 runs `main.py --config_path <that file> --api_key EMPTY` from a fresh copy of the checkout, since
 Win-Agent writes `./output` and mounts `./mnt` into each task container. Scoring is the same
 multi-language harness with `--platform windows`, run on the host from the pinned
 SWE-bench-Live checkout (`PYTHONUTF8=1`, as upstream's README asks). Win-Agent's model goes
-through gbench's relay (`swebench_common.EndpointRelay`, a thread of the gbench process on
+through gBench's relay (`swebench_common.EndpointRelay`, a thread of the gBench process on
 127.0.0.1; the same allowed paths as above). The relay forwards to the served endpoint and adds
 its key (Win-Agent gets the placeholder `EMPTY` and an environment without credential
 variables). It also sets `chat_template_kwargs.enable_thinking` from `--thinking`,
 which Win-Agent's `litellm.completion` call cannot send. Win-Agent sends no temperature and no
-max_tokens. The relay sets the temperature (gbench's rule for every suite: 1.0 with `--thinking`
+max_tokens. The relay sets the temperature (gBench's rule for every suite: 1.0 with `--thinking`
 (`temperature_source` `"thinking"`), 0.0 without (`temperature_source` `"default"`), unless the
 operator sets one) and `max_tokens` = the run's `--max-output-tokens`
 (`GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`: none) on every request. Both programs
@@ -515,7 +515,7 @@ runs only after its own cloud metadata server check passed (see "The Windows tab
 server check" under Prerequisites), and is `infra_required` with the reason otherwise. Win-Agent
 records `error` for a rollout that raised (its `exit_status.json`) and logs the exception to the
 instance's log (`output/<run id>/logs/<instance_id>.txt`: the exception text, its traceback and
-"Patch might not be saved." / "Patch not saved."). gbench reads that log (`swe_bench_live.
+"Patch might not be saved." / "Patch not saved."). gBench reads that log (`swe_bench_live.
 win_agent_error_verdict`):
 
 - no log, or no `Step N...` entry before the last error entry: Win-Agent raised before the
@@ -527,7 +527,7 @@ win_agent_error_verdict`):
   (`upstream_errors` or refused requests in `settings.windows.relay`). The log also holds the
   raw output of the model's shell commands (Win-Agent's runtime logs "Status inside container:
   <output>"), so an entry written after the first turn could be the model's own text; Win-Agent's
-  litellm calls send no timeout, and gbench sets litellm's own (`REQUEST_TIMEOUT` in Win-Agent's
+  litellm calls send no timeout, and gBench sets litellm's own (`REQUEST_TIMEOUT` in Win-Agent's
   environment) 60 s longer than the relay's safety cap on a model request, so a real endpoint
   failure is always one the relay saw;
 - any other error after the first turn (e.g. the shell of a container the model's command
@@ -536,14 +536,14 @@ win_agent_error_verdict`):
   turn is one too: Win-Agent reaches the daemon for a rollout only in
   `Runtime.from_launch_image`, before it.
 
-Run knobs reach the agents through gbench's relay (both scaffolds use litellm with
+Run knobs reach the agents through gBench's relay (both scaffolds use litellm with
 `openai/<served model>`):
 
 | Knob | Effect on the agent |
 | --- | --- |
-| `--temperature` / `GBENCH_SWE_BENCH_LIVE_TEMPERATURE` | replaces gbench's rule (1.0 with `--thinking`, 0.0 without); `GBENCH_SWE_BENCH_LIVE_TEMPERATURE` wins over `--temperature`. The relay adds the temperature to every model request; SWE-agent-for-eval and Win-Agent send none, so the tab is not leaderboard-comparable |
+| `--temperature` / `GBENCH_SWE_BENCH_LIVE_TEMPERATURE` | replaces gBench's rule (1.0 with `--thinking`, 0.0 without); `GBENCH_SWE_BENCH_LIVE_TEMPERATURE` wins over `--temperature`. The relay adds the temperature to every model request; SWE-agent-for-eval and Win-Agent send none, so the tab is not leaderboard-comparable |
 | `--eval-thinking` | `chat_template_kwargs.enable_thinking` on every request (set by the relay) |
-| `--max-output-tokens` | sent as every agent turn's `max_tokens` (set by gbench's relay as a body field), on by default since 2026-10-11, a recorded deviation (neither scaffold sends one). `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` restores upstream's none (the server grants each turn what the context window has left). The one-shot mode sends it as its single request's `max_tokens` |
+| `--max-output-tokens` | sent as every agent turn's `max_tokens` (set by gBench's relay as a body field), on by default since 2026-10-11, a recorded deviation (neither scaffold sends one). `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` restores upstream's none (the server grants each turn what the context window has left). The one-shot mode sends it as its single request's `max_tokens` |
 | `--sandboxes` (or the eval concurrency) | the suite's budget, dealt over the tab lanes that run at the same time (see "Tabs run at the same time"); each tab's share is its parallel agent rollouts (`--num_workers` / Win-Agent `workers`) and its harness `--max_workers` / `--workers` |
 | `--eval-limit` / `--shard` | `--eval-limit N` is N instances for the whole suite, dealt over the tabs that run (`sampling.allocate_limit`, seed `swe_bench_live`; a tab whose share is 0 is not run, `settings_not_run_for_limit`), each tab's share a stratified subset by repository / round-robin shard, applied to each setting |
 | `--eval-categories` | the leaderboard settings to run (`lite`, `full`, `verified`, `ccpp`, `csharp`, `java`, `tsjs`, `go`, `rust`, `windows`; default all ten) |
@@ -554,12 +554,12 @@ Run knobs reach the agents through gbench's relay (both scaffolds use litellm wi
 | `GBENCH_CACHE_DIR` | root of the pinned dataset snapshots (default `~/.cache/gbench`) |
 
 The harness's thread cap (`GBENCH_SWE_OMP_THREADS`) reaches the task containers both Linux
-harnesses create: gbench mounts its standalone `swe_thread_cap.py` into the harness image at the
+harnesses create: gBench mounts its standalone `swe_thread_cap.py` into the harness image at the
 same path and starts the harness through that shim, which adds the variables to every container
 the docker SDK creates. Unset, the cap is `min(4, CPUs // N)` threads per container, with N
 the suite's whole concurrency budget (`--sandboxes`), the containers that can run at once over
 all the tab lanes, even though each tab runs with only its lane's share (recorded as
-`docker_thread_cap` in each tab's result). The agent containers run as SWE-agent starts them, with no gbench
+`docker_thread_cap` in each tab's result). The agent containers run as SWE-agent starts them, with no gBench
 setting added. A conversation that outgrows the served context window ends the rollout with
 `exit_context` and an autosubmitted patch (the model's outcome, as upstream records it).
 
@@ -569,7 +569,7 @@ issue text only, a diff extracted from the reply, same harness. Always
 
 ## Why this suite uses its own image
 SWE-bench-Live ships the Python harness as a **fork of the `swebench` package**: the same package
-name at a version incompatible with the upstream `swebench` 4.1 the main gbench env carries (and
+name at a version incompatible with the upstream `swebench` 4.1 the main gBench env carries (and
 with the swebench 5.0.2 that `swe_bench_multilingual` and `copilot_bench_swe` now score with, in
 their own image). Only one `swebench` can be installed per environment. Measured with swebench
 4.1 by building a `TestSpec` for one row of each dataset (at their earlier revisions):
@@ -579,9 +579,9 @@ their own image). Only one `swebench` can be installed per environment. Measured
 | upstream (PyPI) | OK | FAIL | OK |
 | SWE-bench-Live fork | OK | OK | FAIL |
 
-So gbench **isolates the harnesses in a local Docker image** rather than a separate host
+So gBench **isolates the harnesses in a local Docker image** rather than a separate host
 virtualenv. Upstream's multi-language harness lives in the same image as a source tree (its
-`pyproject.toml` names the package `swebench` too, so it is not pip-installed; gbench runs it
+`pyproject.toml` names the package `swebench` too, so it is not pip-installed; gBench runs it
 with `PYTHONPATH=/opt/swe-bench-live-main/launch:/opt/swe-bench-live-main`). The rollout runs in
 its own image (`gbench-sweagent-for-eval:82422422-rex3`, or Win-Agent on a Windows host); only the scoring step
 runs inside this one, and it spawns the per-instance `starryzhang/*` task containers on the host
@@ -693,11 +693,11 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   for the Windows tab Win-Agent's `win-agent/output/<run id>/logs/<instance_id>.txt`, one
   `agent_output_dir` per setting (`settings.<name>.agent_output_dir`). Each is a fresh
   directory under `<run results dir>/agent_trajectories/`, next to the result JSON;
-  `GBENCH_SWE_BENCH_LIVE_TRAJ_DIR` sets another parent. Outside a gbench run (no results
+  `GBENCH_SWE_BENCH_LIVE_TRAJ_DIR` sets another parent. Outside a gBench run (no results
   directory) it is a new directory in the system temp dir, so copy it before cleanup. The
   endpoint's key (`VLLM_API_KEY`, else `OPENAI_API_KEY`) is not in these files: only the relay holds it, the
   SWE-agent container and Win-Agent get the placeholder `EMPTY`, Win-Agent and the harnesses are
-  started without any credential variable in their environment, and gbench replaces any
+  started without any credential variable in their environment, and gBench replaces any
   credential value of the environment found in the `.pred`, `.traj` and `sweagent_run.log` files
   with `[REDACTED]`.
 - For the swebench fork (Python tabs), an errored instance (`error_ids`) is classified by its
@@ -723,7 +723,7 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   multi-language harness a patch that does not apply is the model's outcome: the tests run on
   the unpatched code and fail (`failure_ids`).
 - `leaderboard_comparable` is `true` for a tab run in full with its reference scaffold
-  (SWE-agent-for-eval, Win-Agent), no temperature sent (gbench always sends one, so today no
+  (SWE-agent-for-eval, Win-Agent), no temperature sent (gBench always sends one, so today no
   tab is comparable), no decoding penalties, every
   instance rolled out and scored, no endpoint failure, no model turn cut off at a limit or
   empty after reasoning, and a pinned row count that equals a board total of that tab (today
@@ -737,11 +737,11 @@ granted the rest of the window (`context_length_rejections` in `relay`).
 
 ## Prerequisites
 - **Docker** (a reachable daemon). The per-instance task images come from Docker Hub
-  (namespace `starryzhang`, and the multi-language rows' `docker_image`): gbench pulls them with
+  (namespace `starryzhang`, and the multi-language rows' `docker_image`): gBench pulls them with
   the host's Docker CLI from its own process, so `docker login` on this host (recommended for
-  Docker Hub's pull-rate limit) applies to them. No container gbench starts gets your Docker
+  Docker Hub's pull-rate limit) applies to them. No container gBench starts gets your Docker
   client configuration.
-- Python package `datasets` (a base dependency of gbench).
+- Python package `datasets` (a base dependency of gBench).
 - The **SWE-agent-for-eval image** (the agentic Python and multi-language tabs), built once:
 
   ```bash
@@ -751,7 +751,7 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   (An image built before 2026-10-08, `gbench-sweagent-for-eval:82422422`, lacks the runtime fix
   and its label; `gbench-sweagent-for-eval:82422422-rex1` lacks the fix of the read at submit,
   and `gbench-sweagent-for-eval:82422422-rex2` (built 2026-10-09) has only its UTF-8 half and
-  still opens a submodule's directory. gbench refuses each, by its
+  still opens a submodule's directory. gBench refuses each, by its
   `org.gbench.sweagent_for_eval_agents` label, with `infra_required` and this command. The build reuses the
   local `ubuntu:24.04` base by digest and pulls nothing from a container registry other than
   that base if it is missing.)
@@ -780,7 +780,7 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   first rollout on each instance image also builds SWE-agent's runtime layer (from
   `python:3.11.9-slim-bookworm`, which gbench pulls on the host with the instance images, it
   downloads Python 3.11.8 from python.org and the pinned swe-rex 1.4.0 and its dependencies from
-  PyPI), so the build needs network access. The fork's license is MIT (its `LICENSE`); gbench fetches it into the image and
+  PyPI), so the build needs network access. The fork's license is MIT (its `LICENSE`); gBench fetches it into the image and
   vendors none of it.
 - Hugging Face Hub access on the first run (to write the pinned snapshots; the prerequisite
   check does this for every selected setting), or the snapshots already in `$GBENCH_CACHE_DIR`.
@@ -804,13 +804,13 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   prerequisite check refuses an image whose labels name other commits: the Python tabs need
   `org.gbench.swe_bench_live_fork`, the multi-language tabs `org.gbench.swe_bench_live_main`
   and `org.gbench.repolaunch` (an image built from an older Dockerfile lacks them: rebuild it).
-  Override the image name with `GBENCH_SWE_BENCH_LIVE_IMAGE` if you retag it. gbench never
+  Override the image name with `GBENCH_SWE_BENCH_LIVE_IMAGE` if you retag it. gBench never
   pulls this image; you build it.
 - A served model at an OpenAI-compatible `/v1` endpoint (`VLLM_API_KEY`, else
   `OPENAI_API_KEY`, if it needs a key) that returns tool calls (SWE-agent-for-eval and Win-Agent
   both act through function calls; for vLLM, `--enable-auto-tool-choice` with the model's
-  tool-call parser; a server gbench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it).
-- For the **Windows tab** only: gbench running on a Windows host whose Docker engine runs
+  tool-call parser; a server gBench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it).
+- For the **Windows tab** only: gBench running on a Windows host whose Docker engine runs
   Windows containers (Docker Desktop switched to Windows containers, or Docker Engine on
   Windows Server); `GBENCH_SWE_BENCH_LIVE_WIN_AGENT_DIR` pointing at a checkout of
   `github.com/njukenanli/Win-Agent` at `47d85cffd5342a513fa3fb72ec4b5347ced9bb36`;
@@ -818,10 +818,10 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   `github.com/microsoft/SWE-bench-Live` at `f04ca5c17493fea076b3ae0eee7d21916c074bda` after
   `git submodule update --init` (RepoLaunch at `c4b623d9...`); and the Python packages
   `litellm`, `docker`, `pyyaml` and `datasets` (Win-Agent's `requirements.txt` and the
-  harness's imports; `datasets` is a base dependency of gbench, the others are in its
+  harness's imports; `datasets` is a base dependency of gBench, the others are in its
   `evals` extra). The prerequisite check verifies the
   platform, the engine's server OS and each checkout's commit. The tab also needs one of its own
-  instance images on the host for the Windows metadata server check below (gbench never pulls
+  instance images on the host for the Windows metadata server check below (gBench never pulls
   it for the check; Win-Agent and the harness pull the others themselves), for example:
 
   ```bash
@@ -835,8 +835,8 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   model-controlled code in task containers with network access (SWE-agent's commands in each
   instance container, then the harness's tests over each patch), and a docker container reaches
   the VM's metadata server at `169.254.169.254`, which hands out the VM's service-account token.
-  Before the first Linux tab starts, gbench checks that it is unreachable from docker's default
-  bridge and from a user-defined bridge network (gbench creates a temporary one,
+  Before the first Linux tab starts, gBench checks that it is unreachable from docker's default
+  bridge and from a user-defined bridge network (gBench creates a temporary one,
   `gbench-metadata-probe-<id>`, and removes it right after): a short-lived probe container of
   `gbench-swe-bench-live:a145aa87` (`--pull never`) opens and closes a TCP connection to
   `169.254.169.254:80` and sends nothing. The SWE-agent batches and the harness passes check
@@ -846,7 +846,7 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   `www.python.org`, `pypi.org`, `files.pythonhosted.org`; `SWEREX_BUILD_HOSTS`), and a name that
   does not resolve is a hard error too (a DNS failure there would fail every rollout on the
   harness's side). A connection that opens, or a probe without a clear verdict, **hard-errors**
-  the whole suite (`infra_required`) naming the fix. Block it once on the host; gbench never runs
+  the whole suite (`infra_required`) naming the fix. Block it once on the host; gBench never runs
   sudo or changes the host's firewall itself:
 
   ```bash
@@ -858,7 +858,7 @@ granted the rest of the window (`context_length_rejections` in `relay`).
 - **The Windows tab's metadata server check.** Win-Agent's rollouts and the harness's tests run
   model-controlled code in Windows task containers, which both start with no network option, so
   on docker's default network (`nat` on a Windows engine). Before the tab starts
-  (`check_windows_metadata_guard`, with `swebench_common.check_windows_task_network`), gbench
+  (`check_windows_metadata_guard`, with `swebench_common.check_windows_task_network`), gBench
   asks the engine for its `OSType` (`docker info`; it must be `windows`) and runs a short-lived
   probe container (`--pull never`, no `--network`) of one of the tab's instance images already
   on the host: `powershell` (else `pwsh`) with the script passed as `-EncodedCommand`, which
@@ -871,11 +871,11 @@ granted the rest of the window (`context_length_rejections` in `relay`).
   starts, a docker error or timeout, another socket error) gives no verdict. The tab runs only
   when both are "unreachable" (cached for the rest of the run); otherwise it is reported
   `infra_required` in `settings.windows` with the reason (naming the IPv6 address when that one
-  answered). There is no verified Windows host rule gbench can name: block TCP from those
+  answered). There is no verified Windows host rule gBench can name: block TCP from those
   containers to `169.254.169.254` (and to `fd20:ce::254` when their network has IPv6) on every
   port but 53 (on GCE the VPC DNS resolver answers at the same address) without cutting the VM's
   own access to it, which its guest agent and credentials use (an outbound rule for the address
-  on the whole host would cut both); the next run checks again. gbench never changes the host's
+  on the whole host would cut both); the next run checks again. gBench never changes the host's
   firewall itself.
 
 A selected setting whose prerequisite is missing (Docker, an image, the Windows host, the
@@ -887,10 +887,10 @@ the Linux tabs fails, the suite **hard-errors** (`infra_required`); it never ski
 
 **Licenses.** `SWE-bench-Live/SWE-bench-Live`, `SWE-bench-Live/MultiLang` and
 `SWE-bench-Live/Windows` are tagged `mit` on the Hub; `microsoft/SWE-bench-Live` and
-`microsoft/RepoLaunch` are MIT (Copyright (c) Microsoft Corporation); gbench fetches both into
+`microsoft/RepoLaunch` are MIT (Copyright (c) Microsoft Corporation); gBench fetches both into
 the local image at build time and vendors neither. `njukenanli/SWE-agent-for-eval` is MIT
 (its `LICENSE`), fetched into its image the same way. `njukenanli/Win-Agent` has no license file in
-its repository; gbench does not ship it (you provide the checkout for the Windows tab).
+its repository; gBench does not ship it (you provide the checkout for the Windows tab).
 
 ## Run
 

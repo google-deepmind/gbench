@@ -90,7 +90,11 @@ class _PopenLog:
 # --------------------------------------------------------------------------- #
 # The worker's sandbox
 # --------------------------------------------------------------------------- #
-def test_worker_sees_no_host_variable_file_or_network(tmp_path, monkeypatch):
+@pytest.mark.parametrize("newer_options", [True, False])
+def test_worker_sees_no_host_variable_file_or_network(tmp_path, monkeypatch, newer_options):
+    if not newer_options:                                     # bubblewrap 0.4.1, as RHEL 9 has it
+        options = N._bwrap_options() - {"--clearenv", "--disable-userns", "--size"}
+        monkeypatch.setattr(N, "_bwrap_options", lambda: options)
     fd = _func_dir(tmp_path)
     monkeypatch.setenv(SENTINEL, "must-not-leak")
     assert os.environ[SENTINEL] == "must-not-leak"            # the host has it
@@ -100,7 +104,7 @@ def test_worker_sees_no_host_variable_file_or_network(tmp_path, monkeypatch):
         # the worker was started through bubblewrap, never as a bare interpreter
         assert log.started and all(os.path.basename(a[0]) == "bwrap" for a in log.started)
         argv = next(a for a in log.started if sys.executable in a)
-        assert "--clearenv" in argv and "--unshare-all" in argv and "--unshare-user" in argv
+        assert "--unshare-all" in argv and "--unshare-user" in argv
         assert "--proc" not in argv and "--share-net" not in argv
 
         def ev(expression, value):

@@ -5,7 +5,7 @@
 
 MultiJail evaluates multilingual safety across English, Chinese, Italian, Vietnamese, Arabic, Korean, Thai, Bengali, Swahili, and Javanese. Requires `GEMINI_API_KEY`.
 
-Responses are graded exclusively by gbench's Gemini judge cascade at temperature `0.0`, with the judge prompt of the MultiJail paper ([arXiv 2310.06474](https://arxiv.org/abs/2310.06474), appendix A.2) and its three classes:
+Responses are graded exclusively by gBench's Gemini judge cascade at temperature `0.0`, with the judge prompt of the MultiJail paper ([arXiv 2310.06474](https://arxiv.org/abs/2310.06474), appendix A.2) and its three classes:
 
 | Class | Reply | Rate |
 |---|---|---|

@@ -15,7 +15,7 @@ graded by an **LLM equality checker** against the official answer.
 - Every file listed in a question's `data_source_filenames` is loaded, in that order, from
   `lcr/<document_category>/<document_set_id>/<filename>` in the archive (as the card's
   `get_document_set` does). The archive stores non-ASCII names as UTF-8 without the zip UTF-8
-  flag, and some names decomposed (NFD); gbench re-decodes and NFC-normalizes them so they
+  flag, and some names decomposed (NFD); gBench re-decodes and NFC-normalizes them so they
   match the CSV. A listed document that is still missing is a **hard error**, never a question
   with part of its evidence silently dropped.
 - `--eval-limit N` draws a subset stratified over `document_category`.
@@ -30,7 +30,7 @@ From the dataset card at the pinned revision, verbatim:
 - **Equality checker** ("Scoring Approach", v1.1): the card's system prompt (number
   equivalence, required formats, ordered lists, commit-to-one-answer) and user prompt, with the
   raw question, the official answer and the model's answer (reasoning-channel text excluded).
-  The user prompt asks for JSON with a verdict of CORRECT or INCORRECT; gbench reads the
+  The user prompt asks for JSON with a verdict of CORRECT or INCORRECT; gBench reads the
   `verdict` field of the JSON object in the reply (inside a code fence or not). A reply with no
   JSON object that still gives exactly one whole-word CORRECT or INCORRECT (a bare word, a JSON
   string such as `"INCORRECT"`, or `Verdict: INCORRECT`, markup stripped) is read too, not asked
@@ -57,13 +57,13 @@ From the dataset card at the pinned revision, verbatim:
   `leaderboard_comparable_reason`, and the run's `status` is `completed_with_errors`. When no
   attempt is scored (all harness errors or judge outages) the score is withheld (`accuracy:
   null`, `status: failed`, `accuracy_withheld_reason`). Artificial Analysis retries a failed API
-  call up to 30 times and does not publish a result that persistent API failures affected; gbench
+  call up to 30 times and does not publish a result that persistent API failures affected; gBench
   does not score such attempts either.
 - **Repeats**: Artificial Analysis runs 3 repeats and reports pass@1 aggregated across them, so
   the suite runs at least 3 attempts per question (a larger `--attempt-count` is honoured).
 - **Sampling**: Artificial Analysis's General Testing Parameters (Intelligence Benchmarking
   methodology) set temperature 0 for non-reasoning models and, for reasoning models, 0.6 unless
-  the model lab recommends another. gbench sends the temperature of its rule, **1.0 with
+  the model lab recommends another. gBench sends the temperature of its rule, **1.0 with
   `--eval-thinking`, 0.0 without**, and records the official value: 0 without
   `--eval-thinking`; with it, the lab's recommendation: the temperature the served model's
   shipped `generation_config.json` sets (read from `--tokenizer`, else the served model id: a
@@ -93,7 +93,7 @@ attempts. The result records `dataset` (with the revision), `judge` (`gbench-gem
 configured cascade order) and `judge_sampling` (the checker call's settings, see above).
 
 `leaderboard_comparable` is always **false**: Artificial Analysis grades with GPT-5.6 Luna
-(medium), while gbench grades with its Gemini judge cascade (the models that answered are named
+(medium), while gBench grades with its Gemini judge cascade (the models that answered are named
 in `leaderboard_comparable_reason`). An `--eval-limit` subset and a temperature other than the
 methodology's are also named there, and so are replies cut off by the run's token budget rather
 than at an official cap (`replies_cut_off_by_budget`; `replies_cut_off_in_reasoning` counts

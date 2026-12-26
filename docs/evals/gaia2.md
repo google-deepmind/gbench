@@ -10,9 +10,9 @@ calls over many turns. Scoring is **hybrid**: deterministic "hard validation" (s
 checks) **plus a load-bearing LLM judge** for soft/semantic validation.
 
 Pinned harness: `meta-agents-research-environments==1.2.0`, the current PyPI release (checked
-2026-09-27; the repository's `main` has not changed the files gbench hooks below).
+2026-09-27; the repository's `main` has not changed the files gBench hooks below).
 
-## What gbench changes (everything else, incl. judge PROMPTS, is upstream verbatim)
+## What gBench changes (everything else, incl. judge PROMPTS, is upstream verbatim)
 - **No docker-out-of-docker.** ARE is a pure in-process Python simulator, so the orchestrator runs
   `are-benchmark` directly (no `/var/run/docker.sock`, no sibling task containers).
 - **Model wiring**, LiteLLM `local` provider: `--model openai/<served> --provider local --endpoint
@@ -24,11 +24,11 @@ Pinned harness: `meta-agents-research-environments==1.2.0`, the current PyPI rel
   `<end_action>` and `Observation:`, which ARE's agent passes to its engine on every step; the
   paper's appendix B.5 adds them as custom stop sequences "for models that tend to continue past a
   single tool call (Claude, Kimi, Qwen)" and ran GPT-5 without them, so the paper applied them per
-  model; gbench sends them for every served model, as ARE's `HuggingFaceLLMEngine` does). ARE 1.2.0's
+  model; gBench sends them for every served model, as ARE's `HuggingFaceLLMEngine` does). ARE 1.2.0's
   `LiteLLMEngine.chat_completion` sends none of it: its `completion()` call carries only the model,
   messages, `api_base` and `api_key` (the `ModelConfig` defaults `max_tokens=16384` /
   `temperature=0.5` are never forwarded), and ARE's main agent stops at 80 iterations
-  (`ARESimulationAgent(max_iterations=80)`). gbench's hooked engine sends, with every agent request:
+  (`ARESimulationAgent(max_iterations=80)`). gBench's hooked engine sends, with every agent request:
   the run's temperature (below), `max_tokens` 16000, the agent's stop sequences `["<end_action>",
   "Observation:"]` as `stop` (as ARE's own `HuggingFaceLLMEngine` sends them; LiteLLMEngine only
   cut the text after the reply came back), the chat template's thinking switch of the run, and a
@@ -36,7 +36,7 @@ Pinned harness: `meta-agents-research-environments==1.2.0`, the current PyPI rel
   larger budget); the main agent gets 200 steps. With `--thinking` the paper's cap, written for
   non-reasoning generation, is not applied: every turn is sent the run's budget
   (`--max-output-tokens`, else the thinking floor), per the token-limit policy
-  (`base.resolve_token_budget`). The temperature is gbench's rule for every suite, not the
+  (`base.resolve_token_budget`). The temperature is gBench's rule for every suite, not the
   paper's temperature 0.5: 1.0 with `--thinking`, 0.0 without. `GBENCH_GAIA2_TEMPERATURE`, else
   `--temperature`, replaces either; a temperature other than 0.5 is named in `leaderboard_comparable_reason`. Recorded in `agent_protocol`, `official_sampling`
   and `max_output_tokens_note`.
@@ -78,8 +78,8 @@ Pinned harness: `meta-agents-research-environments==1.2.0`, the current PyPI rel
   `completion_tokens` > 0 lost its text to the tool-call parser (`server_parser_dropped_text`: a
   native `<|tool_call>` on a request that declared no tools; ARE declares none and reads only the
   content, so a tool call the server returned is not seen either). Both are recovered in
-  generation order, from the token ids decoded with special tokens kept by gbench's decoder
-  (`DetokenizeRelay`, a thread of the gbench process on the bridge gateway that only turns token
+  generation order, from the token ids decoded with special tokens kept by gBench's decoder
+  (`DetokenizeRelay`, a thread of the gBench process on the bridge gateway that only turns token
   ids into text: the served tokenizer's `/detokenize`, else the run's tokenizer), or, for moved
   text without token ids, from the reasoning followed by the content, and handed to ARE as the
   reply. ARE parses it as it parses any reply, so a native tool call gets ARE's format-error
@@ -129,14 +129,14 @@ Pinned harness: `meta-agents-research-environments==1.2.0`, the current PyPI rel
   open, no release carries a fix. The current upstream judge, gaia2-cli
   (`gaia2-cli/cli/gaia2_cli/judge/engine.py` `create_litellm_engine`: the reply content verbatim,
   temperature 0; `gaia2-cli/core/gaia2_core/judge/checkers.py` `LLMChecker`: success / failure
-  marker matched case-insensitively), has neither defect. gbench's hooked judge engine returns the
+  marker matched case-insensitively), has neither defect. gBench's hooked judge engine returns the
   reply verbatim and `LLMChecker` matches the marker case-insensitively, as gaia2_core does; ARE's
   prompts and every other check are unchanged, and the agent keeps ARE's rewrite (its JSON action
   parser needs it). Verified 2026-09-27 in the image with ARE 1.2.0 and a stub judge endpoint
   answering `- Evaluation: [[True]]`: without the hooks the signature, sanity, cab and tone checkers
   return `None`, with them `True`.
 - **Judge model**: ARE's default judge is `meta-llama/Meta-Llama-3.3-70B-Instruct` (huggingface
-  provider); gbench grades with its **Gemini cascade** (`GBENCH_JUDGE_MODELS`, default
+  provider); gBench grades with its **Gemini cascade** (`GBENCH_JUDGE_MODELS`, default
   `base.GEMINI_CASCADE`; rounds and backoff of `base.judge_generate_cascade`; the requested model
   ignored) at temperature 0 (the paper's verifier setting; gaia2-cli sends 0) and no `max_tokens`
   (ARE sends none), through Gemini's OpenAI-compatible endpoint, via an in-container proxy
@@ -148,7 +148,7 @@ Pinned harness: `meta-agents-research-environments==1.2.0`, the current PyPI rel
   answered every soft check in `judge_verdicts` and per run in `sample_traces` (`judge_models`),
   the proxy's answers by model in `gemini_models_answered`, and the substitution is named in
   `leaderboard_comparable_reason`.
-- **`leaderboard_comparable` is always False**: the judge is the Gemini cascade, and gbench
+- **`leaderboard_comparable` is always False**: the judge is the Gemini cascade, and gBench
   defaults to the standard phase (`run`, 3 runs per scenario) where the leaderboard runs the 3-phase
   `gaia2-run` with Pass@k.
 
@@ -171,7 +171,7 @@ reports it); `metric` names this run's mode, capability configs and runs per sce
 where the count came from, `num_runs_source`); `are_reported` (ARE's own global rates and run counts as
 `benchmark_stats.json` writes them, harness errors counted as failures, for provenance);
 `gemini_usage` (the judge proxy's Gemini calls by serving model, `failed` for calls no model served)
-and `judge_failures`. gbench never fabricates a scalar: a run that produces no
+and `judge_failures`. gBench never fabricates a scalar: a run that produces no
 `benchmark_stats.json` hard-errors.
 
 ### Capabilities in the macro
@@ -182,7 +182,7 @@ formula also gives a capability without a validated run a success rate of 0.0
 (`report_stats._calculate_success_rate_stats`), although its run-level std/sem leave it out. The
 launcher records every `run_dataset` call with its config, phase and outcome
 (`gbench_configs.jsonl`; the configs that raised in `failed_configs`, each with its exception), and
-gbench's recomputed macro averages the capabilities with a validated run
+gBench's recomputed macro averages the capabilities with a validated run
 (`capabilities_without_validated_run` names the others; ARE's formula value is kept as
 `macro_success_rate_are_formula` in `raw_summary`). The runner compares the scored capabilities
 with the ones the run covers (`expected_capabilities`: the 5 configs of `run`, the 5 standard
@@ -206,7 +206,7 @@ capabilities than the GAIA2 Overall. `configs_attempted` lists every config ARE 
   cut at `max_tokens` (and those with no content), token and generation-time totals.
 - `judge_verdicts`: the soft checks by checker and verdict (`true`, `false`, `no_verdict`) and the
   Gemini models that answered them.
-- With a results directory (`GBENCH_RESULTS_DIR`, set by gbench's run manager),
+- With a results directory (`GBENCH_RESULTS_DIR`, set by gBench's run manager),
   `gaia2_artifacts/run_<id>/` keeps, with every credential value redacted: `gaia2_summary.json`,
   `gbench_stats.json`, `benchmark_stats.json`, ARE's per-run rows `output.jsonl`, the launcher's
   `gbench_configs.jsonl`, `gbench_llm_call_failures.jsonl`, `gbench_agent_calls.jsonl` and
@@ -225,7 +225,7 @@ A failure of the harness or of a service is never scored as the model's outcome.
 judge call that raised into a failed validation (`are/simulation/validation/base.py`
 `validate_current_turn`: `success=False`, rationale `Exception`) and an agent run that raised into
 a failure (`scenario_runner.py`), and its agent loop logs a failed model call and goes on, so ARE's
-own rates count all of these as the model's failures. gbench therefore runs ARE in a child process
+own rates count all of these as the model's failures. gBench therefore runs ARE in a child process
 of the launcher (`gaia2_run.py --are-hooked`) with its hooks:
 - every LLM call ARE makes through LiteLLM (the agent's calls to the model endpoint and the judge's
   calls to the proxy) that raises is recorded with its scenario run (ARE's scenario id and run
@@ -233,7 +233,7 @@ of the launcher (`gaia2_run.py --are-hooked`) with its hooks:
 - every agent call (finish reason, vLLM's `stop_reason`, token counts, generation time, whether
   the content was empty, the server-parser event and the text it was rebuilt from) and every soft
   check (checker, verdict, the Gemini model that answered, the judge's reply) is recorded;
-- when ARE writes its report, gbench classifies each scenario run from ARE's own per-run rows and
+- when ARE writes its report, gBench classifies each scenario run from ARE's own per-run rows and
   recomputes the statistics without the harness-error runs (`gbench_stats.json`).
 
 A scenario run is a harness error when (kinds in `harness_error_kinds`, per run in
@@ -243,13 +243,13 @@ A scenario run is a harness error when (kinds in `harness_error_kinds`, per run 
   status: a refused connection, a timeout, an error inside a streamed reply). Every agent request
   carries the per-turn cap and a timeout sized to it, so a timeout means the endpoint decoded the
   capped reply too slowly, not that the model generated without end. A rejection of the request's
-  own content (HTTP 400/422, a context-window rejection) is the model's outcome here, as gbench's
-  quality runner and toolbench count it; gbench does not apply one rule in every suite yet
+  own content (HTTP 400/422, a context-window rejection) is the model's outcome here, as gBench's
+  quality runner and toolbench count it; gBench does not apply one rule in every suite yet
   (base-run suites, bfcl, mcp_bench and the SWE family count a 400/422 as a harness error; see
   [env-knobs.md](env-knobs.md));
 - `server_parser_text_lost`: the server's tool-call parser deleted an agent reply (no content, no
   reasoning, generated tokens) and its text could not be recovered from token ids (none came
-  back, or gbench's decoder could not decode them);
+  back, or gBench's decoder could not decode them);
 - `judge`: a judge call of its validation raised (for example when no Gemini cascade model served
   it and the proxy answered HTTP 503);
 - `judge_no_verdict`: a judge reply held neither verdict marker (a soft check without a verdict,
@@ -288,16 +288,16 @@ The ARE agent's tool calls run in the orchestrator container, so it follows the 
 containers that run model-controlled actions:
 - It runs with **`--network bridge`**, and only after `container_guard.require_metadata_blocked`
   found the cloud metadata server blocked on that network. It needs no name resolution: it reaches
-  gbench's relays at the network's gateway address, and reads the datasets offline. See
+  gBench's relays at the network's gateway address, and reads the datasets offline. See
   [toolchains.md](toolchains.md#cloud-vms-the-metadata-server) for the host firewall rule.
-- It holds **no real key or token**. The model endpoint is reached through gbench's endpoint relay
-  (`swebench_common.EndpointRelay`, a thread of the gbench process on the bridge gateway, which adds
-  `GBENCH_GAIA2_MODEL_API_KEY`); the Gemini API through gbench's Gemini relay
+- It holds **no real key or token**. The model endpoint is reached through gBench's endpoint relay
+  (`swebench_common.EndpointRelay`, a thread of the gBench process on the bridge gateway, which adds
+  `GBENCH_GAIA2_MODEL_API_KEY`); the Gemini API through gBench's Gemini relay
   (`gemini_relay.GeminiRelay` on the same gateway, `POST /v1beta/openai/chat/completions` only,
   which adds the Gemini key). The relay's per-run placeholder (as `GEMINI_API_KEY` /
   `GEMINI_API_KEYS`) and the relays' addresses go into the container **by name** (`docker run -e
   NAME`, the value copied from the runner's environment), so nothing is on a command line. No HF
-  token goes in, and none is needed (the datasets are read offline from the image). gbench's
+  token goes in, and none is needed (the datasets are read offline from the image). gBench's
   token-id decoder (`DetokenizeRelay`, `GBENCH_DETOKENIZE_URL`) listens on the same gateway; it
   holds no credential and only turns token ids into text.
 - Inside the container only the entrypoint and the judge proxy hold the placeholder and the relay's
@@ -319,7 +319,7 @@ containers that run model-controlled actions:
   `--attempt-count` above 3 raises it to that value, and a smaller one never cuts the 3: the
   result's `attempts` records the runs and their source), and writes one aggregated report. `GBENCH_GAIA2_CONFIG=mini` (or `demo`) narrows it for a smoke.
   `--eval-limit N` is **N scenarios for the whole run**, never N per config (ARE's `--limit` is
-  per config, so passing N on would run 5 x N): gbench deals the N over the run's configs
+  per config, so passing N on would run 5 x N): gBench deals the N over the run's configs
   (`sampling.allocate_limit`, seed `gaia2`: each config gets one before any gets two, so
   `--eval-limit 5` is 1 scenario of each capability and `--eval-limit 3` runs 3 of the 5 configs)
   and passes the shares as `GAIA2_CONFIG_LIMITS`; the launcher's hook keeps a seeded draw of each
@@ -327,7 +327,7 @@ containers that run model-controlled actions:
   seed `gaia2`), not the first scenarios of the stream, and a config whose share is 0 is not run
   (ARE skips it; the result lists it under `limit_skipped_configs` and the macro averages the
   configs that ran). The result records the draw (`selection`: `config_limits`, `limit_draw` and
-  each config's scenario ids), gbench refuses an image whose launcher does not report it (rebuild
+  each config's scenario ids), gBench refuses an image whose launcher does not report it (rebuild
   the image), and `n_scenarios_run` records the count. Each scenario still runs ARE's
   `--num_runs` runs (repeats, not extra samples). The run logs its planned workload on one line
   at its start, e.g. `[gaia2] --eval-limit 5: 5 sample(s) over 5 config(s) (adaptability 1,
@@ -339,10 +339,10 @@ containers that run model-controlled actions:
   scenario_runs`). `--eval-limit` always wins over `GBENCH_GAIA2_LIMIT` (below): with
   `--eval-limit` set the knob is ignored with a warning. Only without `--eval-limit`, and only in
   `run` mode, `GBENCH_GAIA2_LIMIT` N runs at most N scenarios of each config; the plan line then
-  reads `[gaia2] GBENCH_GAIA2_LIMIT N per config (no --eval-limit): at most ...`. gbench passes **`--agent`** (`GAIA2_AGENT`,
+  reads `[gaia2] GBENCH_GAIA2_LIMIT N per config (no --eval-limit): at most ...`. gBench passes **`--agent`** (`GAIA2_AGENT`,
   default `default` - ARE's only registered agent) explicitly: `are-benchmark run` defaults
   `--agent` to `None`, which runs scenarios **agent-less** (the model-under-test is never invoked)
-  yet still returns a real macro=0.0 - a fabricated score. gbench hard-errors (`infra_required`) if
+  yet still returns a real macro=0.0 - a fabricated score. gBench hard-errors (`infra_required`) if
   a run validated scenarios but no per-run trace shows any agent LLM usage, so an agent-less no-op
   can never be published as a 0%.
 - **`gaia2-run`** (`GBENCH_GAIA2_MODE=gaia2-run`), the full canonical leaderboard submission: 3
@@ -355,7 +355,7 @@ containers that run model-controlled actions:
   the load on the endpoint. The result records `max_concurrent_scenarios` and its source.
 
 ## Sharding (`--shard I/N`)
-gbench validates the shard and passes it to the container (`GAIA2_SHARD`). ARE's CLI has no shard
+gBench validates the shard and passes it to the container (`GAIA2_SHARD`). ARE's CLI has no shard
 flag, so the launcher (`gaia2_run.py install_shard_hook`) wraps the dataset load ARE streams its
 scenarios from: each capability config keeps shard I of N of its scenario ids (the ids sorted,
 every N-th starting at the I-th), in the stream's own order, before the `--eval-limit` draw
@@ -372,7 +372,7 @@ harness-error runs are counted, and each shard's `--eval-limit` draw is kept und
 
 ## Prerequisites (the suite HARD-ERRORS via `infra_required`, never skips)
 
-### 1. Build the LOCAL orchestrator image (gbench never pulls)
+### 1. Build the LOCAL orchestrator image (gBench never pulls)
 ```bash
 docker build -t gbench-gaia2:are-1.2.0 -f gbench/docker/gaia2.Dockerfile gbench/docker
 ```
@@ -390,18 +390,18 @@ applies `--shard` and `--eval-limit` dealt over the configs (`GAIA2_CONFIG_LIMIT
 7), leaves harness-error runs out of the rates, records every capability config's
 outcome, averages the macro over the capabilities with a validated run, and reads the datasets
 offline);
-gbench refuses an image without it. The build checks that the pinned LiteLLM still hands the hook
+gBench refuses an image without it. The build checks that the pinned LiteLLM still hands the hook
 the raw stream (`CustomStreamWrapper(completion_stream=...)`) and still converts openai replies
 through the `convert_to_model_response_object` global the token-id hook wraps.
 Bakes the pinned ARE simulator + the **public** cc-by-4.0 GAIA2 datasets (`gaia2` and
 `gaia2_filesystem` at the pinned revisions above, as local copies, no HF token; the build fails
-unless each of the 7 gaia2 configs loads offline with rows) + the gbench adapter (launcher, Gemini judge proxy with the
+unless each of the 7 gaia2 configs loads offline with rows) + the gBench adapter (launcher, Gemini judge proxy with the
 cascade module it shares with wildclawbench, entrypoint). ARE hard-pins ~22 deps with `==`
 (numpy/litellm/mcp/pydantic) that would break the vLLM stack, which is exactly why it lives in this
-isolated container, never in the gbench serving environment.
+isolated container, never in the gBench serving environment.
 
 ### 2. The host network rule
-The metadata server must be blocked for docker's bridge network (gbench checks it with a probe
+The metadata server must be blocked for docker's bridge network (gBench checks it with a probe
 container before the run and never changes the firewall itself):
 ```bash
 sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
@@ -414,12 +414,12 @@ decoder listen); the run itself needs no internet access from the container.
   by an LLM judge, which gbench runs on its Gemini cascade. The key is **live-validated** at gate
   time, together with every model of the cascade (a definitive auth rejection, or a model the API
   does not serve, hard-errors; set `GBENCH_GAIA2_SKIP_KEY_VALIDATION=1` for setups where the
-  Gemini API cannot be reached at gate time). The key stays with the gbench process (the relay).
-- A **served model at `/v1`** reachable from the gbench host (the endpoint relay forwards to it);
+  Gemini API cannot be reached at gate time). The key stays with the gBench process (the relay).
+- A **served model at `/v1`** reachable from the gBench host (the endpoint relay forwards to it);
   its key, if it needs one, in `GBENCH_GAIA2_MODEL_API_KEY` (else the endpoint key every pillar
   sends, `VLLM_API_KEY`, else `OPENAI_API_KEY`). Serve it with its chat template and its reasoning
-  parser: start a remote endpoint with vLLM's `--reasoning-parser`; a server gbench launches
-  itself runs one only when `--reasoning-parser NAME` is given (gbench sets none on its own). Every
+  parser: start a remote endpoint with vLLM's `--reasoning-parser`; a server gBench launches
+  itself runs one only when `--reasoning-parser NAME` is given (gBench sets none on its own). Every
   agent request sends the run's thinking switch (`chat_template_kwargs.enable_thinking`) and asks
   for the token ids (`return_token_ids`, a vLLM request field); text the server's parsers take out
   of a reply is recovered as the model's output (the server-parser policy above), and the
@@ -448,12 +448,12 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 | `GBENCH_GAIA2_MAX_CONCURRENT` | the suite's concurrency | scenarios ARE runs at once (recorded as `max_concurrent_scenarios`) |
 | `GBENCH_GAIA2_TIMEOUT_S` | 86400 | orchestrator wall-clock cap (a timeout is infra_required and the container is reaped) |
 | `GBENCH_GAIA2_SKIP_KEY_VALIDATION` | (unset) | `1` to skip the live GEMINI key ping (air-gapped) |
-| `GBENCH_GAIA2_TEMPERATURE` / `--temperature` | 0.0; 1.0 with `--thinking` (gbench's rule; the ARE paper's 0.5 is recorded) | the agent's temperature; a value other than 0.5 is named in `leaderboard_comparable_reason` |
-| `GBENCH_JUDGE_MODELS` / `GBENCH_JUDGE_MODEL` / `GBENCH_JUDGE_CASCADE_ROUNDS` / `GBENCH_JUDGE_BACKOFF` | gbench defaults | judge cascade (shared with all judged suites; passed into the container) |
+| `GBENCH_GAIA2_TEMPERATURE` / `--temperature` | 0.0; 1.0 with `--thinking` (gBench's rule; the ARE paper's 0.5 is recorded) | the agent's temperature; a value other than 0.5 is named in `leaderboard_comparable_reason` |
+| `GBENCH_JUDGE_MODELS` / `GBENCH_JUDGE_MODEL` / `GBENCH_JUDGE_CASCADE_ROUNDS` / `GBENCH_JUDGE_BACKOFF` | gBench defaults | judge cascade (shared with all judged suites; passed into the container) |
 | `GEMINI_OPENAI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai/` | where the Gemini relay sends the judge's calls; only the Gemini API or a loopback address is accepted |
 
 Removed: `GBENCH_GAIA2_JUDGE_ENDPOINT` and `GBENCH_GAIA2_JUDGE_MODEL` no longer change anything
-(setting one logs a warning): ARE's judge is always the gbench Gemini cascade behind the
+(setting one logs a warning): ARE's judge is always the gBench Gemini cascade behind the
 in-container proxy.
 
 ## What hard-errors (`infra_required`, never a skip / never a fake number)
@@ -476,8 +476,8 @@ in-container proxy.
   model's outcome), or no scenario run produced a validated score outside harness errors.
 
 ## Leaderboard comparability
-Always **`leaderboard_comparable=False`**: the judge is the gbench Gemini cascade (not ARE's
-default Llama-3.3-70B), and gbench defaults to the standard phase only (`run`, x3 runs per
+Always **`leaderboard_comparable=False`**: the judge is the gBench Gemini cascade (not ARE's
+default Llama-3.3-70B), and gBench defaults to the standard phase only (`run`, x3 runs per
 scenario) where the canonical leaderboard runs the 3-phase `gaia2-run` with Pass@k (and entries
 are maintainer-audited). Both are named in `leaderboard_comparable_reason`, with the judge path
 (the verdict read verbatim and matched case-insensitively), a subset, an agent temperature other

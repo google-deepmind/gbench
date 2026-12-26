@@ -3,7 +3,7 @@
 NexusRaven API evaluation (Nexusflow;
 [nexusflowai/NexusRaven](https://github.com/nexusflowai/NexusRaven)): single-turn, zero-shot
 function calling on real APIs. For each query the model must call one function from the given
-options with the right arguments. gbench runs the repo's `raven/eval/evaluator.py` the way its
+options with the right arguments. gBench runs the repo's `raven/eval/evaluator.py` the way its
 chat-model scripts do (`scripts/evaluate_gpt4.sh`: llm `openai_gpt4`, agent `SIMPLE`).
 
 The dataset is licensed CC-BY-NC-4.0 (non-commercial).
@@ -57,7 +57,7 @@ all five tasks the repo evaluates, 339 queries: `cve_cpe` (78), `emailrep` (38),
   its GPT-4 Cybersecurity bar, 78.12, is the mean of GPT-4's `cve_cpe` 64.10 and `virustotal`
   80.80 (the README's single-attempt figure) and `emailrep` 34/38; a count-weighted mean fits no
   whole number of correct answers. These are the comparable numbers.
-- `accuracy` (headline): the unweighted mean of the two domain accuracies, gbench's single number
+- `accuracy` (headline): the unweighted mean of the two domain accuracies, gBench's single number
   for the suite. When a domain that ran has no scored query (every one a harness error, below),
   it has no accuracy and neither has the mean: `accuracy` is null with
   `accuracy_withheld_reason`.
@@ -74,7 +74,7 @@ all five tasks the repo evaluates, 339 queries: `cve_cpe` (78), `emailrep` (38),
 - `output_fixing`: how many replies needed the repair call, how many of those ended correct and
   how many repair calls got no reply (`harness_errors`).
 - `leaderboard_comparable` is always `false`: NexusRaven publishes the two domain numbers, so their
-  mean is a gbench aggregate. The reason also lists `--eval-limit`, a shard, a temperature other
+  mean is a gBench aggregate. The reason also lists `--eval-limit`, a shard, a temperature other
   than 0 (the SIMPLE-agent scripts sample at 0), decoding penalties, `--attempt-count > 1` or
   queries whose request or repair call got no reply (harness errors) when present. `official_sampling` records `evaluator.py`'s setting, the temperature this run used and
   whether it matched.
@@ -83,7 +83,7 @@ all five tasks the repo evaluates, 339 queries: `cve_cpe` (78), `emailrep` (38),
 - A running OpenAI-compatible `/v1` endpoint (plain text generation; no tool-call parser needed).
 - Network and the `datasets` client on the first run (HF Hub); cached afterwards. A dataset that
   cannot be loaded stops the suite with an `[INFRA REQUIRED]` error.
-- `pydantic` 2.x (it ships the `pydantic.v1` API used for the tool schemas); already a gbench
+- `pydantic` 2.x (it ships the `pydantic.v1` API used for the tool schemas); already a gBench
   dependency. LangChain itself is not needed.
 - No API key and no LLM judge.
 
@@ -103,7 +103,7 @@ that shard, attached to the queries they repair, and `gbench --merge` computes t
 accuracies and their mean again over the shards' verdicts.
 
 Sampling: temperature 0.0 without `--thinking`, 1.0 with it, for the query and the repair call
-alike (gbench's rule for every suite). `evaluator.py` `build_llm` runs the OpenAI chat models as
+alike (gBench's rule for every suite). `evaluator.py` `build_llm` runs the OpenAI chat models as
 `OpenAIChat(temperature=0)`, which sends no other sampling field; that setting is recorded under
 `official_sampling`. `--temperature`, or `GBENCH_NEXUSRAVEN_API_EVAL_TEMPERATURE` for this
 suite alone (legacy alias `GBENCH_NEXUS_FUNCTION_CALLING_TEMPERATURE`; it takes precedence),

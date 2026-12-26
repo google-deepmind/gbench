@@ -28,7 +28,7 @@ Every problem is run in both settings, so a full run is 1,344 generations (672 x
 
 - **Lean with answer** (results key `lean-wsolution`): answer placeholders are pre-filled with
   the reference answer. The statement is exactly what the release's
-  `lean4/scripts/rewrite_solutions.py` produces (gbench ports it verbatim): the
+  `lean4/scripts/rewrite_solutions.py` produces (gBench ports it verbatim): the
   `abbrev <name>_solution : T := sorry` line is dropped and every use of the placeholder is
   replaced by `((<answer>) : T)`, where `<answer>` is the `-- ...` comment on the next line.
 - **Lean no answer** (results key `lean-nosolution`): the model sees the release file with the
@@ -40,7 +40,7 @@ The 326 problems without a placeholder are the same task in both settings; each 
 runs all 672 problems, as each leaderboard column counts them.
 
 **Prompt.** PutnamBench does not publish a complete generation prompt (the paper's Figure 16
-prints only parts of a GPT-4 system prompt for a step-wise search tool), so gbench uses its own
+prints only parts of a GPT-4 system prompt for a step-wise search tool), so gBench uses its own
 instruction: "Complete the Lean 4 formal proof below." (or, for a no-answer problem with a
 placeholder, an instruction to replace the `sorry` in the placeholder with an explicit
 closed-form answer, not a restatement of the problem, and the theorem's `sorry` with a proof,
@@ -103,7 +103,7 @@ The leaderboard asks every no-answer result to state its answer-faithfulness rev
 ([docs/leaderboard.html](https://github.com/trishullab/PutnamBench/blob/97b5e9458b04e3d1044e8f8afe1724ff133f5a53/docs/leaderboard.html)
 at the pinned commit: "Results should identify the benchmark commit, any modified inputs, and
 the answer-faithfulness review procedure"); the one full no-answer entry in `docs/results.json`
-used an LLM "placeholder-faithfulness review, followed by manual checking". gbench's procedure
+used an LLM "placeholder-faithfulness review, followed by manual checking". gBench's procedure
 has two stages.
 
 **Stage one: kernel proof, inside the checker.** With every definition of the solution (and of
@@ -124,7 +124,7 @@ mentions a local declaration without a definitional value (a local inductive typ
 **Stage two: judge review.** An answer that stage one did not decide (an equal value in a form
 the tactics cannot bridge, such as `1 / Real.sqrt 2` for `Real.sqrt 2 / 2`, or a restatement of
 the problem such as `sInf {p | ...}`, a `Classical.choose`, or the theorem's own condition) goes
-to the gbench Gemini judge cascade (PutnamBench names no review model; the cascade is gbench's
+to the gBench Gemini judge cascade (PutnamBench names no review model; the cascade is gBench's
 substitute for the LLM reviewer). The judge gets the informal statement, the Lean statement the
 model saw, the release's reference answer comment, and both answers as Lean elaborates them in
 the clean Mathlib environment (the model's with its own definitions unfolded), and answers
@@ -236,7 +236,7 @@ Each no-answer trace with a placeholder that reached the comparison records `ans
 `outcome` one of `faithful`, `not faithful`, `judge outage`, `no verdict`, `not printed`. A
 trace the judge answered also has `judge_model` and `judge_grade`. A judge outage (every
 cascade model failed) is `judge_grade: "JUDGE_OUTAGE"` and is left out of the accuracy, as in
-every judged gbench suite. A judge that answers without a `Grade:` verdict line is asked again
+every judged gBench suite. A judge that answers without a `Grade:` verdict line is asked again
 (3 calls in all); markdown or LaTeX around the line (`**Grade:** CORRECT`,
 `Grade: **CORRECT**`, `**Grade**: INCORRECT`) is removed before it is read, and a line that
 restates the format (`Grade: CORRECT / INCORRECT`) is not a verdict. When no call gives a
@@ -284,8 +284,8 @@ not be printed is `scoring_excluded` and left out of the accuracy too.
 - `replies_cut_off_by_budget` and `replies_cut_off_in_reasoning`: replies that stopped at the
   token limit (`finish_reason` `length`), including an empty answer after reasoning (the second
   count). PutnamBench publishes no generation harness, so there is no official cap and the
-  suite keeps gbench's token budget; every such stop is this run's budget: the
-  `max_tokens` gbench sends (`--max-output-tokens`, else gbench's default floor for the mode), a
+  suite keeps gBench's token budget; every such stop is this run's budget: the
+  `max_tokens` gBench sends (`--max-output-tokens`, else gBench's default floor for the mode), a
   `max_tokens` the context window lowered, or the end of the window when none was sent. A reply
   cut off mid-answer is checked on what arrived; an empty one is scored as a failure and counted
   as a failed request (`empty_responses`), so the run reports `completed_with_errors`. Either way

@@ -28,6 +28,8 @@ One JSON object per line. Either a chat-style `messages` list or a bare `prompt`
 | `gold` / `answer` | no | expected answer (first present of `gold`, `answer`, `gold_answer`, `target`); without it the sample cannot be scored |
 | `category` | no | groups rows in `category_accuracy` (`domain` is read when `category` is absent) |
 | `eval_type` | no | how the row is scored (default `contains`); one of `contains`, `exact`, `numeric`, `multiple_choice` (also `mc`, `letter`): any other value stops the run with an error naming the line and the allowed values |
+| `answer_from` | no | `numeric` rows only: `final` scores the final answer the response states, not every number in it. See [Final answer and tolerance](#final-answer-and-tolerance) |
+| `tolerance` | no | `numeric` rows only: how far the number may be from the gold, in the gold's units (default: less than 1e-4) |
 
 ## Scoring
 Deterministic, using the strategy the row declares in `eval_type`:
@@ -60,6 +62,43 @@ How `numeric` reads the gold and the response:
   with a space, `(100, 200)`.
 - **A gold that is not one number** (`10-20`, `85,90,100`, `Q3 2025`, `N/A`) passes when the response
   contains it as a whole token. The run logs a warning naming the lines of such golds.
+
+### Final answer and tolerance
+By default a `numeric` row passes when any number in the response is the gold, so a wrong answer
+passes when the gold appears in its working, and a rounded answer fails. Two optional fields change
+that for one row; rows without them score as before.
+
+```jsonl
+{"prompt": "We closed 120 deals and won 30. What is the win rate in percent? End with: Answer: <number>", "gold": 25, "eval_type": "numeric", "answer_from": "final"}
+{"prompt": "2 of 3 renewals closed. What share is that in percent? End with: Answer: <number>", "gold": 66.67, "eval_type": "numeric", "answer_from": "final", "tolerance": 0.05}
+```
+
+**`"answer_from": "final"`** reads one text: the last `\boxed{}`, else the line after the last
+`Answer:` (or `Final answer:`, or `answer is` directly before a number), else the whole response. That
+text must hold exactly one number, and that number is compared with the gold.
+
+| Response, gold 25 | Read as | Result |
+|---|---|---|
+| `30 of 120 were won. Answer: 25%` | 25 | passes |
+| `25 of 100 were won. Answer: 30%` | 30 | fails |
+| `The win rate is 25%.` | 25 | passes |
+| `The win rate is 25%, from 120 deals` | no final answer | fails, counted |
+| `Answer: 25% (30 of 120)` | no final answer | fails, counted |
+
+- **A response that states no final answer** (no number in that text, or several) is scored as
+  incorrect, and the result counts it in `no_final_answer_responses`. No number is picked from
+  several, since that could pass a number of the working.
+  End the prompt with `End with: Answer: <number>` to avoid it, and check the count before
+  comparing models.
+- `1,200` is one number here, never also 1 and 200. `1 200`, `10-20`, `1/2` and `10^6` are several.
+  Signs, units and labels are read as [above](#numeric-golds): `- 1,200` with a space is 1200.
+
+**`"tolerance": 0.05`** passes a number at most that far from the gold: with gold 66.67, 66.62 and
+66.72 pass and 66.73 does not. It is absolute, not a share of the gold. Without `answer_from` it
+applies to every number in the response, so a wide tolerance passes more of the working.
+
+Either field on another `eval_type`, any other value, or a gold that is not one number stops the run
+with an error naming the line. `null` is the same as leaving the field out.
 
 Rows with no gold cannot be scored and are reported as incorrect rather than silently
 passed. Supply a gold for every row you want measured.

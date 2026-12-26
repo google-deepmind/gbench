@@ -533,7 +533,7 @@ def test_wb_elo_seed_is_described_as_a_gbench_choice():
         assert "num_processes=1 path" not in text and "upstream's\n  `num_processes=1` path" \
             not in text
         assert "OS entropy" in text
-    assert "a gbench choice that makes a run deterministic" in doc
+    assert "a gBench choice that makes a run deterministic" in doc
     # src/eval.py's judge max_tokens is sent as upstream sends it
     assert "**`max_output_tokens` 9216** is sent" in doc
     assert "about 564 million characters" in doc and doc.isascii()

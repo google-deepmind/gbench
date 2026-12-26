@@ -27,11 +27,11 @@ and replaces `sys.stdout` when imported), so each instance is scored as
 
 A comparison that raises (upstream's `Python Script Error`, scored 0 there), or an instance that
 reaches scoring without a gold file (upstream's `No matching gold file found`; the loader refuses
-such a checkout first), is a harness error in gbench (see below).
+such a checkout first), is a harness error in gBench (see below).
 
-**The prompt is gbench's own.** Spider2-lite prescribes no generation prompt: its baselines
+**The prompt is gBench's own.** Spider2-lite prescribes no generation prompt: its baselines
 (`spider2-lite/baselines/`, DAIL-SQL and DIN-SQL) each build their own from preprocessed schema
-files (DAIL-SQL's `SQLPrompt`, with `ask_llm.py`'s temperature 0 and `max_tokens` 1000). gbench's
+files (DAIL-SQL's `SQLPrompt`, with `ask_llm.py`'s temperature 0 and `max_tokens` 1000). gBench's
 zero-shot prompt carries the **full database schema** (every table's `CREATE TABLE` DDL,
 introspected from the `.sqlite`), the instance's **external-knowledge document** when it has one,
 and the question, and asks for one SQLite query in a `` ```sql `` block. (A bare question with no
@@ -51,7 +51,7 @@ and are **excluded** (not scored 0). Because it is a subset, `leaderboard_compar
 
 ## Requirements
 
-- `pandas` + `sqlite3`: `pandas` is a base gbench dependency; `sqlite3` ships with Python. No cloud
+- `pandas` + `sqlite3`: `pandas` is a base gBench dependency; `sqlite3` ships with Python. No cloud
   SDKs are needed for the local subset. No network at run time (all data is local, see below).
 - **The Spider2 repo checkout, at the pinned commit**: set **`GBENCH_SPIDER2_REPO_DIR`** to the
   `spider2-lite/` directory of an `xlang-ai/Spider2` clone checked out at
@@ -107,10 +107,10 @@ upstream's `extract_sql_query` does.
 
 ## Notes / caveats
 
-- **Sampling:** `GBENCH_SPIDER2_TEMPERATURE` overrides the temperature for this suite (else gbench's
+- **Sampling:** `GBENCH_SPIDER2_TEMPERATURE` overrides the temperature for this suite (else gBench's
   rule for every suite: 0.0 without `--thinking`, 1.0 with it); it takes precedence over `--temperature`.
 - **Concurrency:** `--sandboxes` bounds concurrent **model generation** (HTTP requests). SQL grading
-  runs concurrently over all traces (each query capped at **120 s**, a gbench cap: upstream's
+  runs concurrently over all traces (each query capped at **120 s**, a gBench cap: upstream's
   local path sets no time limit); a query that times out counts as a wrong answer (the model's
   query did not finish). A grading-harness crash (for example
   reading a gold CSV) is a harness error, never the model's outcome: the trace is recorded as
@@ -121,10 +121,10 @@ upstream's `extract_sql_query` does.
   (`scoring_excluded`, `request_harness_errors`) and named in `status_reason`. When nothing is
   scored, `accuracy` is null with `accuracy_withheld_reason`.
 - **`leaderboard_comparable` is always `false`**: the SQLite-only subset is not the full published
-  Spider2-lite set (which includes BigQuery + Snowflake), and the prompt and sampling are gbench's
+  Spider2-lite set (which includes BigQuery + Snowflake), and the prompt and sampling are gBench's
   own; the reason also names grader crashes, requests with no reply, and a checkout that is not
   the pinned commit when there are any.
-- **Reading the result:** `prompt` (what the prompt is and why it is gbench's own), `scoring`
+- **Reading the result:** `prompt` (what the prompt is and why it is gBench's own), `scoring`
   (the upstream code the scoring follows), `spider2_repo_pinned` and `spider2_repo_revisions`
   (the commit checked out where the metadata and the gold are read, `null` when unreadable),
   `scoring_errors` (grader crashes). Each graded trace carries upstream's `error_info` when the

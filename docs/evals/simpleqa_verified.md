@@ -7,7 +7,7 @@
 ## Protocol & Scoring
 - Reuses `simpleqa.py`'s verbatim `GRADER_TEMPLATE`, `SIMPLE_EVALS_SAMPLING`, and Gemini judge cascade (`CORRECT` / `INCORRECT` / `NOT_ATTEMPTED`).
 - Headline `accuracy` is `is_correct` over all graded questions, with `f_score`, `accuracy_given_attempted`, and the `correct` / `incorrect` / `not_attempted` split reported alongside, stratified by `topic`.
-- Marked `leaderboard_comparable=False` because gbench grades with the Gemini cascade rather than `gpt-4.1-2025-04-14`.
+- Marked `leaderboard_comparable=False` because gBench grades with the Gemini cascade rather than `gpt-4.1-2025-04-14`.
 
 ## Prerequisites
 - Export `GEMINI_API_KEY` (or `GEMINI_API_KEYS`) for the Gemini judge cascade.

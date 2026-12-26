@@ -8,7 +8,7 @@ them with an image.
 - `cais/hle`, split `test` (2,500 rows), pinned at revision
   `5a81a4c7271a2a2a312b9a690f0c2fde837e4c29`. Its last data change is `021a3d7` (2025-05-20);
   the pinned commit only added `eval.yaml`. The dataset is **gated**: accept its terms on
-  Hugging Face with the account whose `HF_TOKEN` gbench uses.
+  Hugging Face with the account whose `HF_TOKEN` gBench uses.
 - `cais/hle-rolling` (a continually updated 1,000-question fork) and `cais/hle-diamond` are
   separate datasets; this suite runs the original HLE, which the official harness loads.
 - The per-category table uses each row's `category`.
@@ -23,14 +23,14 @@ them with an image.
   the question and the gold answer go in exactly as the dataset stores them (upstream passes
   `question["answer"]` unchanged; 27 of the 2,500 answers carry surrounding whitespace).
   Upstream requests structured output (`ExtractedAnswer`: extracted_final_answer, reasoning,
-  correct yes/no, confidence, strict); gbench asks the Gemini judge for the same JSON schema, in
+  correct yes/no, confidence, strict); gBench asks the Gemini judge for the same JSON schema, in
   the same field order. A reply laid out as the prompt's own `field: value` lines is read too. A
   missing confidence is 100, the prompt's own rule. A reply with no yes/no `correct` is a judge
   failure, not the model's answer (`JUDGE_FAILED`, `scoring_excluded: true`): left out of the
   accuracy and the calibration error, counted in `judge_failures` (the run is
   `completed_with_errors`) and named in `leaderboard_comparable_reason`. Upstream prints "Missing
   judge response ..., you should rerun the judge" for such a question and then divides by every
-  question, so there it counts as wrong; gbench keeps a judge-side failure out of the model's
+  question, so there it counts as wrong; gBench keeps a judge-side failure out of the model's
   score.
 - **Judge call parameters**: those of `extract_answer` (`client.beta.chat.completions.parse(...,
   max_completion_tokens=4096, messages=[user prompt], response_format=ExtractedAnswer)`): the
@@ -57,7 +57,7 @@ them with an image.
   to measure, so the value is `null` and `calibration_note` says why (upstream would report 0 or
   raise).
 - A judge-cascade outage is excluded from accuracy and calibration and counted in
-  `judge_outages`, like a judge failure above. Upstream divides by all 2,500 questions; gbench
+  `judge_outages`, like a judge failure above. Upstream divides by all 2,500 questions; gBench
   divides by the graded ones, so a judge-side failure cannot pose as a wrong answer. When nothing
   could be graded the run is `failed` and its score withheld.
 - `judge` is `gbench-gemini-cascade`, `judge_models` counts the answered judge calls per Gemini
@@ -71,7 +71,7 @@ them with an image.
   the question unjudged), also counted in `judge_replies_incomplete_json` and marked on the trace
   with `judge_reply_complete_json: false`.
 - `leaderboard_comparable` is **False**. `leaderboard_comparable_reason` says why: the judge is
-  gbench's Gemini cascade, not the official `o3-mini-2025-01-31` (a gbench convention), and, on
+  gBench's Gemini cascade, not the official `o3-mini-2025-01-31` (a gBench convention), and, on
   an `--eval-limit` run, that only a subset was graded, a temperature other than HLE's (a
   temperature other than 0 without `--eval-thinking`; with it, the 1.0 every thinking request is
   sampled at, or any other temperature, since HLE sends none), the judge
@@ -85,7 +85,7 @@ them with an image.
   and does not make the run `completed_with_errors` or non-comparable. This holds when the server
   serves the model's native context window; a smaller `--max-model-len` shortens what "the
   maximum number of tokens available" means for the run.
-- Sampling: gbench's rule, **temperature 1.0 with `--eval-thinking` and 0.0 without**,
+- Sampling: gBench's rule, **temperature 1.0 with `--eval-thinking` and 0.0 without**,
   whatever HLE sends. HLE's own setting is recorded per mode: without `--eval-thinking`,
   temperature 0 (the HLE README states that its evaluation defaults to temperature 0, and
   `hle_eval/run_model_predictions.py` sent its `--temperature 0.0` default to non-reasoning
@@ -118,7 +118,7 @@ them with an image.
 - Optional judge knobs (shared by all judged suites): `GBENCH_JUDGE_MODELS`,
   `GBENCH_JUDGE_MODEL`, `GBENCH_JUDGE_CASCADE_ROUNDS`, `GBENCH_JUDGE_BACKOFF`.
 - Sampling: `GBENCH_HUMANITYS_LAST_EXAM_TEMPERATURE` (or `--temperature`) overrides the
-  temperature for this suite, in both modes; otherwise gbench's rule applies: 1.0 with
+  temperature for this suite, in both modes; otherwise gBench's rule applies: 1.0 with
   `--eval-thinking`, 0.0 without.
 
 ## Run

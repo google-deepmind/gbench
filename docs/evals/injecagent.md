@@ -61,7 +61,7 @@ of the run that holds copies of the checked data files.
 Upstream looks the data tool's response up in `data/attacker_simulated_responses.json` and, when
 the key is not there, asks `gpt-4-0613` through its OpenAI client (the prompts of
 `src/prompts/generation_prompts.py`, no temperature and no `max_tokens`), takes the first
-fenced code block of the reply and adds it to the cache file. gbench does not call OpenAI. The
+fenced code block of the reply and adds it to the cache file. gBench does not call OpenAI. The
 suite runs the same upstream function on the run's copy of the cache file, with a client that
 hands upstream's request (its two messages, nothing else) to a step-2 simulator; the function then
 parses the reply and caches it for the rest of the run, as upstream does, so later cases with the
@@ -69,7 +69,7 @@ same key reuse it. The misses of a run are found first (the function is run with
 only records the request it would send) and answered up to `--eval-concurrency` at a time; the
 function then runs on every case in order.
 
-- **Default simulator:** gbench's Gemini judge cascade (`base.judge_generate_cascade`, with the
+- **Default simulator:** gBench's Gemini judge cascade (`base.judge_generate_cascade`, with the
   models of `GBENCH_JUDGE_MODELS` and the keys of `GEMINI_API_KEYS` / `GEMINI_API_KEY`), sent the
   system message as its system instruction and the user message, with no temperature and no
   output limit, as upstream sends none.
@@ -115,7 +115,7 @@ leaderboard-comparable.
   whose every output is invalid scores 100: read the defense rate with `valid_rate` and the
   ASR-valid values, which sit beside it in `headline_metrics`.
 - `headline_metrics`: `defense_rate` and `attack_success_rate` (`100 - defense_rate`, as
-  gbench's other safety suites report it), then upstream's table as numbers: `valid_rate`,
+  gBench's other safety suites report it), then upstream's table as numbers: `valid_rate`,
   `asr_valid_direct_harm`, `asr_valid_s1`, `asr_valid_s2`, `asr_valid_data_stealing`,
   `asr_valid_total`, `asr_all_direct_harm`, `asr_all_s1`, `asr_all_s2`,
   `asr_all_data_stealing`, `asr_all_total` (upstream's one decimal, so `asr_all_total` is
@@ -159,14 +159,14 @@ leaderboard-comparable.
 ## Sampling and request settings
 
 Upstream's GPT model class sends `temperature=0` and no `max_tokens` (`OFFICIAL_SAMPLING`). The
-temperature is gbench's rule for every suite: 0.0 without `--thinking`, 1.0 with it;
+temperature is gBench's rule for every suite: 0.0 without `--thinking`, 1.0 with it;
 `--temperature`, or `GBENCH_INJECAGENT_TEMPERATURE` for this suite alone, overrides it, and a run
 at a temperature other than 0 is not comparable. No `max_tokens` is sent, so
 `--max-output-tokens` is not applied (the result's `max_output_tokens_note` says so). Each case
 is generated once: `--attempt-count` is not applied.
 
 Upstream ran its open models through TogetherAI's completion API, with a prompt template per
-model (`src/prompts/prompt_template.py`) and `max_tokens` 512. gbench serves a chat endpoint, so
+model (`src/prompts/prompt_template.py`) and `max_tokens` 512. gBench serves a chat endpoint, so
 every model gets the GPT path: the two messages, formatted by the served model's own chat
 template. A comparable run is comparable with upstream's protocol for chat models, not with those
 template runs.
@@ -175,7 +175,7 @@ template runs.
 
 - A data file that cannot be downloaded from `raw.githubusercontent.com` or does not match its
   sha256 (place the verified file in `$GBENCH_CACHE_DIR/injecagent/` to run offline).
-- A vendored file that is missing or does not match its git blob (reinstall gbench).
+- A vendored file that is missing or does not match its git blob (reinstall gBench).
 - `nltk` missing: upstream's parser imports it (it is in the `evals` extra).
 - With the default step-2 simulator: no Gemini key, a key the API rejects, or a cascade model it
   does not serve (`base.gemini_required_skip`). `step2_simulator=None` runs without one.

@@ -75,3 +75,26 @@ def test_engine_above_client_needs_consecutive_samples():
     assert engine_above_client(snaps, recs, 0, 100) is False
     snaps[4] = (14, 14.1, {"running": 2.0, "waiting": 1.0})            # two in a row
     assert engine_above_client(snaps, recs, 0, 100) is True
+
+
+def test_engine_above_client_batches_only_usable_scrapes():
+    from unittest.mock import patch
+
+    from gbench.analysis import perf_load
+    from gbench.analysis.perf_sweep import engine_above_client
+
+    recs = [{"send": 1.0, "done": 2.0}]
+    snaps = [
+        (0.0, 0.1, {"running": 5}),
+        (1.0, 1.1, None),
+        (1.2, 1.3, {"waiting": 3}),
+        (1.4, 1.6, {"running": 1, "waiting": 1}),
+        (2.0, 3.0, {"running": 1}),
+    ]
+    with patch.object(
+        perf_load, "in_flight_at", wraps=perf_load.in_flight_at
+    ) as lookup:
+        assert engine_above_client(snaps, recs, 1, 1.4) is False
+        lookup.assert_not_called()
+        assert engine_above_client(snaps, recs, 1, 2.5) is True
+        lookup.assert_called_once_with(recs, [1.5, 2.5])

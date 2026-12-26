@@ -29,9 +29,9 @@ with verifiable instructions ("answer in at least 300 words", "wrap the entire o
 - Two reproducibility choices that do not change what is measured:
   - `langdetect` is seeded (`DetectorFactory.seed = 0`); upstream leaves it unseeded.
   - Keys 1122 and 1129 ask for the frequency of the "letters" `#` and `!`, which upstream's
-    `build_description` rejects and replaces with a random letter. gbench seeds that draw per
+    `build_description` rejects and replaces with a random letter. gBench seeds that draw per
     prompt, so the same response always gets the same verdict.
-- gbench trims leading and trailing whitespace from the reply before the per-sample check,
+- gBench trims leading and trailing whitespace from the reply before the per-sample check,
   whereas upstream checks the raw reply. Only `nth_paragraph_first_word` and the loose
   variants can see the difference (a reply that starts or ends with blank lines). The report
   re-checks every untrimmed reply and counts the prompts whose strict verdict would change.
@@ -66,11 +66,11 @@ following their instructions), replies cut off at the budget (`truncated_respons
 or the number of prompts whose verdict depends on the whitespace trim.
 
 ## Sampling
-Temperature follows gbench's rule: 0.0 without `--eval-thinking` and 1.0 with it; `--temperature` or `GBENCH_IFEVAL_TEMPERATURE` overrides it.
+Temperature follows gBench's rule: 0.0 without `--eval-thinking` and 1.0 with it; `--temperature` or `GBENCH_IFEVAL_TEMPERATURE` overrides it.
 
 ## Requirements
 - A running OpenAI-compatible `/v1` chat endpoint. No judge, no sandbox, no API key.
-- Python packages used by the upstream checkers (both are in gbench's `evals` extra,
+- Python packages used by the upstream checkers (both are in gBench's `evals` extra,
   `pip install -e ".[evals]"`):
   - `langdetect` (response language, all-capital and all-lowercase English):
     `pip install langdetect`;

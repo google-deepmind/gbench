@@ -270,7 +270,7 @@ def _patched_helper(tmp_path):
     main = tmp_path / "main.py"
     main.write_text(_UPSTREAM_MAIN)
     patch = (REPO / "docker" / "toolbench_patch_simulator.py").read_text().replace(
-        "/stb/server/main.py", str(main))
+        "/stb/server/main.py", main.as_posix())
     exec(compile(patch, "toolbench_patch_simulator.py", "exec"), {"__name__": "patch"})
     return main.read_text()
 

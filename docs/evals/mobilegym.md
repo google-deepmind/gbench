@@ -29,7 +29,7 @@ For the companion 215-task hybrid app-tools + GUI benchmark (**MobileGym++**), s
    ```bash
    sudo sysctl -w fs.inotify.max_user_instances=8192
    ```
-4. **Locally built `gbench-mobilegym:5fbd3f34` image** (gbench never pulls it):
+4. **Locally built `gbench-mobilegym:5fbd3f34` image** (gBench never pulls it):
    ```bash
    docker build -t gbench-mobilegym:5fbd3f34 -f gbench/docker/mobilegym.Dockerfile gbench/docker
    ```
@@ -54,7 +54,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
        --evals mobilegym --eval-thinking --eval-limit 20 --max-output-tokens 32768
 ```
 
-## Protocol and gbench wiring
+## Protocol and gBench wiring
 
 - **Canonical split and agent**: runs the 256-task test split (`bench_env/splits/test.txt`,
   disjoint from the 38-task `val` split) with `GenericAgentV2` (`coord_space="norm_0_1000"`,
@@ -73,7 +73,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
   `<think>...</think>` blocks and unclosed `<think>` prefixes before extracting `Thought:` and
   `Action:` lines, and falls back to `reasoning_content` / `reasoning` when `content` is empty.
   Every model request sends `extra_body={"return_token_ids": True, "chat_template_kwargs":
-  {"enable_thinking": <bool>}}` and applies gbench's `recover_server_parser_text` /
+  {"enable_thinking": <bool>}}` and applies gBench's `recover_server_parser_text` /
   `server_parser_residue` policy via `DetokenizeRelay`.
 - **Metrics and harness error exclusion**: the headline `accuracy` (0-100%) is the task Success Rate
   (`SR = passed / n_scored * 100`) where `passed = goal_success and clean`. Secondary metrics

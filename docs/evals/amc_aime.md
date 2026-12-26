@@ -1,7 +1,7 @@
 # amc_aime
 
-A **gbench composite, not a canonical benchmark**: AMC 12 (2022-2023) and AIME (2022-2024)
-competition problems from the AI-MO validation sets, prompted and scored by gbench and reported
+A **gBench composite, not a canonical benchmark**: AMC 12 (2022-2023) and AIME (2022-2024)
+competition problems from the AI-MO validation sets, prompted and scored by gBench and reported
 both blended and per competition. There is no published leaderboard for the blend, and every
 problem predates current training cutoffs, so treat the number as a **contaminated reference**,
 not a reasoning measurement. For a clean AIME number use the [`aime`](aime.md) suite (MathArena's
@@ -20,7 +20,7 @@ load, the suite raises instead of reporting a score over the other competition u
 
 ## Protocol
 
-- **Prompt (gbench's own):** `Problem: <problem>` followed by "Solve the math competition problem.
+- **Prompt (gBench's own):** `Problem: <problem>` followed by "Solve the math competition problem.
   Write your final answer as an integer at the end in the format: 'The final answer is X'."; with
   `--eval-thinking` the instruction says "step by step".
 - **Extraction:** the shared `final_number` extractor: the last `\boxed{}` first, then an explicit
@@ -33,7 +33,7 @@ load, the suite raises instead of reporting a score over the other competition u
 
 | field | meaning |
 | --- | --- |
-| `accuracy` | blended pass@1 over all AMC + AIME problems (a gbench composite) |
+| `accuracy` | blended pass@1 over all AMC + AIME problems (a gBench composite) |
 | `accuracy_amc`, `amc_n` | AMC 12 component |
 | `accuracy_aime`, `aime_n` | AIME component |
 | `dataset` | both dataset ids with their pinned revisions |
@@ -41,7 +41,7 @@ load, the suite raises instead of reporting a score over the other competition u
 | `leaderboard_comparable` | always `false` |
 
 `leaderboard_comparable_reason` states why: the AMC+AIME blend has no leaderboard, the prompt is
-gbench's, and both sets are pre-cutoff with their AoPS worked solutions online (the rows' own
+gBench's, and both sets are pre-cutoff with their AoPS worked solutions online (the rows' own
 `url` field), so a high score cannot be told apart from recall. It also names, when they apply,
 an `--eval-limit` subset (with the problems scored of the 173), replies cut off by the run's token
 budget (`replies_cut_off_by_budget` / `replies_cut_off_in_reasoning`: `--max-output-tokens`, a

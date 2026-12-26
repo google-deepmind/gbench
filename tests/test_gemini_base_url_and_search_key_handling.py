@@ -373,7 +373,7 @@ def test_env_knobs_follow_the_quality_wildclawbench_mcp_atlas_and_tau_suites():
     from gbench.runners.eval_suites import wildclawbench
     knobs = _read("docs/evals/env-knobs.md")
     q = _flat(knobs[knobs.index("- quality: needs"):knobs.index("- `GBENCH_EVAL_PLUGINS_PATH`")])
-    assert "git and Docker" in q and f"`{quality.GEMINI_RELAY_ENV}` is set by gbench" in q
+    assert "git and Docker" in q and f"`{quality.GEMINI_RELAY_ENV}` is set by gBench" in q
     assert "bubblewrap" not in q and "forwards only the Gemini API calls the suite makes" in q
     assert "`GBENCH_SANDBOX` does not apply" in q and quality.GEMINI_EMBEDDING_MODEL in q
     wc = _flat(knobs[knobs.index("- wildclawbench:"):knobs.index("- ui_control_osworld")])
@@ -412,7 +412,7 @@ def test_toolchains_resources_and_dataset_inventory_follow_the_suites():
     assert ("their page tools (ddg-search fetch_content, exa web_fetch_exa, oxylabs "
             "universal_scraper and amazon_product_scraper) run as upstream") in res
     assert "DuckDuckGo and Google Custom Search skills are removed" in res
-    assert "embedding models run on the Gemini API through a gbench key relay" in res
+    assert "embedding models run on the Gemini API through a gBench key relay" in res
     inv = _read("docs/THIRD_PARTY_DATASETS.md")
     assert f"`THUDM/ComplexFuncBench` @{complexfuncbench.HF_REVISION}" in inv
 

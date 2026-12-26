@@ -779,7 +779,7 @@ def _patched_server(tmp_path, monkeypatch, sim):
     main = tmp_path / "main.py"
     main.write_text(_UPSTREAM_MAIN)
     patch = _read("docker", "toolbench_patch_simulator.py").replace("/stb/server/main.py",
-                                                                    str(main))
+                                                                    main.as_posix())
     exec(compile(patch, "toolbench_patch_simulator.py", "exec"), {"__name__": "patch"})
     patched = main.read_text()
     routes = {}
