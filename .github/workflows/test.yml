@@ -211,6 +211,62 @@ jobs:
           exit 1
         fi
 
+  pytest-tui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Set up Python 3.12
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: "3.12"
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      with:
+        version: "0.11.16"
+        enable-cache: true
+        cache-dependency-glob: uv.lock
+
+    - name: Install gbench with standalone [tui] extra
+      run: |
+        set -euo pipefail
+        uv venv --seed "$RUNNER_TEMP/venv"
+        echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+        uv export --frozen --no-emit-project --no-hashes \
+          --extra dev --extra tui \
+          | grep -Ev '^(nvidia-|cuda-|triton([=<>!~; ]|$))' > "$RUNNER_TEMP/uv-constraints.txt"
+        uv pip install -e ".[tui]" pytest pytest-asyncio --python "$RUNNER_TEMP/venv/bin/python" --constraint "$RUNNER_TEMP/uv-constraints.txt"
+
+    - name: Check the installed set is consistent
+      run: python -m pip check
+
+    - name: Verify lazy import boundary and CLI entry points
+      run: |
+        set -euo pipefail
+        python -c "import sys, gbench, gbench.tui; assert 'textual' not in sys.modules"
+        gbench-tui --version
+        gbt --version
+
+    - name: Run TUI unit and Textual pilot tests
+      env:
+        PYTHONPATH: scripts
+      run: |
+        set -euo pipefail
+        rc=0
+        out="$(python -m pytest -q -p ci_skip_gate --skip-gate-extras tui -rs -p no:cacheprovider tests/tui/ 2>&1)" || rc=$?
+        printf '%s\n' "$out"
+        if [ "$rc" -ne 0 ]; then
+          exit "$rc"
+        fi
+        if printf '%s\n' "$out" | grep -qE '[0-9]+ skipped'; then
+          echo "ERROR: TUI test(s) were skipped under gbench[tui]"
+          exit 1
+        fi
+
   pytest-macos:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -350,7 +406,7 @@ jobs:
   # stops being enforced.
   unit-tests:
     if: always()
-    needs: [fast-checks, pytest, pytest-macos, pytest-windows, web-frontend]
+    needs: [fast-checks, pytest, pytest-tui, pytest-macos, pytest-windows, web-frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -358,12 +414,13 @@ jobs:
       env:
         FAST_CHECKS_RESULT: ${{ needs.fast-checks.result }}
         PYTEST_RESULT: ${{ needs.pytest.result }}
+        PYTEST_TUI_RESULT: ${{ needs.pytest-tui.result }}
         PYTEST_MACOS_RESULT: ${{ needs.pytest-macos.result }}
         PYTEST_WINDOWS_RESULT: ${{ needs.pytest-windows.result }}
         WEB_FRONTEND_RESULT: ${{ needs.web-frontend.result }}
       run: |
-        if [ "$FAST_CHECKS_RESULT" != "success" ] || [ "$PYTEST_RESULT" != "success" ] || [ "$PYTEST_MACOS_RESULT" != "success" ] || [ "$PYTEST_WINDOWS_RESULT" != "success" ] || [ "$WEB_FRONTEND_RESULT" != "success" ]; then
-          echo "Unit tests did not pass: fast-checks=$FAST_CHECKS_RESULT pytest=$PYTEST_RESULT pytest-macos=$PYTEST_MACOS_RESULT pytest-windows=$PYTEST_WINDOWS_RESULT web-frontend=$WEB_FRONTEND_RESULT"
+        if [ "$FAST_CHECKS_RESULT" != "success" ] || [ "$PYTEST_RESULT" != "success" ] || [ "$PYTEST_TUI_RESULT" != "success" ] || [ "$PYTEST_MACOS_RESULT" != "success" ] || [ "$PYTEST_WINDOWS_RESULT" != "success" ] || [ "$WEB_FRONTEND_RESULT" != "success" ]; then
+          echo "Unit tests did not pass: fast-checks=$FAST_CHECKS_RESULT pytest=$PYTEST_RESULT pytest-tui=$PYTEST_TUI_RESULT pytest-macos=$PYTEST_MACOS_RESULT pytest-windows=$PYTEST_WINDOWS_RESULT web-frontend=$WEB_FRONTEND_RESULT"
           exit 1
         fi
-        echo "Fast checks, unit tests (Linux, macOS, Windows), and web frontend checks passed."
+        echo "Fast checks, unit tests (Linux, TUI, macOS, Windows), and web frontend checks passed."

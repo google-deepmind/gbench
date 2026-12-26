@@ -262,11 +262,17 @@ web = [
 mcp = [
     "mcp>=2,<3",
 ]
+# Optional Textual terminal UI (gbench/tui). Only starting it imports textual.
+tui = [
+    "textual>=3.0.0",
+]
 
 [project.scripts]
 gbench = "gbench.cli:main"
 gbench-web = "gbench.web.app:cli_main"
 gbench-mcp = "gbench.mcp_server.__main__:main"
+gbench-tui = "gbench.tui:cli_main"
+gbt = "gbench.tui:cli_main"
 
 [tool.setuptools.packages.find]
 where = ["."]
@@ -321,6 +327,8 @@ gbench = [
     # Web UI compiled frontend bundle (gbench/web/static).
     "web/static/*",
     "web/static/**/*",
+    # Terminal UI stylesheets (gbench/tui/*.tcss).
+    "tui/*.tcss",
 ]
 
 [tool.pytest.ini_options]

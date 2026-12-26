@@ -1,0 +1,685 @@
+/* Copyright 2026 Google LLC - Apache-2.0 */
+
+Screen {
+    background: $background;
+    color: $foreground;
+}
+
+/* Compact 1-line top telemetry strip */
+TopBar {
+    dock: top;
+    height: 1;
+    background: $surface;
+}
+
+#topbar-row {
+    height: 1;
+    padding: 0 1;
+    align-vertical: middle;
+}
+
+#topbar-brand {
+    width: auto;
+    padding-right: 2;
+}
+
+#topbar-meta {
+    width: 1fr;
+    color: $text-muted;
+    content-align: center middle;
+    text-overflow: ellipsis;
+}
+
+#topbar-right {
+    width: auto;
+    max-width: 48;
+    content-align: right middle;
+    text-overflow: ellipsis;
+}
+
+#topbar-rule {
+    height: 1;
+    width: 100%;
+}
+
+/* Sleek 1-line precision buttons across Dark & Light themes */
+Button {
+    height: 1;
+    min-width: 8;
+    border: none;
+    padding: 0 2;
+    background: $panel;
+    color: $foreground;
+    text-style: bold;
+}
+
+Button:hover {
+    background: $boost;
+    color: $foreground;
+}
+
+Button:focus {
+    background: $boost;
+    color: $primary;
+    text-style: bold underline;
+}
+
+Button.-primary {
+    background: $primary;
+    color: $background;
+}
+
+Button.-primary:hover,
+Button.-primary:focus {
+    background: $accent;
+    color: $background;
+}
+
+Button.-warning {
+    background: $warning;
+    color: $background;
+}
+
+Button.-error {
+    background: $error;
+    color: $background;
+}
+
+Button:disabled {
+    opacity: 0.4;
+}
+
+/* Custom raised keycap footer + telemetry */
+KeycapFooter {
+    dock: bottom;
+    height: 1;
+    background: $surface;
+    border-top: none;
+}
+
+#footer-row {
+    height: 1;
+    padding: 0 1;
+    align-vertical: middle;
+}
+
+#footer-keys {
+    width: 1fr;
+}
+
+#footer-telemetry {
+    width: auto;
+    content-align: right middle;
+}
+
+/* Main tab navigation */
+TabbedContent {
+    height: 1fr;
+}
+
+ContentSwitcher {
+    height: 1fr;
+    padding: 0 1;
+}
+
+TabPane {
+    height: 1fr;
+    padding: 0;
+}
+
+TabPane > * {
+    height: 1fr;
+}
+
+Tabs {
+    background: $surface;
+    border-bottom: solid $boost;
+}
+
+Tab {
+    padding: 0 2;
+    color: $text-muted;
+    background: $surface;
+}
+
+Tab.-active {
+    background: $panel;
+    color: $primary;
+    text-style: bold;
+}
+
+Tabs:focus Tab.-active {
+    background: $panel;
+    color: $accent;
+    text-style: bold underline;
+}
+
+Underline > .underline--bar {
+    color: $primary;
+}
+
+/* Titled instrument panels with tactile focus-ring (lazygit density) */
+.panel {
+    background: $surface;
+    border: round $boost;
+    border-title-color: $secondary;
+    border-title-style: bold;
+    border-subtitle-color: $text-muted;
+    padding: 0 1;
+}
+
+.card {
+    background: $surface;
+    border: round $boost;
+    border-title-color: $secondary;
+    border-title-style: bold;
+    border-subtitle-color: $text-muted;
+    padding: 0 1;
+}
+
+.panel:focus-within,
+.card:focus-within {
+    border: round $primary;
+    border-title-color: $primary;
+}
+
+.zoom-hidden {
+    display: none;
+}
+
+/* Dashboard compact 3-line wordmark + telemetry header */
+#dash-header {
+    height: 3;
+    margin-bottom: 1;
+    background: $surface;
+    align-vertical: middle;
+}
+
+#dash-wordmark {
+    width: 42;
+    height: 3;
+    padding: 0 1 0 0;
+}
+
+#dash-strip {
+    width: 1fr;
+    height: 3;
+    background: $panel;
+    padding: 0 2;
+    content-align: left middle;
+}
+
+#dash-preview-panel {
+    height: 1fr;
+    overflow-y: auto;
+    margin-bottom: 1;
+}
+
+#dash-summary-panel {
+    height: 11;
+    overflow-y: auto;
+}
+
+.card-title {
+    text-style: bold;
+    color: $primary;
+    margin-bottom: 1;
+}
+
+.muted {
+    color: $text-muted;
+}
+
+.badge-ok {
+    color: $success;
+    text-style: bold;
+}
+
+.badge-warn {
+    color: $warning;
+    text-style: bold;
+}
+
+.badge-err {
+    color: $error;
+    text-style: bold;
+}
+
+/* Dashboard split */
+.dash-split {
+    layout: horizontal;
+    height: 1fr;
+}
+
+.dash-left {
+    width: 3fr;
+    margin-right: 1;
+    height: 100%;
+}
+
+.dash-right {
+    width: 2fr;
+    height: 100%;
+}
+
+.action-row {
+    layout: horizontal;
+    height: 1;
+    margin-top: 1;
+    align-vertical: middle;
+}
+
+.action-row Button {
+    min-width: 6;
+    padding: 0 1;
+    margin-right: 1;
+}
+
+/* Split master/detail layouts */
+.split-horizontal {
+    layout: horizontal;
+    height: 1fr;
+}
+
+.pane-left {
+    width: 3fr;
+    margin-right: 1;
+    height: 100%;
+}
+
+.pane-right {
+    width: 2fr;
+    height: 100%;
+}
+
+.pane-left-narrow {
+    width: 2fr;
+    margin-right: 1;
+    height: 100%;
+}
+
+.pane-right-wide {
+    width: 3fr;
+    height: 100%;
+}
+
+#suite-inspector-card {
+    height: auto;
+    max-height: 16;
+    margin-bottom: 1;
+    overflow-y: auto;
+}
+
+#endpoints-card {
+    height: 1fr;
+    overflow-y: auto;
+}
+
+#endpoints-table {
+    height: 1fr;
+    min-height: 3;
+}
+
+#rb-preview-card {
+    height: auto;
+    margin-bottom: 1;
+}
+
+#rb-local-box {
+    height: auto;
+    border: round $boost;
+    border-title-color: $secondary;
+    border-title-style: bold;
+    padding: 0 1;
+    margin-bottom: 1;
+    background: $panel;
+}
+
+#rb-local-box Input,
+#rb-suite-picker-box Input,
+#rb-suite-picker-box Select > SelectCurrent {
+    background: $surface;
+}
+
+#rb-golden-box,
+#rb-perf-box,
+#rb-specdec-box {
+    height: auto;
+}
+
+#rb-suite-picker-box {
+    height: auto;
+    border: round $boost;
+    border-title-color: $accent;
+    border-title-style: bold;
+    padding: 0 1;
+    margin-bottom: 1;
+    background: $panel;
+}
+
+#rb-selected-summary {
+    margin-bottom: 1;
+}
+
+#rb-suite-list {
+    height: 9;
+    background: $surface;
+    border: solid $boost;
+    margin-top: 1;
+    scrollbar-gutter: stable;
+}
+
+#rb-advanced {
+    padding: 0;
+    margin-top: 1;
+    border: none;
+    background: $surface;
+}
+
+#rb-advanced > CollapsibleTitle {
+    color: $secondary;
+    padding: 0 1;
+    background: $panel;
+}
+
+#rb-advanced > Contents {
+    padding: 1 0 0 0;
+}
+
+#rb-suite-list > .option-list--option-highlighted,
+#rb-suite-list:focus > .option-list--option-highlighted {
+    background: $boost;
+    color: $foreground;
+    text-style: bold;
+}
+
+#rb-suite-list > .selection-list--button,
+#rb-suite-list > .selection-list--button-highlighted {
+    color: $panel;
+    background: $panel;
+}
+
+#rb-suite-list > .selection-list--button-selected,
+#rb-suite-list > .selection-list--button-selected-highlighted {
+    color: $background;
+    background: $success;
+    text-style: bold;
+}
+
+#rb-probe-card {
+    height: 1fr;
+}
+
+#rb-probe-actions {
+    margin-bottom: 1;
+}
+
+#rb-probe-scroll {
+    height: 1fr;
+}
+
+#q-status-card {
+    height: auto;
+    max-height: 14;
+    overflow-y: auto;
+    margin-bottom: 1;
+}
+
+#q-logs-card {
+    height: 1fr;
+}
+
+#res-meta-card {
+    height: auto;
+    max-height: 9;
+    margin-bottom: 1;
+}
+
+#res-scores-card {
+    height: 1fr;
+}
+
+.toolbar {
+    layout: horizontal;
+    height: 3;
+    margin-bottom: 1;
+    align-vertical: middle;
+}
+
+.toolbar Input {
+    width: 1fr;
+    margin-right: 1;
+}
+
+.toolbar Select {
+    width: 26;
+    margin-right: 1;
+}
+
+.toolbar Button {
+    min-width: 6;
+    padding: 0 1;
+    margin-right: 1;
+    margin-top: 1;
+}
+
+/* Data tables */
+DataTable {
+    height: 1fr;
+    background: $surface;
+    scrollbar-size-horizontal: 0;
+}
+
+DataTable > .datatable--header {
+    background: $panel;
+    color: $primary;
+    text-style: bold;
+}
+
+DataTable > .datatable--odd-row {
+    background: $panel 35%;
+}
+
+DataTable > .datatable--cursor {
+    background: $boost;
+    color: $foreground;
+    text-style: bold;
+}
+
+DataTable:focus > .datatable--cursor {
+    background: $primary 30%;
+    color: $foreground;
+    text-style: bold;
+}
+
+Input {
+    border: tall $boost;
+    background: $panel;
+}
+
+Input:focus {
+    border: tall $primary;
+}
+
+Select > SelectCurrent {
+    border: tall $boost;
+    background: $panel;
+}
+
+Select:focus > SelectCurrent {
+    border: tall $primary;
+}
+
+/* Forms and previews */
+.form-row {
+    layout: horizontal;
+    height: auto;
+    margin-bottom: 1;
+    align-vertical: middle;
+}
+
+.form-label {
+    width: 16;
+    color: $text-muted;
+    padding-top: 1;
+}
+
+.form-field {
+    width: 1fr;
+}
+
+.cli-preview {
+    background: $panel;
+    border: round $accent;
+    padding: 0 1;
+    height: auto;
+    min-height: 2;
+    margin-bottom: 1;
+}
+
+.log-box {
+    background: $panel;
+    border: round $boost;
+    height: 1fr;
+    padding: 0 1;
+}
+
+/* Centered Help modal */
+HelpModal {
+    align: center middle;
+    background: $background 70%;
+}
+
+#help-dialog {
+    width: 72;
+    height: auto;
+    max-height: 26;
+    background: $surface;
+    border: round $primary;
+    padding: 1 3;
+}
+
+#help-title {
+    text-style: bold;
+    color: $primary;
+    margin-bottom: 1;
+}
+
+#help-close {
+    margin-top: 1;
+    width: 100%;
+}
+
+ConfirmModal {
+    align: center middle;
+    background: $background 70%;
+}
+
+#confirm-dialog {
+    width: 60;
+    height: auto;
+    background: $surface;
+    border: round $error;
+    padding: 1 3;
+}
+
+#confirm-title {
+    text-style: bold;
+    color: $error;
+    margin-bottom: 1;
+}
+
+TraceModal {
+    align: center middle;
+    background: $background 70%;
+}
+
+#trace-dialog {
+    width: 92;
+    height: 32;
+    max-width: 95%;
+    max-height: 90%;
+    background: $surface;
+    border: round $primary;
+    padding: 1 3;
+}
+
+#trace-title {
+    text-style: bold;
+    color: $primary;
+    margin-bottom: 1;
+}
+
+#trace-scroll {
+    height: 1fr;
+    background: $panel;
+    border: round $boost;
+    padding: 1 2;
+    margin-bottom: 1;
+}
+
+#trace-close {
+    width: 100%;
+}
+
+/* Global Command Palette modal (Ctrl+K / :) */
+CommandPaletteModal {
+    align: center top;
+    padding-top: 3;
+    background: $background 70%;
+}
+
+#cmd-palette-dialog {
+    width: 76;
+    max-width: 92%;
+    height: 22;
+    max-height: 80%;
+    background: $surface;
+    border: round $primary;
+    padding: 0 1;
+}
+
+#cmd-palette-title {
+    text-style: bold;
+    color: $primary;
+    padding: 0 1;
+}
+
+#cmd-palette-input {
+    margin-bottom: 1;
+}
+
+#cmd-palette-list {
+    height: 1fr;
+    background: $surface;
+    border: none;
+}
+
+PromptModal {
+    align: center middle;
+    background: $background 70%;
+}
+
+#prompt-dialog {
+    width: 60;
+    height: auto;
+    background: $surface;
+    border: round $primary;
+    padding: 1 2;
+}
+
+#prompt-title {
+    text-style: bold;
+    color: $primary;
+    margin-bottom: 1;
+}
+
+#rb-saved-config,
+#rb-saved-endpoint {
+    width: 1fr;
+}
+
+.inline-btn {
+    margin-left: 1;
+    margin-top: 1;
+}
