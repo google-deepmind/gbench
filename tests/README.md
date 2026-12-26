@@ -21,11 +21,11 @@ Install gbench with its declared dependencies and the `dev`, `evals` and
 libraries of the in-process omnidocbench helpers the tests exercise), plus
 the one library the tests import that gbench deliberately does not declare
 (transformers, the serving stack's tokenizer library), and the nltk
-tokenizer data the ifeval and causalbench scorers read:
+data the ifeval, ifbench and causalbench scorers read:
 
 ```bash
 pip install -e ".[dev,evals,omnidocbench,web]" transformers
-python -m nltk.downloader punkt punkt_tab
+python -m nltk.downloader punkt punkt_tab stopwords averaged_perceptron_tagger_eng
 pytest
 ```
 
@@ -97,7 +97,8 @@ network namespace with an empty `HOME`), these fail:
 Making these hermetic (a vendored copy of each pinned file served by a
 URL-scoped fake, or a separate integration job) is tracked work; until it
 lands, CI runs with network access. Without the nltk data above, the
-ifeval and causalbench tests fail with a LookupError naming `punkt`.
+ifeval and causalbench tests fail with a LookupError naming `punkt`, and
+the ifbench tests with the names of what is missing.
 
 CI also fails a run in which any test skipped because a dependency that
 `pyproject.toml` declares is missing (`scripts/ci_skip_gate.py`, loaded

@@ -1,0 +1,7 @@
+{
+  "synced": "2026-12-25",
+  "upstream": "github.com/allenai/IFBench evaluation_lib.py and ifbench/ (Apache-2.0, vendored in _ifbench_vendor) + IFBench (arXiv 2507.02833)",
+  "revision": "36e538d6c7fd293a810c662db36f2e359f87855d",
+  "dataset": "allenai/IFBench_test (train, 300 rows) @ ed7c12452594b7028b15807b86d3938150b663ae (ODC-BY-1.0)",
+  "method": "the prompt as the only message; greedy, the run's own token budget; the authors' strict and loose checks on the reply as returned (without the thinking and the blank lines after it), a table that makes one of their CSV checkers raise follows nothing; accuracy = prompts whose constraints are all followed under the loose check, headline_metrics = prompt and instruction level, loose and strict; no judge"
+}

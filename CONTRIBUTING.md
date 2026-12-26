@@ -20,7 +20,7 @@ We welcome contributions from developers, researchers, hardware partners, and fr
    Unit Tests workflow runs):
    ```bash
    pip install -e ".[dev,evals,omnidocbench,web]" transformers
-   python -m nltk.downloader punkt punkt_tab
+   python -m nltk.downloader punkt punkt_tab stopwords averaged_perceptron_tagger_eng
    ```
    The `omnidocbench` extra carries the TEDS and formula edit-distance metrics the OmniDocBench
    unit tests exercise. The system tools the tests exercise are bubblewrap, a Java runtime and

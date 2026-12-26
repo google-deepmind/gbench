@@ -177,7 +177,7 @@ gbench --quality-only --remote-endpoint http://127.0.0.1:8000/v1 --tokenizer goo
 
 ## Developer guide and contribution workflow
 
-1. Install development environment (in a test environment, see tests/README.md): `pip install -e ".[dev,evals,omnidocbench]" transformers` and `python -m nltk.downloader punkt punkt_tab`; the system tools the tests exercise are bubblewrap (on Linux; built-in Seatbelt on macOS), a Java runtime and Docker (the Unit Tests workflow runs on Linux, macOS and Windows)
+1. Install development environment (in a test environment, see tests/README.md): `pip install -e ".[dev,evals,omnidocbench]" transformers` and `python -m nltk.downloader punkt punkt_tab stopwords averaged_perceptron_tagger_eng`; the system tools the tests exercise are bubblewrap (on Linux; built-in Seatbelt on macOS), a Java runtime and Docker (the Unit Tests workflow runs on Linux, macOS and Windows)
 2. Run code style check: `ruff check gbench/`
 3. Run type checker: `mypy gbench/`
 4. Run unit test suite: `pytest tests/` (the Gemma 4 chat-template artifact check is not a unit test; it lives in `tools/template_checks/`, see its README)

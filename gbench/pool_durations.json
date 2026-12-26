@@ -283,6 +283,12 @@
    "source": "smoke-evalcloud/10-09-175120",
    "status": "success"
   },
+  "ifbench": {
+   "duration_s": 60.0,
+   "estimate": "initial estimate for instruction following with verifiable constraints and no judge (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "ifeval": {
    "duration_s": 10.4,
    "source": "smoke-lane3/10-10-193132",

@@ -73,6 +73,7 @@ SUITE_LICENSES: Dict[str, SuiteLicenseInfo] = {
     "hle_diamond": _lic("mit", "permissive", gated=True),
     "humanitys_last_exam": _lic("mit", "permissive", gated=True),
     "i18n_translate": _lic("undeclared", "undeclared"),
+    "ifbench": _lic("odc-by", "permissive"),
     "ifeval": _lic("apache-2.0", "permissive"),
     "lab_bench": _lic("cc-by-sa-4.0", "share-alike"),
     "livebench": _lic("undeclared", "undeclared"),

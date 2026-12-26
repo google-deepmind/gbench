@@ -1455,6 +1455,7 @@ CODE_FP: Dict[str, str] = {
     "humaneval_base": "a3a68f83024f672e",
     "humanitys_last_exam": "51fc8202e70e62f2",
     "i18n_translate": "cee9b44d9ccc1fc6",
+    "ifbench": "e714f63b5a71f134",
     "ifeval": "36baabf70a59be06",
     "imo_answer_bench": "bf57f162919c6777",
     "infographicvqa": "a513f3ac0caebec7",
@@ -1627,6 +1628,7 @@ FP_ANCHORS: Dict[str, str] = {
     "humaneval_base": "2f7488f58427f376",
     "humanitys_last_exam": "1e7d24cb1cfc6f81",
     "i18n_translate": "c6cd3d78d74c9c0c",
+    "ifbench": "9ce452e336653519",
     "ifeval": "5a6407376728900b",
     "imo_answer_bench": "ace829f0f5f989a4",
     "infographicvqa": "35650ab471e2a5e5",
@@ -2013,6 +2015,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "i18n_translate": [
         "base", "container_guard", "fc_common", "limit_plan", "metrics", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
+    ],
+    "ifbench": [
+        "arc_agi", "base", "container_guard", "fc_common", "ifeval", "limit_plan", "metrics",
+        "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "ifeval": [
         "arc_agi", "base", "container_guard", "fc_common", "limit_plan", "metrics", "sampling",

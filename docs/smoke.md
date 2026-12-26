@@ -119,7 +119,8 @@ Per suite:
   (`docker image inspect`, never pulled).
 - Python-package and tokenizer-data checks for in-process scorers: `t_eval`
   (`sentence-transformers`, `networkx`), `causalbench` (`nltk` and `punkt` data),
-  `ifeval` (`langdetect`, `nltk` and `punkt` data), `agent_dojo` (`agentdojo`),
+  `ifeval` (`langdetect`, `nltk` and `punkt` data), `ifbench` (`nltk` and its data, `emoji`,
+  `syllapy`), `agent_dojo` (`agentdojo`),
   `bundled_detection` (`pycocotools`), `harmbench` (`spacy`, `datasketch`),
   `i18n_translate` (`sacrebleu`, `portalocker`), and `librispeech_asr` (`regex`,
   `more-itertools`).
