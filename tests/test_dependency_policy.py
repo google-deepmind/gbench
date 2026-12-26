@@ -431,11 +431,20 @@ def test_every_workflow_action_is_pinned_to_a_commit():
 
 def test_every_workflow_scopes_its_token_to_reading_the_repository():
     allowed = (None, {}, {"contents": "read"})
+    pages_deploy = {"pages": "write", "id-token": "write"}
     for path in _workflow_files():
         wf = _workflow(path.name)
         assert wf.get("permissions") in ({}, {"contents": "read"}), path.name
         for job_name, job in (wf.get("jobs") or {}).items():
-            assert job.get("permissions") in allowed, (path.name, job_name, job.get("permissions"))
+            perms = job.get("permissions")
+            if path.name == "docs.yml" and job_name == "deploy":
+                assert perms == pages_deploy, (path.name, job_name, perms)
+                cond = str(job.get("if") or "")
+                assert "push" in cond and "pull_request" not in cond, (path.name, job_name, cond)
+                env = job.get("environment") or {}
+                assert env.get("name") == "github-pages", (path.name, job_name, env)
+                continue
+            assert perms in allowed, (path.name, job_name, perms)
 
 
 def test_every_workflow_hardens_checkouts_timeouts_and_concurrency():

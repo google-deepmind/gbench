@@ -32,6 +32,14 @@ Two ways to spread the work are described here:
 - **Many clients, one shard each** (Step 4b): each node runs `--shard I/N` of every suite against
   its own endpoint, and `gbench --merge` combines the results.
 
+```mermaid
+flowchart LR
+  N1["Node 1 (--shard 1/N)"] --> M["gbench --merge"]
+  N2["Node 2 (--shard 2/N)"] --> M
+  NN["Node N (--shard N/N)"] --> M
+  M --> Out["Merged summary.json & eval_summary.csv"]
+```
+
 Node pools, machine types and GPU quotas are your project's; nothing here depends on a particular
 pool name, zone or quota.
 

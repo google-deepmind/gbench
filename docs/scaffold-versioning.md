@@ -340,6 +340,15 @@ sure the declaration is made.
 
 ### Updating a suite
 
+```mermaid
+flowchart TD
+  Edit["Edit suite or shared helper"] --> Decision{"Can verdicts change?"}
+  Decision -->|Yes| Bump["Bump synced/pin in canonical_sync_manifests/suite.json"]
+  Decision -->|No| VP["Add VERDICT_PRESERVING in canonical_sync.py"]
+  Bump --> Refresh["Run --refresh-code-fp & --check-bump"]
+  VP --> Refresh
+```
+
 When you change a suite's scorer, prompt, extraction, loader or harness (or a
 shared module):
 

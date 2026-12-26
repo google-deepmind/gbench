@@ -1,0 +1,109 @@
+# Copyright 2026 Google LLC
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+site_name: gBench
+site_description: Open model performance and capability benchmarking suite
+site_url: https://google-deepmind.github.io/gbench/
+repo_url: https://github.com/google-deepmind/gbench
+repo_name: google-deepmind/gbench
+docs_dir: docs
+
+theme:
+  name: material
+  logo: assets/gbench-logo.png
+  favicon: assets/gbench-logo.png
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - attr_list
+  - md_in_html
+  - tables
+  - fenced_code
+  - admonition
+  - toc:
+      permalink: true
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+validation:
+  nav:
+    omitted_files: info
+  links:
+    not_found: warn
+    anchors: info
+    unrecognized_links: info
+
+nav:
+  - Home: index.md
+  - Using gBench:
+      - Installation: installation.md
+      - CLI Reference: cli-reference.md
+      - Environment Variables: environment-variables.md
+      - Remote Endpoints: remote-endpoints.md
+      - Preflight and Smoke Mode: smoke.md
+      - Results and Compare: results.md
+      - Distributed Runs: distributed-gbench.md
+      - Web UI: web-ui.md
+      - Cloud Run: cloud-run.md
+      - MCP Server: mcp.md
+      - Deployment Modes: deployment.md
+  - Benchmarks:
+      - Performance: performance.md
+      - Speculative Decoding: specdec.md
+      - Eval Suites Catalog: eval-suites.md
+      - Per-Suite Eval Guides: evals/index.md
+      - Golden Set: golden-set.md
+      - Agentic Quality: quality.md
+  - Reference:
+      - Toolchains and Extras: evals/toolchains.md
+      - Per-Suite Env Knobs: evals/env-knobs.md
+      - Docker Sandboxes: evals/docker-sandboxes.md
+      - Large Sweep Setup: evals/large-sweep-setup.md
+      - Answer in Thinking: evals/answer_in_thinking.md
+      - Eval Plugins: evals/plugins.md
+      - Third-Party Datasets: THIRD_PARTY_DATASETS.md
+      - Resources: RESOURCES.md
+      - Design Principles: GOSPEL.md
+      - Scaffold Versioning: scaffold-versioning.md
+      - Endpoint Relay: relay.md
+      - Evals Roadmap: evals_roadmap.md
+      - Contributing: contributing.md
+      - Changelog: changelog.md

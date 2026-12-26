@@ -14,6 +14,19 @@ which the smoke verdict reads.
 
 This page covers five things the relay does for every relayed request since 2026-10-11:
 
+```mermaid
+flowchart LR
+  subgraph Container["Harness Container (no API keys)"]
+    Agent["Agent Harness"]
+  end
+  subgraph Host["gBench Host (holds keys)"]
+    Relay["EndpointRelay / GeminiRelay"]
+  end
+  Agent -->|"model /v1"| Relay
+  Relay -->|"API key + budget + progress check"| Model["Served Model (/v1)"]
+  Relay -->|"GEMINI_API_KEY"| Judge["Gemini Judge API"]
+```
+
 1. A model request fails when it stops making **progress**, never because it took long.
 2. It checks the **shape** of each model request against what the run expects (optional).
 3. In a smoke run it ends each agent episode after its first reply (**smoke episodes**).
