@@ -97,7 +97,7 @@ def test_graded_betting_resists_asymmetric_zero_mean_false_winner():
 
 def test_graded_betting_has_consistent_p_values_and_intervals():
     p, ci = compare.bounded_mean_test([0.25] * 20 + [0.0] * 20)
-    assert p == pytest.approx(2 / 1.25**20)
+    assert p == pytest.approx(2 / 1.225**20)
     assert p < 0.05 and ci[0] > 0
 
     reverse_p, reverse_ci = compare.bounded_mean_test(
@@ -110,8 +110,24 @@ def test_graded_betting_has_consistent_p_values_and_intervals():
     assert p == 1.0 and ci[0] < 0 < ci[1]
 
     p, ci = compare.bounded_mean_test([1.0] * 10)
-    assert p == pytest.approx(2 / 2**10)
+    assert p == pytest.approx(2 / 1.9**10)
     assert ci[1] == 1.0
+
+
+
+def test_bounded_betting_retains_power_with_both_endpoints():
+    # A +1 and a -1 must not annihilate 98 half-point wins.
+    for loss in (0.999, 1.0):
+        pairs = (
+            [Paired(0, 0.5, True)] * 98
+            + [Paired(0, 1, True), Paired(loss, 0, True)]
+        )
+        stats = compare.paired_statistics(pairs)
+
+        assert stats["test"] == "bounded_betting"
+        assert stats["p_value"] < 0.05
+        assert 0 < stats["ci95"][0] < stats["ci95"][1] < 100
+        assert compare._verdict(stats, stats["p_value"]) == "B higher"
 
 
 def test_false_positives_under_the_null():

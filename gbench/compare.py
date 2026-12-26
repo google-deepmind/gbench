@@ -56,6 +56,7 @@ from .merge import (
 )
 
 ALPHA = 0.05
+_BETTING_STAKE = 0.9  # Fixed before observing scores.
 _Z95 = 1.959963984540054
 _NAMED = 5  # sample names quoted in a reason (the JSON lists them all)
 
@@ -117,10 +118,10 @@ def bounded_mean_test(
 ) -> Tuple[float, Tuple[float, float]]:
     """Finite-sample test and 95% CI for independent bounded paired means.
 
-    Under a common conditional mean m, products of (1+d)/(1+m) and
-    (1-d)/(1-m) are nonnegative mean-one martingales. Invert the
-    two one-sided Markov bounds, spending ALPHA/2 on each tail.
-    This needs no symmetry assumption, but can be conservative.
+    For fixed c = _BETTING_STAKE, products of (1+c*d)/(1+c*m)
+    and (1-c*d)/(1-c*m) are positive mean-one martingales under
+    a common conditional mean m. Invert their Markov bounds,
+    spending ALPHA/2 per tail. c < 1 prevents endpoint collapse.
     """
     d = np.asarray(diffs, dtype=float)
     if not d.size or not np.isfinite(d).all() or np.any(np.abs(d) > 1 + 1e-12):
@@ -129,9 +130,9 @@ def bounded_mean_test(
         )
 
     d = np.clip(d, -1.0, 1.0)
-    with np.errstate(divide="ignore"):
-        log_up = float(np.log1p(d).sum())
-        log_down = float(np.log1p(-d).sum())
+    c = _BETTING_STAKE
+    log_up = float(np.log1p(c * d).sum())
+    log_down = float(np.log1p(-c * d).sum())
 
     strongest = max(log_up, log_down)
     p_value = (
@@ -140,8 +141,8 @@ def bounded_mean_test(
     )
 
     threshold = math.log(2.0 / ALPHA)
-    low = max(-1.0, math.expm1((log_up - threshold) / d.size))
-    high = min(1.0, -math.expm1((log_down - threshold) / d.size))
+    low = max(-1.0, math.expm1((log_up - threshold) / d.size) / c)
+    high = min(1.0, -math.expm1((log_down - threshold) / d.size) / c)
     return p_value, (low, high)
 
 
