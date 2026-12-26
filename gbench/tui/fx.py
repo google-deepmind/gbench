@@ -22,9 +22,12 @@ from rich.style import Style
 from rich.text import Text
 
 COMPACT_WORDMARK_LINES: Tuple[str, ...] = (
-    " ▄▀▀▀  █▀▀▀▄  █▀▀▀▀  █▄  █  ▄▀▀▀  █   █",
-    " █ ▀█  █▀▀▀▄  █▀▀    █ ▀▄█  █     █▀▀▀█",
-    " ▀▄▄▀  █▄▄▄▀  █▄▄▄▄  █  ▀█  ▀▄▄▄  █   █",
+    " ██████╗ ██████╗ ███████╗███╗   ██╗ ██████╗██╗  ██╗",
+    "██╔════╝ ██╔══██╗██╔════╝████╗  ██║██╔════╝██║  ██║",
+    "██║  ███╗██████╔╝█████╗  ██╔██╗ ██║██║     ███████║",
+    "██║   ██║██╔══██╗██╔══╝  ██║╚██╗██║██║     ██╔══██║",
+    "╚██████╔╝██████╔╝███████╗██║ ╚████║╚██████╗██║  ██║",
+    " ╚═════╝ ╚═════╝ ╚══════╝╚═╝  ╚═══╝ ╚═════╝╚═╝  ╚═╝",
 )
 
 _BLOCKS = (" ", "▏", "▎", "▍", "▌", "▋", "▊", "▉", "█")
@@ -85,18 +88,19 @@ def gradient_text(
 
 
 def render_compact_wordmark(stops: Sequence[str]) -> Text:
-    """Render a compact 3-line block-art GBENCH wordmark with gradient."""
+    """Render the 6-line box-art GBENCH wordmark with diagonal gradient."""
     out = Text()
     width = max(len(line) for line in COMPACT_WORDMARK_LINES)
-    span = max(1, width - 1)
+    span = max(1.0, width + len(COMPACT_WORDMARK_LINES) * 1.5)
     for row_idx, line in enumerate(COMPACT_WORDMARK_LINES):
         if row_idx:
             out.append("\n")
-        for i, ch in enumerate(line):
+        for col_idx, ch in enumerate(line):
             if ch == " ":
                 out.append(" ")
             else:
-                color = sample_gradient(stops, i / span)
+                u = (col_idx + row_idx * 1.5) / span
+                color = sample_gradient(stops, u)
                 out.append(ch, style=Style(color=color, bold=True))
     return out
 

@@ -187,25 +187,25 @@ Underline > .underline--bar {
     display: none;
 }
 
-/* Dashboard compact 3-line wordmark + telemetry header */
+/* Dashboard 6-line wordmark + telemetry header */
 #dash-header {
-    height: 3;
+    height: 6;
     margin-bottom: 1;
     background: $surface;
     align-vertical: middle;
 }
 
 #dash-wordmark {
-    width: 42;
-    height: 3;
+    width: 53;
+    height: 6;
     padding: 0 1 0 0;
 }
 
 #dash-strip {
     width: 1fr;
-    height: 3;
+    height: 6;
     background: $panel;
-    padding: 0 2;
+    padding: 1 2;
     content-align: left middle;
 }
 
