@@ -113,16 +113,23 @@ async def test_submit_job_runs_in_queue_and_streams_logs(
             assert str(pause_btn.label) == "Pause Queue"
 
             # Log filter + Errors Only toggle filter visible lines
+            total_lines = len(log_widget.lines)
+            expected_gsm8k = sum(1 for ln in logs if "gsm8k" in ln.lower())
+            assert expected_gsm8k >= 1
             app.query_one("#q-log-filter", Input).value = "gsm8k"
             await pilot.pause()
-            assert len(log_widget.lines) == 1
+            assert len(log_widget.lines) == expected_gsm8k
+            assert len(log_widget.lines) < total_lines
+            assert all(
+                "gsm8k" in line.text.lower() for line in log_widget.lines
+            )
             app.query_one("#btn-q-errors-only").press()
             await pilot.pause()
             assert len(log_widget.lines) == 0
             app.query_one("#btn-q-errors-only").press()
             app.query_one("#q-log-filter", Input).value = ""
             await pilot.pause()
-            assert len(log_widget.lines) >= 1
+            assert len(log_widget.lines) == total_lines
 
             # Edit in New Run loads job spec into Tab 2
             app.query_one("#btn-q-edit").press()
