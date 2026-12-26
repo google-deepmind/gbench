@@ -307,7 +307,8 @@ decision when it is added: run-shaping, or not and why.
 ### The scorer: canonical-sync anchors
 
 The evals pillar pins its scorer version through the per-suite canonical-sync
-registry (`gbench/runners/eval_suites/canonical_sync.py`):
+registry (`gbench/runners/eval_suites/canonical_sync_manifests/<suite>.json`,
+loaded and re-exported by `gbench/runners/eval_suites/canonical_sync.py`):
 
 - Each suite has an entry recording `synced` (the date it was last reconciled
   against upstream), `revision` (the pinned upstream commit, release or
@@ -455,7 +456,8 @@ an entry, so the rule is unenforceable by construction.
 | --- | --- |
 | `gbench/canonical.py` | `canonical_json`, `strip_changelog`. Stdlib only. |
 | `gbench/core/scaffold.py` | Contract objects, id construction, console rendering. |
-| `gbench/runners/eval_suites/canonical_sync.py` | The evals registry, shared-module entries, code fingerprints and their gate. Stdlib only. |
+| `gbench/runners/eval_suites/canonical_sync.py` | Loader, shared-module entries (`SHARED_SYNC`), `VERDICT_PRESERVING`, code fingerprints and their gate. Stdlib only. |
+| `gbench/runners/eval_suites/canonical_sync_manifests/<suite>.json` | Per-suite `CANONICAL_SYNC` provenance manifests (one JSON file per suite). |
 | `gbench/changelog_gate.py` | The changelog rules. |
 | `scripts/check_golden_changelog.py` | Git plumbing for the gate. |
 | `.github/workflows/golden-changelog.yml` | CI wiring. Needs `fetch-depth: 0`. |

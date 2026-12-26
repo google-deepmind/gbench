@@ -4910,7 +4910,7 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                             ccorr, cacc = _category_cells(cstats, r)
                             print(f"{cat_label:<{label_width}} {ctot:>9} {ccorr:>9} {_score_cell(cacc, r)}")
                     elif len(cat_acc) > 25:
-                        print(f"  - ({len(cat_acc)} categories — see eval_summary.csv)")
+                        print(f"  - ({len(cat_acc)} categories - see eval_summary.csv)")
 
                 for r in p_fails:
                     model = r.get('model_short', r.get('model_name', 'N/A'))[:18]
@@ -5030,7 +5030,7 @@ def print_results_summary(results: list[dict], config: BenchmarkConfig):
                             ccorr, cacc = _category_cells(cstats, r)
                             print(f"{cat_label:<{label_width}} {ctot:>9} {ccorr:>9} {_score_cell(cacc, r)}")
                     elif len(cat_acc) > 25:
-                        print(f"  - ({len(cat_acc)} categories — see eval_summary.csv)")
+                        print(f"  - ({len(cat_acc)} categories - see eval_summary.csv)")
 
                 for r in cp_fails:
                     model = r.get('model_short', r.get('model_name', 'N/A'))[:18]

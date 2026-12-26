@@ -139,13 +139,16 @@ code under `gbench/`, `scripts/` and `examples/` carries it too
 Separate workflows, each its own named check:
 
 * `leak-gate.yml`: no internal identifier or secret pattern in a tracked
-  file (`scripts/check_no_leaks.sh`), and no tracked backup file
+  file (`scripts/check_no_leaks.sh`), no AI tools listed as authors
+  (`scripts/check_ai_attribution.py`), and no tracked backup file
   (`*.bak`, `*.bak_*`, `*.bak-*`, `*.orig`).
 * `golden-changelog.yml`: a changed Golden Set case must say why
   (`scripts/check_golden_changelog.py`).
 * `canonical-sync-gate.yml`: a change to an eval's scoring code must come
-  with a recorded decision in `gbench/runners/eval_suites/canonical_sync.py`
-  (`--check-bump`).
+  with a recorded decision in
+  `gbench/runners/eval_suites/canonical_sync_manifests/<suite>.json` (or
+  `SHARED_SYNC` / `VERDICT_PRESERVING` in `canonical_sync.py`), checked by
+  `canonical_sync.py --check-bump`.
 
 ## Why the split matters
 
