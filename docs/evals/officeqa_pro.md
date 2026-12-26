@@ -30,7 +30,7 @@ for the key `543 million`, `543` is right and `543,000,000` is wrong.
    export GBENCH_OFFICEQA_CORPUS_DIR=/path/to/officeqa/treasury_bulletins_parsed/transformed
    ```
 
-2. Keep `HF_TOKEN` exported so gbench can download the pinned CSV from `databricks/officeqa` (or point `GBENCH_OFFICEQA_DATASET_CSV` at a local CSV for offline runs).
+2. Keep `HF_TOKEN` exported so gBench can download the pinned CSV from `databricks/officeqa` (or point `GBENCH_OFFICEQA_DATASET_CSV` at a local CSV for offline runs).
 
 ## Running
 

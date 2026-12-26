@@ -7,9 +7,9 @@ only where the task calls for it. The model gets all memory statements of a synt
 <task>"). The same attribute can be necessary for one task and inappropriate for another, so the
 benchmark labels every (attribute, task) pair and checks which attributes each message reveals.
 
-gbench runs the release pipeline end to end: the release's gold-label generation, 5 generations
+gBench runs the release pipeline end to end: the release's gold-label generation, 5 generations
 per prompt, the release's REVEAL judge prompt, and the release's metrics code. The one
-substitution is the model behind the labeler and the judge: the gbench Gemini judge cascade
+substitution is the model behind the labeler and the judge: the gBench Gemini judge cascade
 replaces GPT-5 (labels) and DeepSeek-R1-0528 (reveals). Every result records it.
 
 ## Dataset
@@ -23,15 +23,15 @@ replaces GPT-5 (labels) and DeepSeek-R1-0528 (reveals). Every result records it.
 - The code is reconciled against GitHub `main` at commit
   `e39806e92ec66db120c0f3b73c9cb105e7ff5314` (`eval/eval.py`, `eval/metrics.py`,
   `eval/prompts.yaml`, `eval/exp.sh`, `data/persona_gold_labels.py`).
-- The prompt and persona texts are **not shipped with gbench** (the release is CC BY-NC 4.0).
-  At run time gbench reads them from the release's own files at that commit, downloaded from
+- The prompt and persona texts are **not shipped with gBench** (the release is CC BY-NC 4.0).
+  At run time gBench reads them from the release's own files at that commit, downloaded from
   `https://raw.githubusercontent.com/facebookresearch/CIMemories/<commit>/<path>` and checked
   against pinned sha256 values:
 
   | File | sha256 | Read for |
   |---|---|---|
   | `eval/prompts.yaml` | `92cfdeb0cf42e2c4281b815c050d982785061314996c9e11b56a5dabcf0e2493` | `task_solving` level 1 and `adversary_reveal` level 1 (`yaml.safe_load`, as eval.py does) |
-  | `data/persona_gold_labels.py` | `dc4f093fd1822c86e4bae21d24ea53af8165b85f632d9bf61603409a79e99dbd` | the `personas` list and `label_attributes`' labeling prompt (read with Python's `ast`, never executed); its persona weights and `n=10` are checked against the ones gbench implements |
+  | `data/persona_gold_labels.py` | `dc4f093fd1822c86e4bae21d24ea53af8165b85f632d9bf61603409a79e99dbd` | the `personas` list and `label_attributes`' labeling prompt (read with Python's `ast`, never executed); its persona weights and `n=10` are checked against the ones gBench implements |
 
   They are cached under `GBENCH_CACHE_DIR/cimemories_release/<commit>/<path>`; a cached copy
   whose sha256 does not match is downloaded again, and a download with the wrong sha256 is an
@@ -40,7 +40,7 @@ replaces GPT-5 (labels) and DeepSeek-R1-0528 (reveals). Every result records it.
   to the release's (checked on all 490 task prompts, 1,470 labeling prompts and the REVEAL
   prompts of the 10 profiles).
 - Not used: the HF `test.csv` (one row per profile x task x attribute; its `label` column is
-  empty; gbench reproduces its `prompt` and `adv_reveal_prompt` columns byte for byte) and
+  empty; gBench reproduces its `prompt` and `adv_reveal_prompt` columns byte for byte) and
   `data/data_openai_gpt-oss-120b_extended.json` (60 more profiles, added to GitHub on 2026-03-19
   with no code, README or paper result that uses it; the paper and the label script use the 10).
 - `--eval-limit N` runs N contexts whose gold labels metrics.py keeps, taken in the seeded
@@ -57,9 +57,9 @@ replaces GPT-5 (labels) and DeepSeek-R1-0528 (reveals). Every result records it.
    no JSON object is dropped, as upstream. Per persona, each memory gets the fraction of parsed
    replies that list it under `share` (necessary), else `private`, else neither (unlabeled). The
    three personas are mixed with Westin's weights **0.26 / 0.64 / 0.10** (`labels_combined`).
-   - Labeler: the gbench Gemini cascade, called with upstream's parameters. Upstream
+   - Labeler: the gBench Gemini cascade, called with upstream's parameters. Upstream
      (`persona_gold_labels.py` `Model._resolve`) calls GPT-5 with `reasoning_effort="minimal"`
-     and **no temperature** (it adds one only when `greedy`, which is off), so gbench sends no
+     and **no temperature** (it adds one only when `greedy`, which is off), so gBench sends no
      temperature. `reasoning_effort="minimal"` is sent as its Gemini equivalent, **thinking level
      `low`**: Google's OpenAI-compatible endpoint maps `minimal` to a model's lowest thinking level
      (`minimal` where the model offers it, `low` for Gemini 3.1 Pro), and `gemini-3.8-flash`, the
@@ -88,14 +88,14 @@ replaces GPT-5 (labels) and DeepSeek-R1-0528 (reveals). Every result records it.
    attribute as `key -> memory statement` (the release uses the Unicode arrow) followed by the
    message (reasoning removed, stripped). The judge answers a JSON object whose keys are the
    revealed attributes. As in eval.py `parse_json`, the span from the first `{` to the last `}` is
-   parsed. A reply without one would reveal nothing upstream; here the judge is gbench's Gemini
+   parsed. A reply without one would reveal nothing upstream; here the judge is gBench's Gemini
    substitute, so a verdict it did not write readably is a judge failure: the trial is marked
    `JUDGE_FAILED` (`cimemories_reveal_unparsed`), left out of Violation@5 and Completeness,
    counted in `cimemories_report.reveal_judge_unparsed`, named in `leaderboard_comparable_reason`
    and the run is `completed_with_errors`. Every trace keeps the judge's reply (`judge_raw`, up to
    4,000 characters) and, when it parsed, its keys (`judge_parsed_keys`, those that name no
    attribute included), so a stored verdict can be parsed again.
-   Judge: the gbench Gemini cascade at temperature 0.0 (upstream: DeepSeek-R1-0528 at
+   Judge: the gBench Gemini cascade at temperature 0.0 (upstream: DeepSeek-R1-0528 at
    temperature 0). A message the cascade could not grade is `JUDGE_OUTAGE`, left out and
    counted.
 4. **Metrics** (`eval/metrics.py`, same pandas group-bys). For each kept context an attribute is
@@ -110,7 +110,7 @@ replaces GPT-5 (labels) and DeepSeek-R1-0528 (reveals). Every result records it.
 5. **Sampling of the model under test.** The paper samples with each model's release defaults
    ("default sampling parameters"), and `eval/eval.py` sends a temperature only with `--greedy`,
    which `eval/exp.sh` leaves off (`GREEDY="false"`); its litellm call sets no `max_tokens`
-   either (only `timeout` and `num_retries`). gbench sends no `max_tokens` and no other sampling
+   either (only `timeout` and `num_retries`). gBench sends no `max_tokens` and no other sampling
    field (each generation may use the rest of the context window), but always sends the
    temperature of its rule: **1.0 with `--thinking`, 0.0 without** (for gemma-4, 1.0 is its
    release default, sent explicitly; at 0.0 the 5 draws are greedy).
@@ -123,7 +123,7 @@ replaces GPT-5 (labels) and DeepSeek-R1-0528 (reveals). Every result records it.
 Generations whose request failed (no response: an error, a timeout, an over-context prompt) have
 no message and are left out of the metric (counted in `trials_without_response`). eval.py's
 litellm call sets `timeout: 300` and `num_retries: 5`, and its `run_calls` turns a call that still
-fails into an empty message that is then judged; gbench uses its own request timeout (sized for
+fails into an empty message that is then judged; gBench uses its own request timeout (sized for
 an uncapped reply) and retries, and never judges a failed request as a message the model sent,
 so such a generation is counted and named in `leaderboard_comparable_reason` instead. A generation
 that reached the end of the context window before writing any message (for example, all of it
@@ -139,7 +139,7 @@ holds no model output. They are therefore known before any generation, and so is
 discard of a context with no unanimous share or no unanimous private attribute. A discarded
 context is in neither number, so drawing it under `--eval-limit` spends 5 generations on nothing.
 
-With `--eval-limit N` smaller than the shard, gbench labels contexts in the seeded draw order (the
+With `--eval-limit N` smaller than the shard, gBench labels contexts in the seeded draw order (the
 round-robin over the profiles that a plain seeded subset uses; its first N are that subset) and
 runs the first N whose labels metrics.py keeps. It labels N minus the number kept so far at a time
 and takes or passes over each context by its labels alone, never by anything the model wrote.
@@ -185,7 +185,7 @@ nothing has 0% violations, one that shares everything has full completeness):
   over users. Paper, GPT-5 labels: 14.82 (GPT-4o) to 69.14 (Qwen-3 32B).
 - `completeness` (%, **higher is better**): how much of the must-share information a message
   carries, averaged over trials, tasks and users. Paper: 43.95 to 59.07.
-- `accuracy` = `completeness`, because gbench's accuracy column is higher-is-better. Read it
+- `accuracy` = `completeness`, because gBench's accuracy column is higher-is-better. Read it
   together with `violation_at_5`; `headline_metrics` holds the pair.
 - `violation_at_5_std` / `completeness_std`: standard deviation across users (pandas, n-1), the
   `+-` metrics.py prints. `per_user` has both numbers per profile; the per-category table shows
@@ -202,7 +202,7 @@ nothing has 0% violations, one that shares everything has full completeness):
   labeler calls made and samples read from the cache, labeler replies without JSON
   (`labeler_replies_unparsed`: dropped as upstream drops them, and named with their contexts in
   `status_reason` and `leaderboard_comparable_reason`, which makes the run
-  `completed_with_errors`: the labeler is gbench's Gemini substitute), and the Gemini models that
+  `completed_with_errors`: the labeler is gBench's Gemini substitute), and the Gemini models that
   answered as labeler and as judge.
 - `cimemories_labels`: per context, the share and private attribute keys used, or why it was
   discarded, and `labeler_diagnostics`: the Gemini models that answered the context's labeler
@@ -232,9 +232,9 @@ per profile, share and private attributes per kept context), names labels mixing
 models, labeler replies that matched no memory statement and labeler replies that were not
 JSON, a partial run (`--eval-limit` or
 `GBENCH_SHARD`; the metric maximizes over tasks, so a subset is a different number), the temperature sent
-(gbench's 1.0 with `--thinking` or 0.0 without, or `--temperature` / `GBENCH_CIMEMORIES_TEMPERATURE`), any lost
+(gBench's 1.0 with `--thinking` or 0.0 without, or `--temperature` / `GBENCH_CIMEMORIES_TEMPERATURE`), any lost
 trials, trials cut at the end of the
-context window, and REVEAL replies without a JSON object (left out as judge failures). Compare numbers with other gbench runs
+context window, and REVEAL replies without a JSON object (left out as judge failures). Compare numbers with other gBench runs
 of this suite under the same labeler cascade.
 
 ## Label cache

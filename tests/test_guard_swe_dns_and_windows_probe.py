@@ -667,7 +667,7 @@ def test_the_docs_describe_the_checks_as_coded():
     assert "check_windows_metadata_guard" in live and "-EncodedCommand" in live
     assert f"docker pull {WIN_IMAGE}" in live and "`starryzhang/sweb.eval.win.*`" in live
     assert "cannot probe" not in live and "never runs" not in live.replace(
-        "gbench never runs sudo", "")
+        "gBench never runs sudo", "")
     for host in LV.SWEREX_BUILD_HOSTS:
         assert f"`{host}`" in live, host
     tb = _doc("terminal_bench")

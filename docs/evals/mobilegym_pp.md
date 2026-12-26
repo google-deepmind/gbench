@@ -29,7 +29,7 @@ For the companion 256-task pure-GUI benchmark (**MobileGym**), see
    ```bash
    sudo sysctl -w fs.inotify.max_user_instances=8192
    ```
-4. **Locally built `gbench-mobilegym:5fbd3f34` image** (gbench never pulls it):
+4. **Locally built `gbench-mobilegym:5fbd3f34` image** (gBench never pulls it):
    ```bash
    docker build -t gbench-mobilegym:5fbd3f34 -f gbench/docker/mobilegym.Dockerfile gbench/docker
    ```
@@ -48,7 +48,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
        --evals mobilegym_pp --eval-thinking --eval-limit 20 --max-output-tokens 32768
 ```
 
-## Protocol and gbench wiring
+## Protocol and gBench wiring
 
 - **Canonical 215-task manifest (`bench215/official.json`)**: loads the 215 tasks and their fixed
   instruction templates from `bench215/official.json` by overriding `task.templates =

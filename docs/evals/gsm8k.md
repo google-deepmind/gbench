@@ -9,7 +9,7 @@ with the fixed Wei et al. (2022) exemplars, greedy decoding, and exact match of 
 - `openai/gsm8k`, config `main`, split `test`, pinned to revision
   `740312add88f781978c0658806c59bc2815b9866` (the task's `dataset_path`). The reference is the
   text after `####` in the reference solution (`doc_to_target`).
-- `--shard I/N` and `--eval-limit N` are applied by gbench's common runner, shard first: shard I
+- `--shard I/N` and `--eval-limit N` are applied by gBench's common runner, shard first: shard I
   of N of the full set, then a seeded random subset of N problems within it; a shard of more than
   one is not leaderboard-comparable (the shard reason is named in
   `leaderboard_comparable_reason`).
@@ -45,7 +45,7 @@ against a chat endpoint (`local-chat-completions` with `--apply_chat_template`, 
 - lm-eval's chat backend caps a reply at `max_gen_toks`, 256 tokens by default
   (`lm_eval/models/api_models.py`; the task sets none), and sends it as the request's
   `max_tokens`. That is the suite's official cap (`OfficialSampling.max_tokens`), applied by
-  gbench's token-limit policy: a no-think request carries `max_tokens=256` exactly, whatever
+  gBench's token-limit policy: a no-think request carries `max_tokens=256` exactly, whatever
   `--max-output-tokens` says (`max_output_tokens_note` records a flag that was not applied); a
   reply cut off at 256 tokens is scored on what arrived, as lm-eval scores it (counted as
   `replies_at_official_max_tokens`, not as a truncation problem). A `--eval-thinking` request
@@ -81,7 +81,7 @@ prompt plus 256 does not fit the context window), requests that got no reply (ha
 left out of the score), empty replies (scored 0), or an `--eval-limit` subset.
 
 ## Sampling
-gbench's rule for every suite (`base.resolve_temperature`): **temperature 0.0** without
+gBench's rule for every suite (`base.resolve_temperature`): **temperature 0.0** without
 `--eval-thinking` (lm-eval's 0), **1.0** with it, seed 1234 in both; the result records lm-eval's
 values under `official_sampling`. A `--eval-thinking` run is therefore not comparable. `--temperature`, or for this suite alone
 `GBENCH_GSM8K_TEMPERATURE` (which takes precedence), overrides the temperature in either mode, and
@@ -94,7 +94,7 @@ not support `stop` and only support temperature=1"). That branch adapts the requ
 OpenAI's hosted reasoning models accept. `local-chat-completions`, the backend lm-eval runs a
 served model with, has no such branch and sends the same request whether the model reasons or
 not, so it is not a reasoning-model setting for a served model. Apart from the thinking switch
-itself, the temperature (above) and the token budget (see Protocol), a gbench thinking request differs from the request `local-chat-completions` sends in
+itself, the temperature (above) and the token budget (see Protocol), a gBench thinking request differs from the request `local-chat-completions` sends in
 one more way: the stop sequences are applied to the reply after the reasoning instead of being
 sent (see Protocol), because a stop string would also match inside the reasoning channel.
 

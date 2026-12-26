@@ -4,7 +4,7 @@ NESTFUL (IBM; original `IBM/NESTFUL` now returns 404, pinned commit hosted in th
 Research fork network [TathagataChakraborti/NESTFUL](https://github.com/TathagataChakraborti/NESTFUL)):
 nested function calling, where the
 output of one call feeds the arguments of the next. The model must write the whole sequence of
-calls for a question, referencing earlier outputs as `$<label>.<field>$`. gbench runs IBM's own
+calls for a question, referencing earlier outputs as `$<label>.<field>$`. gBench runs IBM's own
 pipeline (`src/eval.py` -> `src/instruct_data_prep.py` -> `src/scorer.py`) with its DeepSeek
 prompt/parser pair, the path upstream uses for a chat model.
 
@@ -12,12 +12,12 @@ prompt/parser pair, the path upstream uses for a chat model.
 `data_v2/nestful_data.jsonl` (1861 rows, the file `run.sh` evaluates) from an IBM/NESTFUL checkout
 at commit `fc2c4123e73500a56185a5fb354f05d1c8b4890c`, the only data source, as upstream's `run.sh`
 uses it (`--dataset data_v2/nestful_data.jsonl`, and `--executable_func_dir
-data_v2/executable_functions` for the Win Rate). Before a run gbench checks the git blob ids of
+data_v2/executable_functions` for the Win Rate). Before a run gBench checks the git blob ids of
 `data_v2/nestful_data.jsonl`, `executable_functions/basic_functions.py` and
 `executable_functions/func_file_map.json` against that commit: a data file that differs is a hard
 error; function files that differ make the Win Rate `infra_required` (see Protocol). Without the
 checkout's `data_v2/nestful_data.jsonl` the whole suite is `infra_required`, naming it; nothing is
-generated. gbench reads no other copy of the data (IBM's Hugging Face release stores
+generated. gBench reads no other copy of the data (IBM's Hugging Face release stores
 `gold_answer` as `str(value)`, which loses the JSON type of 260 answers that the Win Rate
 compares by value and type). `dataset_source` (`checkout`) and `dataset_revision` record it.
 
@@ -32,7 +32,7 @@ compares by value and type). `dataset_source` (`checkout`) and `dataset_revision
   first, for the per-sample verdict and the corpus metrics alike. Gold and prediction are grounded
   with `ground_seq_nested_repsonse`: each `$label.field` reference becomes the name of the call that
   produced the label and labels are dropped, so `$var_1` versus `$var1` spelling does not matter.
-  No other rewriting is applied (an earlier gbench `$var_N -> $varN` rewrite is gone).
+  No other rewriting is applied (an earlier gBench `$var_N -> $varN` rewrite is gone).
 - **Scoring** (`calculate_scores`): per example, the calls are rendered as
   `name(sorted "arg = value")` strings, aligned by name (`post_process_api_with_args`) and compared
   with sklearn `accuracy_score` (Partial Match); a predicted `$ref` missing its closing `$` is
@@ -40,7 +40,7 @@ compares by value and type). `dataset_source` (`checkout`) and `dataset_revision
   the gold. The **Win Rate** executes the parsed reply (the model's own labels) against the
   checkout's reference functions (`calculate_ans`, 10 s alarm) and compares the final value with
   `gold_answer` (floats rounded to the gold's precision; a tuple result may equal a list gold).
-  gbench runs these calls in a separate worker process so the alarm applies even when the suite
+  gBench runs these calls in a separate worker process so the alarm applies even when the suite
   runs off the main thread (as it does under `--suite-timeout`); a call stuck where the alarm
   cannot interrupt it (inside C code) is killed after 30 s and scores as a failure, and
   `win_rate_killed_calls` counts such calls.
@@ -58,13 +58,13 @@ compares by value and type). `dataset_source` (`checkout`) and `dataset_revision
   read-only `/etc/hosts` that names `localhost` alone, so a function that names `localhost`
   reaches the container's own loopback as upstream's reaches its host's (the host's own
   `/etc/hosts` is not shown).
-  There is no `/proc`, `/run`, `/home`, gbench tree, cache or credential file, and loopback is its
+  There is no `/proc`, `/run`, `/home`, gBench tree, cache or credential file, and loopback is its
   only network interface. No key, token, Hugging Face token file, Docker socket or cloud metadata
-  server is within its reach. The worker runs NESTFUL's scoring functions (a copy of gbench's
+  server is within its reach. The worker runs NESTFUL's scoring functions (a copy of gBench's
   port, sent as source) and imports nothing from gbench. When it starts, and again after every
   restart, it reports what it can see: its process id, the names of its environment variables,
   the entries of its root, whether `/proc` and `/run` exist, its network interfaces, and whether
-  the functions are there and read-only. gbench refuses a worker whose report differs, and nothing
+  the functions are there and read-only. gBench refuses a worker whose report differs, and nothing
   is ever executed outside the sandbox. The worker's `sys.argv` is upstream's scoring command
   (`src/scorer.py --model_name ... --result_file_path ... --executable_func_dir ...`, as `run.sh`
   runs it), because three reference functions read it. `parse_command_line_options` parses it,
@@ -250,7 +250,7 @@ The run logs its planned workload in one line at its start (for example `[nestfu
 5 sample(s) x 1 attempt = 5 generations`) and records it in the result as `eval_limit_plan`
 (`limit`, `samples`, `per_setting`, `attempts_per_sample`, `generations`).
 
-Sampling: temperature 0.0 without `--thinking`, 1.0 with it (gbench's rule for every suite);
+Sampling: temperature 0.0 without `--thinking`, 1.0 with it (gBench's rule for every suite);
 upstream's `src/eval.py` generates at 0.0 (`SamplingParams(temperature=args.temperature, ...)`,
 `--temperature` default 0.0), recorded under `official_sampling`. A temperature other than 0.0 is
 named in the comparability reason.

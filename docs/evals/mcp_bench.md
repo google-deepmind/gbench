@@ -4,7 +4,7 @@ Canonical **MCP-Bench** ([Accenture/mcp-bench](https://github.com/Accenture/mcp-
 arXiv:2508.20453): a live agentic benchmark over **28 real Model Context Protocol servers**
 (about 250 tools). For each task the model discovers the available tools, plans a multi-step
 trajectory (sequential + parallel calls), invokes the tools against the live servers, and
-grounds a final answer. gbench runs the **real** agent loop; it does not substitute a
+grounds a final answer. gBench runs the **real** agent loop; it does not substitute a
 single-turn proxy.
 
 ## What is measured
@@ -27,18 +27,18 @@ leaving Execution Success out matches none.
 
 The three judged dimensions come from six sub-dimensions scored 1-10, each judged **5x with
 randomized dimension/criterion order and averaged** (upstream's "judge stability" protocol).
-gbench keeps that protocol and the prompts **verbatim**; the 1-10 judge dimensions are divided
+gBench keeps that protocol and the prompts **verbatim**; the 1-10 judge dimensions are divided
 by 10 to sit on the 0-1 axis with the rule-based dimension.
 
-### Judge: gbench Gemini cascade (not o4-mini)
+### Judge: gBench Gemini cascade (not o4-mini)
 
-Upstream judges with Azure **o4-mini**. gbench injects its **Gemini cascade** as the judge,
+Upstream judges with Azure **o4-mini**. gBench injects its **Gemini cascade** as the judge,
 leaving upstream's 6-dimension prompts and 5x stability loop untouched; only the model underneath
-changes, for consistency with every other gbench judged suite. The models are gbench's one
+changes, for consistency with every other gBench judged suite. The models are gBench's one
 cascade, `base.GEMINI_CASCADE` (`gemini-3.8-flash`, `gemini-3.7-flash`, `gemini-3.6-flash`,
 `gemini-3.5-flash`, `gemini-3.1-pro-preview`, tried in order; `GBENCH_JUDGE_MODELS` replaces it),
 with the key rotation, rounds and backoff of `base.judge_generate_cascade`, reached through
-Gemini's OpenAI-compatible API. gbench always passes the run's list into the container as
+Gemini's OpenAI-compatible API. gBench always passes the run's list into the container as
 `GBENCH_JUDGE_MODELS` (`base.gemini_cascade_env()`), so the judge calls exactly the models the
 result records; the default written into `mcp_bench_cascade_judge.py` equals
 `base.GEMINI_CASCADE` and is used only when neither `GBENCH_JUDGE_MODELS` nor `GBENCH_JUDGE_MODEL`
@@ -49,8 +49,8 @@ is set. The key check before the run also asks the Gemini API for each model of 
 **The judge's Gemini key never enters the container.** The model under test drives servers that
 run its text there (the Scientific Computing server's sympy `parse_expr`, the OSINT server's
 commands), so a key in that container could be read. The judge runs in the container (it is
-upstream's evaluator), but it holds only a per-run placeholder of gbench's Gemini relay
-(`gbench/runners/eval_suites/gemini_relay.py`): a thread of the gbench process that listens on
+upstream's evaluator), but it holds only a per-run placeholder of gBench's Gemini relay
+(`gbench/runners/eval_suites/gemini_relay.py`): a thread of the gBench process that listens on
 the container network's gateway (`172.17.0.1` on the default bridge, `127.0.0.1` with the host
 network) on a free port, checks the placeholder, adds the real key (`GEMINI_API_KEYS`, else
 `GEMINI_API_KEY`, rotated) and forwards the call to the Gemini API (`GEMINI_OPENAI_BASE_URL` as
@@ -60,7 +60,7 @@ The container gets `GEMINI_API_KEY` and `GEMINI_API_KEYS` (the placeholder),
 `GEMINI_OPENAI_BASE_URL` (`http://<gateway>:<port>/v1beta/openai`) and `GBENCH_GEMINI_RELAY_URL`,
 by name. While every key it holds is a placeholder, the in-container judge sends only to that
 relay URL; with a real key it accepts only the Gemini API over https or a loopback address
-(`check_gemini_openai_base_url`, a copy of gbench's), so a real key is never sent to the relay's
+(`check_gemini_openai_base_url`, a copy of gBench's), so a real key is never sent to the relay's
 address. The result records the relay (`gemini_relay`: where it listened, what it forwards, the
 requests it relayed, refused or rejected, and its per-request failures; never a key). A failed
 request the cascade got past (for example a model of the list that is not served) is counted there
@@ -75,7 +75,7 @@ times; the cascade's models and rounds take that role), and a model the API answ
 (not served) is not asked again in that call. The launcher records the Gemini model that answered
 each judge call: per task (`judge_models_per_task`, `{task id: {model: replies}}`) and over the
 run (`gemini_models_answered`), next to the cascade the run passed (`gemini_cascade`). The
-MCP-Bench README requires o4-mini to reproduce leaderboard numbers, so a gbench run is **never
+MCP-Bench README requires o4-mini to reproduce leaderboard numbers, so a gBench run is **never
 `leaderboard_comparable=True`**.
 
 ### The server keys: the credentialed-servers container
@@ -85,7 +85,7 @@ Parks, NASA Data: the `commands.json` entries whose `env` lists `GOOGLE_MAPS_API
 `NCI_API_KEY`, `HF_TOKEN`, `NPS_API_KEY` or `NASA_API_KEY`) do not run in the model container,
 where model text runs (the Scientific Computing server's sympy `parse_expr`, whose default
 namespace includes Python's builtins, and the OSINT server's commands), so a key there could be
-read. gbench runs them in a second container of the same image, the **credentialed-servers
+read. gBench runs them in a second container of the same image, the **credentialed-servers
 container**:
 
 - it is started with `docker run -d --init --pull never --entrypoint sleep gbench-mcp-bench:7a8eaeae
@@ -96,13 +96,13 @@ container**:
   unreachable, and the credentialed servers' API hosts plus `pypi.org` and
   `files.pythonhosted.org` (`uv run` fetches BioMCP's and NASA Data's build requirements when it
   starts them, as upstream) resolving;
-- in the model container, the launcher points those five `commands.json` entries at gbench's
+- in the model container, the launcher points those five `commands.json` entries at gBench's
   bridge (`gbench/docker/mcp_bench_bridge.py`), with the same transport (the HTTP server, Google
   Maps, keeps its port and endpoint), so upstream's runner and connection check start the bridge
   exactly where they would start the server; the rest of `commands.json` is upstream's, and the
   upstream table is kept as `commands.upstream.json`;
-- each session of the bridge is one TCP connection to gbench's relay to the credentialed servers
-  (a thread of the gbench process on the model container network's gateway, next to the judge's
+- each session of the bridge is one TCP connection to gBench's relay to the credentialed servers
+  (a thread of the gBench process on the model container network's gateway, next to the judge's
   relay). The relay checks a per-run token (not a credential of any service; it keeps other
   containers on the network out), accepts only a session to one of the five servers with its
   transport (stdio, or start and connect for Google Maps' HTTP server), and runs `docker exec -i
@@ -121,13 +121,13 @@ container**:
   the way upstream's `MCPConnector` starts an HTTP server (a free port, `MCP_SERVER_PORT`), and
   relays the MCP messages. One deviation for the HTTP server: upstream's
   `MCPConnector.start_http_server` (`mcp_modules/connector.py` at `7a8eaeae`) starts it with its
-  whole environment (`os.environ.copy()` plus the server's `env` and `MCP_SERVER_PORT`); gbench
+  whole environment (`os.environ.copy()` plus the server's `env` and `MCP_SERVER_PORT`); gBench
   gives it only the MCP SDK's default variables, its own key and `MCP_SERVER_PORT`, so the other
   four servers' keys never reach it. The servers, their tools, descriptions and schemas, and every request
   and reply are upstream's; the only change on the way back is a key value (as is, JSON-escaped or
   URL-encoded) replaced by as many asterisks.
 
-The model container's environment holds no server key: gbench passes none, its entrypoint refuses
+The model container's environment holds no server key: gBench passes none, its entrypoint refuses
 to start when one is set, and `mcp_servers/api_key` stays empty.
 
 **The residual risk of the credentialed-servers container.** Its five servers hold their real
@@ -137,7 +137,7 @@ model-written code runs in that container: the servers that run model text stay 
 container, which holds no key, and the relay starts only the five servers' fixed commands there.
 The residual risk: a flaw in one of the five servers (Google Maps, BioMCP, Hugging Face,
 National Parks, NASA Data) that let the model's arguments run code there would reach the five
-keys in that container, which has outbound internet access. gbench keeps upstream's design (a
+keys in that container, which has outbound internet access. gBench keeps upstream's design (a
 server cannot call its API without its key) and keeps everything else out of that container: no
 Gemini key, no endpoint URL, no port, no volume, the cloud metadata server checked unreachable
 before it starts, and every key value masked in what comes back.
@@ -158,16 +158,16 @@ A session the client ended (upstream closes it at the end of each task) is no fa
 server that exits on its own after it answered is its own outcome, as it would be upstream (the
 bridge of the HTTP server then closes its listeners and ends, as the server's port would close; a
 connection whose session failed while the server was exiting, within 2 s of that exit, is not
-recorded as a failure). On gbench's
+recorded as a failure). On gBench's
 side, the relay keeps each failure it saw with its time (not opened, or docker exec failing while
-the bridge was attached), and after the run gbench asks docker whether the credentialed-servers
+the bridge was attached), and after the run gBench asks docker whether the credentialed-servers
 container still runs: a relay failure during the run, or a container that is not running at its
 end, is a harness error of the run too (`harness_errors` kind `credentialed_relay`, with the
 failures and `container_running_at_end`; status `completed_with_errors`, named in the reason),
 also when the bridge could not record it. The result records the container and the relay
 (`credentialed_servers`: container, network, servers, the key names, the metadata guard, the
 names checked, the relay's sessions, refusals, failures by kind and with their times, and whether
-the container still ran when gbench stopped it right after the run; never a key or the token),
+the container still ran when gBench stopped it right after the run; never a key or the token),
 and `credentialed_servers_run` sums up the run (`sessions_failed`, `failures`,
 `container_running_at_end`, `container_state`). Checked without a model on the built image, with placeholder keys: upstream's
 connection check reports 28/28 servers connected with tools, the five credentialed servers
@@ -176,16 +176,16 @@ through the bridge (Google Maps 7 tools, BioMCP 35, Hugging Face 10, National Pa
 servers list when started directly in one container with the keys, and no key value appears in
 the check's output.
 
-## How gbench runs it
+## How gBench runs it
 
 The agent loop + all 28 servers are **delegated to the upstream runner inside a LOCAL container**
-(`gbench/docker/mcp_bench.Dockerfile`). gbench's launcher (baked into the image):
+(`gbench/docker/mcp_bench.Dockerfile`). gBench's launcher (baked into the image):
 
-* points the model-under-test at the gbench `/v1` endpoint (upstream's `openai_compatible`
+* points the model-under-test at the gBench `/v1` endpoint (upstream's `openai_compatible`
   provider; the agent uses plain `chat/completions`, so **no native tool-calling is required**)
   and applies the run's model request settings to that provider's requests only (see
   [Sampling](#sampling));
-* points the five credentialed servers' `commands.json` entries at the bridge to gbench's
+* points the five credentialed servers' `commands.json` entries at the bridge to gBench's
   credentialed-servers container (above);
 * injects the Gemini cascade judge (neutralizing the hard-coded o4-mini default), which holds only
   the relay's placeholder (above);
@@ -195,7 +195,7 @@ The agent loop + all 28 servers are **delegated to the upstream runner inside a 
 * keeps each task a harness error fell in out of upstream's averages and writes the per-task
   record to `/out/harness_log.json` (see [Harness errors](#harness-errors)).
 
-Before starting the run, gbench starts the credentialed-servers container and runs a check in the
+Before starting the run, gBench starts the credentialed-servers container and runs a check in the
 image (one `docker run`, with no server key: the five credentialed servers are reached through the
 bridge and the relay, as in the run):
 1. the image's own launcher (the functions its `main()` uses: `install_credentialed_bridges`,
@@ -215,7 +215,7 @@ bridge and the relay, as in the run):
    server, connects to it and lists its tools. The README expects "28/28 servers connected" and
    "All successfully connected servers returned tools!".
 
-The five required keys are checked in the gbench process before any container starts (after the
+The five required keys are checked in the gBench process before any container starts (after the
 Docker, image and Gemini key checks): each key that is set is checked with a live request to the
 service its server calls (Google Maps: one per Maps Platform API its server calls), and a key the
 service refuses stops the suite with `infra_required` naming the key, its server and the service's
@@ -224,12 +224,12 @@ empty stops it too, naming each such key and its server (for example `required A
 NASA_API_KEY (NASA Data)`). Neither part of the image check sees a key: a server whose key is
 wrong, or whose Google Cloud project lacks an API the server calls, still starts and lists its
 tools, and its tool calls would then return the API's refusal, which upstream scores as the task's
-tool results; that is why gbench checks the keys first. The run then starts only when every server
+tool results; that is why gBench checks the keys first. The run then starts only when every server
 passes both parts; otherwise it hard-errors (`infra_required`) naming the servers (not built, not
 servable without egress or a bridge, not connected, or connected without listing tools, and the
 credentialed-server sessions that failed, as listed above). The pre-run check takes about 2
 minutes when every server connects.
-gbench never runs the tasks of the provisioned servers alone: that would be a different task set.
+gBench never runs the tasks of the provisioned servers alone: that would be a different task set.
 When the run starts, the launcher repeats the first part (the same functions); a server lost in
 between (egress gone, no relay to the credentialed servers) makes it run no task, and the suite
 ends `infra_required` naming the servers from its manifest.
@@ -247,7 +247,7 @@ The model under test drives tools that run commands on targets it names (the OSI
 server runs `nmap`, `whois`, `dig`, `host`, `dnsrecon` and `dnstwist` on them) and parse
 expressions it writes (the Scientific Computing server's sympy `parse_expr`), in a container with
 network access. On a cloud VM the metadata server at `169.254.169.254` hands out the VM's
-service-account token to anything that can reach it. So before the pre-run check, gbench starts one
+service-account token to anything that can reach it. So before the pre-run check, gBench starts one
 short-lived probe container of the image on that network (`container_guard.require_metadata_blocked`:
 `--pull never`, no environment, no volumes; it only opens and closes a TCP connection to
 `169.254.169.254:80`, sends nothing and reads no token). The same probe container resolves the
@@ -267,11 +267,11 @@ sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save   
 Docker's `DOCKER-USER` chain covers the bridge and user-defined networks, not the host network:
 with `GBENCH_MCP_BENCH_NETWORK=host` on a cloud VM the check fails, so use a bridge or
 user-defined network there (blocking the address for the whole VM would also cut the VM's own DNS,
-guest agent and credentials). gbench never runs sudo or changes the host firewall itself.
+guest agent and credentials). gBench never runs sudo or changes the host firewall itself.
 
 ## Requirements
 
-- **Docker** + the **`gbench-mcp-bench:7a8eaeae` image, built LOCALLY** (never pulled: gbench starts it with
+- **Docker** + the **`gbench-mcp-bench:7a8eaeae` image, built LOCALLY** (never pulled: gBench starts it with
   `docker run --pull never`). Heavy: builds ~9
   TypeScript + ~19 Python servers from source (tens of minutes; BioMCP/alphagenome, the
   hand-built metmuseum server, and numpy/scipy servers are the slow/fragile ones):
@@ -339,13 +339,13 @@ guest agent and credentials). gbench never runs sudo or changes the host firewal
     runs on has. Time MCP's server reads it at start-up and exits without one, so it would list
     no tools.
 - **`GEMINI_API_KEY`**: the Gemini cascade judge (`GEMINI_API_KEYS`, a key list, is rotated
-  through as gbench's judge does). It stays in the gbench process: the relay adds it, the
+  through as gBench's judge does). It stays in the gBench process: the relay adds it, the
   container holds a placeholder (see [Judge](#judge-gbench-gemini-cascade-not-o4-mini)). The relay
   listens on the container network's gateway, so this host must accept connections from the
   container there (it does by default). **Hard-errors** (`infra_required`, never skips) if unset,
   if a live check before the run rejects the key or finds a model of the cascade the API does not
   serve to it, or if the relay cannot listen. Where to get it: [The keys](#the-keys).
-- **A served model at `/v1`**: the gbench endpoint (`--remote-endpoint`). On the default bridge
+- **A served model at `/v1`**: the gBench endpoint (`--remote-endpoint`). On the default bridge
   network the container reaches a model on this host at `172.17.0.1`, so the model must listen
   there (see [Network](#network-and-the-cloud-metadata-server)).
 - **On a cloud VM, the metadata server blocked for docker networks** (the host firewall rule above);
@@ -353,7 +353,7 @@ guest agent and credentials). gbench never runs sudo or changes the host firewal
 - **Network egress and the five server keys** the MCP-Bench README lists as required
   ("Required API keys include ..."; upstream's loader reads them from `mcp_servers/api_key`, and
   they are exactly the keys the `env` lists of `mcp_servers/commands.json` name at the pinned
-  commit). gbench passes them only to the credentialed-servers container, where each of the five
+  commit). gBench passes them only to the credentialed-servers container, where each of the five
   servers gets its own key as upstream's loader gives it (see
   [The server keys](#the-server-keys-the-credentialed-servers-container)): `NPS_API_KEY`
   (National Parks), `NASA_API_KEY` (NASA Data), `HF_TOKEN` (Hugging Face), `NCI_API_KEY` (BioMCP)
@@ -365,7 +365,7 @@ guest agent and credentials). gbench never runs sudo or changes the host firewal
   server API host name that does not resolve or a server that fails the connection check is a
   hard error before the run (see above).
   Every key reaches the credentialed-servers container by name (`docker run -e NAME`, the value
-  taken from the environment gbench passes to docker), never as a value on the command line, and
+  taken from the environment gBench passes to docker), never as a value on the command line, and
   never the model container. The endpoint URL reaches the model container by name too; it may
   carry no user name or password (such a URL is `infra_required`: it would sit in the container
   where model text runs; serve the model at a URL without user info). Container output quoted in
@@ -390,30 +390,30 @@ The run covers all **104 tasks** (56 single-server + 30 two-server + 18 three-se
 
 ### The keys
 
-Set each in the environment gbench runs in (`export NAME=...`). The Gemini key stays in the gbench
+Set each in the environment gBench runs in (`export NAME=...`). The Gemini key stays in the gBench
 process (the judge's relay adds it), and the five server keys reach only the credentialed-servers
 container, by name. Plans and limits are the providers' own on 2026-09-28; check their pages for
 current terms.
 
 | variable | used by | what for | where to get it | cost |
 | --- | --- | --- | --- | --- |
-| `GEMINI_API_KEY` (or the list `GEMINI_API_KEYS`) | gbench's Gemini relay, for the in-container judge | MCP-Bench's LLM judge (o4-mini upstream), run on gbench's Gemini cascade | Google AI Studio: <https://aistudio.google.com/apikey> | the Gemini API has a free tier with lower rate limits and a paid tier billed to a Google Cloud billing account; every model of the cascade must be served to the key (checked before the run) |
+| `GEMINI_API_KEY` (or the list `GEMINI_API_KEYS`) | gBench's Gemini relay, for the in-container judge | MCP-Bench's LLM judge (o4-mini upstream), run on gBench's Gemini cascade | Google AI Studio: <https://aistudio.google.com/apikey> | the Gemini API has a free tier with lower rate limits and a paid tier billed to a Google Cloud billing account; every model of the cascade must be served to the key (checked before the run) |
 | `NPS_API_KEY` | National Parks (`mcp-server-nationalparks`) | the National Park Service API, `developer.nps.gov` (header `X-Api-Key`) | the form at <https://www.nps.gov/subjects/developer/get-started.htm> | free. The API also accepts the shared `DEMO_KEY`, with the low limits given for NASA below: use your own key |
 | `NASA_API_KEY` | NASA Data (`nasa-mcp`) | NASA's open APIs, `api.nasa.gov` (query parameter `api_key`) | the sign-up form at <https://api.nasa.gov/> | free; 1,000 requests an hour per key. Do not use the shared `DEMO_KEY`: it allows 30 requests an hour and 50 a day per IP address, and calls past that fail as tool errors |
-| `HF_TOKEN` | Hugging Face (`huggingface-mcp-server`) | upstream's setup requires it, so gbench requires a token the Hub accepts; the pinned server calls the Hugging Face Hub API (`huggingface.co`) unauthenticated and never sends it (it builds an `HfApi` client that would read it but never calls it) | a free Hugging Face account, <https://huggingface.co/settings/tokens>; a token with the Read role is enough | free |
+| `HF_TOKEN` | Hugging Face (`huggingface-mcp-server`) | upstream's setup requires it, so gBench requires a token the Hub accepts; the pinned server calls the Hugging Face Hub API (`huggingface.co`) unauthenticated and never sends it (it builds an `HfApi` client that would read it but never calls it) | a free Hugging Face account, <https://huggingface.co/settings/tokens>; a token with the Read role is enough | free |
 | `NCI_API_KEY` | BioMCP (`biomcp`) | the NCI Clinical Trials Search API v2, `clinicaltrialsapi.cancer.gov` (header `x-api-key`) | <https://clinicaltrialsapi.cancer.gov/signin>; the MCP-Bench README notes that this site may need a US IP address to open (its issue #10) | free, per the MCP-Bench README |
 | `GOOGLE_MAPS_API_KEY` | Google Maps (`mcp-google-map`) | Google Maps Platform web services, `maps.googleapis.com`: the server calls `geocode`, `reverseGeocode`, `placesNearby`, `placeDetails`, `distancematrix`, `directions` and `elevation` of `@googlemaps/google-maps-services-js` | a Google Cloud project with billing enabled (<https://developers.google.com/maps/get-started>); in it, enable the **Geocoding API**, **Elevation API**, **Places API**, **Directions API** and **Distance Matrix API**, then create the key under APIs & Services > Credentials. Google lists Places API, Directions API and Distance Matrix API as Legacy since 2025-03-01 (<https://developers.google.com/maps/legacy>) and advises keeping them disabled on new projects, but the server calls these, not their replacements (Places API (New), Routes API), so they must be enabled; a key restricted to other APIs gets `REQUEST_DENIED` | needs a Google Cloud billing account; Google Maps Platform bills requests beyond its free monthly usage |
 
 Other variables some vendored servers read are not part of upstream's setup: they are in neither
 `mcp_servers/api_key` nor any `commands.json` `env` list, so upstream runs those servers without
-them, and gbench passes none of them to either container: `SEMANTIC_SCHOLAR_API_KEY` (Paper Search
+them, and gBench passes none of them to either container: `SEMANTIC_SCHOLAR_API_KEY` (Paper Search
 queries Semantic Scholar unauthenticated), `OPENFDA_API_KEY`, `ALPHAGENOME_API_KEY` and
 `CBIO_TOKEN` (optional in BioMCP). Weather Data's server carries its own weatherapi.com key in its
 code, and Movie Recommender's its own TMDB (`api.themoviedb.org`) key, as upstream.
 
 ### Checking the keys
 
-gbench checks every set server key itself before the run, in the gbench process and before any
+gBench checks every set server key itself before the run, in the gBench process and before any
 container starts (`server_key_problems` in `mcp_bench.py`): one fixed, read-only request with the
 key to the service its server calls, sent the way the server sends it.
 
@@ -436,7 +436,7 @@ again, up to 3 attempts 2 s apart, and stops the suite if it still has none. The
 check only confirms that the Hub accepts the token, since the pinned server never sends it. The
 result records the check in `server_key_check`.
 
-To check the keys before starting gbench, run the same requests on the host (the keys are read
+To check the keys before starting gBench, run the same requests on the host (the keys are read
 from the environment, so none is on a command line):
 
 ```bash
@@ -486,11 +486,11 @@ timeout, a refused connection).
 | `GBENCH_MCP_BENCH_IMAGE` | override the image name (default `gbench-mcp-bench:7a8eaeae`) |
 | `GBENCH_MCP_BENCH_DISTRACTION` | `--distraction-count` (upstream default 10; 0 disables distraction servers); another value is named in `protocol_overrides` and `leaderboard_comparable_reason` |
 | `GBENCH_MCP_BENCH_DISABLE_STABILITY` | run the judge once instead of the 5x stability average; named in `protocol_overrides` and `leaderboard_comparable_reason` |
-| `GBENCH_MCP_BENCH_ASSUME_NETWORK` | skip the launcher's network check (the name lookups and the connection) and assume the network is up, in the pre-run check and in the run; the connection check still runs, and so does gbench's own name check before the container starts |
+| `GBENCH_MCP_BENCH_ASSUME_NETWORK` | skip the launcher's network check (the name lookups and the connection) and assume the network is up, in the pre-run check and in the run; the connection check still runs, and so does gBench's own name check before the container starts |
 | `GBENCH_MCP_BENCH_NETWORK` | the container's docker network (default `bridge`); the metadata-server check runs on it, and a model endpoint on this host is reached at its gateway |
 | `GBENCH_MCP_BENCH_TIMEOUT_S` | container timeout (default 24h; full runs are long) |
-| `GBENCH_JUDGE_MODELS` / `GBENCH_JUDGE_MODEL` | the judge cascade (default `base.GEMINI_CASCADE`); gbench resolves it (`base.judge_cascade()`) and always passes the list into the container as `GBENCH_JUDGE_MODELS` |
-| `GBENCH_JUDGE_CASCADE_ROUNDS` / `GBENCH_JUDGE_BACKOFF` | passed through to the in-container cascade judge when set: the cascade's rounds (default 3) and backoff (default 1.0 s), the same knobs gbench uses |
+| `GBENCH_JUDGE_MODELS` / `GBENCH_JUDGE_MODEL` | the judge cascade (default `base.GEMINI_CASCADE`); gBench resolves it (`base.judge_cascade()`) and always passes the list into the container as `GBENCH_JUDGE_MODELS` |
+| `GBENCH_JUDGE_CASCADE_ROUNDS` / `GBENCH_JUDGE_BACKOFF` | passed through to the in-container cascade judge when set: the cascade's rounds (default 3) and backoff (default 1.0 s), the same knobs gBench uses |
 
 A pre-run check that finds a gap always ends the suite with `infra_required`; no variable runs
 the tasks anyway.
@@ -503,7 +503,7 @@ the tasks anyway.
    [Network](#network-and-the-cloud-metadata-server)).
 3. Serve the model so the container reaches it: a server on this host must listen on the docker
    bridge gateway (`172.17.0.1`) too; `vllm serve` listens on every interface unless `--host`
-   says otherwise. Without `--remote-endpoint`, the server gbench launches for a run with eval
+   says otherwise. Without `--remote-endpoint`, the server gBench launches for a run with eval
    suites listens on every interface (unless `GBENCH_SERVER_HOST` says otherwise).
 4. Set the keys ([The keys](#the-keys)) and, optionally, check them
    ([Checking the keys](#checking-the-keys)).
@@ -522,7 +522,7 @@ it is every model-under-test request's budget (see [Sampling](#sampling)). Add
 `--eval-limit 10` for a quick check: `--eval-limit N` runs N tasks, a seeded draw of the (shard's)
 task ids balanced across the server groups (the launcher's copy of `sampling.stratified_indices`,
 seed `mcp_bench`), not the first N in task-file order; the manifest records it
-(`subset_manifest.limit_draw`, `selected_task_ids`), and gbench refuses an image whose launcher
+(`subset_manifest.limit_draw`, `selected_task_ids`), and gBench refuses an image whose launcher
 does not report it (rebuild the image). The result
 payload carries `overall_score` (0-1), the four `dimensions`, `per_file`, `tasks_run`, the full
 `raw_metrics`, the `subset_manifest` (available/unavailable servers, kept/dropped counts, the
@@ -547,8 +547,8 @@ The upstream agent loop builds the model-under-test's requests as upstream does
 
 - **Thinking switch**: every request carries `chat_template_kwargs.enable_thinking` (in
   `extra_body`) set to the run's mode, `true` with `--thinking`, `false` without.
-- **Temperature**: gbench's rule for every suite: 1.0 with `--thinking`, 0.0 without. Upstream
-  sends none; gbench always sends one (`MCP_TEMPERATURE`, which the image's request settings put
+- **Temperature**: gBench's rule for every suite: 1.0 with `--thinking`, 0.0 without. Upstream
+  sends none; gBench always sends one (`MCP_TEMPERATURE`, which the image's request settings put
   on every model-under-test request). `--temperature`, or `GBENCH_MCP_BENCH_TEMPERATURE` (which
   takes precedence), sets another in either mode. The temperature is recorded under
   `official_sampling` and named in `protocol_overrides` and `leaderboard_comparable_reason`.
@@ -569,7 +569,7 @@ The upstream agent loop builds the model-under-test's requests as upstream does
   leaves less than 256 tokens is sent as it is, and upstream's own handling of the server's
   rejection applies.
 - **Request timeout**: with `--thinking` every request carries a timeout sized to the budget as
-  gbench's own requests are (`request_timeout_s` in `base.py`: `GBENCH_REQUEST_TIMEOUT_S`, default
+  gBench's own requests are (`request_timeout_s` in `base.py`: `GBENCH_REQUEST_TIMEOUT_S`, default
   1200, plus the budget divided by `GBENCH_MIN_DECODE_TOK_S`, default 8; 9392 s for a 65,536
   budget) to read the reply, and 5 s to connect as in the openai client's default. The upstream
   client builds `AsyncOpenAI` with no timeout, so the openai default (600 s to read the reply,
@@ -579,7 +579,7 @@ The upstream agent loop builds the model-under-test's requests as upstream does
   `task_timeout: 5000` (seconds, `config/benchmark_config.yaml`) still bounds a whole task.
 
 The image appends the settings it applied and the counts of the model-under-test's requests to
-`/out/model_requests.json`; gbench records them as `model_request_settings`, `model_replies`
+`/out/model_requests.json`; gBench records them as `model_request_settings`, `model_replies`
 (`replies`, `cut_at_max_tokens`: stopped at max_tokens, `cut_in_reasoning`: stopped there with no
 answer text, `fitted_to_context`, `refitted_after_rejection`, `failed_requests`, `timed_out`,
 `rejected_over_context`, `cancelled`), `model_failed_by_error` and `model_max_tokens_sent`.
@@ -623,7 +623,7 @@ tasks one after another, and flags a task with:
 | kind | when |
 | --- | --- |
 | `model_endpoint` | the last attempt of a model-under-test `get_completion` call ended in an error of the endpoint's side or the connection's (`failed_requests` above): upstream's 3 attempts did not get past it. The attribution is per call: a call whose last attempt got an empty reply, or a context-window rejection left to upstream's handling, is the model's outcome, whatever an earlier attempt or a concurrent call did |
-| `judge_outage` | upstream completed the task but its evaluator returned no evaluation (every judge stability run failed); upstream's aggregator skips such a result, so the task would silently drop out of the averages: gbench counts and names it |
+| `judge_outage` | upstream completed the task but its evaluator returned no evaluation (every judge stability run failed); upstream's aggregator skips such a result, so the task would silently drop out of the averages: gBench counts and names it |
 | `dns_failure` | the task's error, or a tool call's error reply (not a successful tool result, whose text may quote anything), shows a resolver that did not answer (`EAI_AGAIN`, "Temporary failure in name resolution", "no servers could be reached") naming one of the servers' API host names or the container's resolver, or a lookup of one of the servers' API host names that failed ("ENOTFOUND", "Name or service not known", ...). A name the model chose that does not exist or whose lookup fails (SERVFAIL also reads as `EAI_AGAIN`), or a `dig @<server the model chose>` that finds no server, is the model's outcome |
 | `dns_outage` | the launcher's DNS watchdog, which looks up the servers' API host names every 30 s while the tasks run, found at least half of them unresolvable while the task ran |
 | `credentialed_relay` | a session to a credentialed server failed outside the model while the task ran: not opened, its stdio server exited before it answered, the HTTP server did not report ready, or the session was lost or ended by a docker exec failure while in use (see [The server keys](#the-server-keys-the-credentialed-servers-container)) |
@@ -632,7 +632,7 @@ tasks one after another, and flags a task with:
 
 Upstream's aggregator (`ResultsAggregator.aggregate_current_metrics`, which produces the metrics
 upstream writes) gets the other tasks only, and the launcher writes each task's flags to
-`/out/harness_log.json`. gbench reads it: the Overall Score covers `tasks_scored` (per task file,
+`/out/harness_log.json`. gBench reads it: the Overall Score covers `tasks_scored` (per task file,
 weighted by the file's scored tasks; a file with none left out), `tasks_unscored` counts the others
 per kind with their ids, `harness_errors` carries one entry for them, the reason names them and
 the status is `completed_with_errors`. When no task is left to score, the run hard-errors
@@ -647,7 +647,7 @@ that average stays their score, as upstream computes it; `harness_errors` carrie
 `completed_with_errors`. `dns_watchdog` records the watchdog's rounds, outages and the names that
 failed.
 
-A credentialed-server session that failed on gbench's relay during the run, or a
+A credentialed-server session that failed on gBench's relay during the run, or a
 credentialed-servers container that is not running at its end, is a harness error of the run:
 `harness_errors` carries an entry of kind `credentialed_relay` (`sessions_failed`, the first
 `failures` with their times, `container_running_at_end`, `container_state`), the reason names it,
@@ -655,19 +655,19 @@ and the status is `completed_with_errors`; the tasks the bridge recorded such a 
 already left out of the score (above).
 
 The bridge's failure file sits in the model container, where the model-driven servers run, so
-gbench cross-checks it with its own relay: when tasks are left out as `credentialed_relay` while
+gBench cross-checks it with its own relay: when tasks are left out as `credentialed_relay` while
 the relay recorded no session failure during the run and the credentialed-servers container still
 ran at its end, the result counts them (`unconfirmed_bridge_failures`) and the reason names them.
 Such a record can be a session that never reached the relay (it did not answer) or one written by
-a process in the model container; gbench cannot tell the two apart, and those tasks stay out of
+a process in the model container; gBench cannot tell the two apart, and those tasks stay out of
 the score (the image's aggregation leaves them out).
 
 ## Reading the result
 
 `accuracy` is the Overall Score x 100. `leaderboard_comparable` is always `false`, and
-`leaderboard_comparable_reason` names why: the judge is gbench's Gemini cascade instead of
+`leaderboard_comparable_reason` names why: the judge is gBench's Gemini cascade instead of
 o4-mini, plus, when applicable, the `protocol_overrides` (a distraction count other than 10,
-judge stability off, the temperature gbench sends, which upstream does not), replies cut at a `--thinking` budget, model
+judge stability off, the temperature gBench sends, which upstream does not), replies cut at a `--thinking` budget, model
 requests that failed (harness errors; the status is then `completed_with_errors`), tasks left out
 of the score because a harness error fell in them, failed judge calls of scored tasks (a partial
 judge outage, which also makes the status `completed_with_errors`), requests
@@ -675,7 +675,7 @@ the context window rejected or the harness cancelled, a missing model request re
 `--eval-limit` or a `--shard`. `is_full` is `false` whenever the run
 was not the full task set as upstream runs it (`--eval-limit` or `--shard`).
 
-`--shard I/N`: gbench validates the shard (a malformed `GBENCH_SHARD` is an error before anything
+`--shard I/N`: gBench validates the shard (a malformed `GBENCH_SHARD` is an error before anything
 starts) and passes it into the container normalized; the launcher keeps shard I of the sorted
 task ids (every N-th starting at the I-th) before `MCP_TASK_LIMIT`, and stops on a malformed value
 itself. The result records `shard`. A shard that holds no task reports no score (`accuracy` null,

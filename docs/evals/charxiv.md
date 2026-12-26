@@ -17,7 +17,7 @@ chart whose image cannot be found stops the run; its questions are never sent te
 
 **The chart bytes are the official harness's files.** CharXiv's README has the charts
 downloaded as the dataset's `images.zip` and unzipped into `images/`, and `generate.py` sends
-`images/{figure_id}.jpg` byte for byte (`gpt.py` `encode_image`). gbench reads the same member
+`images/{figure_id}.jpg` byte for byte (`gpt.py` `encode_image`). gBench reads the same member
 (`<figure_id>.jpg`, the basename of the row's `figure_path`) from `images.zip` at the pinned
 revision (141,454,217 bytes, sha256
 `c4b151cef2aba35523764dd1091d719d64acf81a16904d72f31da2723efbd855`, checked on every run). The
@@ -56,7 +56,7 @@ The grading calls are the ones upstream's `src/evaluate.py` makes:
   `response_schema` (`extracted_answer`, `score`) so deterministic temperature-0 retries do not
   drift on key naming. A reply that fails is asked again,
   up to upstream's **10 attempts** per prompt (`max_retries=10`). After that the prompt's
-  answers are `JUDGE_FAILED`. The grader here is gbench's Gemini substitute, so its failure is a
+  answers are `JUDGE_FAILED`. The grader here is gBench's Gemini substitute, so its failure is a
   judge failure, never the model's outcome: those answers are left out of their track's
   denominator (`scoring_excluded`), counted in `judge_failures` and each track's `judge_failed`,
   named in `leaderboard_comparable_reason`, and the run reports `completed_with_errors`.
@@ -83,15 +83,15 @@ tracks are `questions_all_tracks` / `correct_all_tracks`, and `charxiv_tracks` h
 questions, graded answers, correct answers, outages and judge failures. When neither track has a
 graded answer the accuracy is withheld (`null` with `accuracy_withheld_reason`).
 
-**Judge backend.** Canonical CharXiv pins `gpt-4o-2024-05-13`; gbench grades with its standard
+**Judge backend.** Canonical CharXiv pins `gpt-4o-2024-05-13`; gBench grades with its standard
 Gemini judge cascade - the reference grader it uses across all judged suites, by convention (a
 grader choice, not a fidelity defect). The prompts (batched as upstream batches them), rubrics and JSON contract are identical. The
-numbers are CharXiv-protocol-faithful, graded by gbench's cascade rather than the paper's
+numbers are CharXiv-protocol-faithful, graded by gBench's cascade rather than the paper's
 GPT-4o, so they are a gbench-internal number rather than a like-for-like leaderboard entry
 (`leaderboard_comparable=false`); label accordingly against the paper's GPT-4o leaderboard.
 `leaderboard_comparable_reason` states this, names the judge `max_tokens` that is not sent (see
 Requirements), judge failures and outages, an `--eval-limit` subset, a `GBENCH_SHARD`
-shard, a temperature other than the mode's (gbench's 1.0 of a thinking run, or an operator-set value) and
+shard, a temperature other than the mode's (gBench's 1.0 of a thinking run, or an operator-set value) and
 replies cut off by the run's token budget rather
 than at an official cap (`replies_cut_off_by_budget`; `replies_cut_off_in_reasoning` counts
 those that ran out inside the reasoning channel with no answer); `dataset` names the pinned
@@ -104,7 +104,7 @@ revision.
   `GEMINI_API_KEYS` wins when both are set): required (the judge grades every question; without
   it the suite **hard-errors** via `infra_required`, never skipping and never scoring on
   fabricated data). No other API keys.
-- `datasets` (a core gbench dependency) to fetch the pinned `princeton-nlp/CharXiv`
+- `datasets` (a core gBench dependency) to fetch the pinned `princeton-nlp/CharXiv`
   `validation` split from the HF Hub (about 150 MB with the test split; needs network on first
   run, cached thereafter), and `huggingface_hub` for the pinned `images.zip` (about 141 MB,
   downloaded once into the HF cache; a failed download is a hard error, `infra_required`). To
@@ -112,7 +112,7 @@ revision.
   f441eb632fc62f6f777830a0f47619e6e86459b0`.
 - No new pip packages: the grading rubrics are vendored in-tree.
 - **Sampling**, per mode, as CharXiv's API clients send it (`src/generate_lib/` @ `7ebe88f`).
-  The temperature follows gbench's rule in both modes, **1.0 with `--thinking`, 0.0 without**
+  The temperature follows gBench's rule in both modes, **1.0 with `--thinking`, 0.0 without**
   (`gpt.py`'s 0.0 is recorded). Without `--thinking`, the rest of the chat-model client `gpt.py`:
   top_p 1.0, seed 42 and **`max_tokens` 1,000**, so `--max-output-tokens` is not applied (`max_output_tokens_note`) and a
   reply that stops at 1,000 tokens is graded as it arrived (`replies_at_official_max_tokens`

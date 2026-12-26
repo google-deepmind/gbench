@@ -2,7 +2,7 @@
 
 Gorilla APIBench (Patil et al., 2023; [ShishirPatil/gorilla](https://github.com/ShishirPatil/gorilla)
 `eval/`): can the model write the one-line API call that performs a task, choosing from real
-machine-learning APIs? gbench runs Gorilla's own evaluation on all three API hubs (TorchHub,
+machine-learning APIs? gBench runs Gorilla's own evaluation on all three API hubs (TorchHub,
 HuggingFace, TensorFlow Hub) in the four settings the repo ships and the paper reports: 0-shot (the
 headline) and the BM25, GPT-Index and Oracle retriever settings.
 
@@ -13,7 +13,7 @@ headline) and the BM25, GPT-Index and Oracle retriever settings.
   questions per setting, the same question ids in every setting: 1775 per setting, 7100 in total;
   12 files, about 8 MB). The retriever files are the 0-shot questions with the document Gorilla's
   BM25 or GPT-Index retriever returned, or the reference document (oracle), already appended to
-  the question text ("Use this API documentation for reference: ..."). gbench runs these shipped,
+  the question text ("Use this API documentation for reference: ..."). gBench runs these shipped,
   pre-retrieved files through `get_llm_responses.py`'s `encode_question`: they are the fixed
   inputs behind the repo's own responses for the three settings
   (`eval/eval-data/responses/<hub>/response_<hub>_Gorilla_{FT,RT}_{bm25,gpt_index,oracle}.jsonl`),
@@ -52,7 +52,7 @@ headline) and the BM25, GPT-Index and Oracle retriever settings.
   per-hub tallies score the same text. The scorer is the same in every setting.
 - The port was checked against the upstream scripts (run with Gorilla's own compiled grammar) on
   1775 x 6 synthetic replies per hub: identical accuracy and hallucination rates, both with that
-  grammar and with the `tree-sitter-python` 0.21.0 wheel gbench uses.
+  grammar and with the `tree-sitter-python` 0.21.0 wheel gBench uses.
 
 ## Headline and how to read the result
 - `per_setting.<setting>.per_hub.<hub>`: `accuracy` (Gorilla's "Final Functionality accuracy"),
@@ -68,7 +68,7 @@ headline) and the BM25, GPT-Index and Oracle retriever settings.
   `accuracy_withheld_reason`, never the retriever settings' pooled number under the 0-shot name.
 - `category_accuracy` is keyed `<hub>/<setting>` (for example `torchhub/0_shot`).
 - `leaderboard_comparable` is always `false`: APIBench publishes each hub separately, so the
-  cross-hub mean is a gbench aggregate. Compare `per_setting` / `per_hub` with published numbers.
+  cross-hub mean is a gBench aggregate. Compare `per_setting` / `per_hub` with published numbers.
   The reason also
   lists `--eval-limit`, a shard, a temperature other than 0 (upstream samples at 0), decoding
   penalties or `--attempt-count > 1` when present.
@@ -83,7 +83,7 @@ headline) and the BM25, GPT-Index and Oracle retriever settings.
   A file that cannot be downloaded, or a question file that does not match its pinned blob id,
   stops the suite with an `[INFRA REQUIRED]` error.
 - Python packages for the AST scorer: `tree-sitter==0.21.3` and `tree-sitter-python==0.21.0`.
-  Both are pinned in gbench's `evals` extra (`pip install -e '.[evals]'`) on x86/x86_64 platforms;
+  Both are pinned in gBench's `evals` extra (`pip install -e '.[evals]'`) on x86/x86_64 platforms;
   to add them to an existing x86/x86_64 environment:
   ```bash
   pip install 'tree-sitter==0.21.3' 'tree-sitter-python==0.21.0'
@@ -113,7 +113,7 @@ The run logs its planned workload in one line at its start (for example `[gorill
 --eval-limit 5: 5 sample(s) x 1 attempt = 5 generations`) and records it in the result as
 `eval_limit_plan` (`limit`, `samples`, `per_setting`, `attempts_per_sample`, `generations`).
 
-Sampling: temperature 0.0 without `--thinking`, 1.0 with it (gbench's rule for every suite);
+Sampling: temperature 0.0 without `--thinking`, 1.0 with it (gBench's rule for every suite);
 Gorilla's `get_llm_responses.py` sends 0 (`gorilla/eval/get_llm_responses.py` at the pinned
 commit), recorded under `official_sampling`. `--temperature`, or
 `GBENCH_GORILLA_APIBENCH_TEMPERATURE` for this suite alone (it takes precedence), overrides it and

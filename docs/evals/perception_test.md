@@ -12,7 +12,7 @@ order, and what would happen next?
   seconds, CC BY 4.0, not gated. The answers of the test split are not public.
 - The files come from the authors' bucket (`dm-perception-test`), each at one generation. The
   questions and the list of cuts are pinned by SHA-256.
-- The videos are in one zip of 75 GB. gbench reads its index and fetches only the videos that a run
+- The videos are in one zip of 75 GB. gBench reads its index and fetches only the videos that a run
   needs, about 13 MB each, and checks them against the CRC-32 in the index. They stay in
   `$GBENCH_CACHE_DIR/perception_test` for the next run.
 - 362 of the videos go on after the point where an answer shows, such as the end of a cup game. The
@@ -29,7 +29,7 @@ order, and what would happen next?
   second, whatever `num_frames` says. Give the server's version and this setting with a score.
 - `GBENCH_PERCEPTION_TEST_FRAMES=16` sends 16 evenly spaced frames as images instead (128 at most),
   for a model that takes no video. If the model's config doesn't say how many tokens an image takes,
-  gbench counts 1,120 (17,920 for 16 images); `GBENCH_IMAGE_SOFT_TOKENS` changes that.
+  gBench counts 1,120 (17,920 for 16 images); `GBENCH_IMAGE_SOFT_TOKENS` changes that.
 - Before any video is fetched, a tiny video (or tiny images) shows whether the endpoint takes it and
   adds it to the prompt. If not, the suite stops with `infra_required`.
 

@@ -5,7 +5,7 @@ haystack long-context retrieval where the target is one of several near-identica
 "needles" planted in a long multi-turn context. **Scoring: the canonical MRCR metric.** The response must START with the row's
 `random_string_to_prepend` canary (0 otherwise), the canary is stripped from both
 sides, and the score is the `difflib.SequenceMatcher` ratio. The headline `accuracy`
-is the **mean ratio**; `exact_match_rate` (gbench's, not an upstream metric) reports verbatim
+is the **mean ratio**; `exact_match_rate` (gBench's, not an upstream metric) reports verbatim
 reproductions: replies that start with the canary and, with it stripped from both sides, equal
 the answer character for character. A near-copy with a grade of 0.99 (a missing sign-off, added
 `**` markup) counts in the mean grade but is not a verbatim reproduction.
@@ -54,7 +54,7 @@ the answer character for character. A near-copy with a grade of 0.99 (a missing 
 - The headline `accuracy` pools needle counts and the bins that fit, so it is marked
   `leaderboard_comparable: false`; compare published MRCR figures against `mrcr_bins`.
   `leaderboard_comparable_reason` also names an `--eval-limit` subset, the temperature, which
-  upstream does not send (gbench's 1.0 with `--thinking` or 0.0 without, or an operator-set value), and requests that got no reply.
+  upstream does not send (gBench's 1.0 with `--thinking` or 0.0 without, or an operator-set value), and requests that got no reply.
 - Loading counts the rows near the window edge (about 220-240 of them, 8 at a time) and bins
   every row that fits, even for `--eval-limit` runs: expect a few minutes at a 128K window and
   longer at 256K, depending on the server.
@@ -62,7 +62,7 @@ the answer character for character. A near-copy with a grade of 0.99 (a missing 
 ## Sampling
 The upstream reference loop (the "How to run" section of the `openai/mrcr` dataset card at the
 pinned revision) calls `client.chat.completions.create(model=MODEL, messages=messages)` with no
-temperature and no `max_tokens`. gbench sends no `max_tokens` either, in both modes (generation
+temperature and no `max_tokens`. gBench sends no `max_tokens` either, in both modes (generation
 up to the end of the context window), but always sends the temperature of its rule: **1.0 with
 `--thinking`, 0.0 without**; the run is recorded with
 `temperature_matches_official: false` and the temperature is named in

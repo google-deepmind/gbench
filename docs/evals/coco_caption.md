@@ -9,7 +9,7 @@ COCO captioning results (papers, PaliGemma/Gemma reports) use, with lmms-eval's
   dataset lmms-eval's `coco_karpathy_test` loads): 5,000 COCO-2014 val images, each with its
   Karpathy reference sentences (5 per image; 6 for ten images).
 - Images: lmms-eval downloads each row's `url` (`http://images.cocodataset.org/val2014/...`).
-  gbench takes the same files from `lmms-lab/COCO-Caption` `val`, pinned revision `c3213b54`,
+  gBench takes the same files from `lmms-lab/COCO-Caption` `val`, pinned revision `c3213b54`,
   matched by file name; those bytes are the val2014 JPEGs served at the COCO URLs (checked byte
   for byte on a random sample of 30 test images), and they are sent unchanged. All 5,000 test
   file names are present in that split; a missing or undecodable image stops the run.
@@ -24,7 +24,7 @@ COCO captioning results (papers, PaliGemma/Gemma reports) use, with lmms-eval's
   `--thinking` every request carries temperature 0, top_p 1.0 and **`max_tokens` 64**, so
   `--max-output-tokens` is not applied (`max_output_tokens_note` says so), and a caption that
   stops at 64 tokens is scored as it arrived (`replies_at_official_max_tokens` counts them).
-  With `--thinking` lmms-eval's sampling is the same, temperature 0 and top_p 1.0, but gbench
+  With `--thinking` lmms-eval's sampling is the same, temperature 0 and top_p 1.0, but gBench
   samples every thinking request at **temperature 1.0** (top_p stays 1.0), by its rule
   (1.0 with `--thinking`, 0.0 without)
   (`official_sampling` records `temperature_matches_official: false`). lmms-eval's client
@@ -80,7 +80,7 @@ COCO captioning results (papers, PaliGemma/Gemma reports) use, with lmms-eval's
   The run logs its planned workload at its start and records it as `eval_limit_plan`.
 
 ## Requirements
-- The `evals` extra (`pip install -e ".[evals]"` in the gbench checkout; installs `pycocoevalcap`,
+- The `evals` extra (`pip install -e ".[evals]"` in the gBench checkout; installs `pycocoevalcap`,
   which pulls in `pycocotools`).
 - A **Java runtime** on `PATH` (the PTB tokenizer and METEOR run bundled Java jars), for
   example `apt install default-jre-headless`. Checked with OpenJDK 21.

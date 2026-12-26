@@ -2,7 +2,7 @@
 
 PutnamBench's informal problems: William Lowell Putnam Competition problems (1962-2025) that the
 model solves in natural language. PutnamBench's leaderboard is formal only (Lean, Isabelle,
-Rocq), so this track is a gbench protocol and is never leaderboard-comparable. For the
+Rocq), so this track is a gBench protocol and is never leaderboard-comparable. For the
 machine-checked Lean 4 track, see [putnam_formal](putnam_formal.md).
 
 ## Dataset (pinned)
@@ -17,7 +17,7 @@ git blob id `77675840ebadc2bc9b5a93f390bb0a678f33dbbc` on every load. The catego
 problem's first tag.
 
 ## Protocol
-**Prompt** (gbench's; PutnamBench publishes no informal protocol): the problem statement,
+**Prompt** (gBench's; PutnamBench publishes no informal protocol): the problem statement,
 followed by "Solve the mathematical problem and state your final answer on the last line in the
 format: 'Final Answer: <answer>'." With `--eval-thinking` the instruction asks for a step-by-step
 proof instead of a plain solution; the rest is unchanged.
@@ -36,11 +36,11 @@ proof instead of a plain solution; the rest is unchanged.
   (`(-5+4\sqrt{2})/3` against `(4\sqrt{2}-5)/3`, "The sum is 3." against `$3$`) and answers
   `\boxed{Correct}` or `\boxed{Incorrect}`.
 - everything else (a prose reference, a case split, or a proof problem with no reference) goes to
-  the **LLM proof judge**, which receives the dataset's problem statement (not gbench's
+  the **LLM proof judge**, which receives the dataset's problem statement (not gBench's
   instruction around it) and the reference when the release has one, and answers
   `Grade: CORRECT / INCORRECT`.
 
-Both judges run on the gbench Gemini judge cascade at temperature 0.0 (gbench's deterministic
+Both judges run on the gBench Gemini judge cascade at temperature 0.0 (gBench's deterministic
 judge default; the informal track has no upstream grader). The proof judge's verdict is its
 last `Grade: CORRECT` / `Grade: INCORRECT` line, read after markdown and LaTeX around it are
 removed (`**Grade:** CORRECT`, `Grade: **CORRECT**` and `**Grade**: INCORRECT` all count), or a
@@ -65,7 +65,7 @@ The headline `accuracy` is the share of the scored problems graded correct (pass
 
 The problems with a single closed-form reference are graded on their answer, while every other
 problem (including the 175 whose reference states an answer in prose or as a case split) is
-graded by the proof judge on the rigor of the proof. This mixed standard is part of the gbench
+graded by the proof judge on the rigor of the proof. This mixed standard is part of the gBench
 protocol, which has no upstream counterpart.
 
 ## Requirements
@@ -75,8 +75,8 @@ protocol, which has no upstream counterpart.
   never skips, never scores proofs as wrong) if no key is set, or the live check rejects the key
   or finds a model of the judge cascade (`GBENCH_JUDGE_MODELS`, default `base.GEMINI_CASCADE`)
   that the API does not serve.
-- **`google-genai`**, the judge client (in gbench's `evals` extra): `pip install -e ".[evals]"` in
-  the gbench checkout.
+- **`google-genai`**, the judge client (in gBench's `evals` extra): `pip install -e ".[evals]"` in
+  the gBench checkout.
 - **Network** access to `codeload.github.com` on the first run (the dataset tarball) and to the
   Gemini API for judging.
 
@@ -99,6 +99,6 @@ Add `--eval-limit 20` for a quick subset of 20 problems (stratified by tag). The
   `replies_cut_off_in_reasoning` counts those that ran out inside the reasoning channel with no
   answer), and `leaderboard_comparable_reason` names them.
 - **`leaderboard_comparable` is always `false`**: PutnamBench has no informal leaderboard, and the
-  judge is gbench's. `leaderboard_comparable_reason` also names an `--eval-limit` subset, a
+  judge is gBench's. `leaderboard_comparable_reason` also names an `--eval-limit` subset, a
   `GBENCH_SHARD` shard, judge failures (`JUDGE_FAILED`, excluded) and judge outages. The
   result's `dataset` field records the pinned release.

@@ -32,7 +32,7 @@ Ported from the official MMMU-Pro code (MMMU-Benchmark/MMMU `mmmu-pro/` @ `b26bd
   `Answer:`, else `(X)` / `X ` / `X.` candidates (the last one wins), else an option's text
   quoted in a reply of more than 5 words, else a random letter. The random letter is drawn
   from an RNG seeded with the question id, so a rerun scores the same.
-- **Sampling**: `infer_gpt.py` sends no temperature and no top-p. gbench sends no top-p either,
+- **Sampling**: `infer_gpt.py` sends no temperature and no top-p. gBench sends no top-p either,
   in both modes, but always sends the temperature of its rule: **1.0 with `--eval-thinking`, 0.0
   without** (`temperature_matches_official: false`, named in `leaderboard_comparable_reason`). `--temperature` or `GBENCH_MMMU_PRO_TEMPERATURE` override
   it in both modes; `official_sampling` records the setting, the
@@ -59,10 +59,10 @@ Ported from the official MMMU-Pro code (MMMU-Benchmark/MMMU `mmmu-pro/` @ `b26bd
   `category_accuracy` is keyed `standard_10/cot`, `vision/direct`, and so on.
 - `leaderboard_comparable` would be true for a full, unsharded run with both prompt modes, no
   temperature sent, a reply for every request and no reply cut off by the run's token budget (a
-  reply that stops at the 4,096 cap without `--eval-thinking` is the protocol's outcome); gbench
+  reply that stops at the 4,096 cap without `--eval-thinking` is the protocol's outcome); gBench
   always sends a temperature (its rule), so the reason always names it. It is
   false, with the reason, for an `--eval-limit` subset, a `GBENCH_SHARD` shard, a single prompt
-  mode, the temperature sent (gbench's 1.0 with thinking or 0.0 without, or a value set with
+  mode, the temperature sent (gBench's 1.0 with thinking or 0.0 without, or a value set with
   `--temperature` or the variable above),
   requests that got no
   reply, or replies cut off by the run's token budget rather than at an official cap
@@ -93,7 +93,7 @@ Ported from the official MMMU-Pro code (MMMU-Benchmark/MMMU `mmmu-pro/` @ `b26bd
   settings) is withheld when a setting got none. The run logs the plan at its start and records
   it as `eval_limit_plan`.
 - `--eval-max-soft-tokens` (`70`/`140`/`280`/`560`/`1120`) sets the image soft-token budget.
-  gbench sets it on the server it launches, so it cannot be combined with `--remote-endpoint`;
+  gBench sets it on the server it launches, so it cannot be combined with `--remote-endpoint`;
   on a remote server configure the budget server-side.
 
 ## Requirements
@@ -108,7 +108,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
        --tokenizer google/gemma-4-E4B-it --evals mmmu_pro \
        --max-output-tokens 65536 --eval-limit 20
 ```
-With a server that gbench launches, the soft-token budget can be set too:
+With a server that gBench launches, the soft-token budget can be set too:
 ```bash
 gbench --evals-only --models google/gemma-4-E4B-it --num-gpus 1 --evals mmmu_pro \
        --eval-max-soft-tokens 280 --max-output-tokens 65536 --eval-limit 20

@@ -1020,7 +1020,7 @@ def test_gaia2_launcher_runs_are_through_the_hooks():
 def test_guarded_suites_document_the_rule(suite):
     doc = _read(f"docs/evals/{suite}.md")
     assert CG.FIREWALL_COMMAND in doc and "169.254.169.254:80" in doc
-    assert "iptables-persistent" in doc and "gbench never runs sudo" in doc
+    assert "iptables-persistent" in doc and "gBench never runs sudo" in doc
     assert "`container_guard.require_metadata_blocked`" in doc
 
 

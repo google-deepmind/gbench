@@ -15,7 +15,7 @@ state and compare to a reference), writing a `result.txt` value in [0,1]. There 
 
 Pinned harness: commit `10f830d8af0557c72c4a43b7a8a9e49fce09e3cd`.
 
-## What gbench changes (everything else is upstream verbatim)
+## What gBench changes (everything else is upstream verbatim)
 - Delegates to the pinned OSWorld harness inside a LOCAL orchestrator image
   (`gbench/docker/ui_control_osworld.Dockerfile`), driven **docker-out-of-docker**: OSWorld's
   `docker` provider (`DesktopEnv(provider_name="docker")`) spawns a **sibling QEMU-VM container**
@@ -24,7 +24,7 @@ Pinned harness: commit `10f830d8af0557c72c4a43b7a8a9e49fce09e3cd`.
   bind-mounting the Ubuntu qcow2.
 - **Model wiring**: the agent (`mm_agents.PromptAgent`) runs host-side in the orchestrator and calls
   the served model over `/v1`. Its `call_llm` routes by model-name prefix; the `gpt` branch honours
-  `OPENAI_BASE_URL`. Since vLLM rejects an unknown model id, gbench passes `--model gpt-4o` (a routing
+  `OPENAI_BASE_URL`. Since vLLM rejects an unknown model id, gBench passes `--model gpt-4o` (a routing
   alias for the OpenAI-compatible path), sets `OPENAI_BASE_URL` to the served endpoint, and monkeypatches
   the outgoing payload `model` field to the real served name.
 - **The docker socket.** The orchestrator container mounts `/var/run/docker.sock` and runs on the
@@ -34,11 +34,11 @@ Pinned harness: commit `10f830d8af0557c72c4a43b7a8a9e49fce09e3cd`.
   socket gives the orchestrator process, which turns the model's replies into those actions,
   root-equivalent access to the host's docker daemon (and so to whatever the host can reach), and
   the host network lets it reach every service listening on the host; a flaw in the harness or
-  the launcher that let model output run inside the orchestrator would reach both. gbench keeps
+  the launcher that let model output run inside the orchestrator would reach both. gBench keeps
   upstream's design (the provider cannot run without a daemon it can reach) and keeps credentials
   out of that container: it gets `GBENCH_MODEL_API_KEY=dummy`, and the orchestrator's
-  `OPENAI_BASE_URL` is always gbench's relay (`swebench_common.EndpointRelay`, a thread of the
-  gbench process on `127.0.0.1`), which forwards only `/v1/chat/completions`, `/v1/completions`
+  `OPENAI_BASE_URL` is always gBench's relay (`swebench_common.EndpointRelay`, a thread of the
+  gBench process on `127.0.0.1`), which forwards only `/v1/chat/completions`, `/v1/completions`
   and `/v1/models` to the endpoint and adds the key when there is one
   (`GBENCH_OSWORLD_MODEL_API_KEY`, else `VLLM_API_KEY`, else `OPENAI_API_KEY`); the result
   records it as `model_endpoint_relay`, and the endpoint failures it counts make the run
@@ -55,7 +55,7 @@ Pinned harness: commit `10f830d8af0557c72c4a43b7a8a9e49fce09e3cd`.
   (`results/`, the subset manifest and the summary; the result records it as `run_dir`), created
   mode `0700` for your user (the orchestrator runs as root in its container, which may write there;
   a Docker daemon with user-namespace remapping cannot, and the run then produces no summary). The
-  launcher hands the directory back to your user when it ends (`OSWORLD_HOST_OWNER`). gbench
+  launcher hands the directory back to your user when it ends (`OSWORLD_HOST_OWNER`). gBench
   keeps it after the run (the per-step screenshots and trajectories are there); delete old ones
   when you no longer need them. An orchestrator image without the current launcher label (below)
   is refused before the run starts.
@@ -77,7 +77,7 @@ harness errors, never the model's outcome: left out of the headline and of each 
 `accuracy` is null with `accuracy_withheld_reason` and `status` is `failed`. The in-container
 summary's raw rate, which counts a missing task as 0, is kept as `success_rate_missing_as_zero`
 (overall and per domain). The per-domain breakdown and `n_selected`/`n_scored`/`n_missing` are
-also reported. gbench never fabricates a scalar; a run that produces no summary hard-errors.
+also reported. gBench never fabricates a scalar; a run that produces no summary hard-errors.
 
 ## Prerequisites (the suite HARD-ERRORS via `infra_required`, never skips / never a fake number)
 
@@ -87,7 +87,7 @@ virtualization**. Without `/dev/kvm` (e.g. a GCP VM without nested-virt licensin
 TCG software emulation and the desktop will not boot in time, so the suite hard-errors. Run on bare
 metal or a nested-virt-enabled VM.
 
-### 2. Build the LOCAL orchestrator image (gbench never pulls it)
+### 2. Build the LOCAL orchestrator image (gBench never pulls it)
 ```bash
 docker build -t gbench-ui-control-osworld:10f830d8 -f gbench/docker/ui_control_osworld.Dockerfile gbench/docker
 ```
@@ -95,14 +95,14 @@ Bakes the pinned OSWorld harness + its deps (torch/transformers/opencv/pyautogui
 installed against `gbench/docker/ui_control_osworld.constraints.txt` (the resolved set of the image
 whose model wiring was checked; the build fails on any other set, and the Python and Debian sets are
 recorded in `/opt/gbench`), +
-the gbench adapter. The image carries the label `org.gbench.ui-control-osworld-launcher=5` (the
+the gBench adapter. The image carries the label `org.gbench.ui-control-osworld-launcher=5` (the
 launcher that writes into the run's own directory, applies and reports `--shard`, draws
 `--eval-limit` across the domains, skips an empty shard, records the model requests that failed on
-the endpoint's side per example, hands the run directory back to your user and passes gbench's
-temperature as run.py's `--temperature`); gbench refuses an
+the endpoint's side per example, hands the run directory back to your user and passes gBench's
+temperature as run.py's `--temperature`); gBench refuses an
 image without it,
-or with another value (`infra_required` with the build command). Rebuild after pulling gbench
-changes to `gbench/docker/ui_control_osworld_*`. (These deps hard-conflict with the vLLM stack, hence a container, not the gbench serving environment.)
+or with another value (`infra_required` with the build command). Rebuild after pulling gBench
+changes to `gbench/docker/ui_control_osworld_*`. (These deps hard-conflict with the vLLM stack, hence a container, not the gBench serving environment.)
 
 ### 3. Provision the Ubuntu VM disk (`GBENCH_OSWORLD_VM_DIR`)
 Download + unzip the OSWorld Ubuntu qcow2 (~12 GB) into `docker_vm_data/`, and point
@@ -122,9 +122,9 @@ docker pull happysixd/osworld-docker@sha256:0e6497a9295647cf05bf2b2af522fdd79bde
 docker tag happysixd/osworld-docker@sha256:0e6497a9295647cf05bf2b2af522fdd79bdeba2737595259cab310a3bcf6baa9 happysixd/osworld-docker
 ```
 OSWorld's docker provider starts the VM container from `happysixd/osworld-docker` by name (its
-`latest` tag) and would pull that tag itself if it were missing; gbench never pulls it. The digest
+`latest` tag) and would pull that tag itself if it were missing; gBench never pulls it. The digest
 is Docker Hub's `happysixd/osworld-docker:latest` (the repository's only tag, pushed 2024-10-17;
-linux/amd64), and the tag makes the name the provider uses point at it. Before every run gbench
+linux/amd64), and the tag makes the name the provider uses point at it. Before every run gBench
 checks that `happysixd/osworld-docker@sha256:0e6497a9295647cf05bf2b2af522fdd79bdeba2737595259cab310a3bcf6baa9` is on the
 host daemon and that `happysixd/osworld-docker`, the name the provider starts, is that same image;
 a missing or different image **hard-errors** (`infra_required`) with the two commands above. The
@@ -138,12 +138,12 @@ reference and the verified image id).
 The model's pyautogui actions run inside the task VM, whose container (started by OSWorld's docker
 provider on docker's default bridge) has network access, and a docker container reaches the VM's
 metadata server at `169.254.169.254`, which hands out the VM's service-account token. Before the
-orchestrator starts, gbench checks that it is unreachable from docker's default bridge and from a
-user-defined bridge network (gbench creates a temporary one, `gbench-metadata-probe-<id>`, and
+orchestrator starts, gBench checks that it is unreachable from docker's default bridge and from a
+user-defined bridge network (gBench creates a temporary one, `gbench-metadata-probe-<id>`, and
 removes it right after): a short-lived probe container of `gbench-ui-control-osworld:10f830d8`
 (`--pull never`) opens and closes a TCP connection to `169.254.169.254:80` and sends nothing. A
 connection that opens, or a probe without a clear verdict, hard-errors (`infra_required`) naming
-the fix. Block it once on the host; gbench never runs sudo or changes the host's firewall itself:
+the fix. Block it once on the host; gBench never runs sudo or changes the host's firewall itself:
 ```bash
 sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
 sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save   # keep it
@@ -225,7 +225,7 @@ ls -l /dev/kvm                                                              # ->
 ```
 
 **4. Provision the OSWorld prerequisites on that VM** exactly as in the sections above, on the CPU VM:
-   install Docker (add your user to the `docker` group), install gbench from its checkout (`pip install -e .`;
+   install Docker (add your user to the `docker` group), install gBench from its checkout (`pip install -e .`;
    a `--remote-endpoint` run needs neither vLLM nor a GPU, see the deps policy), then do prereq steps
    **2-4**: build the orchestrator image, download+unzip the Ubuntu qcow2 into
    `$GBENCH_OSWORLD_VM_DIR/docker_vm_data/`, and pull and tag the pinned task image
@@ -260,14 +260,14 @@ gbench --evals-only \
 | `GBENCH_UI_CONTROL_OSWORLD_TASK_IMAGE` | `happysixd/osworld-docker` | must be unset or `happysixd/osworld-docker`: OSWorld's docker provider starts that name (the pinned digest, step 4); another value is `infra_required` |
 | `GBENCH_OSWORLD_VM_DIR` | (required) | identity-mounted dir holding `docker_vm_data/Ubuntu.qcow2`; each run writes to its own `gbench_runs/<run id>/` under it |
 | `GBENCH_OSWORLD_MODEL_ENDPOINT` | (derived) | override the model `/v1` URL (this server gets the key of the next row) |
-| `GBENCH_OSWORLD_MODEL_API_KEY` | `VLLM_API_KEY`, else `OPENAI_API_KEY` | the endpoint's key: added by gbench's relay, never passed to the orchestrator (which gets the placeholder `dummy`) |
+| `GBENCH_OSWORLD_MODEL_API_KEY` | `VLLM_API_KEY`, else `OPENAI_API_KEY` | the endpoint's key: added by gBench's relay, never passed to the orchestrator (which gets the placeholder `dummy`) |
 | `GBENCH_OSWORLD_DOMAIN` | (all) | single OSWorld domain, or `all` |
 | `GBENCH_OSWORLD_LIMIT` | (none) | total tasks (smoke), a positive integer: a seeded draw balanced across the domains, within the shard (applies only without `--eval-limit`: with `--eval-limit` set it is ignored with a warning) |
 | `GBENCH_OSWORLD_OBS_TYPE` | `screenshot` | `screenshot` / `a11y_tree` / `screenshot_a11y_tree` / `som` |
 | `GBENCH_OSWORLD_MAX_STEPS` | 15 | per-task step budget |
 | `GBENCH_OSWORLD_TEST_META` | `test_all.json` | manifest under `evaluation_examples/` |
 | `GBENCH_UI_CONTROL_OSWORLD_TIMEOUT_S` | 172800 | orchestrator wall-clock cap (a timeout is infra_required and the sibling VMs are reaped) |
-| `GBENCH_UI_CONTROL_OSWORLD_TEMPERATURE` / `--temperature` | gbench's rule: 1.0 with `--thinking`, 0.0 without | the model's temperature, replacing the rule (`GBENCH_UI_CONTROL_OSWORLD_TEMPERATURE` wins over `--temperature`). Sent as OSWorld run.py's `--temperature` (the launcher's `OSWORLD_TEMPERATURE`; the mm_agents PromptAgent puts it in every request) and set on every request by gbench's endpoint relay. Recorded as `temperature` / `temperature_source`. `top_p` stays run.py's 0.9; `enable_thinking` is not applied (the PromptAgent sends no reasoning field) |
+| `GBENCH_UI_CONTROL_OSWORLD_TEMPERATURE` / `--temperature` | gBench's rule: 1.0 with `--thinking`, 0.0 without | the model's temperature, replacing the rule (`GBENCH_UI_CONTROL_OSWORLD_TEMPERATURE` wins over `--temperature`). Sent as OSWorld run.py's `--temperature` (the launcher's `OSWORLD_TEMPERATURE`; the mm_agents PromptAgent puts it in every request) and set on every request by gBench's endpoint relay. Recorded as `temperature` / `temperature_source`. `top_p` stays run.py's 0.9; `enable_thinking` is not applied (the PromptAgent sends no reasoning field) |
 
 ## What hard-errors (`infra_required`, never a skip / never a fake number)
 - Docker CLI/daemon not reachable, or the orchestrator image not built (or built before the

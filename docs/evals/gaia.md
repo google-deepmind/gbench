@@ -3,25 +3,25 @@
 GAIA (General AI Assistants, [arXiv:2311.12983](https://arxiv.org/abs/2311.12983)): questions
 that a person answers in a few minutes with a browser, files and a calculator, each with one
 short, verifiable answer. It measures web research, document and media reading, and multi-step
-reasoning. gbench gives the model a web search tool and the task's attached file, and scores the
+reasoning. gBench gives the model a web search tool and the task's attached file, and scores the
 final answer with the official scorer.
 
 ## Settings
 The [GAIA leaderboard](https://huggingface.co/spaces/gaia-benchmark/leaderboard) publishes two
-tables (`gaia-benchmark/results_public`, config 2023: `validation` and `test`). gbench runs both:
+tables (`gaia-benchmark/results_public`, config 2023: `validation` and `test`). gBench runs both:
 
 | Setting | `GBENCH_GAIA_SPLIT` | Tasks | Scored by |
 |---|---|---|---|
-| validation (default) | `validation` or unset | 165 (53 / 86 / 26 per level) | gbench, locally, with the official `question_scorer` |
-| test | `test` | 301 (93 / 159 / 49 per level) | the leaderboard only: gbench writes the submission file |
+| validation (default) | `validation` or unset | 165 (53 / 86 / 26 per level) | gBench, locally, with the official `question_scorer` |
+| test | `test` | 301 (93 / 159 / 49 per level) | the leaderboard only: gBench writes the submission file |
 
 The leaderboard ranks the test split; its answers are hidden, and the leaderboard space no
 longer accepts validation submissions ("we closed the validation leaderboard, as it was no
-longer informative"). The validation split's answers are public, so gbench scores it locally.
+longer informative"). The validation split's answers are public, so gBench scores it locally.
 
 ## Dataset
 - `gaia-benchmark/GAIA` (gated), config `2023_all`, pinned to revision
-  `682dd723ee1e1697e00360edccf2366dc8418dd9`. gbench downloads `2023/<split>/*` (the metadata
+  `682dd723ee1e1697e00360edccf2366dc8418dd9`. gBench downloads `2023/<split>/*` (the metadata
   and the attached files) with `snapshot_download`: about 10 MB for validation and 100 MB for
   test.
 - Validation: 38 of the 165 tasks ship a file: 13 xlsx, 10 images (png/jpg), 3 mp3, 3 pdf, 2
@@ -57,7 +57,7 @@ longer informative"). The validation split's answers are public, so gbench score
   `[... '<name>' truncated at 100000 characters]` marker. A file type with no renderer, a file
   missing from the snapshot, or a missing renderer package is a hard error, never a task sent
   without its file.
-- **Tools.** The request declares one tool, `web_search(query)`, backed by gbench's Gemini
+- **Tools.** The request declares one tool, `web_search(query)`, backed by gBench's Gemini
   Google-Search grounding cascade. There is no browser, file download or code execution tool.
   **The tool's results are written by Gemini, not taken from web pages.** Each call is one
   Gemini `generateContent` request with the `google_search` tool and the model's query as the
@@ -67,7 +67,7 @@ longer informative"). The validation split's answers are public, so gbench score
   when the grounding cites no source the tool returns the start of the answer as one result. No
   page text is fetched. A model can therefore hand the whole task to the tool and read back a
   Gemini model's grounded answer, so a GAIA number here partly measures the Gemini model's
-  research. GAIA defines no tool, so the description the model sees is gbench's, and it says
+  research. GAIA defines no tool, so the description the model sees is gBench's, and it says
   this (`GROUNDED_SEARCH_DESCRIPTION`, recorded as `search_tool_description`): "Search the web
   through a Gemini model grounded in Google Search. Each result gives the title and URL of a
   source the Gemini model cited, with the part of that model's written answer that cites the
@@ -81,7 +81,7 @@ longer informative"). The validation split's answers are public, so gbench score
   its sample is a `search_backend_failure` harness error. Each run keeps its calls in a store of
   its own, so two suites in one process (gaia and deepsearch_qa share the executor) never read
   each other's calls.
-- **Tool loop.** GAIA prescribes no agent loop. gbench takes its limits from the open GAIA
+- **Tool loop.** GAIA prescribes no agent loop. gBench takes its limits from the open GAIA
   reference agent (huggingface/smolagents `examples/open_deep_research/run_gaia.py` at
   `227ef5e`, whose web-search agent runs `max_steps=20` and is made to give a final answer at
   the limit):
@@ -92,7 +92,7 @@ longer informative"). The validation split's answers are public, so gbench score
     window); the global tool-loop turn ceiling (`GBENCH_TOOL_LOOP_MAX_OUTPUT_TOKENS`) does not
     apply to this suite;
   - the assistant turns sent back to the model carry the model's own content and tool calls.
-  gbench adds the following user turns, verbatim, only when needed:
+  gBench adds the following user turns, verbatim, only when needed:
   - after the 20th tool-enabled turn: "No further tool calls are possible. Answer now, using only
     what you already have, and state your final answer explicitly." (tools withdrawn);
   - when a turn ends inside the reasoning channel with no content and no tool call: "You ran
@@ -111,7 +111,7 @@ longer informative"). The validation split's answers are public, so gbench score
   ignores `--attempt-count`.
 
 ## The test setting: the leaderboard submission
-With `GBENCH_GAIA_SPLIT=test` gbench runs the 301 test tasks with exactly the protocol above
+With `GBENCH_GAIA_SPLIT=test` gBench runs the 301 test tasks with exactly the protocol above
 and writes, under `<results dir>/gaia_submission/` (a new temporary directory when the run has
 no results directory):
 - `gaia_2023_test_<model>_<think|nothink>_<UTC time>.jsonl`: one JSON line per task, in dataset
@@ -147,7 +147,7 @@ split's answers are public and it is scored locally, while the leaderboard ranks
 the model's only web access is the Gemini-written `web_search` above (the cited sources' titles
 and URLs with segments of a Gemini model's grounded answer, no page text), so the score partly
 reflects the Gemini model's research, rather than a browsing agent with page fetch and code
-execution; attachments are inlined. It also names the temperature gbench sent (the reference
+execution; attachments are inlined. It also names the temperature gBench sent (the reference
 agent sends none), the final
 replies cut off by the run's token budget (see [Sampling](#sampling)) and any harness errors.
 
@@ -223,7 +223,7 @@ docs/distributed-gbench.md describes, re-counting the union of their traces.
 ## Sampling
 GAIA prescribes no sampling, and the open reference agent the loop settings come from
 (`run_gaia.py` at `227ef5e`, `answer_single_question`) builds its model with no temperature.
-gbench sends no other sampling field, but always sends a temperature, its rule for every suite:
+gBench sends no other sampling field, but always sends a temperature, its rule for every suite:
 1.0 with `--thinking`, 0.0 without. `--temperature` or `GBENCH_GAIA_TEMPERATURE` (which takes
 precedence) sets another. The result records it under `official_sampling`, and a validation run
 names it in `leaderboard_comparable_reason`.

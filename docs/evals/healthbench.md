@@ -32,7 +32,7 @@ commit `652c89d0ca9df547706735883097e9537d40dc47`:
   max_tokens=2048)`): the system message `You are a helpful assistant.`, the sampler's default
   temperature **0.5** and no response format (grading_sampler sends none; the template itself
   asks for a JSON object, read by `parse_json_to_dict` below) and its `max_tokens` 2048 for the
-  reply, with the gbench Gemini cascade as the model. gpt-4.1 does not think; the Gemini judge
+  reply, with the gBench Gemini cascade as the model. gpt-4.1 does not think; the Gemini judge
   counts its thinking against `max_output_tokens`, so the grader is sent **`max_output_tokens`
   10240**, the 2048 plus the Gemini thinking allowance of 8192 (`simpleqa.grader_config`,
   `gemini_budget.GEMINI_THINKING_ALLOWANCE`). A reply that still stops there without a boolean
@@ -100,7 +100,7 @@ commit `652c89d0ca9df547706735883097e9537d40dc47`:
 - `healthbench_tag_scores`: the clipped mean per tag, e.g. `theme:emergency_referrals`,
   `axis:accuracy`, `axis:completeness`. The per-category table is keyed by theme and shows the
   theme score (base's 0.5 pass rate is kept as `pass_rate_at_0.5`).
-- `pass_rate_at_0.5` (top level): share of conversations scoring at least 0.5, a gbench extra.
+- `pass_rate_at_0.5` (top level): share of conversations scoring at least 0.5, a gBench extra.
 - Each trace keeps `healthbench_score` (unclipped) and `rubric_grades` (criterion, points, tags,
   `criteria_met`, the grader's explanation, the Gemini model that gave the verdict,
   `judge_model`, the attempt it took, `grader_attempts`, and how that grader reply ended,
@@ -114,12 +114,12 @@ commit `652c89d0ca9df547706735883097e9537d40dc47`:
   replaced counts too; each trace carries its own `judge_replies_at_max_output_tokens`), and `judge_outages_after_max_output_tokens` the judge-outage conversations whose
   cascade answers stopped there with no text.
 
-`leaderboard_comparable` is always **false**: simple-evals grades with gpt-4.1-2025-04-14, gbench
+`leaderboard_comparable` is always **false**: simple-evals grades with gpt-4.1-2025-04-14, gBench
 with its Gemini judge cascade (at the same temperature 0.5; the models that answered are named in
 `leaderboard_comparable_reason`). The reason also states how many requests got no reply from the
 served endpoint and were left out of the mean (simple-evals grades a request its API rejects as
 `No response (bad request).` and retries other errors until a response arrives), and names an
-`--eval-limit` subset, a temperature other than simple-evals' 0.5 (gbench's 1.0 with thinking
+`--eval-limit` subset, a temperature other than simple-evals' 0.5 (gBench's 1.0 with thinking
 or 0.0 without, or an operator-set value) and no-think requests whose prompt
 left less than 2048 tokens of the context window (they got a smaller `max_tokens`), and the
 replies cut off by a budget other than the no-think 2048 (the run's budget with

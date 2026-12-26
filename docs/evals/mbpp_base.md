@@ -3,7 +3,7 @@
 **Pillar:** 8. Pretraining & Base-Model Evals (`--evals pt`, named-only)
 **Dataset:** `evalplus/mbppplus` (`test` split, 378 tasks, pinned revision `b2d74c91`)
 
-MBPP Base evaluates 3-shot raw Python function synthesis over `/v1/completions` without a chat template. Each completion is executed against the task's MBPP+ tests (the dataset's `test` field) inside gbench's `bubblewrap` sandbox. A task has 108 of them at the median, where MBPP itself has 3.
+MBPP Base evaluates 3-shot raw Python function synthesis over `/v1/completions` without a chat template. Each completion is executed against the task's MBPP+ tests (the dataset's `test` field) inside gBench's `bubblewrap` sandbox. A task has 108 of them at the median, where MBPP itself has 3.
 
 Three checks in this revision are weaker than those of EvalPlus's evaluator, and the suite adds what is missing:
 

@@ -15,7 +15,7 @@ supports every claim in it.
   according to the paper).
 - The model gets `full_prompt` (instructions, request and document) as its only message. No
   `max_tokens` is sent, as in the benchmark's notebook, so `--max-output-tokens` has no effect.
-- gbench asks all 860, the number in the paper and on the dataset card, although some are faulty
+- gBench asks all 860, the number in the paper and on the dataset card, although some are faulty
   (rows counted from 0). The model's prompt does not fit the document or the request that the judge
   gets:
   - the prompt of row 602 lacks its document, and that of row 798 has another one;
@@ -44,7 +44,7 @@ notebook:
   score: a reply of the judge without a rating or without a labelled sentence, or one that stops at
   the judge's token limit before it labels a sentence `not_supported`. The notebook counts a missing
   rating as eligible, no sentence as unsupported, and sentences without a label as supported. (Next
-  to labelled ones, gbench does the last too.)
+  to labelled ones, gBench does the last too.)
 - The instructions for steps 2 and 3 are the judge's system instruction. The notebook gives its
   library a system and a user message, and the library sends the printed list as one user message.
 - A request without a reply or a judge outage leaves the example out, and an empty reply scores 0

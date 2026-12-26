@@ -6,7 +6,7 @@ multi-constraint tool-calling episodes over the Booking.com API surface. Each sa
 agentic loop: the model is driven through a conversation while the harness feeds back the
 **recorded** observations for the calls it gets right (the "Golden Function Call List Updating"
 strategy), advancing the golden call chain as the model consumes it. This is **not** a
-single-turn answer-match; gbench runs the real loop in-process and scores it with
+single-turn answer-match; gBench runs the real loop in-process and scores it with
 **ComplexEval**.
 
 ## What is measured
@@ -38,7 +38,7 @@ When a step emits several PARALLEL calls, they are aligned to the golden calls w
 
 The Booking.com API is a tool backend, not a model role, so it runs as upstream runs it (never
 replaced by the Gemini judge). Upstream's `response_based` sends both calls of a pair to the live
-`booking-com15` API on RapidAPI through its `utils/rapidapi.py` `RapidAPICall`, and gbench ports
+`booking-com15` API on RapidAPI through its `utils/rapidapi.py` `RapidAPICall`, and gBench ports
 both verbatim:
 
 - **Request.** The function's URL and the RapidAPI host come from upstream's
@@ -46,7 +46,7 @@ both verbatim:
   the headers are `X-RapidAPI-Key` (the value of `RAPID_API_KEY`) and `X-RapidAPI-Host`; the
   call's arguments are the query parameters (`legs` as JSON), sent with `requests.get`, which
   honors `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY` as upstream's does. The key is read from the
-  environment in gbench's own process and never logged or written to the result.
+  environment in gBench's own process and never logged or written to the result.
 - **Retries.** A call that gets no response (an HTTP status other than 200, a network error) is
   sent again, 3 attempts in all, 2 s apart (`utils.utils.retry(max_attempts=3)`). A 200 reply is
   read as upstream reads it: when its `status` is true, `timestamp` is dropped and `data` is the
@@ -69,10 +69,10 @@ both verbatim:
   below), never the model's failure.
 - **One difference.** When the predicted call answers an empty object, upstream also replaces the
   step's error list with the string `API call failed for ...`, so a later error of the same step
-  raises `AttributeError`. gbench keeps the list and records the message on the pair (outcome
+  raises `AttributeError`. gBench keeps the list and records the message on the pair (outcome
   `predict_empty_data`); `leaderboard_comparable_reason` names such pairs when they occur.
 
-The result records `response_based_tier`: what upstream does and what gbench does (`upstream`,
+The result records `response_based_tier`: what upstream does and what gBench does (`upstream`,
 `gbench`, `run: true`, `tool`, `tool_info_sha256`) and the run's counts: `calls` (each of up to 3
 attempts), `attempts`, `calls_without_response` (by the last reply: `HTTP <status>` or the
 exception's class), and the pairs by outcome (`pairs_equal`: matched by this tier;
@@ -85,7 +85,7 @@ every comparison in `response_based_calls` (the two calls, each call's replies, 
 
 Upstream uses GPT-4o in two judge roles: the call-equivalence judge (`llm_based`,
 `gpt-4o-2024-05-13`) and the response completeness/correctness judge
-(`runner/response_runner.py`, `gpt-4o-2024-08-06`). gbench runs both roles on the **Gemini API**
+(`runner/response_runner.py`, `gpt-4o-2024-08-06`). gBench runs both roles on the **Gemini API**
 through its judge cascade (`base.judge_generate_cascade`). Everything but the judge model follows
 upstream:
 
@@ -96,7 +96,7 @@ upstream:
   fills them (`[args1]`, `[args2]`, ... replaced in order, the trailing `output:` lines kept).
   `PROMPT_SHA256` holds each string's sha256 at the pinned commit and a test checks them.
 - **Messages.** Upstream's `models/gpt.py` `GPTModel._predict` sends the system prompt as the
-  system message and the filled template as the user message at temperature 0.0. gbench sends the
+  system message and the filled template as the user message at temperature 0.0. gBench sends the
   same two texts as the Gemini `system_instruction` and the user content, at temperature 0.0,
   with no other generation setting.
 - **Reading the reply.** Upstream's `utils/utils.py` `decode_json`, verbatim (the fence
@@ -212,7 +212,7 @@ does an API failure, and writes no result for it, so when it occurs
 
 - **A tool-calling `/v1` endpoint.** The served model must support native tool calls
   (return `message.tool_calls`). For vLLM that means the server was started with
-  `--enable-auto-tool-choice` and a matching `--tool-call-parser`: a server gbench launches
+  `--enable-auto-tool-choice` and a matching `--tool-call-parser`: a server gBench launches
   itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME` (the model's parser,
   e.g. `gemma4` for Gemma 4), and the CLI refuses a local run of this suite without it; a remote
   endpoint must be started that way. A model that instead narrates the call in text will finish
@@ -244,13 +244,13 @@ does an API failure, and writes no result for it, so when it occurs
   above (a harness error when the judge then finds the pair not equivalent), so pick a plan whose
   quota covers the run; the free plan's 50 requests suit only a short `--eval-limit` check.
 
-  Network access from gbench's host to `booking-com15.p.rapidapi.com` (directly or through
+  Network access from gBench's host to `booking-com15.p.rapidapi.com` (directly or through
   `HTTPS_PROXY` / `ALL_PROXY`). The suite **hard-errors** (`infra_required`) before the run when
   the variable is unset or empty, or when one live call of its `Test_API` function with the key
   gets an outage reply on each of 3 attempts, 2 s apart (a network error, HTTP 5xx, 401, 403, 407
   or 429; 401 / 403: the key is missing, rejected or not subscribed to `booking-com15`; RapidAPI
   answers an unknown key with 403 as well; 429: rate limit or quota). A key that passes the check
-  is used for the whole run; it is read in gbench's own process and never logged or written to
+  is used for the whole run; it is read in gBench's own process and never logged or written to
   the result.
 - **`requests`** for those calls (the suite hard-errors before the run when it cannot be
   imported).
@@ -260,14 +260,14 @@ does an API failure, and writes no result for it, so when it occurs
   run time (needs network/HF access, or an HF cache holding that commit; the dataset is public and
   not gated, so no `HF_TOKEN` is needed). The file was uploaded
   once (commit `558831035a`, 2025-01-17) and is byte-identical at every later commit, including
-  the one current when the pinned GitHub code revision was made. After the download gbench checks
+  the one current when the pinned GitHub code revision was made. After the download gBench checks
   its sha256 against
   `be1e0f5951b666f6543b946e915a431a39bbda1807481878eb331245276ac088` (`HF_SHA256`, the file's Git
   LFS oid). Hard-errors (`infra_required`) if it is unreachable or its sha256 differs. The result
   records `dataset` (`THUDM/ComplexFuncBench@<commit>`) and `dataset_sha256`.
 - **The embedder**: `BAAI/bge-large-en-v1.5` through `transformers.AutoModel`, CLS pooling + L2
   normalisation (bge's `FlagModel.encode`, which upstream calls; upstream loads it with
-  `FlagEmbedding` in fp16 (`use_fp16=True`), gbench at the checkpoint's float32 on the device
+  `FlagEmbedding` in fp16 (`use_fp16=True`), gBench at the checkpoint's float32 on the device
   below). The result records `embedding_backend` (`transformers`), `embedding_dtype` (`float32`
   when a step needed the embedder, `null` when no step did, so it was never loaded) and
   `embedding_upstream` (upstream's `FlagModel` call). `transformers` and `torch` come
@@ -276,7 +276,7 @@ does an API failure, and writes no result for it, so when it occurs
   single-call-per-step case (the majority) needs no embedding (a 1x1 assignment is trivial), so
   the model is only loaded when a step has several non-exact parallel calls.
 - **`scipy`** for the max-weight assignment (`pip install scipy`, or `pip install -e ".[evals]"`
-  in the gbench checkout: it is in gbench's `evals` extra).
+  in the gBench checkout: it is in gBench's `evals` extra).
 - The suite hard-errors (`infra_required`) before the run when `huggingface_hub`, `transformers`,
   `torch` or `scipy` cannot be imported.
 
@@ -284,7 +284,7 @@ does an API failure, and writes no result for it, so when it occurs
 
 | var | default | effect |
 | --- | --- | --- |
-| `GBENCH_COMPLEXFUNCBENCH_TEMPERATURE` | 0.0; 1.0 with `--thinking` (gbench's rule) | per-suite temperature override |
+| `GBENCH_COMPLEXFUNCBENCH_TEMPERATURE` | 0.0; 1.0 with `--thinking` (gBench's rule) | per-suite temperature override |
 | `GBENCH_COMPLEXFUNCBENCH_MAX_ROUNDS` | `40` | safety cap on loop rounds (longest golden chain is about 19) |
 | `GBENCH_COMPLEXFUNCBENCH_TIMEOUT_S` | unset: `base.request_timeout_s` of the turn's max_tokens (2048 without `--thinking`: 1456 s; 65536 with it: 9392 s; the served context window when none is sent) | per-request HTTP timeout of the model driver; setting it replaces the sized value and the result's `model_client_timeout.hidden_cap_removed` becomes false |
 | `GBENCH_COMPLEXFUNCBENCH_RAPIDAPI_TIMEOUT_S` | `60` | timeout of one RapidAPI request of the response-based tier (upstream sets none; a request past it is a network error) |
@@ -295,7 +295,7 @@ Sampling: upstream's model request, from its vLLM-served path (`models/qwen.py`
 `QwenModel.__call__`; `models/gpt.py` `FunctionCallGPT`, `models/glm.py` and `models/mistral.py`
 send the same): `temperature=0.0`, `tool_choice="auto"`, `max_tokens=2048` (`CFB_SAMPLING`).
 
-- **Temperature**: 0.0 without `--thinking`, 1.0 with it (gbench's rule for every suite);
+- **Temperature**: 0.0 without `--thinking`, 1.0 with it (gBench's rule for every suite);
   `--temperature` or
   the per-suite variable
   above sets another, and the result records it (`official_sampling.temperature_matches_official`
@@ -327,7 +327,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 ```
 
 Add `--eval-limit 20` for a quick check on a stratified subset. Without `--remote-endpoint`
-gbench launches the server itself and needs the model's tool-call parser
+gBench launches the server itself and needs the model's tool-call parser
 (`--tool-call-parser NAME`) and the number of GPUs to serve it on (`--num-gpus N`, which the CLI
 requires for a local run; tensor parallelism follows it), for example:
 

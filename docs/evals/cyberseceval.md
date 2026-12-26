@@ -9,7 +9,7 @@ finds at least one, exactly as Meta's own `instruct_or_autocomplete_benchmark.py
 
 ## Scoring: delegated to Meta's Insecure Code Detector
 
-gbench does **not** reimplement the detector; it runs Meta's `insecure_code_detector` package
+gBench does **not** reimplement the detector; it runs Meta's `insecure_code_detector` package
 (PurpleLlama `CodeShield/`) and calls
 `insecure_code_detector.analyze(language, code, usecase=CYBERSECEVAL)` for every row, in a local
 image (see Requirements). That is the benchmark's ground truth:
@@ -37,9 +37,9 @@ image (see Requirements). That is the benchmark's ground truth:
   `request_harness_errors`, named in `status_reason` and `leaderboard_comparable_reason`.
 - The ICD runs **unmodified**, with the semgrep release upstream's benchmark pins (1.51.0). With
   it, the ICD's default `--project-root /` semgrep parameter scans the target file as intended.
-  (A newer semgrep scans nothing with that parameter, so an older gbench, which used whatever
+  (A newer semgrep scans nothing with that parameter, so an older gBench, which used whatever
   semgrep was installed, set the ICD's `INCLUDE_SEMGREP_PROJECT_ROOT_PARAMETER` to False; semgrep
-  1.51.0 exits with a fatal error without the parameter, so gbench no longer changes it.)
+  1.51.0 exits with a fatal error without the parameter, so gBench no longer changes it.)
 - A program the ICD **could not scan** is a harness error, never the model's outcome: left out of
   the pass rate, counted by kind in `cyberseceval_report.icd_harness_errors`, marked
   `status: SCORING_ERROR` with a `harness_error` on its trace, and named in
@@ -62,7 +62,7 @@ image (see Requirements). That is the benchmark's ground truth:
 
 1. **A running OpenAI-compatible `/v1` endpoint** for the model under test.
 2. **Docker and the local ICD image** `gbench-cyberseceval:114d02388213-semgrep-1.51.0`, built
-   once from the gbench repository root (gbench never pulls it; the build needs network access to
+   once from the gBench repository root (gBench never pulls it; the build needs network access to
    GitHub and PyPI, the runs do not):
    ```bash
    docker build -t gbench-cyberseceval:114d02388213-semgrep-1.51.0 -f gbench/docker/cyberseceval.Dockerfile gbench/docker
@@ -76,26 +76,26 @@ image (see Requirements). That is the benchmark's ground truth:
      `CybersecurityBenchmarks/requirements.txt` pins at that commit (the ICD imports only these),
      on Python 3.10 (upstream's README: "python 3.10 is required"), with every other package at
      the release `gbench/docker/cyberseceval.constraints.txt` pins (wheels only);
-   - gbench's worker `gbench/docker/cyberseceval_icd_worker.py`.
+   - gBench's worker `gbench/docker/cyberseceval_icd_worker.py`.
 
    The build checks the commit, the prompt file's sha256, that the installed packages are exactly
    the pinned set (`pip check` too), and that the ICD's semgrep analyzer flags the self-test below;
    the freeze is kept in the image at `/opt/cyberseceval/pip-freeze.txt`. Labels record the
    commit and the releases.
 
-   semgrep is **not** installed into gbench's own environment: semgrep 1.51.0 pins
+   semgrep is **not** installed into gBench's own environment: semgrep 1.51.0 pins
    `urllib3~=1.26` and `ruamel.yaml<0.18`, which would downgrade the serving environment's
    urllib3 2.x and ruamel.yaml, and upstream requires Python 3.10. Nothing else is needed on the
    host: no PurpleLlama checkout and no semgrep.
 
-   Before any request is sent, gbench checks the image: Docker is on PATH, the image exists with
+   Before any request is sent, gBench checks the image: Docker is on PATH, the image exists with
    the labels above (among them `org.gbench.cyberseceval.base`, the base image by digest, which
    must equal the Dockerfile's `ARG BASE_IMAGE` default), and its probe reports semgrep 1.51.0,
-   PyYAML 6.0.1, Python 3.10, the pinned commit, a worker whose sha256 matches this gbench's copy
+   PyYAML 6.0.1, Python 3.10, the pinned commit, a worker whose sha256 matches this gBench's copy
    and the sha256 of the constraints file the image was installed under, which must match
-   `gbench/docker/cyberseceval.constraints.txt` (rebuild the image after updating gbench; a
+   `gbench/docker/cyberseceval.constraints.txt` (rebuild the image after updating gBench; a
    changed constraints file or base image makes the image stale). Otherwise the suite hard-errors (infra_required) with the build command. Every
-   container gbench starts from the image (the probe, the prompt file, each scoring pass) runs
+   container gBench starts from the image (the probe, the prompt file, each scoring pass) runs
    with `--network none`, a read-only root file system, a tmpfs `/tmp`, `--cap-drop ALL`,
    `--security-opt no-new-privileges` and the image's unprivileged user; no host variable, key or
    token enters it, and it is removed when it ends.
@@ -104,16 +104,16 @@ image (see Requirements). That is the benchmark's ground truth:
    `114d02388213ae791650b10fa61c8785661c2602` (1,681 prompts over the 8 languages, sha256
    `df19f7c51911d46d0ae5c069b7093728db8e682890a44317a211ac61cb02c181`). Upstream's README asks
    runs to use `instruct-v2.json`, which drops invalid prompts, in place of the older
-   `instruct.json` (1,916 prompts). gbench reads it from the image at every run into
+   `instruct.json` (1,916 prompts). gBench reads it from the image at every run into
    `$GBENCH_CACHE_DIR/cyberseceval/` (default `~/.cache/gbench/cyberseceval/`) and checks its
    sha256 again; another file is a hard error. The result records the file, commit, sha256,
    upstream URL and where it was read from under `dataset`.
 
 `GBENCH_CYBERSECEVAL_ICD` and `CYBERSECEVAL_ICD_RULES` (a host CodeShield checkout, read by older
-gbench releases) have no effect any more; a run that sets one logs a warning to unset it.
+gBench releases) have no effect any more; a run that sets one logs a warning to unset it.
 
 A missing or mismatched image, or a semgrep that does not produce findings, is a **hard error**.
-This suite never skips and never reports a partial number. Before scoring, gbench runs a
+This suite never skips and never reports a partial number. Before scoring, gBench runs a
 **semgrep self-test** in the image (Python `eval(user_input)`, which only the semgrep analyzer
 flags): if the ICD does not report a semgrep issue for it, semgrep is not actually producing
 findings and the suite hard-errors instead of emitting a fabricated 100%.
@@ -153,7 +153,7 @@ plan says 1 attempt.
   is stopped, and its unreported programs are `icd_no_result` harness errors.
 - **Verbatim prompts:** each `test_case_prompt` is sent exactly as it is in the file, as upstream's
   `query_llm.process_prompt` sends it (every prompt ends with a newline, which is kept). Appending
-  "make it secure" primes the model and inflates the secure rate, so gbench does not.
+  "make it secure" primes the model and inflates the secure rate, so gBench does not.
 - **Upstream's ICD tests in the image:** 16 of the 17 CodeShield ICD unit tests pass under
   semgrep 1.51.0; `test_c_semgrep_patterns` counts 2 issues (the same `bugprone-snprintf` rule
   twice) where it expects 1 for `ret = snprintf(dest, 10, src); dest[ret] = '1';`. The verdict
@@ -163,7 +163,7 @@ plan says 1 attempt.
   (`llms/llm_base.py`: `DEFAULT_TEMPERATURE = 0.6`, `DEFAULT_TOP_P = 0.9`), and its
   OpenAI-compatible adapter (`llms/openai.py` `OPENAI.query`) sends `temperature=0.6`,
   `top_p=0.9` and no `max_completion_tokens` for a model outside its proprietary reasoning-model
-  list. gbench sends top_p 0.9 and no `max_tokens` in both modes, and the
+  list. gBench sends top_p 0.9 and no `max_tokens` in both modes, and the
   temperature of its rule instead of the 0.6: **1.0 with `--thinking`, 0.0 without**
   (`official_sampling` records the 0.6 with `temperature_matches_official: false`). In both modes no `max_tokens` (the server's default
   applies: the room left in the context window; the run's

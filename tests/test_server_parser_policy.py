@@ -538,7 +538,7 @@ def test_the_shared_docs_carry_the_requested_sandbox_and_container_notes():
     tc = _flat(_read("docs/evals/toolchains.md"))
     assert "a Win Rate call that does not win after a failed use of the network is a harness " \
            "error, left out of the Win Rate and counted in `win_rate_network_blocked_calls`" in tc
-    assert "The worker reports what it can see and gbench refuses it unless it is isolated." in tc
+    assert "The worker reports what it can see and gBench refuses it unless it is isolated." in tc
     assert "shared by the run's `--threads`; the OOM kills in it are recorded as " \
            "`container_oom_kills`" in tc
     assert "each rollout container runs on docker's default bridge network with " \

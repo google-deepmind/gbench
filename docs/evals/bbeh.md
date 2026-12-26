@@ -26,17 +26,17 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 
 On all 4,520 questions:
 
-| | gbench | Published |
+| | gBench | Published |
 |---|---|---|
 | Gemma 4 E2B with `--thinking` | 21.7 | 21.9 (Gemma 4 report) |
 | Qwen2.5-7B-Instruct | 11.5 | 12.1 (paper) |
 | Qwen2.5-7B-Instruct, harmonic mean | 3.2 | 3.0 (paper) |
 
-E2B ran with `--max-output-tokens 32768`, which cut off 30 replies. Qwen's replies come from a separate script with the same prompt and at most 4,096 output tokens, which cut off 10; gbench scored them. The paper's 12.1 follows from the accuracy of each task in its table 2. Table 4 has 12.5, the average over the tasks.
+E2B ran with `--max-output-tokens 32768`, which cut off 30 replies. Qwen's replies come from a separate script with the same prompt and at most 4,096 output tokens, which cut off 10; gBench scored them. The paper's 12.1 follows from the accuracy of each task in its table 2. Table 4 has 12.5, the average over the tasks.
 
 ## Known errors in the data
 
-The published scores come from the same questions, so gbench keeps these:
+The published scores come from the same questions, so gBench keeps these:
 
 - 11 targets of `linguini` end with a period. The scorer removes a final period from the reply but not from the target, so the right answer counts as wrong.
 - One `linguini` prompt is there seven times. It asks for ten blanks, but each copy has only one of them as its target, and the prompt doesn't say which. One `spatial_reasoning` question is there twice. The authors mention both.

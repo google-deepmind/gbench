@@ -675,9 +675,9 @@ def test_nothing_claims_gbench_counts_400_422_the_same_everywhere():
         assert "everywhere" not in text.replace("gbench does not apply one rule everywhere",
                                                 ""), rel
     doc = _flat(_read("docs", "evals", "gaia2.md"))
-    assert "gbench does not apply one rule in every suite yet" in doc
+    assert "gBench does not apply one rule in every suite yet" in doc
     tb_doc = _flat(_read("docs", "evals", "toolbench.md"))
-    assert "gbench does not apply one rule in every suite yet" in tb_doc
+    assert "gBench does not apply one rule in every suite yet" in tb_doc
     # the suites that count a 400/422 as a harness error are named where the split is described
     for rel in (("docs", "evals", "gaia2.md"), ("docs", "evals", "toolbench.md")):
         assert "base-run suites, bfcl, mcp_bench and the SWE family" in _flat(_read(*rel)), rel

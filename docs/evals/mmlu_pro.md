@@ -16,7 +16,7 @@ Ported from `evaluate_from_apiX.py` in TIGER-AI-Lab/MMLU-Pro (commit `f418b116`)
 repository's README documents "to use universal (OpenAI chat.completions) API", i.e. a model
 served behind an OpenAI-compatible `/v1` URL such as a local vLLM server. The repository's other
 API runner, `evaluate_from_api.py`, only has request code for a fixed list of hosted models
-(gpt-4, gpt-4o, deepseek-chat, deepseek-coder, o1-preview). gbench runs `evaluate_from_apiX.py`
+(gpt-4, gpt-4o, deepseek-chat, deepseek-coder, o1-preview). gBench runs `evaluate_from_apiX.py`
 with its command-line defaults: `--max_tokens 32768`, `--retry 3`, `--retry_wrong 0`, no
 `--save-thinking`.
 - **5-shot CoT by default.** Upstream puts every validation exemplar of the question's category
@@ -30,7 +30,7 @@ with its command-line defaults: `--max_tokens 32768`, `--retry 3`, `--retry_wron
   line, then the test question in the same format ending in `Answer: Let's think step by step.`
   Options equal to "N/A" are dropped, as upstream's `preprocess` does.
 - The prompt and the request are the same with and without `--eval-thinking`; the run's thinking
-  mode is sent as `chat_template_kwargs.enable_thinking`, as every gbench suite sends it.
+  mode is sent as `chat_template_kwargs.enable_thinking`, as every gBench suite sends it.
 - Request (`streaming_request`): `temperature=0.1`, `top_p=0.95`, `max_tokens=32768`, streamed
   with `stream_options={"include_usage": true}`, through the `openai` client's `AsyncOpenAI`
   (timeout 3600 s, the client's default retries). The request body, parsed as JSON, equals the
@@ -38,7 +38,7 @@ with its command-line defaults: `--max_tokens 32768`, `--retry 3`, `--retry_wron
   whitespace of its serialization differs.
 - Token limit (`max_tokens`): `evaluate_from_apiX.py` sends the same request to every model and
   counts a reasoning model's streamed reasoning against `max_tokens`, so its 32768 is also an
-  explicit reasoning-model setting. gbench's token-limit policy (`OfficialSampling.max_tokens`
+  explicit reasoning-model setting. gBench's token-limit policy (`OfficialSampling.max_tokens`
   and `.reasoning`) applies it: a no-think run sends `max_tokens=32768` exactly; a
   `--eval-thinking` run sends 32768, or the run's `--max-output-tokens` when that is larger (a
   thinking run is never capped below it), and that value is also the limit of the client's
@@ -50,8 +50,8 @@ with its command-line defaults: `--max_tokens 32768`, `--retry 3`, `--retry_wron
   the question is recorded as MaxTokensExceeded and scores 0. A stream that ends without usage
   statistics, or fails, is asked again after 5 seconds.
 - Try bound: upstream wraps each streamed try in `async with asyncio.timeout(3600)`, which needs
-  Python 3.11. gbench applies the same 3600-second bound with `asyncio.wait_for`, which every
-  Python gbench supports (3.10 and later) has: the request, the whole stream and the usage check
+  Python 3.11. gBench applies the same 3600-second bound with `asyncio.wait_for`, which every
+  Python gBench supports (3.10 and later) has: the request, the whole stream and the usage check
   must finish within it, else the try fails with a TimeoutError and is asked again after 5
   seconds, as upstream asks it again; the stream is closed either way.
 - The reply is the streamed content, and only the content is scored. The reasoning channel is
@@ -64,7 +64,7 @@ with its command-line defaults: `--max_tokens 32768`, `--retry 3`, `--retry_wron
 - Pacing: the categories run one after another, in order of first appearance in the test split,
   each category's questions in dataset order. Within a category, request starts are at least 2
   seconds apart (`enforce_start_delay`, retries included) and no new question starts while a
-  running one has streamed nothing for 25 seconds (the stall check). gbench's concurrency
+  running one has streamed nothing for 25 seconds (the stall check). gBench's concurrency
   (`--batch-sizes`, recorded as `harness.num_workers`) plays the part of `--num_workers`
   (upstream's default is 4); it changes the pacing, not the scores. A full run therefore takes
   at least 12,032 x 2 s, about 6.7 hours; a `--suite-timeout` must allow for that, and each
@@ -73,8 +73,8 @@ with its command-line defaults: `--max_tokens 32768`, `--retry 3`, `--retry_wron
 - If the exemplars cannot be loaded, the suite stops with an `[INFRA REQUIRED]` error. It never
   falls back to zero-shot.
 
-Where gbench differs from upstream:
-- Upstream asks a failing request again without limit. gbench stops after 10 tries and records
+Where gBench differs from upstream:
+- Upstream asks a failing request again without limit. gBench stops after 10 tries and records
   the question as `FAILED`: a harness error, never a wrong answer. It is left out of `accuracy`
   and `category_accuracy` (`harness_error` and `scoring_excluded` on its trace;
   `scoring_excluded`, `request_harness_errors` and `effective_n` in the result), named in
@@ -121,7 +121,7 @@ Where gbench differs from upstream:
   question answered or recorded as MaxTokensExceeded. Otherwise it is false and
   `leaderboard_comparable_reason` names each cause: a different `--eval-n-shot`, a thinking run
   whose `--max-output-tokens` is above 32768 (so a larger `max_tokens` was sent and counted), an
-  temperature other than 0.1 (gbench's 1.0 with thinking or 0.0 without, or an operator-set
+  temperature other than 0.1 (gBench's 1.0 with thinking or 0.0 without, or an operator-set
   value), decoding
   penalties (`GBENCH_REPETITION_PENALTY` and the like),
   questions that got no reply after 10 tries, or an `--eval-limit` subset.
@@ -137,10 +137,10 @@ Where gbench differs from upstream:
   returns usage statistics with `stream_options.include_usage`, as vLLM does. Its context window
   must hold the longest prompt (several thousand tokens with 5 exemplars) plus `max_tokens`
   (32,768, or a thinking run's larger `--max-output-tokens`).
-- Python 3.11 or later (gbench's supported versions; the per-try bound does not need
+- Python 3.11 or later (gBench's supported versions; the per-try bound does not need
   `asyncio.timeout`).
 - The `openai` Python package, 2.31 or later (the client `evaluate_from_apiX.py` uses), and
-  `tiktoken` with its `cl100k_base` encoding. Both are in gbench's `evals` extra
+  `tiktoken` with its `cl100k_base` encoding. Both are in gBench's `evals` extra
   (`pip install -e ".[evals]"`).
   The encoding downloads from `openaipublic.blob.core.windows.net` on first use; set
   `TIKTOKEN_CACHE_DIR` to a directory that holds it for an offline run. A missing package or
@@ -148,7 +148,7 @@ Where gbench differs from upstream:
 - Hugging Face Hub access to the public `TIGER-Lab/MMLU-Pro` dataset. It downloads on first use
   and is cached by `datasets`. No Docker images or checkouts, and no API key beyond the
   endpoint's own, if it has one (`VLLM_API_KEY`, else `OPENAI_API_KEY`).
-- Temperature: gbench's rule, not upstream's 0.1: every request is sampled at **1.0 with
+- Temperature: gBench's rule, not upstream's 0.1: every request is sampled at **1.0 with
   `--eval-thinking` and 0.0 without** (top_p stays 0.95 in both modes). `official_sampling`
   records 0.1 with `temperature_matches_official: false`, so the run is non-comparable. `--temperature`, or for
   this suite alone `GBENCH_MMLU_PRO_TEMPERATURE` (which takes precedence), overrides the

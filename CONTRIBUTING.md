@@ -1,4 +1,4 @@
-# Contributing to gbench
+# Contributing to gBench
 
 Thank you for your interest in contributing to `gbench`. This suite provides performance benchmarking and capability evaluation for open large language models (LLMs) and vision-language models (VLMs).
 
@@ -25,7 +25,7 @@ We welcome contributions from developers, researchers, hardware partners, and fr
    The `omnidocbench` extra carries the TEDS and formula edit-distance metrics the OmniDocBench
    unit tests exercise. The system tools the tests exercise are bubblewrap, a Java runtime and
    Docker. `transformers`
-   (the serving stack's tokenizer library) is not a gbench dependency; torch's CPU build is
+   (the serving stack's tokenizer library) is not a gBench dependency; torch's CPU build is
    enough for it. Keep this test environment apart from the one that serves your models: the
    `dev` extra's `bfcl-eval` pins `numpy==1.26.4` and `filelock==3.20.0` (see
    [tests/README.md](tests/README.md)).
@@ -102,6 +102,8 @@ Documentation (the `README` and everything under `docs/`) is written to read as 
   tapestry, testament, and the like). Say what a thing does directly.
 * **Code identifiers stay in backticks.** Do not spell `snake_case` or `camelCase` names as prose
   words; wrap real identifiers in backticks and use ordinary words otherwise.
+* **Product vs. CLI casing.** Write `gBench` in prose when referring to the project or its features;
+  keep `gbench` lowercase in CLI commands, package names, paths, and identifiers.
 * **Accurate policy language.** A suite that lacks a prerequisite hard-errors (`infra_required`)
   rather than emitting a fabricated score; it does not report a `skipped` status (a code-execution
   suite without a working sandbox hard-errors too). Do not describe behavior the suites no longer

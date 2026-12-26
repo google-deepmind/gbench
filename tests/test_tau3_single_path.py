@@ -669,7 +669,7 @@ def test_the_guard_against_tau2s_own_get_response_and_run_with_retry(clean, api,
 # --------------------------------------------------------------------------- #
 def test_the_docs_state_the_single_path_and_the_harness_errors():
     tau3, tau2 = _read("docs", "evals", "tau3.md"), _read("docs", "evals", "tau2.md")
-    assert "This is the only retrieval configuration gbench runs: no knob selects another one" \
+    assert "This is the only retrieval configuration gBench runs: no knob selects another one" \
         in tau3
     assert "`GBENCH_TAU2_RETRIEVAL_CONFIG` (and its alias `TAU2_RETRIEVAL_CONFIG`) no longer " \
            "changes anything" in tau3

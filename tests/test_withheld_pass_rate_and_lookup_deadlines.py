@@ -117,7 +117,7 @@ def test_the_base_url_docs_name_the_paths_that_check_it(monkeypatch):
             "whatever a skip-key-validation knob says (gaia2, wildclawbench, tau2 and tau3)"
             ) in knobs
     assert "Every host-side judge or proxy path reads it through one helper" not in knobs
-    assert ("tau2/tau3's image never gets it: gbench's Gemini relay on the host reads it through "
+    assert ("tau2/tau3's image never gets it: gBench's Gemini relay on the host reads it through "
             "the same helper") in knobs
     doc = _flat(base.gemini_openai_base_url.__doc__)
     assert "The one reader of GEMINI_OPENAI_BASE_URL in os.environ" in doc
@@ -180,7 +180,7 @@ def test_env_knobs_keep_to_100_columns_in_the_edited_sections():
 
 def test_resources_states_the_gaia2_judge_substitution():
     res = _read("docs/RESOURCES.md")
-    assert ("hard-errors until provisioned; ARE's LLM judge runs on the gbench Gemini cascade in "
+    assert ("hard-errors until provisioned; ARE's LLM judge runs on the gBench Gemini cascade in "
             "place of Llama-3.3-70B (recorded, not leaderboard-comparable)") in res
 
 

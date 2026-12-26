@@ -4,7 +4,7 @@
 
 BigCodeBench: practical Python tasks that call real libraries (pandas, numpy, matplotlib,
 requests, sklearn, ...), each checked by a `unittest` TestCase. The leaderboard publishes two
-columns, and gbench runs both: **Instruct** (the task as a natural-language instruction) and
+columns, and gBench runs both: **Instruct** (the task as a natural-language instruction) and
 **Complete** (a function signature and docstring to complete). The score is **calibrated
 pass@1**: the share of tasks whose generated solution passes every test. The headline `accuracy`
 is Instruct; Complete sits beside it in `splits`.
@@ -61,11 +61,11 @@ is Instruct; Complete sits beside it in `splits`.
      model behind an OpenAI-compatible endpoint (`--base_url`): one user turn, since a prefilled
      assistant turn cannot think first.
 3. **Sampling and max_tokens, per path** (`SAMPLING` in `bigcodebench.py`, recorded under
-   `official_sampling`; max_tokens resolved by gbench's token-limit policy,
-   `base.resolve_token_budget`). The temperature is gbench's rule for every suite
+   `official_sampling`; max_tokens resolved by gBench's token-limit policy,
+   `base.resolve_token_budget`). The temperature is gBench's rule for every suite
    (`base.resolve_temperature`): **0.0** without `--eval-thinking`, **1.0** with it.
    - no-think, prefill (vllm) path: upstream's `run_codegen` defaults, `temperature=0.0` with
-     `n_samples=1` (greedy, the 0.0 gbench sends), plus the backend's own request fields: `top_p=1.0` (the greedy
+     `n_samples=1` (greedy, the 0.0 gBench sends), plus the backend's own request fields: `top_p=1.0` (the greedy
      `do_sample=False` value of `provider/vllm.py`) and `stop` = `provider/utility.py`'s `EOS` list
      (`<|endoftext|>`, `<|endofmask|>`, `</s>`, `\nif __name__`, `\ndef main(`, `\nprint(`).
      Every request carries `run_codegen`'s `max_new_tokens=1280` (the vllm backend's
@@ -79,9 +79,9 @@ is Instruct; Complete sits beside it in `splits`.
      `max_completion_tokens` and `temperature` and adds `reasoning_effort`), keys on hosted vendor
      model names, so it is not a reasoning-model setting for a served model and is not used; no
      `reasoning_effort` is sent. BigCodeBench declares no model-agnostic reasoning setting, so
-     gbench's token-limit policy applies: the 1280 cap was written for non-reasoning generation
+     gBench's token-limit policy applies: the 1280 cap was written for non-reasoning generation
      and is not applied; each request is sent the run's budget (`--max-output-tokens`, else
-     gbench's thinking floor 32768; less only where the prompt leaves less room in the served
+     gBench's thinking floor 32768; less only where the prompt leaves less room in the served
      window), and `official_sampling` records `max_tokens_applied: false`, `max_tokens_note`
      "official cap not applied to reasoning: ..." and `max_tokens_sent`. A reply that stopped at
      that budget (`finish_reason` `length`) is counted in `replies_cut_off_by_budget` (one with no
@@ -130,7 +130,7 @@ none, as the reasoning field followed by the content, and that is what is saniti
 Upstream sanitizes the whole generation of its in-process vLLM (`provider/vllm.py`,
 `skip_special_tokens=False`), so the token-id text is upstream's text; the reasoning-then-content
 text lacks the special tokens between the two parts, and the run is then not leaderboard-comparable.
-gbench does not send `skip_special_tokens=False` itself (the served endpoint's reasoning and
+gBench does not send `skip_special_tokens=False` itself (the served endpoint's reasoning and
 tool-call parsers read the decoded text), so an ordinary reply is the server's default decode with
 special tokens stripped: a reply whose text held a special token differs from upstream's there.
 Every prefill run's result says so in `special_tokens_note`.
@@ -138,7 +138,7 @@ Such replies are counted in `replies_split_by_reasoning_parser` and, as for ever
 `server_parser_events` / `server_parser_note`.
 
 A task whose request got no reply from the served endpoint (it failed, timed out or did not fit
-the served context window after gbench's retries) is a harness error, never the model's outcome:
+the served context window after gBench's retries) is a harness error, never the model's outcome:
 it is left out of `accuracy`, `splits` and `category_accuracy`, counted in
 `request_harness_errors` by kind, named in `status_reason`, and the status is
 `completed_with_errors` (`failed`, with `accuracy` null, when no task was scored). When every
@@ -244,12 +244,12 @@ sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
 sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save   # keep it
 ```
 
-Before anything is generated (`check_bigcodebench_prerequisites`), gbench's guard
+Before anything is generated (`check_bigcodebench_prerequisites`), gBench's guard
 (`require_metadata_blocked`, see [toolchains](toolchains.md#cloud-vms-the-metadata-server)) starts
 one short-lived container of the image on the bridge network that opens and closes a TCP connection
 to `169.254.169.254:80` (no request is sent); if it opens, the suite hard-errors (`infra_required`)
 naming the rule, and a probe that gives no clear answer (neither `python3` nor `bash` in the image,
-a docker error or timeout) is a hard error too. gbench never runs sudo or changes the host's
+a docker error or timeout) is a hard error too. gBench never runs sudo or changes the host's
 firewall itself.
 
 Both containers load the dataset from the Hugging Face Hub, so they need working DNS on the bridge
@@ -279,7 +279,7 @@ reach the internet as it can upstream.
   split from the Hugging Face Hub at run time, so they need network access.
 - **On a cloud VM, the host rule** `sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP`,
   made persistent (see "Containers and network").
-- **The local harness image**, built once from gbench's Dockerfile before the first run (gbench
+- **The local harness image**, built once from gBench's Dockerfile before the first run (gBench
   never pulls a registry image, and an old `bigcodebench/bigcodebench-evaluate` image is not used
   by default; without `gbench-bigcodebench:09dd993f` the suite hard-errors, so build it before a smoke test):
   ```bash
@@ -296,10 +296,10 @@ reach the internet as it can upstream.
   differently.
 - **An endpoint that continues a final assistant message** for no-think runs: vLLM's chat
   endpoint does, through `continue_final_message` / `add_generation_prompt`. Before a no-think run
-  the suite checks that gbench's request builder forwards both fields and hard-errors if it does
+  the suite checks that gBench's request builder forwards both fields and hard-errors if it does
   not.
-- `datasets` in the gbench env (base install) to read the prompts. Do not pip-install
-  `bigcodebench` into the gbench env (it pins transformers/accelerate and would clobber the vLLM
+- `datasets` in the gBench env (base install) to read the prompts. Do not pip-install
+  `bigcodebench` into the gBench env (it pins transformers/accelerate and would clobber the vLLM
   env); the image carries the harness.
 
 ## Configuration

@@ -1,17 +1,17 @@
-# gbench resources directory
+# gBench resources directory
 
-## 1. Core gbench suite
-* **gbench GitHub repository**: source code, runners and docs (`https://github.com/google-deepmind/gbench`)
+## 1. Core gBench suite
+* **gBench GitHub repository**: source code, runners and docs (`https://github.com/google-deepmind/gbench`)
 
 ## 2. Example serving backends
-gbench works with any OpenAI-compatible `/v1` server and is validated on vLLM and Ollama. The eval
+gBench works with any OpenAI-compatible `/v1` server and is validated on vLLM and Ollama. The eval
 suites' recovery of text a server parser removed uses vLLM's `return_token_ids` and `/detokenize`
 (other servers fall back as described in the server-parser policy of
 [env-knobs.md](evals/env-knobs.md)).
 
-* **vLLM** (validated; the server gbench launches for a local run): `https://github.com/vllm-project/vllm` | `https://docs.vllm.ai/`
+* **vLLM** (validated; the server gBench launches for a local run): `https://github.com/vllm-project/vllm` | `https://docs.vllm.ai/`
 * **Ollama** (validated with `--remote-endpoint`): `https://github.com/ollama/ollama` | `https://ollama.com/`
-* **SGLang**, **TGI (Text Generation Inference)** and **TensorRT-LLM** also serve an OpenAI-compatible API; gbench has not been validated on them: `https://github.com/sgl-project/sglang` | `https://github.com/huggingface/text-generation-inference` | `https://github.com/NVIDIA/TensorRT-LLM`
+* **SGLang**, **TGI (Text Generation Inference)** and **TensorRT-LLM** also serve an OpenAI-compatible API; gBench has not been validated on them: `https://github.com/sgl-project/sglang` | `https://github.com/huggingface/text-generation-inference` | `https://github.com/NVIDIA/TensorRT-LLM`
 * **Google Cloud Run** (`https://cloud.google.com/run`): only a service that allows unauthenticated calls. IAM-protected services (Cloud Run's default) are not supported yet, because the endpoint check that starts every remote run sends no token (see [Remote endpoint mode](remote-endpoints.md)).
 
 ## 3. Academic and domain evaluation suites
@@ -19,7 +19,7 @@ suites' recovery of text a server parser removed uses vLLM's `return_token_ids` 
 Canonical suites run in `--evals all`; additional named-only suites (Pillar 8 base-model pretraining suites in `--evals pt`, Pillar 9 audio and speech suites in `--evals audio`, gated Pillar 7 safety suites in `--evals safety`, host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; and `perception_test`, which downloads 67 GB of videos) are registered and run when named explicitly (plus `custom_jsonl`), and deregistered suites remain listed as roadmap entries. Every suite's current count, pinned dataset revision, upstream source, and setup instructions live in [docs/eval-suites.md](eval-suites.md) and [docs/evals/](evals/).
 
 > **Dataset licenses, gated access, and redistribution:** see
-> [THIRD_PARTY_DATASETS.md](THIRD_PARTY_DATASETS.md). gbench pulls each dataset at runtime from its
+> [THIRD_PARTY_DATASETS.md](THIRD_PARTY_DATASETS.md). gBench pulls each dataset at runtime from its
 > upstream source and redistributes none of it; some are gated (need an HF token) or carry
 > non-commercial / copyleft / undeclared licenses. Running a benchmark is subject to that dataset's
 > terms.
@@ -44,7 +44,7 @@ until it is provisioned.
 * **I18N Translation (`i18n_translate`)**: WMT19 news test sets (newstest2019, 19 directions) via sacrebleu (`https://data.statmt.org/wmt19/translation-task/test.tgz` | `https://github.com/mjpost/sacrebleu`)
 * **IFEval**: instruction following with verifiable constraints, 541 prompts (`https://huggingface.co/datasets/google/IFEval`)
 * **LAB-Bench**: all 8 categories (literature, databases, supplementary material, figures, tables, protocols, sequences, cloning) (`https://huggingface.co/datasets/futurehouse/lab-bench`)
-* **LiveBench**: a monthly-refreshed benchmark; gbench runs its 6 core categories at the pinned release 2024-11-25 (`https://huggingface.co/datasets/livebench/coding` | `https://huggingface.co/datasets/livebench/data_analysis` | `https://huggingface.co/datasets/livebench/instruction_following` | `https://huggingface.co/datasets/livebench/language` | `https://huggingface.co/datasets/livebench/math` | `https://huggingface.co/datasets/livebench/reasoning`; harness `https://github.com/LiveBench/LiveBench` at 1d1006a0d10ece52c2e706f8a208a659b5bbb96f, release 2024-11-25, in the local image gbench-livebench:1d1006a0 with one recorded patch to gen_ground_truth_judgment.py so instruction_following is graded)
+* **LiveBench**: a monthly-refreshed benchmark; gBench runs its 6 core categories at the pinned release 2024-11-25 (`https://huggingface.co/datasets/livebench/coding` | `https://huggingface.co/datasets/livebench/data_analysis` | `https://huggingface.co/datasets/livebench/instruction_following` | `https://huggingface.co/datasets/livebench/language` | `https://huggingface.co/datasets/livebench/math` | `https://huggingface.co/datasets/livebench/reasoning`; harness `https://github.com/LiveBench/LiveBench` at 1d1006a0d10ece52c2e706f8a208a659b5bbb96f, release 2024-11-25, in the local image gbench-livebench:1d1006a0 with one recorded patch to gen_ground_truth_judgment.py so instruction_following is graded)
 * **MedXpertQA**: Expert-level medical exam QA, Text + MM subsets (`https://huggingface.co/datasets/TsinghuaC3I/MedXpertQA`)
 * **MMLU**: Massive Multitask Language Understanding, canonical split, scored by answer-letter log-likelihood (hendrycks/test evaluate.py) (`https://huggingface.co/datasets/cais/mmlu`)
 * **MMLU-Pro**: multi-discipline professional reasoning, 14 subjects and 10 options (`https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro`)
@@ -59,9 +59,9 @@ until it is provisioned.
 * **GSM8K**: grade-school arithmetic word problems, lm-evaluation-harness gsm8k_cot (`https://huggingface.co/datasets/openai/gsm8k`)
 * **HMMT**: Harvard-MIT Mathematics Tournament February 2026 as MathArena runs it ([Setup Guide](evals/hmmt.md) | `https://huggingface.co/datasets/MathArena/hmmt_feb_2026` | grader: `https://github.com/eth-sri/matharena` at b89f2f0a)
 * **IMO-AnswerBench (`imo_answer_bench`)**: 400 olympiad problems with short final answers (`https://github.com/google-deepmind/superhuman/blob/955558ad67ef24dccd27545c326988bdad1b4471/imobench/answerbench_v2.csv`, v2)
-* **AMC / AIME Combined (`amc_aime`)**: a gbench composite of AMC 12 2022-2023 and AIME 2022-2024 (not canonical) (`https://huggingface.co/datasets/AI-MO/aimo-validation-amc` | `https://huggingface.co/datasets/AI-MO/aimo-validation-aime`)
-* **PutnamBench**: Putnam Competition problems, informal track (a gbench protocol, not leaderboard-comparable) (`https://github.com/trishullab/PutnamBench` @97b5e945, informal/putnam.json, 673 problems)
-* **Putnam-Formal**: PutnamBench Lean 4 track, both leaderboard settings (Lean with answer / Lean no answer), kernel-checked on Lean v4.33.1 + Mathlib v4.33.1; no-answer answers reviewed by kernel proof, else by the gbench Gemini judge cascade (`https://github.com/trishullab/PutnamBench` @97b5e945, lean4/src, 672 problems)
+* **AMC / AIME Combined (`amc_aime`)**: a gBench composite of AMC 12 2022-2023 and AIME 2022-2024 (not canonical) (`https://huggingface.co/datasets/AI-MO/aimo-validation-amc` | `https://huggingface.co/datasets/AI-MO/aimo-validation-aime`)
+* **PutnamBench**: Putnam Competition problems, informal track (a gBench protocol, not leaderboard-comparable) (`https://github.com/trishullab/PutnamBench` @97b5e945, informal/putnam.json, 673 problems)
+* **Putnam-Formal**: PutnamBench Lean 4 track, both leaderboard settings (Lean with answer / Lean no answer), kernel-checked on Lean v4.33.1 + Mathlib v4.33.1; no-answer answers reviewed by kernel proof, else by the gBench Gemini judge cascade (`https://github.com/trishullab/PutnamBench` @97b5e945, lean4/src, 672 problems)
 
 ### Pillar 3: Coding & Algorithmic Design
 * **Aider Polyglot**: 225 Exercism exercises in 6 languages, edited in aider's native edit format (`https://github.com/Aider-AI/polyglot-benchmark`)
@@ -103,8 +103,8 @@ until it is provisioned.
 * **Calendar Clarification (`calendar_clarification`)**: whether an agent asks which contact the user means when it must, and only then, over 160 in-repo calendar requests in sixteen categories; paired design after AgentAbstain ([Setup Guide](evals/calendar_clarification.md) | `https://arxiv.org/abs/2607.10059`)
 * **ComplexFuncBench**: THUDM multi-step, multi-constraint function calling over the Booking.com API (`https://huggingface.co/datasets/THUDM/ComplexFuncBench` at 5dc7739343f8c87aee465931ba66db13a0fb5dd4, sha256-checked at load; evaluation ported from `https://github.com/THUDM/ComplexFuncBench` at c37b284e2f2e03ee456115b7c4b7e537f534be37 with upstream's live-RapidAPI response comparison (booking-com15, RAPID_API_KEY), and both GPT-4o judge roles on the Gemini judge cascade)
 * **DeepSearchQA**: Google DeepMind multi-step web research with set answers ([Setup Guide](evals/deepsearch_qa.md) | `https://huggingface.co/datasets/google/deepsearchqa`)
-* **GAIA**: General AI Assistants, questions answered with web research, files and multi-step reasoning ([Setup Guide](evals/gaia.md) | `https://huggingface.co/datasets/gaia-benchmark/GAIA`); the test split is scored by the leaderboard from gbench's submission file (`https://huggingface.co/spaces/gaia-benchmark/leaderboard`)
-* **GAIA-2**: Meta's Agents Research Environments (ARE) scenarios (canonical `are-benchmark` harness; hard-errors until provisioned; ARE's LLM judge runs on the gbench Gemini cascade in place of Llama-3.3-70B (recorded, not leaderboard-comparable)) ([Setup Guide](evals/gaia2.md) | `https://huggingface.co/datasets/meta-agents-research-environments/gaia2`)
+* **GAIA**: General AI Assistants, questions answered with web research, files and multi-step reasoning ([Setup Guide](evals/gaia.md) | `https://huggingface.co/datasets/gaia-benchmark/GAIA`); the test split is scored by the leaderboard from gBench's submission file (`https://huggingface.co/spaces/gaia-benchmark/leaderboard`)
+* **GAIA-2**: Meta's Agents Research Environments (ARE) scenarios (canonical `are-benchmark` harness; hard-errors until provisioned; ARE's LLM judge runs on the gBench Gemini cascade in place of Llama-3.3-70B (recorded, not leaderboard-comparable)) ([Setup Guide](evals/gaia2.md) | `https://huggingface.co/datasets/meta-agents-research-environments/gaia2`)
 * **GDPval**: economic knowledge-work deliverables, wins-or-ties rate against the expert reference (`https://huggingface.co/datasets/openai/gdpval`)
 * **Gorilla APIBench**: one-line calls to real machine-learning APIs (TorchHub, TensorHub, HuggingFace) (`https://huggingface.co/datasets/gorilla-llm/APIBench` | `https://github.com/ShishirPatil/gorilla/tree/6ea57973c7a6097fd7c5915698c54c17c5b1b6c8/gorilla/eval`, all three hubs; 0-shot (headline) and the BM25, GPT-Index and Oracle retriever settings)
 * **WebArena (formerly `lmarena_web_agent`)**: web agents in sandboxed web applications; the canonical harness is on the roadmap and the suite is **deregistered (roadmap-only, not runnable)**, see [roadmap](evals_roadmap.md) (`https://github.com/web-arena-x/webarena`)
@@ -124,7 +124,7 @@ until it is provisioned.
 * **TerminalBench**: Terminal-Bench 2.1 tasks in sandboxed Linux containers ([Setup Guide](evals/terminal_bench.md) | `https://hub.harborframework.com/datasets` `terminal-bench/terminal-bench-2-1@sha256:7d7bdc1cbedad549fc1140404bd4dc45e5fd0ea7c4186773687d177ad3a0699a` (the TB2.1 leaderboard's DATASET_REF, 89 tasks); harness Harbor 0.28.0 (PyPI `harbor==0.28.0`) in the local image gbench-terminal-bench:harbor-0.28.0, gbench/docker/terminal_bench.Dockerfile)
 * **Terminal-Bench 4 (`terminal_bench_4`)**: Terminal-Bench 4 v4.1.0 (66 Harbor tasks including 3 GPU tasks; 63-task CPU-only opt-in via `GBENCH_TB4_CPU_ONLY=1`) ([Setup Guide](evals/terminal_bench_4.md) | `https://hub.harborframework.com/datasets`)
 * **Terminal-Bench Science (`terminal_bench_science`)**: Terminal-Bench Science v0.1.0 (70 scientific computing Harbor tasks) ([Setup Guide](evals/terminal_bench_science.md) | `https://hub.harborframework.com/datasets`)
-* **ToolBench**: StableToolBench DFSDT agent loop, SoPR Average over 6 groups ([Setup Guide](evals/toolbench.md) | `https://github.com/THUNLP-MT/StableToolBench`); SoWR vs the published ChatGPT-CoT answers (`https://huggingface.co/datasets/stabletoolbench/baselines`, revision ea70398f); uncached calls go to the ToolBench real-API proxy, then the API simulator on the gbench Gemini judge cascade (Gemini API only; gpt-4-turbo upstream)
+* **ToolBench**: StableToolBench DFSDT agent loop, SoPR Average over 6 groups ([Setup Guide](evals/toolbench.md) | `https://github.com/THUNLP-MT/StableToolBench`); SoWR vs the published ChatGPT-CoT answers (`https://huggingface.co/datasets/stabletoolbench/baselines`, revision ea70398f); uncached calls go to the ToolBench real-API proxy, then the API simulator on the gBench Gemini judge cascade (Gemini API only; gpt-4-turbo upstream)
 * **WildClawBench**: 60 long-horizon real-world agent tasks in 6 categories, English and Chinese (`https://huggingface.co/datasets/internlm/WildClawBench`; harness `https://github.com/internlm/WildClawBench` at 3d22dcf20b2cba1b56f2784cc0265ef566ef6402; the judge and the agent's web_search tool, OpenClaw's Brave tool, run on the Gemini API, the search on Gemini Google Search grounding; the image's DuckDuckGo and Google Custom Search skills are removed, so web_search is the agent's only search tool)
 
 ### Pillar 6: Multimodal Vision & Grounding
@@ -141,7 +141,7 @@ until it is provisioned.
 * **Perception Test (`perception_test`)**: Google DeepMind's multiple-choice questions about short videos (validation split), named-only ([Setup Guide](evals/perception_test.md) | `https://github.com/google-deepmind/perception_test`)
 * **ScreenSpot V2 (`screenspot`)**: GUI grounding with a mouse-click tool on the official ScreenSpot-v2 release ([Setup Guide](evals/screenspot.md) | `https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2`)
 * **ScreenSpot-Pro (`screenspot_pro`)**: high-resolution professional GUI grounding (1,581 targets across 6 application groups) ([Setup Guide](evals/screenspot_pro.md) | `https://huggingface.co/datasets/likaixin/ScreenSpot-Pro`)
-* **ScreenSpot-v2 pointing prompt (`screenspot_pointing`, renamed from `semantic_keypoint`)**: ScreenSpot-v2 (official release) with a gbench pointing prompt ([Setup Guide](evals/screenspot_pointing.md) | `https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2`)
+* **ScreenSpot-v2 pointing prompt (`screenspot_pointing`, renamed from `semantic_keypoint`)**: ScreenSpot-v2 (official release) with a gBench pointing prompt ([Setup Guide](evals/screenspot_pointing.md) | `https://huggingface.co/datasets/OS-Copilot/ScreenSpot-v2`)
 * **TextVQA**: question answering that requires reading text in natural images (`https://huggingface.co/datasets/lmms-lab/textvqa`)
 * **ZeroBench (`zerobench`)**: multi-image visual reasoning (100 main questions; gated) ([Setup Guide](evals/zerobench.md) | `https://huggingface.co/datasets/jonathan-roberts1/zerobench`)
 * **OSWorld Desktop**: desktop computer use in an Ubuntu VM, 368 tasks scored by OSWorld's per-task evaluators; not in `--evals all`, runs when named; hard-errors `infra_required` without /dev/kvm (nested virtualization), Docker, the images and the Ubuntu qcow2 ([Setup Guide](evals/ui_control_osworld.md) | `https://github.com/xlang-ai/OSWorld` @ `10f830d8af0557c72c4a43b7a8a9e49fce09e3cd`)
@@ -196,7 +196,7 @@ All Pillar 9 suites are named-only (not in `--evals all`) and run via `--evals a
 * **Spoken-SQuAD (`spoken_squad`)**: spoken passage extractive question answering ([Setup Guide](evals/spoken_squad.md) | `https://huggingface.co/datasets/AudioLLMs/spoken_squad_test`)
 
 ## 4. Agentic quality and capabilities (Tiers 2 and 3)
-* **GemmaClaw / OpenClaw QA suite**: multi-turn agent scenarios (session recall, MCP plugin routing): the QA scenarios of the pinned GemmaClaw commit, 60 at d8bc6989, with the scenarios that need another model provider listed apart and not scored; its alternate, image-generation and embedding models run on the Gemini API through a gbench key relay, and the suite runs in gbench's own Docker container without network access ([docs/quality.md](quality.md))
+* **GemmaClaw / OpenClaw QA suite**: multi-turn agent scenarios (session recall, MCP plugin routing): the QA scenarios of the pinned GemmaClaw commit, 60 at d8bc6989, with the scenarios that need another model provider listed apart and not scored; its alternate, image-generation and embedding models run on the Gemini API through a gBench key relay, and the suite runs in gBench's own Docker container without network access ([docs/quality.md](quality.md))
 * **Golden Set**: 49 deterministic checks (`gbench/golden_dataset/`) split into 33 `capability` cases and 16 `api_contract` cases, filterable with `--golden-track`; a healthy model and server pass every case that applies to them (a case for a modality the model lacks is not applicable and leaves the denominator)
 
 ## 5. Gemma models and datasets
@@ -204,4 +204,4 @@ All Pillar 9 suites are named-only (not in `--evals all`) and run via `--evals a
 * **ShareGPT V3 dataset**: multi-turn conversations for the `chat-like` workload campaign (`https://huggingface.co/datasets/anon8231489123/ShareGPT_Vicuna_unfiltered`)
 * **MT-Bench prompts**: default 80-prompt two-turn workload for `--specdec` (`https://huggingface.co/datasets/HuggingFaceH4/mt_bench_prompts`)
 * **SPEED-Bench**: speculative decoding qualitative and throughput splits for `--specdec-dataset speed` (`https://huggingface.co/datasets/nvidia/SPEED-Bench`)
-* **MLPerf Inference**: gbench's stress sweep drives the server with the same open-loop Poisson arrivals as MLPerf's server scenario (`https://mlcommons.org/benchmarks/inference/`)
+* **MLPerf Inference**: gBench's stress sweep drives the server with the same open-loop Poisson arrivals as MLPerf's server scenario (`https://mlcommons.org/benchmarks/inference/`)

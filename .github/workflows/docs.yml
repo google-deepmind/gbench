@@ -67,7 +67,8 @@ jobs:
       - name: Stage and build docs
         run: |
           python scripts/stage_docs_site.py --out _docs_stage
-          mkdocs build --strict -f _docs_stage/mkdocs.yml -d _site
+          mkdocs build --strict -f _docs_stage/mkdocs.yml -d "$PWD/_site"
+          test -f _site/index.html
       - name: Configure GitHub Pages
         if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0

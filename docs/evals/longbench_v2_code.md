@@ -6,7 +6,7 @@ about multi-file code repositories whose context runs from about 100K characters
 (roughly 38K to 5M tokens). It is not a separate upstream benchmark; the numbers it reports are
 LongBench-v2 domain scores, in both of LongBench-v2's settings (non-CoT and w/ CoT).
 
-Renamed from `culer` (gbench's earlier name for the same domain). `--evals culer` still runs
+Renamed from `culer` (gBench's earlier name for the same domain). `--evals culer` still runs
 this suite, with a deprecation warning; every `GBENCH_CULER_*` variable below is still read as a
 deprecated alias of its `GBENCH_LONGBENCH_V2_CODE_*` name, and `--eval-limit` draws the same
 questions as before the rename.
@@ -33,7 +33,7 @@ questions as before the rename.
 Ported from THUDM/LongBench `pred.py` at commit `2e00731f`
 (`2e00731f8d0bff23dc4325161044d0ed8af94c1e`, the repository's current head; `pred.py` and the
 three prompt files were last changed in `c5ea10bc`). LongBench-v2 reports two settings side by
-side, and gbench runs both by default, on the same questions, each scored and reported on its
+side, and gBench runs both by default, on the same questions, each scored and reported on its
 own:
 
 - **non-CoT** (`python pred.py`, the headline): `prompts/0shot.txt` verbatim, filled with
@@ -63,7 +63,7 @@ scored question, its `accuracy` is null with `accuracy_withheld_reason`.
 **Empty and null replies are asked again, as a resumed `pred.py` run does.** `query_llm` returns
 the reply's `message.content`; `get_pred` writes no prediction for a question whose output is
 `''` (`if output == '': continue`) or None (`output.strip()` raises and ends the worker), and a
-resumed `pred.py` run (it skips the questions already in its output file) asks it again. gbench's
+resumed `pred.py` run (it skips the questions already in its output file) asks it again. gBench's
 requests (every query of both settings) go through a loopback relay that asks such a reply again,
 the same request (`swebench_common.upstream_reask_relay`, `reply_content_is_null_or_empty`), up to
 `NULL_REPLY_REASKS` = 5 re-asks. A reply with its answer inside the thinking channel has null
@@ -82,7 +82,7 @@ classes of the empty replies the relay saw (`answer_in_thinking_seen`,
 `answer_in_thinking_rate_seen`, ...; per query
 for w/ CoT: `upstream_reask.cot_query`, `upstream_reask.answer_query`). One difference remains for
 w/ CoT: a resumed `pred.py --cot` run asks a question's CoT query again before a new answer query,
-while gbench asks only the empty answer query again, with the CoT it has; when that happens the
+while gBench asks only the empty answer query again, with the CoT it has; when that happens the
 setting names it in `leaderboard_comparable_reason`. See
 [answer_in_thinking.md](answer_in_thinking.md).
 
@@ -97,7 +97,7 @@ Common to every query:
   `--max_model_len` to the context window length of the model", and `config/model2maxlen.json`
   gives 120,000 to every 128K-context model and 200,000 to the 200K-context
   `claude-3.5-sonnet-20241022` (the LongBench-v2 paper, section 4.1: "middle truncation ... for
-  sequences exceeding the model's context window length"). gbench derives upstream's `max_len`
+  sequences exceeding the model's context window length"). gBench derives upstream's `max_len`
   (`upstream_max_prompt_tokens`) from the served window: **120,000 for a window up to 131,072
   tokens** (upstream's value for 128K-context models), and for a larger window **the window minus
   1,024 minus 64** tokens: the largest prompt the window holds with the larger official output cap
@@ -113,7 +113,7 @@ Common to every query:
   131,072 - 65,536 - 64 = 65,472 (upstream's is 120,000), and a 262,144-token window gives
   262,144 - 65,536 - 64 = 196,544 (upstream's is 261,056 for both settings); prompts longer
   than that are counted as cut shorter than upstream.
-- **The model's own context window**: gbench reads it from the model's config
+- **The model's own context window**: gBench reads it from the model's config
   (`max_position_embeddings`, or its `text_config`'s) in the local Hugging Face cache, for
   `--tokenizer` (else the model id); `model_context_window` and `model_context_window_source`
   record it (null and "unknown" when no local config gives one). When it is larger than the
@@ -121,7 +121,7 @@ Common to every query:
   model's full window would, and the setting names it in `leaderboard_comparable_reason`
   (LongBench-v2 serves a model at its context window: serve with `--max-model-len` equal to it).
 - **Output budget**: each query's `query_llm(..., max_new_tokens=...)` is that query's official
-  cap (`OfficialSampling.max_tokens`), applied by gbench's token-limit policy. A no-think
+  cap (`OfficialSampling.max_tokens`), applied by gBench's token-limit policy. A no-think
   request carries it exactly, whatever `--max-output-tokens` says: `max_tokens=128` for the
   non-CoT query, `max_tokens=1024` for the CoT query and `max_tokens=128` for the CoT answer
   query (`max_output_tokens_note` records a flag that was not applied). A `--eval-thinking`
@@ -132,7 +132,7 @@ Common to every query:
 - **Extraction**: `extract_answer` verbatim, on the scored reply. After removing `*`, the reply
   must contain `The correct answer is (X)` or `The correct answer is X` (X in A to D); otherwise
   there is no answer and the question is scored wrong.
-- **Sampling**: gbench's rule, not `pred.py`'s 0.1 (`query_llm(..., temperature=0.1)` for every
+- **Sampling**: gBench's rule, not `pred.py`'s 0.1 (`query_llm(..., temperature=0.1)` for every
   query): every query is sampled at **1.0 with `--eval-thinking`, 0.0 without**. The result
   records the 0.1 under `official_sampling`.
   `--temperature` or `GBENCH_LONGBENCH_V2_CODE_TEMPERATURE` (legacy alias
@@ -191,7 +191,7 @@ domain.
   larger than the official cap; for w/ CoT also `answer_prompts_cut_shorter_than_upstream`);
 - prompts truncated on a served window smaller than the model's own context window
   (`model_context_window` > `window_tokens`);
-- a temperature other than 0.1 (gbench's 1.0 with `--eval-thinking` or 0.0 without, or an
+- a temperature other than 0.1 (gBench's 1.0 with `--eval-thinking` or 0.0 without, or an
   operator-set value);
 - questions whose request got no reply from the served endpoint (failed, timed out, or did not
   fit the window: harness errors, left out of the score) or still came back empty or null after
@@ -230,7 +230,7 @@ status is `completed_with_errors`.
   `max_len` only when its budget is no larger than the official cap, or, on a window of at most
   131,072 tokens, when the window holds 120,064 plus its budget.
 - The served model's Hugging Face tokenizer, loadable with `transformers`
-  (`AutoTokenizer.from_pretrained`). gbench uses `--tokenizer`, else the model id. If it cannot
+  (`AutoTokenizer.from_pretrained`). gBench uses `--tokenizer`, else the model id. If it cannot
   be loaded (no `transformers`, an id that is not a Hugging Face repo, no network on the first
   run), the suite stops with an error rather than truncating by characters.
 - The `datasets` package and network access to the Hugging Face Hub on the first run (the

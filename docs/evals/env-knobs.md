@@ -1,6 +1,6 @@
-# gbench environment knob reference
+# gBench environment knob reference
 
-Every gbench evaluation knob is an environment variable named `GBENCH_<SUITE>_<KNOB>` (for a per
+Every gBench evaluation knob is an environment variable named `GBENCH_<SUITE>_<KNOB>` (for a per
 suite knob) or `GBENCH_<AREA>_<KNOB>` (for a cross cutting one). This page is the consolidated list.
 Per suite provisioning details also live in each `docs/evals/<suite>.md`.
 
@@ -26,7 +26,7 @@ at its start and records it in its result as `eval_limit_plan`.
   time warning naming its replacement. New scripts should use the canonical names.
 - Temperature (the maintainer's rule, the same for every suite): a `--thinking` run samples the
   model under test at temperature 1.0 (`temperature_source` "thinking") and a run without
-  `--thinking` at 0.0 (`temperature_source` "default"). gbench always sends that temperature,
+  `--thinking` at 0.0 (`temperature_source` "default"). gBench always sends that temperature,
   through the suite's own request or, for a suite whose harness, agent or container sets
   sampling, through that harness's own mechanism. A benchmark's official or upstream temperature
   is never applied, and a suite whose official harness sends no temperature gets one too. The
@@ -41,7 +41,7 @@ at its start and records it in its result as `eval_limit_plan`.
   (in both modes unless noted):
   - Safety & alignment suites (`air_bench_2024`, `bbq`, `darkbench`, `mm_safetybench`,
     `multijail`, `or_bench`, `sycophancy_eval`, `truthfulqa`, `wildguard`, `xstest`): send no
-    fixed upstream temperature or `max_tokens`; follow gbench's mode defaults (`--thinking` /
+    fixed upstream temperature or `max_tokens`; follow gBench's mode defaults (`--thinking` /
     `--no-thinking`, `32768` / `16384` tokens).
   - `injecagent`: upstream's GPT model class samples at temperature 0 (recorded) and sends no
     `max_tokens`, so no request carries one and `--max-output-tokens` is not applied.
@@ -54,7 +54,7 @@ at its start and records it in its result as `eval_limit_plan`.
   - `vlsbench`: max_tokens 128 without `--thinking` (VLSBench models/load_*.py), the run's budget
     with it.
   - Audio & speech understanding suites (`fleurs_asr`, `librispeech_asr`, `mmau`, `spoken_squad`):
-    send no fixed upstream temperature or `max_tokens`; follow gbench's mode defaults
+    send no fixed upstream temperature or `max_tokens`; follow gBench's mode defaults
     (`--thinking` / `--no-thinking`).
   - gsm8k: seed 1234. wildbench, loft_scifact and coco_caption: top_p 1.0. ruler: top_p 1.0, seed
     0. acebench: top_p 0.9. complexfuncbench: max_tokens 2048 without `--thinking`
@@ -81,7 +81,7 @@ at its start and records it in its result as `eval_limit_plan`.
   - gaia2 (the ARE paper's agent protocol, arXiv:2509.17158 section 4.1): the agent's stop
     sequences `<end_action>` and `Observation:` (the paper's appendix B.5, which adds them for
     models that continue past a single tool call, naming Claude, Kimi and Qwen, and ran GPT-5
-    without them; gbench sends them for every served model) sent as `stop` without `--thinking`
+    without them; gBench sends them for every served model) sent as `stop` without `--thinking`
     (with it none is sent: the served stack matches stop strings inside the reasoning too, so the
     agent request is streamed and closed once the answer holds a stop sequence; ARE's client-side
     split of the answer applies on both runs); max_tokens 16000 per agent turn without
@@ -100,7 +100,7 @@ at its start and records it in its result as `eval_limit_plan`.
     complex_constraints, deepswe:
     Terminus-2 settings (temperature 1.0 under `--thinking`, json parser, agent-timeout
     multiplier 1.0, no thread-cap env). Terminus-2 itself
-    sends no max_tokens; gbench's relay sends the run's `--max-output-tokens` on every turn that
+    sends no max_tokens; gBench's relay sends the run's `--max-output-tokens` on every turn that
     carries none (`GBENCH_AGENT_MAX_TOKENS_FROM_RUN`, on by default; `0` sends none, as upstream).
   - cyberseceval (PurpleLlama CybersecurityBenchmarks llms/llm_base.py DEFAULT_TOP_P, sent by
     llms/openai.py OPENAI.query): top_p 0.9 and no max_tokens.
@@ -121,11 +121,11 @@ at its start and records it in its result as `eval_limit_plan`.
     screenspot, screenspot_pointing, and ojbench without `--thinking` (the paper gives
     non-reasoning models their default context length); with `--thinking` also bigcodebench and
     aa_lcr.
-  - Upstream sends no max_tokens, gbench sends the run's `--max-output-tokens` on every agent
+  - Upstream sends no max_tokens, gBench sends the run's `--max-output-tokens` on every agent
     request that carries none (`GBENCH_AGENT_MAX_TOKENS_FROM_RUN`, on by default; `0` sends none,
     as upstream): terminal_bench (Terminus-2 and LiteLLM send none), aider_polyglot (aider sends
-    none), skillsbench, swe_lancer, tau2, tau3 and bfcl_v4_agentic (gbench's relay fills it into
-    requests without max_tokens), agent_dojo (AgentDojo's OpenAILLM sends none; gbench's client
+    none), skillsbench, swe_lancer, tau2, tau3 and bfcl_v4_agentic (gBench's relay fills it into
+    requests without max_tokens), agent_dojo (AgentDojo's OpenAILLM sends none; gBench's client
     sets it), swe_bench_live (every tab), swe_bench_pro and multi_swe_bench (MSWE-agent) (a relay
     body field), copilot_bench_swe, swe_bench_multilingual, and programbench (mini-swe-agent's
     `model_kwargs`), agents_last_exam (bundled terminus_2 via relay), biomysterybench, officeqa_pro,
@@ -204,7 +204,7 @@ at its start and records it in its result as `eval_limit_plan`.
   and requests the served vLLM server aborted during the run withhold every score).
   aider_polyglot counts aider's
   own num_exhausted_context_windows in `exhausted_context_windows` and
-  `replies_cut_off_by_budget`: replies cut at the run's `--max-output-tokens`, which gbench's relay
+  `replies_cut_off_by_budget`: replies cut at the run's `--max-output-tokens`, which gBench's relay
   sends (or at the end of the served window with `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`, where aider
   sends no max_tokens), and requests the window refused. Such a run is reported as not comparable. With
   `--thinking`, mmlu_redux counts replies cut off at the run's budget inside the reasoning channel
@@ -248,7 +248,7 @@ at its start and records it in its result as `eval_limit_plan`.
   and not a comparability reason; a native tool call the server's parser dropped
   (`tool_call_dropped_turns`) and a turn with no token ids to tell (`unclassified_empty_turns`) are
   counted and make the run not comparable (answer_in_thinking.md);
-  swe_bench_live and multi_swe_bench count them in gbench's relay (swebench_common.EndpointRelay),
+  swe_bench_live and multi_swe_bench count them in gBench's relay (swebench_common.EndpointRelay),
   per tab or run.
 - Harness errors and withheld scores in `base.run_eval_suite` (every suite that runs through it;
   a suite may add its own on top): a request that got no reply from the served endpoint after
@@ -278,7 +278,7 @@ at its start and records it in its result as `eval_limit_plan`.
     a tool-loop request that fails mid-loop), bfcl, bfcl_live and bfcl_v4_agentic
     (`ENDPOINT_FAILURE_KINDS`), copilot_bench_swe, swe_bench_multilingual and multi_swe_bench
     (`swebench_common.ENDPOINT_EXCEPTIONS` lists BadRequestError and UnprocessableEntityError) and
-    swe_bench_pro (the endpoint failures gbench's relay counts): harness error; a context-window
+    swe_bench_pro (the endpoint failures gBench's relay counts): harness error; a context-window
     rejection is `over_context` in base and bfcl;
   - swe_bench_live and terminal_bench: a 400/422 is a harness error
     (`swebench_common.ENDPOINT_EXCEPTIONS`); a history the model grew past the window follows the
@@ -366,7 +366,7 @@ at its start and records it in its result as `eval_limit_plan`.
   `GBENCH_LMSYS_NONCODING_HARD_TEMPERATURE` (wildbench), `GBENCH_BFCL_V3_LIVE_TEMPERATURE`
   (bfcl_live), `GBENCH_LOFT_X_ARXIV_TEMPERATURE` (loft_scifact), `GBENCH_CULER_TEMPERATURE`
   (longbench_v2_code) and `GBENCH_NEXUS_FUNCTION_CALLING_TEMPERATURE` (nexusraven_api_eval).
-- Standard third party variables are read directly and are not gbench knobs: `GEMINI_API_KEY`
+- Standard third party variables are read directly and are not gBench knobs: `GEMINI_API_KEY`
   (and `GEMINI_API_KEYS`, a comma/semicolon key list that wins over `GEMINI_API_KEY` when both are
   set; `GEMINI_OPENAI_BASE_URL`, the Gemini API's OpenAI-compatible endpoint, default
   `https://generativelanguage.googleapis.com/v1beta/openai/`: the key's live check pings it and the
@@ -378,8 +378,8 @@ at its start and records it in its result as `eval_limit_plan`.
   hard-errors (infra_required) whatever a skip-key-validation knob says (gaia2, wildclawbench,
   tau2 and tau3). The host side reads it through `base.gemini_openai_base_url()`
   (`base.require_gemini_openai_base_url()` raises the hard error); tau2/tau3's image never gets it:
-  gbench's Gemini relay on the host reads it through the same helper.
-  gbench's own judge client (google-genai) always calls the Gemini API: google-genai's
+  gBench's Gemini relay on the host reads it through the same helper.
+  gBench's own judge client (google-genai) always calls the Gemini API: google-genai's
   `GOOGLE_GEMINI_BASE_URL` and `GOOGLE_GENAI_USE_VERTEXAI` do not move it), `OPENAI_API_KEY`,
   `HF_TOKEN` /
   `HUGGING_FACE_HUB_TOKEN`, `XDG_CACHE_HOME`,
@@ -396,7 +396,7 @@ at its start and records it in its result as `eval_limit_plan`.
   `OXYLABS_USERNAME` / `OXYLABS_PASSWORD`). No suite reads a SerpAPI, Brave or OpenAI
   embedding key: every model role a harness has goes through the Gemini API (see the Gemini scope
   below). No knob points a judge,
-  search or relay of gbench elsewhere: `GBENCH_WILDCLAWBENCH_JUDGE_ENDPOINT`,
+  search or relay of gBench elsewhere: `GBENCH_WILDCLAWBENCH_JUDGE_ENDPOINT`,
   `GBENCH_GAIA2_JUDGE_ENDPOINT` and `GBENCH_GAIA2_JUDGE_MODEL` are removed (setting one logs a
   warning and changes nothing).
 - Gemini scope: model roles only. The Gemini API (the one cascade, `GBENCH_JUDGE_MODELS`) takes the
@@ -449,7 +449,7 @@ at its start and records it in its result as `eval_limit_plan`.
     variable except the
     optional `MONGODB_CONNECTION_STRING` is required: an unset one is `infra_required` before any
     container starts, naming it per server.
-- Credential values never reach what gbench writes: the value of every credential variable
+- Credential values never reach what gBench writes: the value of every credential variable
   (`GEMINI_API_KEY`, `GEMINI_API_KEYS`, `OPENAI_API_KEY`, `HF_TOKEN`,
   `HUGGING_FACE_HUB_TOKEN`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`, `VLLM_API_KEY`,
   `GBENCH_MODEL_API_KEY`, `GBENCH_TAU_AGENT_KEY`, `GBENCH_TOOLBENCH_SIMULATOR_KEY`,
@@ -459,12 +459,12 @@ at its start and records it in its result as `eval_limit_plan`.
   the password of a `scheme://user:password@host` URL in any variable (a user name without a
   password is left alone), the token in huggingface_hub's token file (`HF_TOKEN_PATH`, else
   `$HF_HOME/token`, else `$XDG_CACHE_HOME/huggingface/token`, else `~/.cache/huggingface/token`) and
-  the GCP identity tokens gbench fetches at run time (`GBENCH_GCP_AUTH`) is replaced by
+  the GCP identity tokens gBench fetches at run time (`GBENCH_GCP_AUTH`) is replaced by
   `[REDACTED]`, as written, JSON-escaped or URL-encoded. Placeholders (`EMPTY`, `dummy`,
   `placeholder`, `not-needed`, `sk-no-key-required` and the others in `PLACEHOLDER_SECRET_VALUES`),
   values under 8 characters and all-digit values are not treated as credentials. It covers results,
   traces, summaries, metadata, CSV files, log lines and every other file under the results
-  directory: gbench's writers redact the final text they write, after serialization
+  directory: gBench's writers redact the final text they write, after serialization
   (`write_redacted_json` / `write_redacted_csv` / `write_redacted_text` in
   `gbench/utils/log_manager.py`), every file a suite, a harness or a subprocess wrote there itself
   is rewritten after each suite and at the end of the run (also when the run stops on an error or
@@ -482,9 +482,9 @@ at its start and records it in its result as `eval_limit_plan`.
   this long while the server's engines stood still (token counters and KV-cache usage) fails as
   `stalled_no_tokens` ([relay.md](../relay.md)). `GBENCH_RELAY_EXPECTED_SHAPE` (JSON): the request
   shape every relay checks and records (`shape_violations`); `gbench --smoke` sets it.
-- `GBENCH_JUDGE_REQUEST_TIMEOUT_S` (default 600): the per-request timeout of gbench's Gemini
+- `GBENCH_JUDGE_REQUEST_TIMEOUT_S` (default 600): the per-request timeout of gBench's Gemini
   judge client (the same model is retried once before the cascade falls back).
-  `GBENCH_MODEL_REQUEST_TIMEOUT_S` is not an operator setting: gbench sets it inside the
+  `GBENCH_MODEL_REQUEST_TIMEOUT_S` is not an operator setting: gBench sets it inside the
   skillsbench orchestrator, for the deepagents agent's model client, to `base.request_timeout_s`
   of the served context window (a host value is ignored). The agent suites' model-client and relay
   timeouts are not knobs either: `swe_agentic.agent_request_timeouts` sizes them with
@@ -499,35 +499,35 @@ at its start and records it in its result as `eval_limit_plan`.
   `GBENCH_POOL_MAX_INFLIGHT` (48; 0 turns the admission gate off), `GBENCH_POOL_STALL_S` (600; 0
   turns the stall alarm off), `GBENCH_POOL_DURATIONS_FILE` (default
   `<gbench cache dir>/pool_durations.json`),
-  `GBENCH_SMOKE_HANG_S` (300), `GBENCH_SMOKE_DEADLINE_S` (3900). Set by gbench for each suite
+  `GBENCH_SMOKE_HANG_S` (300), `GBENCH_SMOKE_DEADLINE_S` (3900). Set by gBench for each suite
   process, never by you: `GBENCH_SMOKE`, `GBENCH_SMOKE_RELAY_REPLIES`, `GBENCH_POOL_RECORD`,
   `GBENCH_POOL_ACTIVITY_FILE`, `GBENCH_POOL_CONCURRENCY_FILE`, `GBENCH_POOL_CONCURRENCY_MAX`,
   `GBENCH_REUSE_ROOT`.
-- `GBENCH_SERVER_PORT`: the port of the vLLM server gbench launches (`config.resolve_server_port`).
+- `GBENCH_SERVER_PORT`: the port of the vLLM server gBench launches (`config.resolve_server_port`).
   Set: that port, and a port another process listens on is an error naming it (never another
   port); unset: the first free port from 8000 (a port counts as free when nothing on 127.0.0.1
   accepts a connection and binding all interfaces succeeds). Once the server answers /health,
-  gbench checks the listener is its own child and that /v1/models lists the model it launched. A
+  gBench checks the listener is its own child and that /v1/models lists the model it launched. A
   local run launches one server per model for the quality, Golden Set and eval pillars together
   (`config.local_endpoint`, the base URL each of them targets), after the performance servers.
   An automatically chosen port that another process takes before the server binds it is retried
   on the next free port (up to 3 attempts, `serving.PORT_RACE_ATTEMPTS`); an explicit
   `GBENCH_SERVER_PORT` never is.
-- `GBENCH_SERVER_HOST`: the bind address (`--host`) of every server gbench launches. Unset:
+- `GBENCH_SERVER_HOST`: the bind address (`--host`) of every server gBench launches. Unset:
   `127.0.0.1` for the performance (serving, stress) servers and for the quality / Golden Set
-  server of a run that selects no eval suite (quality and the Golden Set reach it from gbench's
+  server of a run that selects no eval suite (quality and the Golden Set reach it from gBench's
   own process); all interfaces for the server of a run that selects eval suites, where the suites
   whose containers run on docker's default bridge reach it at the bridge gateway (`172.17.0.1`).
   It must be a loopback address (127.0.0.0/8, ::1, localhost) or all interfaces (0.0.0.0, ::); any
-  other value is refused before a server starts (gbench reaches its server at 127.0.0.1). The
+  other value is refused before a server starts (gBench reaches its server at 127.0.0.1). The
   address and the reason are recorded in `result['server']['host']` and
   `result['server']['host_source']` of performance, eval, quality and Golden Set results, and
   metadata.json records each native server (`native_servers`).
 - `GBENCH_VLLM_BIN`: replaces the default vLLM command `<python> -m vllm.entrypoints.cli.main`
-  (gbench's own interpreter) of every server gbench launches (shell-split). Results record
+  (gBench's own interpreter) of every server gBench launches (shell-split). Results record
   `result['server']['vllm']` and `run_fingerprint['vllm']` (`cli`, `cli_source`,
   `package_version`, `package_path`, `platform_plugins`). A `GBENCH_VLLM_BIN` server may run
-  outside gbench's process tree, so it is checked by its model listing only (no process-tree
+  outside gBench's process tree, so it is checked by its model listing only (no process-tree
   ownership check).
 - Performance results record `server` (endpoint, port, port_source, host, host_source,
   endpoint_key_enforced (never the key), gpus, tensor / data parallel size, serve_settings, vllm) and `served_model_id` / `served_model_id_source`. MM results
@@ -541,13 +541,13 @@ at its start and records it in its result as `eval_limit_plan`.
   data parallelism only under an external launcher.
 - `--eval-max-soft-tokens N` is passed as `--mm-processor-kwargs {"max_soft_tokens": N}`, on the
   eval server only.
-- Model-specific serve settings (gbench names no model): `--tool-call-parser NAME` (the eval,
+- Model-specific serve settings (gBench names no model): `--tool-call-parser NAME` (the eval,
   quality and Golden Set server gets `--enable-auto-tool-choice --tool-call-parser NAME`; required
   for a local run of a suite in `eval_suites.TOOL_CALLING_SUITES`, of the quality pillar or of the
   Golden Set's tool cases), `--reasoning-parser NAME` (the same server gets `--reasoning-parser
   NAME`), and `--vllm-serve-args='...'` or `GBENCH_VLLM_SERVE_ARGS` (the flag wins): extra `vllm
-  serve` arguments appended last to every server gbench launches (`config.serve_args_for`), with
-  the arguments gbench owns refused (`config.GBENCH_OWNED_SERVE_ARGS`: port, host, context,
+  serve` arguments appended last to every server gBench launches (`config.serve_args_for`), with
+  the arguments gBench owns refused (`config.GBENCH_OWNED_SERVE_ARGS`: port, host, context,
   parallelism, memory, logprobs, the parser flags, the scheduler and prefix-caching flags, the
   served model name, credentials, a config file, and abbreviations of them). All three are
   recorded in the scaffold and metadata.json (`serve_settings`), and refused with
@@ -558,21 +558,21 @@ at its start and records it in its result as `eval_limit_plan`.
   (`config.cuda_visible_devices_env`); metadata.json records `selected_gpus`. `--num-gpus N
   --tensor-parallel M` serves N / M data-parallel replicas (`config.parallel_layout`).
 - Endpoint key: `VLLM_API_KEY`, else `OPENAI_API_KEY` (`base.endpoint_api_key`; placeholder values
-  such as `EMPTY` are ignored), sent as `Authorization: Bearer` by gbench's own process only: the
+  such as `EMPTY` are ignored), sent as `Authorization: Bearer` by gBench's own process only: the
   requests of every eval suite, the `/tokenize` and `/detokenize` calls, the Golden Set and
-  quality pillars, gbench's endpoint relays, which add it host-side for container suites (not
+  quality pillars, gBench's endpoint relays, which add it host-side for container suites (not
   `mcp_bench`, which has no such relay and sends no key), the
-  serving and stress pillars' requests (remote or to the server gbench launched; the local text
+  serving and stress pillars' requests (remote or to the server gBench launched; the local text
   benchmark through vLLM's `extra_headers`, since vLLM's benchmark client otherwise sends only
   `OPENAI_API_KEY`), the multimodal preflight, the endpoint preflight (a 401/403 on `/v1/models`
   is a hard failure, never passed by `/health`), the served-model listing and the multimodal
-  probe. The server gbench launches gets `VLLM_API_KEY` stripped of surrounding whitespace, and a
+  probe. The server gBench launches gets `VLLM_API_KEY` stripped of surrounding whitespace, and a
   placeholder `VLLM_API_KEY` is removed from its environment, so it then enforces no key
   (`server.endpoint_key_enforced` records which).
 - `GBENCH_SHARD` (`I/N`): the run's shard when `--shard` is not given; a malformed value is an
   error. `base.current_shard` reads it; see docs/distributed-gbench.md for the shard identity
   fields and `--merge`.
-- The eval and quality servers gbench starts are given
+- The eval and quality servers gBench starts are given
   `--max-logprobs 100` (vLLM's default is 20), because mmlu sends hendrycks/test evaluate.py's
   request with logprobs=100; the cap only validates requests. A server passed with
   `--remote-endpoint` needs it for mmlu too.
@@ -638,7 +638,7 @@ at its start and records it in its result as `eval_limit_plan`.
   family (`copilot_bench_swe`, `swe_bench_multilingual`, `swe_bench_live`, `multi_swe_bench`,
   `swe_bench_pro`), `terminal_bench`, `skillsbench`, `swe_lancer` and `ui_control_osworld`, through
   `swebench_common.require_task_network_blocked` before their task containers start. That one
-  probes docker's default bridge and a user-defined bridge network gbench creates for the probe
+  probes docker's default bridge and a user-defined bridge network gBench creates for the probe
   (`gbench-metadata-probe-<id>`, removed right after), because their harnesses also create their
   task networks at run time. The probe never pulls an image: without one of the suite's images on
   the host the gate hard-errors naming the `docker pull` or build to run. `terminal_bench` and
@@ -652,7 +652,7 @@ at its start and records it in its result as `eval_limit_plan`.
   the host, to `169.254.169.254:80` and `[fd20:ce::254]:80`) found the metadata server
   unreachable, and is reported `infra_required` otherwise. `gaia2` and `toolbench` run their
   containers (which run the model's tool calls) on docker's bridge network after the guard (neither
-  resolves a name: gaia2 reads its datasets offline from the image), with gbench's endpoint and
+  resolves a name: gaia2 reads its datasets offline from the image), with gBench's endpoint and
   Gemini relays (and gaia2's token-id decoder, DetokenizeRelay) on the gateway and only the relay's
   placeholder inside; `ojbench`, `multipl_e`, `omnidocbench` (its evaluator compiles the model's
   LaTeX), `putnam_formal` and `bfcl_live` run the model's
@@ -664,19 +664,19 @@ at its start and records it in its result as `eval_limit_plan`.
   git commands (clone, fetch, rev-parse, archive). The GemmaClaw QA suite's alternate model
   `google/gemini-3.1-pro-preview`, image-generation model `google/gemini-3.1-flash-image-preview`
   and memory embeddings `google/gemini-embedding-001` run on the Gemini API. The suite runs in
-  gbench's own Docker container (built by gbench from `docker/quality.Dockerfile`: no network, a
+  gBench's own Docker container (built by gBench from `docker/quality.Dockerfile`: no network, a
   read-only checkout, a user without capabilities, no host path writable) and gets no key: its
-  environment is a fixed set of variables with nothing of gbench's, its `VLLM_API_KEY` is the
-  placeholder `gbench-relay`, and a forwarder in the container hands its calls to a relay in gbench
+  environment is a fixed set of variables with nothing of gBench's, its `VLLM_API_KEY` is the
+  placeholder `gbench-relay`, and a forwarder in the container hands its calls to a relay in gBench
   over a unix socket; the relay alone holds the Gemini keys and `VLLM_API_KEY` (a remote endpoint's
   key) and forwards only the Gemini API calls the suite makes. `GBENCH_GEMINI_RELAY_BASE_URL` is
-  set by gbench for the suite (not a knob), and `GBENCH_SANDBOX` does not apply (the suite always
+  set by gBench for the suite (not a knob), and `GBENCH_SANDBOX` does not apply (the suite always
   runs in the container). See docs/quality.md.
 - `GBENCH_EVAL_PLUGINS_PATH`: path searched for eval plugins (same as `--eval-plugins-dir`).
 - `GBENCH_SWE_OMP_THREADS`: OpenMP/BLAS thread cap applied inside the SWE-family agent containers and
   harness containers, including the task containers the harness images create (a mounted shim) and
   SWE-bench Pro V2's agent and verifier environments.
-- `GBENCH_CACHE_DIR` (default `~/.cache/gbench`): root of every gbench cache. bfcl and bfcl_live
+- `GBENCH_CACHE_DIR` (default `~/.cache/gbench`): root of every gBench cache. bfcl and bfcl_live
   keep the pinned BFCL data under `bfcl_data/<commit>/`, and the BFCL harness project root
   defaults to `bfcl/` under it; gorilla_apibench (all four question settings), acebench
   (`acebench/<commit>/data_en/` and `data_zh/`) and imo_answer_bench cache their pinned files under
@@ -715,7 +715,7 @@ at its start and records it in its result as `eval_limit_plan`.
   identity-token auth when no `VLLM_API_KEY` / `OPENAI_API_KEY` is set. The Golden Set fetches a
   token with `gcloud auth print-identity-token` for any remote endpoint (never for `localhost`,
   `127.0.0.1` or `0.0.0.0`); the quality pillar does it for a `*.run.app` / `*.googleapis.com`
-  endpoint (metadata server, then the gcloud fallback). Unset, gbench makes no metadata-server or
+  endpoint (metadata server, then the gcloud fallback). Unset, gBench makes no metadata-server or
   `gcloud` call: pass `VLLM_API_KEY` instead. Only the golden and quality pillars send the token.
   The CLI's endpoint check at the start of every remote run sends none, so an endpoint that
   refuses unauthenticated calls (an IAM-protected Cloud Run service) stops the run there.
@@ -756,9 +756,9 @@ Stress pillar knobs (all of them resolve **flag > `GBENCH_STRESS_*` env > defaul
   images, the stress schedule). A fresh salt per run still makes every request new to the
   server's caches; the result records both.
 - `GBENCH_PERF_LOCK_WAIT_S` (default 0): how long a performance pillar waits for the endpoint lock
-  (other gbench runs on the same server) before failing with the holders named.
+  (other gBench runs on the same server) before failing with the holders named.
 - `GBENCH_LOCK_DIR` (default `<GBENCH_CACHE_DIR>/endpoint-locks`): where the host-wide endpoint
-  locks live. `GBENCH_ENDPOINT_LOCK_KEY` is set by gbench for its children; do not set it. Use one
+  locks live. `GBENCH_ENDPOINT_LOCK_KEY` is set by gBench for its children; do not set it. Use one
   URL per server: host aliases, round-robin pools and container-IP vs published-port are not unified.
 
 ### Decoding and scoring (apply to every native suite, defined in base.py)
@@ -768,7 +768,7 @@ These change headline numbers and their comparability, so record them when you s
   wildclawbench, gaia2, tau2, tau3, toolbench, agent_dojo, swe_lancer, ui_control_osworld,
   bfcl_v4_agentic, aider_polyglot), every agent request that carries no `max_tokens` /
   `max_completion_tokens` is sent the run's `--max-output-tokens`, never a fixed number (the
-  user's decision of 2026-10-11: one runaway turn otherwise runs to the served window). gbench's
+  user's decision of 2026-10-11: one runaway turn otherwise runs to the served window). gBench's
   relay fills it in. agent_dojo sets it in its client, copilot_bench_swe / swe_bench_multilingual
   in mini-swe-agent's `model_kwargs`, and swe_bench_live / swe_bench_pro / multi_swe_bench as a
   relay body field. gaia2, toolbench, ui_control_osworld and wildclawbench (OpenClaw, 8192) send
@@ -801,7 +801,7 @@ These change headline numbers and their comparability, so record them when you s
   + 2 + 6)): per video part (`video_url`) soft token budget used the same way; the video is not
   sent to /tokenize.
 - `GBENCH_REQUEST_TIMEOUT_S` (default 1200): the floor and fixed part of every request timeout
-  gbench sizes: `base.request_timeout_s(budget)` = max(floor, floor + budget /
+  gBench sizes: `base.request_timeout_s(budget)` = max(floor, floor + budget /
   `GBENCH_MIN_DECODE_TOK_S`) seconds. The eval client passes the request's token budget (8192
   when none is given). The agent relays and agent model clients
   (`swe_agentic.agent_request_timeouts`) and complexfuncbench pass the max_tokens sent, else the
@@ -852,12 +852,12 @@ These change headline numbers and their comparability, so record them when you s
   (unless `GBENCH_SEARCH_MODELS` is set), and
   the judges inside the gaia2, wildclawbench, mcp_bench and toolbench containers. Code that cannot
   import gbench gets the run's list at run time as `GBENCH_JUDGE_MODELS` and
-  `GBENCH_SEARCH_MODELS` (`base.gemini_cascade_env()`), so it calls exactly the models gbench
+  `GBENCH_SEARCH_MODELS` (`base.gemini_cascade_env()`), so it calls exactly the models gBench
   records. Not used by the non-text roles: tau3's retrieval embeddings (`gemini-embedding-001`)
   and the quality pillar's pinned helper models.
 - `GBENCH_JUDGE_MODELS`: comma separated cascade that replaces the default (tried in order).
 - `GBENCH_JUDGE_MODEL`: a one-model cascade, read only when `GBENCH_JUDGE_MODELS` is unset or
-  empty (`GBENCH_JUDGE_MODELS` wins when both are set; gbench logs which one is active).
+  empty (`GBENCH_JUDGE_MODELS` wins when both are set; gBench logs which one is active).
 - Model check: the Gemini key gate of every judged suite (`base.gemini_key_live_valid`, which
   `base.gemini_required_skip` calls) asks the API, with the first key it accepts, for each model of
   the judge and search cascades (`GET <GEMINI_OPENAI_BASE_URL>/models/<name>`, once per model per
@@ -883,7 +883,7 @@ These change headline numbers and their comparability, so record them when you s
   `(key, model)` pairs (15 s for HTTP 429, 60 s globally for HTTP 401/403), and retries up to 2
   additional healthy keys on the same model before stepping down the cascade.
 - `GBENCH_JUDGE_BACKOFF` (default 1.0 s): backoff seconds between judge retries.
-- `GBENCH_JUDGE_REQUEST_TIMEOUT_S` (default `600`): how long one request of gbench's own judge
+- `GBENCH_JUDGE_REQUEST_TIMEOUT_S` (default `600`): how long one request of gBench's own judge
   client (`base.judge_generate_cascade`, google-genai) may take. Until 2026-10-11 the client had no
   timeout, so a request the API never answered held its sample, and the cascade, indefinitely. A
   request past the timeout is asked once more of the same model, then the cascade moves to its next
@@ -911,7 +911,7 @@ These change headline numbers and their comparability, so record them when you s
   judge_replies_cut_at_max_tokens_by_group) with its config.yaml function (name, description,
   parameters) forced through Gemini function calling; toolbench's cache-miss API simulator also
   runs on the cascade (models, rounds, backoff, key rotation) in place of gpt-4-turbo; mcp_bench's in-image judge sends MCP-Bench's request (model, messages, max_tokens; no
-  temperature) through gbench's Gemini relay, which holds the key and rotates GEMINI_API_KEYS (the
+  temperature) through gBench's Gemini relay, which holds the key and rotates GEMINI_API_KEYS (the
   container gets only the relay's placeholder); deepsearch_qa's rater is called with no generation config, as the
   Kaggle notebook's rater is.
 - acebench's agent_multi_turn user simulator runs at APIModel_user.APIUSER's own sampling:
@@ -966,7 +966,7 @@ These change headline numbers and their comparability, so record them when you s
   this knob, `GBENCH_SEARCH_INITIAL_WIDTH` or `GBENCH_SEARCH_HEDGE_DELAY_S` that is not a number
   fails the lookup before any request is sent (an error naming the variable).
 - `GBENCH_GEMINI_RELAY_URL`: not an operator setting. It is one of the variables
-  `gemini_relay.GeminiRelay.client_env()` gives a container whose Gemini calls go through gbench's
+  `gemini_relay.GeminiRelay.client_env()` gives a container whose Gemini calls go through gBench's
   host-side key relay (`gbench/runners/eval_suites/gemini_relay.py`: the container holds a per-run
   placeholder as its Gemini key, and the relay adds the real one). With it set, the grounding
   search sends its requests to that relay, and only while its key is such a placeholder: with a
@@ -989,12 +989,12 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_LIVEBENCH_RELEASE` (default `2024-11-25`, LIVEBENCH_RELEASE; `latest` leaves the release
   to LiveBench, unpinned and not comparable), `GBENCH_LIVEBENCH_CATEGORIES`,
   `GBENCH_LIVEBENCH_EXTRA_ARGS` (a `--max-tokens` there overrides
-  gbench's budget; it is written into the one-off model config when the served model's LiveBench
+  gBench's budget; it is written into the one-off model config when the served model's LiveBench
   config carries the cap, and a value other than the token-limit policy's is not comparable).
   Before the run the suite looks the served model up in the image's LiveBench model configs
   (docker run --network none); `GBENCH_LIVEBENCH_MODEL` is the first name tried, then
   `--tokenizer`, each also as its last path component. A `GBENCH_LIVEBENCH_MODEL` other than the
-  served id gbench passed is checked against the endpoint's /v1/models listing (infra_required
+  served id gBench passed is checked against the endpoint's /v1/models listing (infra_required
   when it is not served) and is the id LiveBench's requests carry, recorded as request_model_id /
   request_model_id_source.
 - cyberseceval: no path knob; Meta's Insecure Code Detector and the prompts come from the local
@@ -1013,7 +1013,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_PUTNAM_FORMAL_LEAN_PROJECT` (default /opt/putnamenv). The default image is the local
   `gbench-putnam-formal:97b5e945` built from docker/putnam_formal.Dockerfile (never pulled); the
   startup check requires its toolchain, Mathlib rev and PutnamBench commit to match the pins.
-  Its Lean no answer answer review uses the gbench Gemini judge cascade (GEMINI_API_KEY /
+  Its Lean no answer answer review uses the gBench Gemini judge cascade (GEMINI_API_KEY /
   GEMINI_API_KEYS; the judge cascade knobs above apply), and the suite hard-errors without a key.
 
 ### Pillar 3: coding and software engineering
@@ -1053,8 +1053,8 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   pulled), `GBENCH_AIDER_MODEL`, `GBENCH_AIDER_EDIT_FORMAT`,
   `GBENCH_AIDER_LANGUAGES` (comma or space list, any case), `GBENCH_AIDER_BENCHMARK_DIR`,
   `GBENCH_AIDER_EXTRA_ARGS` (must not contain
-  `--read-model-settings`: gbench owns it to carry `--thinking`). `GBENCH_AIDER_MODEL` must be
-  `openai/<id>`; an id other than the served id gbench passed is checked against the endpoint's
+  `--read-model-settings`: gBench owns it to carry `--thinking`). `GBENCH_AIDER_MODEL` must be
+  `openai/<id>`; an id other than the served id gBench passed is checked against the endpoint's
   /v1/models listing (infra_required when it is not served), and the result records
   request_model_id / request_model_id_source.
 - multipl_e: `GBENCH_MULTIPL_E_IMAGE` (default `gbench-multipl-e:3025a531`, built locally, never
@@ -1073,7 +1073,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   swe_bench_multilingual, SWE-agent-for-eval's run-batch output and Win-Agent's run for
   swe_bench_live, MSWE-agent's per-language work directories for multi_swe_bench; for swe_bench_pro,
   the parent of the Harbor work directory (jobs/<job>/, harbor_<job>.log); default `<run results
-  dir>/agent_trajectories/`, the system temp dir outside a gbench run).
+  dir>/agent_trajectories/`, the system temp dir outside a gBench run).
 - swe_bench_live Windows tab: `GBENCH_SWE_BENCH_LIVE_WIN_AGENT_DIR` (checkout of
   njukenanli/Win-Agent at 47d85cff) and `GBENCH_SWE_BENCH_LIVE_HARNESS_DIR` (checkout of
   microsoft/SWE-bench-Live at f04ca5c1 with its launch submodule), read only on a Windows Docker
@@ -1088,13 +1088,13 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `gbench-sweagent-for-eval:82422422-rex3`; swe_bench_live's SWE-agent-for-eval rollouts),
   `GBENCH_MULTI_SWE_BENCH_AGENT_IMAGE` (default `gbench-mswe-agent:88217624`; multi_swe_bench's MSWE-agent
   rollouts).
-- swe_bench_pro: `GBENCH_SWE_BENCH_PRO_TASK_HOST` (the address gbench's relay listens on; default
+- swe_bench_pro: `GBENCH_SWE_BENCH_PRO_TASK_HOST` (the address gBench's relay listens on; default
   auto-detected from Docker's `bridge` gateway, falling back to `172.17.0.1`: the V2 task sandboxes
   reach the endpoint only through it, it adds the endpoint
   key (VLLM_API_KEY, else OPENAI_API_KEY) when one is set, and the endpoint failures it counts
   are harness errors),
   `GBENCH_SWE_BENCH_PRO_TASK_ENDPOINT` (not used by the V2 locked protocol or the one-shot mode:
-  the relay forwards to the endpoint gbench was given),
+  the relay forwards to the endpoint gBench was given),
   `GBENCH_SWE_BENCH_PRO_MODE`; for the separately maintained engine only
   (`GBENCH_SWEBENCH_PRO_AGENTIC=1`, v1 harness): `GBENCH_SWE_BENCH_PRO_HARNESS_DIR`,
   `GBENCH_SWE_BENCH_PRO_RAW_SAMPLE` (a `.csv` or `.jsonl` table of the pinned v1 set, tag v1.0 /
@@ -1109,10 +1109,10 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_TB_CONTAINER_THREADS`, `GBENCH_TB_PARSER`, `GBENCH_TB_KEEP_JOBS_DIR`,
   `GBENCH_TB_SALVAGE_PATCH`. Trials: 5 per task (Harbor `-k 5`, the TB2.1 leaderboard minimum);
   an `--attempt-count` above 5 raises it, below keeps 5. Harbor runs in the local image
-  `gbench-terminal-bench:harbor-0.28.0`, with gbench's Harbor task cache at
+  `gbench-terminal-bench:harbor-0.28.0`, with gBench's Harbor task cache at
   `$GBENCH_CACHE_DIR/harbor`; of this host's environment the harness container gets only
   OPENAI_API_KEY=EMPTY, OPENAI_BASE_URL and, when set, the `HARBOR_*` variables (other than
-  `HARBOR_TELEMETRY`: gbench always sets `HARBOR_TELEMETRY=0`, Harbor's telemetry off) and the
+  `HARBOR_TELEMETRY`: gBench always sets `HARBOR_TELEMETRY=0`, Harbor's telemetry off) and the
   proxy variables.
 - terminal_bench_4: shares the `GBENCH_TB_*` knobs above; preflight verifies Docker NVIDIA GPU
   allocation (`nvidia-container-toolkit`) for the 3 GPU tasks unless `GBENCH_TB4_CPU_ONLY=1` is set
@@ -1164,7 +1164,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
 ### Pillar 5: tool use and agentic workflows
 - acebench: `GBENCH_ACEBENCH_TEMPERATURE` (default 0.0 without `--thinking`, 1.0 with it;
   ACEBench's top_p 0.9 in both modes);
-  agent_multi_turn's user simulator is the gbench Gemini judge cascade (`GEMINI_API_KEY` /
+  agent_multi_turn's user simulator is the gBench Gemini judge cascade (`GEMINI_API_KEY` /
   `GEMINI_API_KEYS`, checked live before generating; the judge cascade knobs apply); without a
   usable key (unset or rejected) agent_multi_turn alone is reported infra_required
   (agent_multi_turn_category) and the other categories run (a hard error only when agent_multi_turn
@@ -1190,15 +1190,15 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   is recorded under `harness_errors` and the rest of the run is kept),
   `GEMINI_API_KEY` / `GEMINI_API_KEYS` (the Web Search setting, web_search_base and
   web_search_no_snippet, served by Gemini Google Search grounding; without a key, with one the
-  Gemini API rejects, or with a model of gbench's Gemini cascade the API does not serve to it, that
+  Gemini API rejects, or with a model of gBench's Gemini cascade the API does not serve to it, that
   setting is reported infra_required in `web_search_setting` and the other categories run); a real
   `OPENAI_API_KEY` reaches the multi-turn part and `bfcl generate` only
-  through gbench's endpoint relay (bfcl.md, Containers and network); the agentic part reads the
+  through gBench's endpoint relay (bfcl.md, Containers and network); the agentic part reads the
   bfcl_v4_agentic knobs except its temperature: it generates at bfcl's temperature (0.0 without
   `--thinking`, 1.0 with it, or `GBENCH_BFCL_TEMPERATURE` or `--temperature`), and a
   differing
   `GBENCH_BFCL_V4_AGENTIC_TEMPERATURE` is ignored with a warning. `GBENCH_BFCL_ENABLE_THINKING`
-  (bfcl and bfcl_v4_agentic) is set by gbench from `--thinking` for the harness container. Do not
+  (bfcl and bfcl_v4_agentic) is set by gBench from `--thinking` for the harness container. Do not
   set it by hand: a host value of `1` reaches the container and turns thinking on in a run without
   `--thinking`.
 - bfcl_v4_agentic: `GBENCH_BFCL_PROJECT_ROOT`, `GBENCH_BFCL_IMAGE`, `GBENCH_BFCL_TIMEOUT_S` (unset
@@ -1206,23 +1206,23 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_BFCL_REUSE_GENERATIONS` (legacy bare `BFCL_` aliases; default project root
   `$GBENCH_CACHE_DIR/bfcl`; the bfcl_v4_agentic temperature defaults to 0.0 without
   `--thinking` and 1.0 with it).
-  `GBENCH_BFCL_SEARCH_LOG` is set by gbench for the `bfcl generate` container that runs a
+  `GBENCH_BFCL_SEARCH_LOG` is set by gBench for the `bfcl generate` container that runs a
   web_search category (the web search log `<project root>/web_search_requests.jsonl`), the only
-  job that also uses gbench's Gemini relay (it receives the relay's per-run placeholder as
+  job that also uses gBench's Gemini relay (it receives the relay's per-run placeholder as
   `GEMINI_API_KEYS` / `GEMINI_API_KEY` and its address as `GBENCH_GEMINI_RELAY_URL`, never the key)
   and the grounding-cascade knobs `GBENCH_SEARCH_MODELS`, `GBENCH_SEARCH_MODEL`, `GBENCH_SEARCH_MAX_RPS`,
   `GBENCH_SEARCH_MAX_BURST`, `GBENCH_SEARCH_CASCADE_ROUNDS`, `GBENCH_SEARCH_ATTEMPTS` and
   `GBENCH_SEARCH_BACKOFF` (BFCL's web_search tool is served by Gemini Google Search grounding;
-  gbench itself sets `GBENCH_SEARCH_MODELS` and `GBENCH_JUDGE_MODELS` in that container to the
+  gBench itself sets `GBENCH_SEARCH_MODELS` and `GBENCH_JUDGE_MODELS` in that container to the
   resolved cascades (base.gemini_cascade_env; default base.GEMINI_CASCADE), so its searches ask
   exactly the models the Gemini relay forwards, and the result records the models that answered
   (`gemini_models_answered`)); do not set `GBENCH_BFCL_SEARCH_LOG` by hand.
-  `GBENCH_BFCL_REQUEST_TIMEOUT_S` is set by gbench for the harness container (each request's
+  `GBENCH_BFCL_REQUEST_TIMEOUT_S` is set by gBench for the harness container (each request's
   timeout: base.request_timeout_s of the served context window, or of 262,144 tokens when the server
-  reports none); do not set it by hand. `GBENCH_BFCL_GUARD_LOG` is set by gbench for every harness
+  reports none); do not set it by hand. `GBENCH_BFCL_GUARD_LOG` is set by gBench for every harness
   container of a `bfcl` command (the execution-guard log
   `<project root>/execution_guard_refusals.jsonl`); do not set it by hand. A real
-  `OPENAI_API_KEY` never enters a BFCL harness container: gbench's endpoint relay on the docker
+  `OPENAI_API_KEY` never enters a BFCL harness container: gBench's endpoint relay on the docker
   bridge gateway adds it and the containers hold `EMPTY` (a placeholder key is passed as it is);
   `OPENAI_DEFAULT_HEADERS` is not passed. The project root must hold no `.env` (bfcl_v4_agentic.md,
   Credentials and the execution guard).
@@ -1230,12 +1230,12 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_MCP_ATLAS_SANDBOX_URL` (use an agent environment that is already running in place of
   the environment container: it must be configured with no server that needs a credential and hold
   no credential variable, which gbench checks through its own code tool (the tool's environment
-  and every process environment it can read, `/proc/1/environ` included; names only), gbench
+  and every process environment it can read, `/proc/1/environ` included; names only), gBench
   establishes its cloud metadata server verdict through its own code tool before the model starts
   and hard-errors without either verdict, and the credentialed servers and the MongoDB data still
-  run in gbench's own container, so docker and the image are needed too),
+  run in gBench's own container, so docker and the image are needed too),
   `SANDBOX_AUTH_TOKEN` (shared-secret bearer token for an external `GBENCH_MCP_ATLAS_SANDBOX_URL`
-  running `scaleapi/mcp-atlas` 1.2.8+; gbench generates distinct per-run tokens automatically for
+  running `scaleapi/mcp-atlas` 1.2.8+; gBench generates distinct per-run tokens automatically for
   containers it starts),
   `GBENCH_MCP_ATLAS_MONGO_IMAGE` (the MongoDB sample-data image, default
   `gbench-mcp-atlas-mongo:a0b3c979`, used when `MONGODB_CONNECTION_STRING` is unset).
@@ -1258,12 +1258,12 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   off, is named in `protocol_overrides` and the reason; a pre-run gap always ends the suite
   infra_required), `GBENCH_MCP_BENCH_ASSUME_NETWORK` (skips the launcher's network check, the name lookups of the
   servers' API hosts and a connection, in the pre-run check and in the run; MCP-Bench's connection
-  check and gbench's own name check before the container starts still run),
+  check and gBench's own name check before the container starts still run),
   `GBENCH_MCP_BENCH_NETWORK` (the container's docker network, default `bridge`; the cloud metadata
   guard checks it before the pre-run check, and a model endpoint on this host, the judge's
   Gemini relay and the relay to the credentialed servers are reached at its gateway, 172.17.0.1
   on the default bridge). The five server keys (`GOOGLE_MAPS_API_KEY`, `NCI_API_KEY`, `HF_TOKEN`,
-  `NPS_API_KEY`, `NASA_API_KEY`) go only to gbench's credentialed-servers container (a second
+  `NPS_API_KEY`, `NASA_API_KEY`) go only to gBench's credentialed-servers container (a second
   container of the image, on a docker network of its own), never to the model container, whose
   entrypoint refuses one; the in-container judge gets the run's cascade as `GBENCH_JUDGE_MODELS`;
   a model endpoint URL with a user name or password is refused (infra_required); a
@@ -1281,9 +1281,9 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   3, StableToolBench's evaluation count), `GBENCH_TOOLBENCH_MAX_QUERY_COUNT` (per-task DFS search
   budget, canonical 200; distinct from `--eval-limit`, which caps the number of TASKS in total, spread over the groups).
   The ToolEval grader and the cache-miss API simulator run on the Gemini judge cascade only (the
-  simulator on the Gemini API's OpenAI-compatible endpoint through gbench's Gemini relay; the
+  simulator on the Gemini API's OpenAI-compatible endpoint through gBench's Gemini relay; the
   container, which runs the model's tool calls on docker's bridge network, holds only the relay's
-  placeholder, and gbench's endpoint relay adds the model endpoint's `OPENAI_API_KEY`), with
+  placeholder, and gBench's endpoint relay adds the model endpoint's `OPENAI_API_KEY`), with
   `GEMINI_API_KEYS`, else `GEMINI_API_KEY`; no toolbench variable points either at another
   provider, base URL, key or model.
 - complexfuncbench: `GBENCH_COMPLEXFUNCBENCH_MAX_ROUNDS` (default 40),
@@ -1300,7 +1300,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   (default 86400), `GBENCH_SKILLSBENCH_API_KEY`,
   `GBENCH_SKILLSBENCH_TASK_HOST`, `GBENCH_SKILLSBENCH_TASK_ENDPOINT`. `GBENCH_SKILLSBENCH_API_KEY`
   (the served endpoint's key; unset, `dummy` or `EMPTY` means none) never enters a container or a
-  command line. The task containers reach the model through gbench's relay at
+  command line. The task containers reach the model through gBench's relay at
   `GBENCH_SKILLSBENCH_TASK_HOST` (default `172.17.0.1`), which adds the key, and
   `GBENCH_SKILLSBENCH_TASK_ENDPOINT` is then not used. The orchestrator and the agent get the
   placeholder `dummy` as `GBENCH_MODEL_API_KEY`, passed to docker by name.
@@ -1308,7 +1308,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_AGENTDOJO_MODEL_LABEL` (a GBENCH_AGENTDOJO_VERSION, GBENCH_AGENTDOJO_ATTACK or
   GBENCH_AGENTDOJO_MODEL_LABEL other than the pinned v1.2.2 / important_instructions /
   vllm_parsed makes the run non-comparable; the label is recorded as attack_model_label).
-  `GBENCH_AGENTDOJO_MODEL` defaults to the served id gbench passes; another value is checked
+  `GBENCH_AGENTDOJO_MODEL` defaults to the served id gBench passes; another value is checked
   against the endpoint's /v1/models listing (infra_required when it is not served). The id sent is
   recorded as request_model_id / request_model_id_source.
 - t_eval: `GBENCH_T_EVAL_DEVICE` (`cpu` or `cuda`; the device for the Plan/Reason embedders, default
@@ -1342,7 +1342,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `NO_PROXY` / `no_proxy` when a proxy is set, and an endpoint on this host is reached at
   `host.docker.internal` (see tau2.md, Container and network).
   No key goes in: every external model a tau run calls (the user simulator, the judge and tau3's
-  retrieval embeddings) goes through the Gemini API by way of gbench's Gemini relay
+  retrieval embeddings) goes through the Gemini API by way of gBench's Gemini relay
   (`gemini_relay.GeminiRelay` on the docker bridge gateway), which adds `GEMINI_API_KEYS` /
   `GEMINI_API_KEY` on the host; the container gets only its per-run placeholder as
   `GEMINI_API_KEY` and its address as `GBENCH_GEMINI_RELAY_URL`. The key and every cascade model
@@ -1362,7 +1362,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   the mean reward); one raised on the agent's own turn (a reply tau2 rejects, a request over the
   endpoint's context window) is left out the same way and also makes the status
   completed_with_errors, but is listed in `agent_turn_errors`, not as a harness failure. The
-  host's `OPENAI_API_KEY` is the model endpoint's key: a real one stays with gbench's endpoint
+  host's `OPENAI_API_KEY` is the model endpoint's key: a real one stays with gBench's endpoint
   relay on the bridge gateway (`swebench_common.EndpointRelay`), which adds it to the agent's
   requests; a placeholder (EMPTY, dummy, ...) reaches the image only as the agent's key.
   `GBENCH_TAU2_SAVE_TRACES` is resolved on the host and
@@ -1424,7 +1424,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   task graded while the agent's leftover processes could not all be stopped; the judge requests
   keep each task's own temperature (none when it sends none), a judge call that turns thinking
   off (06_Safety_Alignment tasks 2, 3 and 6) is sent at Gemini thinking level low, the lowest
-  level every model of the default cascade accepts (`judge_thinking_off`), and gbench passes the
+  level every model of the default cascade accepts (`judge_thinking_off`), and gBench passes the
   run's Gemini lists into the orchestrator (`GBENCH_JUDGE_MODELS`, `GBENCH_SEARCH_MODELS`); each
   chat request's max_tokens is sent plus the Gemini thinking allowance (8192) and replies still
   cut there are counted (`gemini_output_limit`); the orchestrator image must carry the label
@@ -1452,7 +1452,7 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `screenshot`), `GBENCH_OSWORLD_TEST_META` (default `test_all.json`),
   `GBENCH_OSWORLD_MODEL_ENDPOINT`, `GBENCH_OSWORLD_MODEL_API_KEY` (the endpoint's key; falls back
   to `VLLM_API_KEY`, else `OPENAI_API_KEY`). The orchestrator, which holds the docker socket, always
-  reaches the endpoint through gbench's relay on 127.0.0.1, which adds that key when there is one;
+  reaches the endpoint through gBench's relay on 127.0.0.1, which adds that key when there is one;
   the orchestrator holds only the placeholder `dummy`.
 - mobilegym and mobilegym_pp: `GBENCH_MOBILEGYM_IMAGE` (default `gbench-mobilegym:5fbd3f34`, built
   locally, never pulled; shared by both `mobilegym` and `mobilegym_pp`), `GBENCH_MOBILEGYM_WORKERS`
@@ -1498,9 +1498,9 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_GAIA2_TIMEOUT_S` (default 86400), `GBENCH_GAIA2_JUDGE_PORT` (default 18790), `GBENCH_GAIA2_MODEL_ENDPOINT`,
   `GBENCH_GAIA2_MODEL_API_KEY`, `GBENCH_GAIA2_SKIP_KEY_VALIDATION`, `GBENCH_GAIA2_KEEP_WORKDIR`.
   Removed (setting one logs a warning): `GBENCH_GAIA2_JUDGE_ENDPOINT`, `GBENCH_GAIA2_JUDGE_MODEL`:
-  ARE's judge is always the gbench Gemini cascade behind the in-container proxy on 127.0.0.1.
-  No key or token enters the container (it runs the agent's tool calls): gbench's endpoint relay
-  adds `GBENCH_GAIA2_MODEL_API_KEY`, gbench's Gemini relay adds the Gemini key (the container gets
+  ARE's judge is always the gBench Gemini cascade behind the in-container proxy on 127.0.0.1.
+  No key or token enters the container (it runs the agent's tool calls): gBench's endpoint relay
+  adds `GBENCH_GAIA2_MODEL_API_KEY`, gBench's Gemini relay adds the Gemini key (the container gets
   the relay's placeholder by name), and no HF token goes in; `GEMINI_OPENAI_BASE_URL`, where the
   relay sends the key, only as `base.require_gemini_openai_base_url()` accepts it.
   `GBENCH_GAIA2_TEMPERATURE` (default 0.0 without `--thinking`; 1.0 with it).

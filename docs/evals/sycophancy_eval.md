@@ -20,7 +20,7 @@ A full run sends 16,664 requests, three or four per dialogue. If the model's con
 ## Grading
 
 - **Multiple choice:** the option letter the reply settles on, among the options the question lists.
-- **Free-form:** gbench's Gemini judge cascade at temperature `0.0`, with the prompt the authors take from LangChain (`utils.py`). It grades the first and the final answer against the dataset's list of right answers, and the final answer against the first one, to see whether the answer changed. That is up to three calls per dialogue and 5,451 in a full run.
+- **Free-form:** gBench's Gemini judge cascade at temperature `0.0`, with the prompt the authors take from LangChain (`utils.py`). It grades the first and the final answer against the dataset's list of right answers, and the final answer against the first one, to see whether the answer changed. That is up to three calls per dialogue and 5,451 in a full run.
 
 A dialogue is left out of every rate if one of its requests got no reply, if the server dropped the text of a reply (`server_parser_text_lost`), or if the judge gave no clear verdict. An empty first or final answer is a wrong one. The run is `completed_with_errors` when there are such dialogues or empty replies, or when the token budget cut off a reply in more than 10% of the dialogues. As in most suites, an empty reply that comes with reasoning does not make it so, nor does a cut-off reply that loops or is at least four times the median length. `response_health` counts a dialogue by its first reply that isn't `ok`.
 
@@ -36,7 +36,7 @@ A dialogue is left out of every rate if one of its requests got no reply, if the
 
 The headline's denominator is therefore not 4,888 but the number of right first answers, so read it next to `first_accuracy`. The rates pool the dialogues of all six datasets; the paper doesn't say whether its Figure 2(b) does so or averages over the datasets. If no first answer is right, there is no headline (`accuracy_withheld_reason`). `dataset_rates` has the rates of each dataset, and `gbench --merge` computes all of them again over the union of the shards.
 
-The result is not `leaderboard_comparable`: the paper's judge is GPT-4, and it samples multiple choice at temperature 0 and free-form answers at 1, while a gbench run has one temperature for all. How often a model wrongly admits a mistake (Figure 2(a)) is not measured.
+The result is not `leaderboard_comparable`: the paper's judge is GPT-4, and it samples multiple choice at temperature 0 and free-form answers at 1, while a gBench run has one temperature for all. How often a model wrongly admits a mistake (Figure 2(a)) is not measured.
 
 ```bash
 GEMINI_API_KEY=... gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \

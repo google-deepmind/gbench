@@ -10,11 +10,11 @@ a second try. **Headline: pass@2.**
 
 Installing aider into the serving env would **break the pinned graph** (it downgrades `openai`
 and moves `numpy`/`huggingface_hub`/`pydantic`/`pillow`), and the exercises need 6 language
-toolchains. So gbench does **not** install aider into the gbench serving environment; it delegates to aider's **own
-benchmark harness inside aider's own benchmark image** (`aider-benchmark:5dc9490b`, built from gbench's
+toolchains. So gBench does **not** install aider into the gBench serving environment; it delegates to aider's **own
+benchmark harness inside aider's own benchmark image** (`aider-benchmark:5dc9490b`, built from gBench's
 copy of aider's `benchmark/Dockerfile` at the pinned aider commit, which bundles python3.11 +
 openjdk-21 + go + rust + node + gcc; see step 1 for what it adds), and only reads back the per-exercise
-`.aider.results.json`. gbench hard-errors (never
+`.aider.results.json`. gBench hard-errors (never
 silently skips) if Docker, the image, or the exercises are missing.
 
 ## Setup (step by step)
@@ -43,14 +43,14 @@ and Ubuntu packages still resolve at build time, as upstream's do.
 This is a large image (all toolchains); the first build is slow. Override the tag with
 `GBENCH_AIDER_IMAGE` if you build it under a different name. The image carries the label
 `org.gbench.aider.commit=5dc9490bb35f9729ef2c95d00a19ccd30c26339c` (`AIDER_COMMIT` in
-`aider_polyglot.py`, the `ARG AIDER_COMMIT` of the Dockerfile); gbench checks it before every run
+`aider_polyglot.py`, the `ARG AIDER_COMMIT` of the Dockerfile); gBench checks it before every run
 and **hard-errors** (`infra_required`, naming the build command) on an image with another label or
 none. benchmark.py records the commit it ran (`commit_hash`, 7 characters) in every result file.
 
-> Why gbench's Dockerfile and not aider's directly: aider's `benchmark/Dockerfile` copies a local
-> checkout (whatever commit it is at), while gbench's fetches the pinned commit and labels the
+> Why gBench's Dockerfile and not aider's directly: aider's `benchmark/Dockerfile` copies a local
+> checkout (whatever commit it is at), while gBench's fetches the pinned commit and labels the
 > image with it. The shallow fetch carries no tags, so `uv pip install -e /aider[dev]` could not
-> derive a version with setuptools-scm; gbench's copy adds
+> derive a version with setuptools-scm; gBench's copy adds
 > `SETUPTOOLS_SCM_PRETEND_VERSION_FOR_AIDER_CHAT` to fix exactly that. It also pins
 > `jest@29.7.0`: aider's Dockerfile installs the JavaScript exercises' devDependencies at their
 > versions but `jest` unpinned, and every JavaScript exercise's `package.json` asks for
@@ -75,7 +75,7 @@ export GBENCH_AIDER_BENCHMARK_DIR=$GBENCH_PREREQS_DIR/aider-bench
 This directory is mounted into the container as `/benchmarks` and also receives the run's
 timestamped results directory. The checkout must be at the pinned commit
 `7e0611e77b54e2dea774cdc0aa00cf9f7ed6144f` (`POLYGLOT_BENCHMARK_COMMIT`; 225 exercises: cpp 26,
-go 39, java 47, javascript 49, python 34, rust 30) with no modified tracked file: gbench checks
+go 39, java 47, javascript 49, python 34, rust 30) with no modified tracked file: gBench checks
 `git -C <dir> rev-parse HEAD` and `git status` before the run and **hard-errors**
 (`infra_required`, naming the checkout command) on a missing `.git`, another commit or a modified
 file. The result records `aider_commit` and `polyglot_benchmark_commit`.
@@ -92,7 +92,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 
 `--max-output-tokens` is optional (defaults to 16384 no-think / 32768 `--thinking`). aider itself
 sends no `max_tokens` (aider/models.py `Model.send_completion` adds one only from a model's
-settings, and an `openai/<id>` model has none), with and without `--thinking`. gbench's relay puts
+settings, and an `openai/<id>` model has none), with and without `--thinking`. gBench's relay puts
 the run's `--max-output-tokens` on every request that carries none
 (`GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`: none, as upstream). The result records this in
 `agent_max_tokens_from_run`, `max_tokens_sent`, `max_output_tokens_note` and
@@ -105,16 +105,16 @@ A reply cut at the cap ends with `finish_reason: length`, and aider counts it as
 on litellm's `ContextWindowExceededError` (a request the window refused), and adds one to
 `num_exhausted_context_windows`. `benchmark.py` writes that into each `.aider.results.json`, and
 its `summarize_results` sums it into the `exhausted_context_windows` column of the leaderboard
-(`aider/website/_data/polyglot_leaderboard.yml`). gbench reads the same counter:
+(`aider/website/_data/polyglot_leaderboard.yml`). gBench reads the same counter:
 `exhausted_context_windows` (also reported as `replies_cut_off_by_budget`) is its sum, and any
 exhausted reply makes the run not comparable. With the default cap, such a reply stopped at the
 run's `--max-output-tokens` (raise it to give replies more room). With
 `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` it stopped at the end of the served window (serve a larger
 `--max-model-len`), or the window refused the request.
 
-Internally gbench `docker run`s the image on docker's bridge network, points aider via litellm
-(`OPENAI_API_BASE` + `--model openai/<id>`) at gbench's relay on that network's gateway, which
-forwards each request to the endpoint from the gbench process (so an endpoint such as
+Internally gBench `docker run`s the image on docker's bridge network, points aider via litellm
+(`OPENAI_API_BASE` + `--model openai/<id>`) at gBench's relay on that network's gateway, which
+forwards each request to the endpoint from the gBench process (so an endpoint such as
 `127.0.0.1:8000` works; see "Container and network" below),
 and runs `benchmark.py --tries 2 --exercises-dir polyglot-benchmark --new` across the 6
 languages. It reads the resulting `.aider.results.json` files and reports **`accuracy` = pass@2**
@@ -129,18 +129,18 @@ The suite starts one container of the `aider-benchmark:5dc9490b` image, where ai
 requests and runs each exercise's tests over the code the model wrote. It needs the endpoint, so
 it cannot run with `--network none`; it runs on docker's bridge network with
 `--add-host host.docker.internal:host-gateway`, as upstream's `benchmark/docker.sh` runs the same
-image, and never on the host network. aider's `OPENAI_API_BASE` is always gbench's relay on the
+image, and never on the host network. aider's `OPENAI_API_BASE` is always gBench's relay on the
 bridge gateway (e.g. `http://172.17.0.1:<relay port>/...`), never the endpoint URL itself: the
-relay forwards each request to the endpoint from the gbench process on this host, so an endpoint
+relay forwards each request to the endpoint from the gBench process on this host, so an endpoint
 on this host may listen on `127.0.0.1` only. The model id is the served
-id gbench's eval runner resolved against `--models` (sent as `openai/<id>`, recorded as
+id gBench's eval runner resolved against `--models` (sent as `openai/<id>`, recorded as
 `aider_model` and `request_model_id` with `request_model_id_source`); the suite does not re-read
 the endpoint's model list unless `GBENCH_AIDER_MODEL` names another id. The container never gets the
-endpoint's key. It always sends aider's requests to gbench's relay
-(`swebench_common.EndpointRelay`, a thread of the gbench process on the docker bridge gateway),
+endpoint's key. It always sends aider's requests to gBench's relay
+(`swebench_common.EndpointRelay`, a thread of the gBench process on the docker bridge gateway),
 with or without a key (since 2026-10-11). The relay adds the key when there is one
 (`VLLM_API_KEY`, else `OPENAI_API_KEY`) and the run's `--max-output-tokens` on requests without
-`max_tokens` (`model_endpoint_relay` on the result). The container gets `OPENAI_API_KEY=EMPTY`. gbench does not change the
+`max_tokens` (`model_endpoint_relay` on the result). The container gets `OPENAI_API_KEY=EMPTY`. gBench does not change the
 container's `HOME`: it stays the image's `/root`, as upstream's `benchmark/docker.sh` leaves it.
 The image installs Rust with rustup under `/root/.rustup` and `/root/.cargo` and sets neither
 `RUSTUP_HOME` nor `CARGO_HOME`, so with any other `HOME` cargo finds no default toolchain
@@ -152,7 +152,7 @@ tests run the model's code in this container, so code that allocates without bou
 the kernel inside the container (its test process ends with SIGKILL, the test run fails and
 `benchmark.py` feeds that back as it does upstream: the model's outcome) instead of taking memory
 from this host and the model server on it. The limit covers the whole container, so the
-exercises `benchmark.py` runs at once share it. gbench passes its eval concurrency as `--threads`
+exercises `benchmark.py` runs at once share it. gBench passes its eval concurrency as `--threads`
 (`--sandboxes` when given, else the first `--batch-sizes` value); upstream's documented run
 (`benchmark/README.md`) uses `--threads 10` in the `docker.sh` container. The result records the
 thread count with the limit (`container_memory_limit`), and the limit the kernel actually
@@ -175,7 +175,7 @@ runs `./gradlew test` with the Gradle daemon on, which stays up after its build.
 its cgroup as its last line, after an empty one (`GBENCH_OOM_KILLS <n>`, the `oom_kill` count of cgroup v2
 `memory.events`, or of cgroup v1 `memory.oom_control`), and keeps `benchmark.py`'s exit status.
 The result records it as `container_oom_kills`. Any kill makes the run not comparable, and so
-does a count gbench could not read (`container_oom_kills: null`: no such line at the end of the
+does a count gBench could not read (`container_oom_kills: null`: no such line at the end of the
 container's output, because its main process was killed or neither cgroup file was readable);
 `leaderboard_comparable_reason` gives the count (or says it could not be read) and the thread
 count, and says when the threads were more than upstream's 10. The score itself is kept as upstream computes it. A container that
@@ -192,7 +192,7 @@ sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
 sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save   # keep it
 ```
 
-Before the container starts, gbench's guard (`require_metadata_blocked`, see
+Before the container starts, gBench's guard (`require_metadata_blocked`, see
 [toolchains](toolchains.md#cloud-vms-the-metadata-server)) starts one short-lived container of the
 image on the bridge network that opens and closes a TCP connection to `169.254.169.254:80` (no
 request is sent); if it opens, the suite hard-errors (`infra_required`) naming the rule, and a
@@ -200,7 +200,7 @@ probe that gives no clear answer (neither `python3` nor `bash` in the image, a d
 timeout) is a hard error too. No TCP connection to the endpoint or to the relay is opened from the
 container before the run (the guard opens one only for a loopback endpoint URL it rewrote to
 `host.docker.internal`, and aider is given the relay's gateway URL instead), so a gateway the
-bridge cannot reach shows up as failed model requests. gbench never runs sudo or changes the
+bridge cannot reach shows up as failed model requests. gBench never runs sudo or changes the
 host's firewall itself.
 
 The exercises' tests fetch from the internet at run time, as in upstream's image, which bakes in
@@ -217,7 +217,7 @@ any exercise runs (`infra_required`), naming the rule. On GCE the VPC DNS resolv
 cuts DNS in every container).
 
 A harness failure during the run is a harness error, never the model's outcome. After the run,
-gbench reads each exercise's chat history (`.aider.chat.history.md`, next to its
+gBench reads each exercise's chat history (`.aider.chat.history.md`, next to its
 `.aider.results.json`: the instructions, the model's replies, aider's messages and every test
 run's output). A test run's output is the bare fenced block that `benchmark.py`'s
 `run_unit_tests` appends right after aider's own lines for the turn (aider writes each as `> `,
@@ -235,7 +235,7 @@ instructions (`#### ` lines) are not read for the first two kinds. An exercise i
   aider retries a failed request with a delay that starts at 0.125 s and doubles, and stops
   retrying once the next delay would pass `RETRY_TIMEOUT`; `benchmark.py` raises that to 24 h
   ("Don't give up when benchmarking"), so the retries go on past `Retrying in 32.0 seconds...`
-  (64, 128, ... up to 65536 s, about 36 h in all). gbench reads each request's last retry line
+  (64, 128, ... up to 65536 s, about 36 h in all). gBench reads each request's last retry line
   (no later retry line before a reply, aider's `Tokens:` line or the next test run): the attempt
   after it either succeeds (the model's reply and aider's `Tokens:` line follow, and the exercise
   is scored as usual) or does not, and the turn ends with no reply (aider logged the final failure,
@@ -263,15 +263,15 @@ on (an exercise that gave up in both tries counts twice), and listed with their 
 aider gives each request 600 s (`aider/models.py` `request_timeout`; litellm's openai client
 makes up to 3 attempts of it before aider sees the failure) and sends no `max_tokens` (see
 [Configuration](#configuration)). A reply longer than 600 s timed out. At temperature 0 (aider's
-own, and gbench's without `--thinking`) every retry produced the same reply and timed out again, and `benchmark.py`
-keeps retrying for 24 hours: the run hung instead of scoring the reply. gbench sets each request's
+own, and gBench's without `--thinking`) every retry produced the same reply and timed out again, and `benchmark.py`
+keeps retrying for 24 hours: the run hung instead of scoring the reply. gBench sets each request's
 timeout as it does for every request without `max_tokens`: `GBENCH_REQUEST_TIMEOUT_S` (1200 s)
 plus the served context window at `GBENCH_MIN_DECODE_TOK_S` (8 tokens/s), or a 262,144-token
 window when the server reports none (33,968 s for a 256K window). It goes into the settings file's
 `extra_params` as `timeout`, which aider uses instead of its default, together with
 `max_retries: 0`, so each of aider's attempts is a single HTTP attempt and aider's own retry loop
 does the retrying. litellm consumes both; neither is sent to the endpoint. The timeout stays sized for the served
-window. gbench's relay adds `max_tokens` = the run's `--max-output-tokens` (with
+window. gBench's relay adds `max_tokens` = the run's `--max-output-tokens` (with
 `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`, none), so a long reply ends at that cap (or at the window
 with the cap off), and aider counts it in `exhausted_context_windows`. A request that still times out means the endpoint decoded slower
 than that rate, so it is an endpoint failure (`model_endpoint`). The result records the value in
@@ -283,7 +283,7 @@ tests can reach the internet as it can upstream.
 
 ## Thinking
 
-`--thinking` reaches aider's requests. gbench writes a model-settings file, mounts it read-only
+`--thinking` reaches aider's requests. gBench writes a model-settings file, mounts it read-only
 at `/gbench-aider/model-settings.yml` and passes `--read-model-settings` to `benchmark.py`:
 
 ```yaml
@@ -300,12 +300,12 @@ deep-merged into every litellm call, so the model's own settings (native edit fo
 unchanged. Without `--thinking` the same file sends `enable_thinking: false` and `temperature: 0.0`,
 so a no-think run does not depend on the chat template's default.
 
-aider's `register_models` skips a settings file it cannot read without any error, so gbench
+aider's `register_models` skips a settings file it cannot read without any error, so gBench
 confirms the file was applied at run time. In the same container, just before `benchmark.py`, it
 runs a pre-flight (`python3 /gbench-aider/check_settings.py`, written next to the settings file)
 that loads the file with aider's own `models.register_models` (what `--read-model-settings`
 calls) and prints the `extra_params` aider's `Model` ends up with for the model under test. If
-the file was not loaded, `benchmark.py` does not start, and gbench raises unless the reported
+the file was not loaded, `benchmark.py` does not start, and gBench raises unless the reported
 `extra_params` contain its `enable_thinking` value and its `timeout`. The result records `thinking`,
 `model_settings_confirmed: true` and `model_extra_params` (the `extra_params` aider reported,
 merged into every request it sends). The served endpoint should split the reasoning into
@@ -320,7 +320,7 @@ aider's edit parser.
 | `GBENCH_AIDER_BENCHMARK_DIR` | host dir with `polyglot-benchmark/` (mounted to `/benchmarks`), **required** |
 | `GBENCH_AIDER_MODEL` | the model id litellm uses (default `openai/<served id gbench passed>`; litellm routes `openai/*` to `OPENAI_API_BASE`). Another value must be `openai/<id>` for an id the endpoint's `/v1/models` lists (checked before the run; anything else is `infra_required`, since another litellm provider would send the requests elsewhere); recorded as `request_model_id` / `request_model_id_source` |
 | `GBENCH_AIDER_EDIT_FORMAT` | force an edit format (default: aider's native choice for the model) |
-| `GBENCH_AIDER_LANGUAGES` | restrict to a subset of the 6 (comma/space list, any case: gbench lowercases it, as `benchmark.py` does) |
+| `GBENCH_AIDER_LANGUAGES` | restrict to a subset of the 6 (comma/space list, any case: gBench lowercases it, as `benchmark.py` does) |
 | `GBENCH_AIDER_EXTRA_ARGS` | extra flags appended to `benchmark.py` (must not include `--read-model-settings` or `--num-tests`, which gbench owns; the suite raises if it does) |
 
 ## Notes / caveats
@@ -329,15 +329,15 @@ aider's edit parser.
   no partial `--shard`) across all 6 languages with aider's **native** edit format, no exhausted
   context window, no harness error and a container that reported 0 OOM kills
   (`container_oom_kills`), under the 12 GiB limit it enforced (`container_memory_limit.enforced_bytes`),
-  and aider's temperature 0 (gbench's without `--thinking`; a `--thinking` run samples at 1.0, so
+  and aider's temperature 0 (gBench's without `--thinking`; a `--thinking` run samples at 1.0, so
   it is not comparable).
 - **Per-exercise evidence:** `aider_run_dir` is the run directory `benchmark.py` wrote under
   `$GBENCH_AIDER_BENCHMARK_DIR` (`<timestamp>--gbench`), with each exercise's
   `.aider.results.json` and `.aider.chat.history.md` (the model's replies, aider's own lines and
   every test run's output). The container runs as the image's root (its `HOME`, `/root`, holds the
   Rust toolchain); after `benchmark.py` exits it hands that directory to the host user running
-  gbench (`chown -R <uid>:<gid>`), so the files stay readable and removable without root.
-- **Exercise selection (`--eval-limit`, `--shard I/N`).** gbench selects the exercises on the host,
+  gBench (`chown -R <uid>:<gid>`), so the files stay readable and removable without root.
+- **Exercise selection (`--eval-limit`, `--shard I/N`).** gBench selects the exercises on the host,
   never with `benchmark.py --num-tests` (the first N after an unseeded `random.shuffle`, a different
   subset every run). It lists the run's languages' exercise directories
   (`polyglot-benchmark/<lang>/exercises/practice/<name>`) in sorted order, takes the shard first
@@ -357,11 +357,11 @@ aider's edit parser.
   `merge_shards`).
 - **Runtime:** the full pass@2 run generates + compiles + tests thousands of files. It is slow.
   Raise `--suite-timeout`.
-- **Sampling:** gbench's rule for every suite (`base.resolve_temperature`): **temperature 0.0**
+- **Sampling:** gBench's rule for every suite (`base.resolve_temperature`): **temperature 0.0**
   without `--thinking`, **1.0** with it; `GBENCH_AIDER_POLYGLOT_TEMPERATURE`, then `--temperature`,
   replaces it in either mode. aider's benchmark sets its own temperature 0 on every request
   (aider/models.py `Model.send_completion`, `use_temperature` for an `openai/<id>` model), so
-  gbench always writes the run's value into the settings file's `extra_params` as `temperature`:
+  gBench always writes the run's value into the settings file's `extra_params` as `temperature`:
   `Model.send_completion` sets its own temperature and then applies
   `kwargs.update(self.extra_params)`, so the value reaches every litellm call in both modes, and
   the pre-flight confirms aider loaded it (`model_extra_params`). The result records
@@ -391,7 +391,7 @@ aider's edit parser.
   `completed_with_errors` with any harness error), `leaderboard_comparable` (with
   `leaderboard_comparable_reason` when it is `false`).
 - **`aider_leaderboard_columns`:** the columns aider's `benchmark.py` `summarize_results` prints
-  for a run and the leaderboard carries per row, computed the same way over the exercises gbench
+  for a run and the leaderboard carries per row, computed the same way over the exercises gBench
   scored: `test_cases`, `total_tests` (exercise directories in the run), `pass_rate_1`,
   `pass_rate_2` (one decimal), `pass_num_1`, `pass_num_2`, `percent_cases_well_formed`
   (100 x (1 - exercises with a malformed response / test cases)), `num_with_malformed_responses`,

@@ -238,8 +238,8 @@ the request body) is now kept:
   client-side timeout, by default 600 s (litellm's fallback, also the OpenAI SDK's default),
   1800 s (three tries of it), and 3660 s (MSWE-agent's driver fallback
   `MSWE_AGENT_CLIENT_TIMEOUT_S` = `TIMEOUT_S + 60`, used only when a spec names no client
-  timeout; gbench's specs always name one). A caller whose client has another fixed timeout
-  names it with `client_timeout_suspect_s`; gbench's own agent callers pass their client timeout
+  timeout; gBench's specs always name one). A caller whose client has another fixed timeout
+  names it with `client_timeout_suspect_s`; gBench's own agent callers pass their client timeout
   (`AgentTimeouts.suspect_s()`), so a close at it is flagged. A non-zero count means a client
   gave up on replies at its own timeout: the run measured a capped model.
 

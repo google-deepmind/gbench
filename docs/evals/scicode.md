@@ -15,7 +15,7 @@ from the mirror `Srimadh/Scicode-test-data-h5`, pinned to commit
 
 ## Protocol (sequential, per sub-step)
 
-gbench follows SciCode's canonical protocol rather than a single whole-problem shot. A
+gBench follows SciCode's canonical protocol rather than a single whole-problem shot. A
 problem has N sub-steps; for step *k* the prompt contains every prior step's description
 and **the model's own generated code for that step** (separated by `------`), then step
 *k*'s description, function header and return line, plus the shared dependency block. The
@@ -27,7 +27,7 @@ Two prompt modes match upstream: the default *without background* (the model mus
 own `# Background:` comment) and, with `GBENCH_SCICODE_WITH_BACKGROUND=1`, *with background*
 (the human-written step background is injected, canonical `--with-background`).
 
-**Sampling.** gbench's rule for every suite (`base.resolve_temperature`): without `--thinking`,
+**Sampling.** gBench's rule for every suite (`base.resolve_temperature`): without `--thinking`,
 **temperature 0.0**, which is also SciCode's own default (`eval/scripts/gencode.py`
 `--temperature`, default 0, at scicode-bench/SciCode@`e3158ea0`; `OFFICIAL_SAMPLING` in
 `scicode.py`); with `--thinking`, **temperature 1.0**, so such a run is not
@@ -37,14 +37,14 @@ whether the run matched it under `official_sampling`. No `max_tokens` is sent: S
 for a `litellm/*` model, the route its `eval/scripts` README gives for vLLM
 (`src/scicode/gen/models.py` `generate_litellm_response`; only its Anthropic route sets 4096), so
 the server grants each request the rest of the context window, with and without `--thinking`
-(gbench's token-limit policy, `base.resolve_token_budget`, records this for a harness that sends no
+(gBench's token-limit policy, `base.resolve_token_budget`, records this for a harness that sends no
 `max_tokens`; a thinking run is never capped). `--max-output-tokens` is not applied
 (`max_output_tokens_note` records it), and the per-request HTTP timeout defaults to one that covers
 a reply the length of the served window (base's `UNCAPPED_TIMEOUT_TOKENS`, 262144 tokens, when the
 server does not report its window).
 
 Three sub-steps (13.6, 62.1, 76.3) are **supplied** by the benchmark (they depend on prior
-human scaffolding): gbench ships them as package data, injects them as context for the later
+human scaffolding): gBench ships them as package data, injects them as context for the later
 steps of those problems, and excludes them from scoring, exactly as upstream does.
 
 ## Metrics and how to read the result
@@ -101,13 +101,13 @@ reference outputs' provenance is recorded under `test_data` (see below).
 SciCode scores generated code against **per-problem reference outputs**, bound as `target`
 from the benchmark's `test_data.h5` (`process_hdf5_to_tuple`). Without that file every test
 raises `NameError`, so even a perfect solution scores 0 - a structural zero, not a model
-result. gbench therefore **hard-errors** (`infra_required`, never skips) if the file can be neither
+result. gBench therefore **hard-errors** (`infra_required`, never skips) if the file can be neither
 fetched nor found at `GBENCH_SCICODE_TEST_DATA`.
 
 The file is ~1 GB and is *not* in the HF dataset (`SciCode1/SciCode` ships only
 `problems_dev.jsonl` / `problems_test.jsonl`).
 
-**You do not normally need to do anything**: gbench fetches it at eval time like any other
+**You do not normally need to do anything**: gBench fetches it at eval time like any other
 dataset, from the mirror below **at its pinned commit** (`72c247d3a8410921b2e848e046d71ed63d9a0ddb`),
 and huggingface_hub caches it. Before generating anything the suite hashes the file:
 
@@ -175,7 +175,7 @@ can skip this):
 ## Requirements
 - **`h5py`, `scipy`, `numpy`, `sympy` and `matplotlib`** (`pip install -e .[evals]` installs
   them; numpy is a base dependency). One test problem imports `mpl_toolkits.mplot3d`
-  (matplotlib), and the scored code runs with gbench's interpreter. Before generation gbench
+  (matplotlib), and the scored code runs with gBench's interpreter. Before generation gBench
   checks that every module the selected problems' `required_dependencies` import can be imported
   there; a missing one is `infra_required` naming it and the package to install, never a failed
   sub-step. Each scored sub-step runs as upstream's `test_generated_code.py` builds it: the
@@ -191,14 +191,14 @@ can skip this):
   never a failed step. Before any generation the suite runs a trivial sub-step that way in the
   sandbox (it binds no test and only opens `test_data.h5`; with `GBENCH_SANDBOX=none` there is no
   jail to check); if it does not pass, the suite **hard-errors**
-  (`infra_required`, naming the cause) instead of leaving every sub-step without a verdict. gbench
+  (`infra_required`, naming the cause) instead of leaving every sub-step without a verdict. gBench
   **vendors** upstream's h5 loader functions verbatim as `scicode/parse/parse.py` (Apache-2.0,
   header in the file; the module's other functions and its `datasets` import are left out). Each
   sample trace keeps the sub-step's `execution` (return code, stdout and stderr tails) and its
   `prompt` (up to 8000 characters). 90 test cases of the test split (31 scored sub-steps of 20 problems) also import
   SciCode's comparison helpers (`from scicode.compare.cmp import cmp_tuple_or_list` or
   `are_dicts_close`), which upstream's `test_generated_code.py` finds in the installed `scicode`
-  package. gbench vendors `src/scicode/__init__.py`, `src/scicode/compare/__init__.py`,
+  package. gBench vendors `src/scicode/__init__.py`, `src/scicode/compare/__init__.py`,
   `src/scicode/compare/cmp.py` and the loader part of `src/scicode/parse/parse.py` from
   SciCode@e3158ea0 in
   `gbench/third_party/_scicode_vendor/` and puts that directory on the `PYTHONPATH` of
@@ -238,7 +238,7 @@ can skip this):
 | `GBENCH_SCICODE_WITH_BACKGROUND` | `1` for the with-background prompt (not leaderboard-comparable) |
 | `GBENCH_SCICODE_TEMPERATURE` | per-suite temperature (overrides `--temperature`; default 0.0, also SciCode's, or 1.0 with `--thinking`) |
 | `GBENCH_SCICODE_EVAL_TIMEOUT_S` | per-step execution timeout (default 1800, upstream's) |
-| `GBENCH_SCICODE_HTTP_TIMEOUT_S` | per-request HTTP timeout in seconds (default: gbench's request timeout for a reply the length of the served context window, as base computes it; `UNCAPPED_TIMEOUT_TOKENS` when the window is unknown) |
+| `GBENCH_SCICODE_HTTP_TIMEOUT_S` | per-request HTTP timeout in seconds (default: gBench's request timeout for a reply the length of the served context window, as base computes it; `UNCAPPED_TIMEOUT_TOKENS` when the window is unknown) |
 | `GBENCH_SCICODE_THREADS` | BLAS/OpenMP threads per scoring subprocess (default 1) |
 | `GBENCH_SANDBOX` | `required` (default: bubblewrap on Linux, Seatbelt on macOS), `bwrap`, `seatbelt`, or `none` |
 
@@ -269,5 +269,5 @@ empty shard runs nothing and reports `accuracy: null` with `accuracy_withheld_re
 shards' traces (the suite's `merge_shards`). SciCode generates each sub-step once, so
 `--attempt-count` above 1 is not applied (`attempts.not_applied`).
 
-**Endpoint key.** gbench's own OpenAI client sends the endpoint key (`VLLM_API_KEY`, else
+**Endpoint key.** gBench's own OpenAI client sends the endpoint key (`VLLM_API_KEY`, else
 `OPENAI_API_KEY`; none: `EMPTY`); the scored code runs in the sandbox without any credential.

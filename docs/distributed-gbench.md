@@ -136,7 +136,7 @@ backend serving another model stops it). It does not cap the requests in flight 
 (`--max-connections 0`, the default; aiohttp's own default would queue every request past its
 100th), so the client's concurrency reaches the pods; `--max-connections N` sets a cap, and a
 request past it waits for a free connection. Every request holds two sockets, so the proxy raises
-its open-file soft limit to the hard limit at start. It needs aiohttp, a gbench dependency.
+its open-file soft limit to the hard limit at start. It needs aiohttp, a gBench dependency.
 
 ---
 
@@ -154,7 +154,7 @@ nohup gbench --evals-only \
   > /tmp/evalcloud-think.log 2>&1 &
 ```
 
-`--models` names the id the endpoint serves; gbench checks it against `/v1/models` before any
+`--models` names the id the endpoint serves; gBench checks it against `/v1/models` before any
 suite runs.
 
 ---
@@ -179,7 +179,7 @@ run is still writing writes its own `<timestamp>` directory inside it instead
 (`results_dir_not_shared` in its metadata.json), so two nodes running at the same time never
 overwrite each other's results; a node started after another finished in that directory
 continues it in place only when that directory's metadata.json records the same host, shard and
-gbench commit; otherwise it writes its own `<timestamp>` directory too (`results_dir_not_shared`).
+gBench commit; otherwise it writes its own `<timestamp>` directory too (`results_dir_not_shared`).
 
 - **The split.** `--shard I/N` takes shard I of the suite's full, deterministically ordered item
   list, round-robin, so the N shards are disjoint and union to the full set. `--eval-limit` is
@@ -207,7 +207,7 @@ gbench commit; otherwise it writes its own `<timestamp>` directory too (`results
   say so the same way (metadata.json lists them under `shard_not_applied`). Run those pillars
   on one node and the shard nodes with `--evals-only`.
 - **The merge.** `--merge` checks the directories hold shards 1..N of one run (the same N,
-  `--eval-limit`, gbench commit and evals scaffold apart from the endpoint's address, each shard
+  `--eval-limit`, gBench commit and evals scaffold apart from the endpoint's address, each shard
   once, each `success` or `completed_with_errors`) and writes one result per suite under
   `--results-dir/merged-<timestamp>/`: the suite's own `merge_shards` when its headline is a
   corpus or macro metric, or its fields need recomputing (`acebench`, `agent_dojo`,
@@ -225,7 +225,7 @@ gbench commit; otherwise it writes its own `<timestamp>` directory too (`results
   macro means and MC2 are recomputed from the merged traces, never averaged over shards: a suite
   that makes its score in a last step of its run (an F1, a mean ANLS, the better of two prompts)
   repeats that step over the merged traces (`merge.merge_and_finish`) and refuses a shard whose own
-  score the step does not give (another gbench version wrote it), `lcb` recomputes every
+  score the step does not give (another gBench version wrote it), `lcb` recomputes every
   LiveCodeBench field from the stored verdicts,
   `codeforces` its coverage and `amc_aime` its components; `livebench` refuses a question found
   in two shards, as the generic merge does; `gaia2` and `ui_control_osworld` keep each shard's
@@ -295,11 +295,11 @@ header lists every option (`--nodes` defaults by `--gpu`, `--batch-size` 2048, `
 5. Records the serve settings in `RESULTS_DIR/cluster/serving.json` and runs `gbench --evals-only
    --models MODEL ... --batch-sizes 2048` (the `--batch-size` default) against the proxy.
 6. On exit stops only the processes it started, scales the deployment and the node pool to 0, and
-   exits with gbench's exit code.
+   exits with gBench's exit code.
 
 With `--setup-only` it leaves the tunnels and the proxy running and prints their PIDs, how to use
 them, and an `auto_cleanup_after_gbench.sh --pid <pid> --kill-pids ...` line that tears them down
-and releases the pool once your gbench run ends.
+and releases the pool once your gBench run ends.
 
 `scripts/deploy_a3_vms.sh` is the VM alternative (one vLLM container per 8-GPU VM, always started
 with `--gpu-memory-utilization 0.95 --enable-chunked-prefill --port 8000` besides the parallel
@@ -307,4 +307,4 @@ sizes): `--tp` is required, the model flags (`--max-model-len`, the parsers, `--
 (it warns when no `--reasoning-parser` is given, since a gbench --thinking run against these
 servers needs it; `none` passes nothing),
 and vLLM listens on port 8000 of every interface of the VM without authentication, so admit that
-port only from the machine that runs gbench with a VPC firewall rule (or use an SSH tunnel).
+port only from the machine that runs gBench with a VPC firewall rule (or use an SSH tunnel).

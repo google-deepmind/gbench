@@ -10,7 +10,7 @@ answer set.
 Sources: the dataset card, the
 [technical report](https://storage.googleapis.com/deepmind-media/DeepSearchQA/DeepSearchQA_benchmark_paper.pdf)
 and the official Kaggle starter notebook `andrewmingwang/deepsearchqa-starter-code` (version 1),
-whose rater prompt and aggregation gbench copies.
+whose rater prompt and aggregation gBench copies.
 
 ## Dataset
 - `google/deepsearchqa`, file `DSQA-full.csv` (split `eval`, Apache-2.0), pinned to revision
@@ -27,7 +27,7 @@ The run logs its planned workload in one line at its start (for example `[deepse
 ## Protocol
 - **Prompt.** The raw `problem` is the only message: no system prompt, header or footer, as in
   the notebook. `answer_type` is never shown to the model (the card forbids it).
-- **Tools.** The request declares one tool, `web_search(query)`, backed by gbench's Gemini
+- **Tools.** The request declares one tool, `web_search(query)`, backed by gBench's Gemini
   Google-Search grounding cascade. **The tool's results are written by Gemini, not taken from
   web pages.** Each call is one Gemini `generateContent` request with the `google_search` tool
   and the model's query as the prompt (`search_tool.gemini_search`); each result carries the
@@ -38,17 +38,17 @@ The run logs its planned workload in one line at its start (for example `[deepse
   Search itself (`generate_content` with `Tool(google_search=GoogleSearch())`) and no second
   model writes answers for it; here the model can hand the whole task to the tool and read back a
   Gemini model's grounded answer, so the score partly measures the Gemini model's research.
-  DeepSearchQA defines no tool description, so the one the model sees is gbench's and says this
+  DeepSearchQA defines no tool description, so the one the model sees is gBench's and says this
   (`gaia.GROUNDED_SEARCH_DESCRIPTION`, recorded as `search_tool_description`; the backend is
   named in `search_backend_kind`).
 - **Tool transcripts.** Every trace keeps its `web_search` calls in `tool_transcript` (the
   arguments, the Gemini backend that answered, `gemini:<model>`, whether the search backend
   failed, and the reply the model read) and their number in `web_search_calls`.
 - **Tool loop.** The reference runs one Gemini call with Google Search, so the search loop runs
-  inside the model API with no harness step limit and no forced answer. gbench mirrors that:
+  inside the model API with no harness step limit and no forced answer. gBench mirrors that:
   - no round cap and no tool-call cap: the loop ends when the model replies without a tool
     call, or when the transcript no longer fits the context window;
-  - no injected turns: gbench's "answer now" and recovery prompts are off for this suite;
+  - no injected turns: gBench's "answer now" and recovery prompts are off for this suite;
   - no turn carries a `max_tokens`, with or without `--thinking`, as the notebook's model call
     sets no `max_output_tokens` (see [Sampling](#sampling)): each turn may use the room the
     context window leaves; the global tool-loop turn ceiling
@@ -61,7 +61,7 @@ The run logs its planned workload in one line at its start (for example `[deepse
   (`tool_rounds.loop_ends`, per sample `tool_loop_end`).
 - **Cost warning.** With no round or call cap, a model that keeps calling the tool is stopped
   only by the context window, and every turn may use the room the window leaves, so one task can
-  cost many turns and many search calls. gbench knows the window when it launches the server or
+  cost many turns and many search calls. gBench knows the window when it launches the server or
   reads the served model's `max_model_len`; when it does not, nothing is refused ahead of time
   and the loop runs until the server rejects an over-long request. Watch
   `search_backend_calls` and `tool_rounds` on a first run.
@@ -111,7 +111,7 @@ which Gemini models graded (and each trace its own `judge_model`); `search_backe
 which grounding model served each lookup, and `harness_errors` the samples left out by kind.
 
 `leaderboard_comparable` is always **false**. `leaderboard_comparable_reason` lists:
-- the rater is gbench's Gemini judge cascade, not the `gemini-2.5-flash` the card prescribes
+- the rater is gBench's Gemini judge cascade, not the `gemini-2.5-flash` the card prescribes
   (the card warns a different rater shifts results). It is called as the notebook calls its
   rater: the prompt alone with no generation config, so the API's default sampling applies.
   This item drops only when every grade of the run came from `gemini-2.5-flash`.
@@ -119,8 +119,8 @@ which grounding model served each lookup, and `harness_errors` the samples left 
   that model also serves this suite's `web_search` grounding unless `GBENCH_SEARCH_MODELS` is set;
   and not every key is served that model (the Gemini API answers HTTP 404 for it on some, and the
   live check before the run then stops the suite);
-- the temperature gbench sends (the notebook sends none);
-- web access is gbench's Gemini-written `web_search` tool above (the cited sources' titles and
+- the temperature gBench sends (the notebook sends none);
+- web access is gBench's Gemini-written `web_search` tool above (the cited sources' titles and
   URLs with segments of a Gemini model's grounded answer, no page text, no page fetch), where the
   notebook's model runs Google Search itself, so the score partly reflects the Gemini model's
   research;
@@ -143,7 +143,7 @@ which grounding model served each lookup, and `harness_errors` the samples left 
 
 ## Sampling
 The starter notebook calls the model with `GenerateContentConfig(tools=[google_search])` and
-nothing else. gbench sends no other sampling field, but always sends a temperature, its rule for
+nothing else. gBench sends no other sampling field, but always sends a temperature, its rule for
 every suite: 1.0 with `--thinking`, 0.0 without. `--temperature` or
 `GBENCH_DEEPSEARCH_QA_TEMPERATURE` (which takes precedence) sets another. The result records it
 under `official_sampling` and names it in `leaderboard_comparable_reason`. The

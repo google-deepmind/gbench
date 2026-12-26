@@ -1,25 +1,25 @@
 # Unit tests
 
-Everything in this directory tests **gbench itself**.
+Everything in this directory tests **gBench itself**.
 
 Three things live in the repo and are easy to confuse, so they are kept
 apart on purpose:
 
 | | Unit tests (`tests/`) | Evals (`gbench/golden_dataset/`) | Template checks (`tools/template_checks/`) |
 |---|---|---|---|
-| Subject under test | the gbench code | whatever model you point gbench at | a Gemma 4 `chat_template.jinja` artifact |
+| Subject under test | the gBench code | whatever model you point gBench at | a Gemma 4 `chat_template.jinja` artifact |
 | Run by | `pytest` | `gbench --golden-only --remote-endpoint <url>/v1 --tokenizer <model>` | `GEMMA4_TEMPLATE_PATH=... pytest tools/template_checks` |
 | Needs a model? | no | yes | no, just the template file |
 | Deterministic? | yes, always | no, that is the point | yes |
-| Gates merges? | yes, via CI | no | no: it is not part of gbench's test gate |
+| Gates merges? | yes, via CI | no | no: it is not part of gBench's test gate |
 | Ships in the wheel? | no | yes | no |
 
 ## Running them
 
-Install gbench with its declared dependencies and the `dev`, `evals` and
+Install gBench with its declared dependencies and the `dev`, `evals` and
 `omnidocbench` extras (`omnidocbench` holds the TEDS and edit-distance
 libraries of the in-process omnidocbench helpers the tests exercise), plus
-the one library the tests import that gbench deliberately does not declare
+the one library the tests import that gBench deliberately does not declare
 (transformers, the serving stack's tokenizer library), and the nltk
 tokenizer data the ifeval and causalbench scorers read:
 
@@ -38,7 +38,7 @@ would move those packages. When the bfcl-eval the tests import is not
 the pinned release, the session summary says so (`tests/conftest.py`),
 since those tests then checked another release.
 
-The harnesses whose own pins conflict with gbench's run in local images.
+The harnesses whose own pins conflict with gBench's run in local images.
 tau2-bench (tau2, tau3), Harbor 0.28.0 (terminal_bench) and semgrep 1.51.0
 with Meta's Insecure Code Detector (cyberseceval) are not installed by any
 extra. The BFCL suites run bfcl-eval in the local gbench-bfcl image; the
@@ -111,7 +111,7 @@ runs in a suite's own image, such as tau2) are listed but do not fail the
 run; so are skips from a requirement whose environment marker is false on
 the running interpreter, since pip installs nothing for it there.
 `tests/test_dependency_policy.py` keeps the declarations honest: every
-third-party module gbench's host-side code imports is declared or listed
+third-party module gBench's host-side code imports is declared or listed
 there with the reason it is not, `uv.lock` records exactly what
 `pyproject.toml` declares, and one resolve holds every extra CI installs.
 
@@ -173,7 +173,7 @@ now pins every one of those to `failed`.
 ## The chat-template checks
 
 `tools/template_checks/test_chat_template_gemma4.py` checks one model's artifact (a Gemma 4
-`chat_template.jinja`), not gbench, so it lives outside this directory. A plain `pytest`
+`chat_template.jinja`), not gBench, so it lives outside this directory. A plain `pytest`
 collects `tests/` only (`testpaths`) and never runs it.
 [`tools/template_checks/README.md`](../tools/template_checks/README.md) says what it checks and
 how to run it. The Golden Set's own chat-template leak check is model-agnostic. It is

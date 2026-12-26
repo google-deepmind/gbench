@@ -3,16 +3,16 @@
 Canonical **SkillsBench** ([benchflow-ai/skillsbench](https://github.com/benchflow-ai/skillsbench)):
 a **deterministic, execution-based** agentic benchmark, **87 tasks**, each a self-contained
 per-task Docker environment scored by a **pytest verifier** that writes a reward in `[0,1]` to
-`/logs/verifier/reward.txt`. **There is no LLM judge anywhere** (the previous gbench runner both
+`/logs/verifier/reward.txt`. **There is no LLM judge anywhere** (the previous gBench runner both
 quarantined the suite *and* scored an LLM-judge-over-text; neither is canonical; both are gone).
 
-## How gbench runs it
+## How gBench runs it
 
 The agentic run is **delegated to the upstream BenchFlow runner** (`bench eval run`) inside a LOCAL
 orchestrator container (`gbench/docker/skillsbench.Dockerfile`), driven **docker-out-of-docker**:
 `bench eval run --sandbox docker` builds and runs each **task** container as a sibling on the host
 daemon. Inside each task container the agent produces the solution, then the task's deterministic
-verifier produces the reward. gbench authors no agent loop and no judge; it drives `bench` directly
+verifier produces the reward. gBench authors no agent loop and no judge; it drives `bench` directly
 (the repo's bundled open-model runner script targets an older BenchFlow and is unused).
 
 > **docker-out-of-docker note.** BenchFlow bind-mounts its working dirs into the sibling task
@@ -80,10 +80,10 @@ verifier produces the reward. gbench authors no agent loop and no judge; it driv
 
 The pinned BenchFlow (**0.10.5**, installed against `gbench/docker/skillsbench.constraints.txt`) defaults to `deepagents` (and also ships `opencode` via `GBENCH_SKILLSBENCH_AGENT`).
 `opencode` agent; its open-model agents (`deepagents`, `codex`, ...) read
-`BENCHFLOW_PROVIDER_BASE_URL` / `BENCHFLOW_PROVIDER_API_KEY`. gbench defaults to **`deepagents`** and
-injects the gbench `/v1` endpoint via `--agent-env BENCHFLOW_PROVIDER_BASE_URL=... --agent-env
+`BENCHFLOW_PROVIDER_BASE_URL` / `BENCHFLOW_PROVIDER_API_KEY`. gBench defaults to **`deepagents`** and
+injects the gBench `/v1` endpoint via `--agent-env BENCHFLOW_PROVIDER_BASE_URL=... --agent-env
 BENCHFLOW_PROVIDER_API_KEY=...` (plus `OPENAI_BASE_URL`/`OPENAI_API_KEY`). Because the agent differs
-from the leaderboard's `opencode`, gbench runs a single trial vs upstream's 3 and gbench sets the
+from the leaderboard's `opencode`, gBench runs a single trial vs upstream's 3 and gBench sets the
 temperature where the leaderboard runs the agent's own default, `leaderboard_comparable` is always
 False, but the **deterministic verifier scoring is canonical either way**.
 
@@ -92,13 +92,13 @@ command the model runs there, so no key enters any container or command line. Th
 gets `GBENCH_MODEL_API_KEY` by name from the environment of its `docker run` (the command line
 carries only the name), and its value is always the placeholder `dummy`, which the launcher hands
 to the agent as its API key. When the served endpoint needs a key, set
-`GBENCH_SKILLSBENCH_API_KEY` (else gbench uses the endpoint key every suite reads, `VLLM_API_KEY`,
-else `OPENAI_API_KEY`): it stays in the gbench process, and the task containers reach the
-model through gbench's relay (`swebench_common.EndpointRelay`, a thread of the gbench process
+`GBENCH_SKILLSBENCH_API_KEY` (else gBench uses the endpoint key every suite reads, `VLLM_API_KEY`,
+else `OPENAI_API_KEY`): it stays in the gBench process, and the task containers reach the
+model through gBench's relay (`swebench_common.EndpointRelay`, a thread of the gBench process
 listening at `GBENCH_SKILLSBENCH_TASK_HOST`, default `172.17.0.1`), which forwards
-`/v1/chat/completions`, `/v1/completions`, `/v1/models` and `/v1/responses` to the endpoint gbench
+`/v1/chat/completions`, `/v1/completions`, `/v1/models` and `/v1/responses` to the endpoint gBench
 was given, adds `Authorization: Bearer <key>` and refuses every other path. The endpoint then only
-has to be reachable from the gbench host, and `GBENCH_SKILLSBENCH_TASK_ENDPOINT` is not used. The
+has to be reachable from the gBench host, and `GBENCH_SKILLSBENCH_TASK_ENDPOINT` is not used. The
 result records the relay under `model_relay` (never the key). With none of those set (or only a
 placeholder such as `dummy` / `EMPTY`) the endpoint has no key and the relay adds none; the task
 containers still reach the model through it, because it sets the run's temperature (below).
@@ -120,9 +120,9 @@ containers still reach the model through it, because it sets the run's temperatu
   ```
   The build applies `gbench/docker/skillsbench_benchflow_transport.patch` to BenchFlow's
   deepagents agent, checking each file's sha256 before and after: the agent's ChatOpenAI gets the
-  request timeout gbench passes (`GBENCH_MODEL_REQUEST_TIMEOUT_S`), and the agent install in each
+  request timeout gBench passes (`GBENCH_MODEL_REQUEST_TIMEOUT_S`), and the agent install in each
   task container pins `deepagents==0.7.26` and `langchain-openai==1.7.2` (upstream `--require-hashes` lock in BenchFlow 0.10.5; verified at build time and recorded in labels).
-  the 2026-10-10 gbench run resolved them; their dependencies with `--exclude-newer
+  the 2026-10-10 gBench run resolved them; their dependencies with `--exclude-newer
   2026-10-10T19:31:32Z`) instead of whatever PyPI serves at run time (labels
   `org.gbench.deepagents`, `org.gbench.langchain_openai`, `org.gbench.benchflow_shim_sha256`).
   It also applies `gbench/docker/skillsbench_benchflow_build_retry.patch` to BenchFlow's docker
@@ -146,24 +146,24 @@ containers still reach the model through it, because it sets the run's temperatu
   lists it ran, runs the with-skills condition with `--skill-mode with-skill`, deals
   `--eval-limit` over the conditions of a two-condition run, and passes BenchFlow's idle-watchdog
   timeout and the agent's request timeout, and records the environment builds BenchFlow re-ran,
-  `sandbox_build_retries`). gbench refuses
+  `sandbox_build_retries`). gBench refuses
   an image without it, or with another value, and **hard-errors** (`infra_required`) with the build
   command: an older image could ignore a `--shard` (running the whole task set), take the first
-  tasks of the sorted list for `--eval-limit` and fail the with-skills condition. Rebuild after pulling gbench changes to `gbench/docker/skillsbench_*`.
+  tasks of the sorted list for `--eval-limit` and fail the with-skills condition. Rebuild after pulling gBench changes to `gbench/docker/skillsbench_*`.
   The result records `image` and `image_harness_version`.
 - **Network egress**: ~28 of the 87 task images fetch public toolchains/data at build time (uv,
   nodesource, pytorch cpu wheels, apt, a few github/arxiv/HF pulls; all public, no auth), and the
   verifier `pip install`s pytest.
 - **A served model at `/v1` reachable FROM the sibling task containers.** The task containers are on
-  docker networks; they reach gbench's relay at `GBENCH_SKILLSBENCH_TASK_HOST` (default
+  docker networks; they reach gBench's relay at `GBENCH_SKILLSBENCH_TASK_HOST` (default
   `172.17.0.1`, the bridge gateway) on every run (the relay sets the run's temperature, above), so
-  the endpoint only has to be reachable from the gbench host. `GBENCH_SKILLSBENCH_TASK_ENDPOINT` is
+  the endpoint only has to be reachable from the gBench host. `GBENCH_SKILLSBENCH_TASK_ENDPOINT` is
   not used.
 - **On a cloud VM, the metadata server blocked for docker containers.** The agent runs the model's
   commands in each task container, with network access, and a docker container reaches the VM's
   metadata server at `169.254.169.254`, which hands out the VM's service-account token. Before the
-  orchestrator starts, gbench checks that it is unreachable from docker's default bridge and from a
-  user-defined bridge network, the kind BenchFlow's `docker compose` sandboxes use (gbench creates a
+  orchestrator starts, gBench checks that it is unreachable from docker's default bridge and from a
+  user-defined bridge network, the kind BenchFlow's `docker compose` sandboxes use (gBench creates a
   temporary one, `gbench-metadata-probe-<id>`, and removes it right after): a short-lived probe
   container of `gbench-skillsbench:9a1f4dd5-h11` (`--pull never`) opens and closes a TCP connection to
   `169.254.169.254:80` and sends nothing. Each task's verifier installs its test tools in the task
@@ -173,7 +173,7 @@ containers still reach the model through it, because it sets the run's temperatu
   `astral.sh`, `github.com`, `pypi.org` and `files.pythonhosted.org`
   (`swebench_common.TASK_INSTALL_HOSTS`); a name that does not resolve hard-errors too, naming the
   DNS-preserving rule below. A connection that opens, or a probe without a clear verdict,
-  **hard-errors** (`infra_required`) naming the fix. Block it once on the host; gbench never runs
+  **hard-errors** (`infra_required`) naming the fix. Block it once on the host; gBench never runs
   sudo or changes the host's firewall itself:
   ```bash
   sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
@@ -190,23 +190,23 @@ containers still reach the model through it, because it sets the run's temperatu
 
 | var | effect |
 | --- | --- |
-| `GBENCH_SKILLSBENCH_TEMPERATURE` | the temperature gbench's relay sets on every model request, in both modes (default 1.0 with `--thinking`, 0.0 without, or `--temperature`) |
+| `GBENCH_SKILLSBENCH_TEMPERATURE` | the temperature gBench's relay sets on every model request, in both modes (default 1.0 with `--thinking`, 0.0 without, or `--temperature`) |
 | `GBENCH_SKILLSBENCH_IMAGE` | override the image name (default `gbench-skillsbench:9a1f4dd5-h11`) |
 | `GBENCH_SKILLSBENCH_CONDITIONS` | comma list from `{without-skills,with-skills}` (default `without-skills`) |
 | `GBENCH_SKILLSBENCH_AGENT` | agent (default `deepagents`; `oracle` for a model-free smoke) |
-| `GBENCH_SKILLSBENCH_TASK_HOST` | bridge host the task containers use to reach `/v1` (default `172.17.0.1`): where gbench's relay listens, which runs on every run |
-| `GBENCH_SKILLSBENCH_TASK_ENDPOINT` | no longer used: the task containers always reach the model through gbench's relay (a warning says so when it is set) |
-| `GBENCH_SKILLSBENCH_API_KEY` | the served endpoint's key (else `VLLM_API_KEY`, else `OPENAI_API_KEY`); stays in the gbench process, added by its relay (unset, `dummy` or `EMPTY`: no key) |
+| `GBENCH_SKILLSBENCH_TASK_HOST` | bridge host the task containers use to reach `/v1` (default `172.17.0.1`): where gBench's relay listens, which runs on every run |
+| `GBENCH_SKILLSBENCH_TASK_ENDPOINT` | no longer used: the task containers always reach the model through gBench's relay (a warning says so when it is set) |
+| `GBENCH_SKILLSBENCH_API_KEY` | the served endpoint's key (else `VLLM_API_KEY`, else `OPENAI_API_KEY`); stays in the gBench process, added by its relay (unset, `dummy` or `EMPTY`: no key) |
 | `GBENCH_SKILLSBENCH_TASKS` | comma list of task ids to run (only without `--eval-limit`: with `--eval-limit` set it is ignored with a warning) |
 | `GBENCH_SKILLSBENCH_TIMEOUT_S` | container timeout (default 24h; full runs are long) |
 
 `--eval-limit N` draws N tasks of the run's shard with a fixed seed, balanced across the tasks'
 categories (`task.md` `metadata.category`; the launcher's copy of `sampling.stratified_indices`,
 seed `skillsbench`), not the first N of the sorted list; the result records it
-(`selection.limit_draw`), and gbench refuses an image whose launcher does not report it (rebuild
+(`selection.limit_draw`), and gBench refuses an image whose launcher does not report it (rebuild
 the image). `--eval-limit N` is **N rollouts for the whole run**, never N per condition: with
 one condition (the default, without-skills) that is N tasks; with both
-(`GBENCH_SKILLSBENCH_CONDITIONS=with-skills,without-skills`) gbench deals the N over the two
+(`GBENCH_SKILLSBENCH_CONDITIONS=with-skills,without-skills`) gBench deals the N over the two
 conditions (`sampling.allocate_limit`, seed `skillsbench`; `--eval-limit 5` is 3 + 2) and passes
 the shares as `SKILLSBENCH_CONDITION_LIMITS`; the launcher draws each share with the same seeded
 draw, so the smaller condition's tasks are a subset of the larger one's, and
@@ -222,7 +222,7 @@ N rollouts are drawn as above; without `--eval-limit` the named tasks run in eve
 both conditions for the canonical signature; expect a long wall-clock (per-task image build +
 agent + verifier).
 
-**Shard (`--shard I/N`, `GBENCH_SHARD`).** gbench validates the value (a malformed one is an error
+**Shard (`--shard I/N`, `GBENCH_SHARD`).** gBench validates the value (a malformed one is an error
 before anything runs) and passes the normalized `I/N` to the launcher, which takes task I, I+N, ...
 of the sorted task list (or of `GBENCH_SKILLSBENCH_TASKS`) before `--eval-limit`, and itself stops
 (exit 1) on a malformed value rather than run the whole set. The result records the shard identity
@@ -235,7 +235,7 @@ shards' traces (the suite's `merge_shards`), and sums the shards' `harness_error
 `harness_error_tasks` and `sandbox_build_retries` (null only when no shard's image records
 retries); until 2026-10-13 those three were the first shard's.
 
-**Thinking.** gbench's relay sets the chat template's thinking switch
+**Thinking.** gBench's relay sets the chat template's thinking switch
 (`chat_template_kwargs.enable_thinking`: true with `--thinking`, false without) on every
 chat-completions and completions request, which deepagents' ChatOpenAI never sends. The result
 records `thinking` (the run's `--thinking`), `thinking_applied: true` and the relay's
@@ -246,7 +246,7 @@ when the relay counted no chat-completions reply. Before 2026-10-11 the switch w
 sent (`thinking_applied: false`): a `--thinking` run reached the model with thinking off, so those
 results are not comparable with later ones.
 
-**Token limit.** deepagents sends no `max_tokens`. gbench's relay puts the run's
+**Token limit.** deepagents sends no `max_tokens`. gBench's relay puts the run's
 `--max-output-tokens` on every request that carries none. The result records
 `agent_max_tokens_from_run`, `max_tokens_sent`, `max_output_tokens_note` and
 `model_relay.max_tokens_from_run`, and names the cap in `leaderboard_comparable_reason`.
@@ -261,21 +261,21 @@ than 600 s (a long thinking turn, or a slower endpoint under load) was killed an
 task-creator notes call it "benchflow's idle-600s pitfall" (benchflow issue #211), its leaderboard
 export drops idle-failure trials as failed retries, and BenchFlow's help says disabling it falls
 back to the task's wall-clock timeout, the task's `[agent].timeout_sec`, which stays the bound of
-every trial. gbench sets it to T, `base.request_timeout_s` of the served context window (33,968 s
+every trial. gBench sets it to T, `base.request_timeout_s` of the served context window (33,968 s
 for a 262,144-token window; deepagents sends no `max_tokens`). The agent's ChatOpenAI had no request
 timeout at all (checked in the image with the pinned packages against a slow local server,
 2026-10-11), so it hid no cap, but a request the endpoint never answered waited until the task's
 timeout; it now gets the same T (retries: the OpenAI SDK's default, 2), recorded with
-`hidden_cap_removed: false`. gbench's relay waits T + 120 s for one request. The result records
+`hidden_cap_removed: false`. gBench's relay waits T + 120 s for one request. The result records
 `model_client_timeout` (only for `deepagents`, the one agent whose shim reads it) and
 `agent_idle_timeout` (every agent but `oracle`, which runs without the watchdog)
 (`{..., timeout_s, source, replaces, hidden_cap_removed}`) and `launcher_timeouts` (what the
 launcher passed). Results from before 2026-10-11 ran under the 600 s watchdog and are not
 comparable.
 
-**Temperature.** The model samples at gbench's rule for every suite: temperature 1.0 with
+**Temperature.** The model samples at gBench's rule for every suite: temperature 1.0 with
 `--thinking`, 0.0 without. `GBENCH_SKILLSBENCH_TEMPERATURE`, else `--temperature`, replaces it in
-either mode. The task containers reach the model through gbench's relay (the key relay above,
+either mode. The task containers reach the model through gBench's relay (the key relay above,
 started on every run even when the endpoint has no key, listening at
 `GBENCH_SKILLSBENCH_TASK_HOST`), which sets `temperature` on every chat-completions and
 completions request, whatever the agent sent (deepagents calls chat completions; the Responses API
@@ -291,13 +291,13 @@ scored in it (the mean's denominator, harness errors left out) and `correct_answ
 summed (a solved-equivalent count, `correct_answers_note`), so the console and CSV row reconcile
 with the headline mean reward. The metric names the agent that ran (`agent`).
 
-**Artifacts.** After the run gbench keeps each rollout's `result.json`, `rewards.jsonl`,
+**Artifacts.** After the run gBench keeps each rollout's `result.json`, `rewards.jsonl`,
 `timing.json`, `config.json`, the verifier's `reward.txt`, `ctrf.json`, `test-stdout.txt` and
 `test-stderr.txt` (1 MiB each) and the agent's `trajectory/acp_trajectory.jsonl` (4 MiB; a larger
 file keeps its first and last halves), with the launcher's `skillsbench_summary.json`, every
 credential value redacted, under `<results dir>/skillsbench_artifacts/run_*/<condition>/<task>/`
 (`artifacts_dir` in the result). The model-call log `trajectory/llm_trajectory.jsonl` (often
-100 MB) is not kept. The task containers write the work directory as root; gbench removes what it
+100 MB) is not kept. The task containers write the work directory as root; gBench removes what it
 can, then the rest with a throwaway container of the orchestrator image (no network), and logs any
 path still left.
 

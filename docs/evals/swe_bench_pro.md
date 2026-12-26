@@ -15,7 +15,7 @@ tests in a pristine container, and the task is resolved iff all required tests p
 **Dataset.** `ScaleAI/SWE-bench_Pro` pinned to commit `2d52cb3df914a3fcf80c7f66738b3a88ae37fc50`
 (Hub head since the V2 release on 2026-09-22): config `default` is V2 (642 tasks, `test`),
 config `hard` is the HARD-51 subset (the dataset's `eval.yaml` lists both, as `SWE_Bench_Pro`
-and `SWE_Bench_Pro_hard`). gbench reads these rows for the task list, the per-language
+and `SWE_Bench_Pro_hard`). gBench reads these rows for the task list, the per-language
 stratification and the one-shot prompts; the agent itself sees each task's `instruction.md`.
 
 **Harness.** Scale's V2 reference setup: the Harbor task directories and locked-protocol tooling
@@ -31,7 +31,7 @@ applies the hidden `test_patch.patch`, runs the selected tests and parses them w
 `parser.py`.
 
 ## Protocol (default: the V2 locked protocol)
-gbench runs the two Harbor jobs `v2/README.md` documents, with the mini-swe-agent variant of the
+gBench runs the two Harbor jobs `v2/README.md` documents, with the mini-swe-agent variant of the
 locked agents and Harbor's local docker backend instead of Modal:
 
 1. **Agent job.**
@@ -46,12 +46,12 @@ locked agents and Harbor's local docker backend instead of Modal:
    phase, then runs it on `instruction.md` with `v2/tooling/configs/mini_toolcall.yaml` (sha256
    `7275afa9920a6fb1b9ec66ab74cee44121db9b0276bb9fa90f5ec0597e523a45`: tool-calling actions, no
    step limit, `reasoning_effort: high`) inside an in-sandbox `timeout` of the 50-minute budget.
-   The agent phase is offline except the model endpoint, reached through gbench's relay (below):
+   The agent phase is offline except the model endpoint, reached through gBench's relay (below):
    Harbor's egress-control sidecar enforces `no-network` plus the one `--allow-agent-host`.
    Afterwards LockedMiniSwe captures the agent's `git diff` as `model.patch`, and the task's
    verifier runs in the same sandbox: that is the **in-sandbox** score.
 
-   **Model request timeout.** gbench writes two transport settings into the locked config's
+   **Model request timeout.** gBench writes two transport settings into the locked config's
    `model.model_kwargs`, which mini-swe-agent's LitellmModel passes to every `litellm.completion`
    call: `timeout` and `max_retries: 0`. By default (cap on) the relay's
    per-request limit is `base.request_timeout_s` of the run's `--max-output-tokens` (9,392 s at
@@ -125,9 +125,9 @@ The locked config is used as shipped with one addition: the served model's reaso
 `model.model_kwargs.extra_body.chat_template_kwargs.enable_thinking`, set from `--thinking`. The
 config's `reasoning_effort: high` reaches a chat template like Gemma's only through the server's
 own mapping (vLLM turns a `reasoning_effort` other than `none` into `enable_thinking` unless the
-request sets it) and only if litellm forwards the parameter, so gbench sets the switch
+request sets it) and only if litellm forwards the parameter, so gBench sets the switch
 explicitly and records it. A temperature is always added, `model.model_kwargs.temperature`, by
-gbench's rule for every suite: 1.0 on a `--thinking` run (`temperature_source` `"thinking"`), 0.0
+gBench's rule for every suite: 1.0 on a `--thinking` run (`temperature_source` `"thinking"`), 0.0
 without it (`temperature_source` `"default"`), unless you set one. The derived
 file is written to `<work dir>/mini_toolcall.gbench.yaml` and recorded on the result.
 
@@ -136,13 +136,13 @@ Run knobs:
 | Knob | Effect |
 | --- | --- |
 | `--eval-thinking` | `enable_thinking` on every agent request (a run without it is recorded as not comparable: the locked config asks for high reasoning) |
-| `--temperature` / `GBENCH_SWE_BENCH_PRO_TEMPERATURE` | replaces gbench's rule (1.0 with `--thinking`, 0.0 without); `GBENCH_SWE_BENCH_PRO_TEMPERATURE` wins over `--temperature`. The locked config sends no temperature, so the temperature sent makes the run not comparable |
-| `--max-output-tokens` | sent as every agent turn's `max_tokens` (set by gbench's relay as a body field), on by default since 2026-10-11, a recorded deviation (the locked config sets no per-turn cap). `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` restores upstream's none (the server grants each turn what the context window has left). The one-shot mode sends it as its single request's `max_tokens` |
+| `--temperature` / `GBENCH_SWE_BENCH_PRO_TEMPERATURE` | replaces gBench's rule (1.0 with `--thinking`, 0.0 without); `GBENCH_SWE_BENCH_PRO_TEMPERATURE` wins over `--temperature`. The locked config sends no temperature, so the temperature sent makes the run not comparable |
+| `--max-output-tokens` | sent as every agent turn's `max_tokens` (set by gBench's relay as a body field), on by default since 2026-10-11, a recorded deviation (the locked config sets no per-turn cap). `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` restores upstream's none (the server grants each turn what the context window has left). The one-shot mode sends it as its single request's `max_tokens` |
 | `--sandboxes` (or the eval concurrency) | Harbor `-n` (concurrent trials) for both jobs |
 | `--eval-limit` / `--shard` | stratified subset by language / round-robin shard of the 642, passed to Harbor as `-i <instance_id>` |
 | `GBENCH_SWE_OMP_THREADS` | OpenMP/BLAS thread cap passed to the agent (`--ae`) and the verifier (`--ve`) environments (`0` disables): with Harbor's 1-CPU quota a test would otherwise spin up threads for every host core |
-| `GBENCH_SWE_BENCH_PRO_TASK_HOST` | the address gbench's relay listens on, which the sandboxes reach the endpoint through (default: auto-detected docker bridge gateway, falling back to `172.17.0.1`; see below) |
-| `GBENCH_SWE_BENCH_PRO_TASK_ENDPOINT` | not used by the V2 locked protocol or the one-shot mode: the sandboxes reach the endpoint only through gbench's relay, which forwards to the endpoint gbench was given |
+| `GBENCH_SWE_BENCH_PRO_TASK_HOST` | the address gBench's relay listens on, which the sandboxes reach the endpoint through (default: auto-detected docker bridge gateway, falling back to `172.17.0.1`; see below) |
+| `GBENCH_SWE_BENCH_PRO_TASK_ENDPOINT` | not used by the V2 locked protocol or the one-shot mode: the sandboxes reach the endpoint only through gBench's relay, which forwards to the endpoint gBench was given |
 | `GBENCH_SWE_BENCH_PRO_IMAGE` | harness image name (default `gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt`) |
 | `GBENCH_SWE_BENCH_PRO_TRAJ_DIR` | parent of the work directory (default: `<run results dir>/agent_trajectories/`) |
 | `GBENCH_SWE_BENCH_PRO_MODE` | `oneshot` for the single-request mode |
@@ -153,16 +153,16 @@ each task sandbox, and every command the model runs there inherits the agent's e
 (mini-swe-agent 2.x `LocalEnvironment` runs commands with `os.environ | config.env`). Harbor
 also passes agent variables as `docker compose exec -e NAME=VALUE`, on a command line. So an
 endpoint key never goes to Harbor or a sandbox: the agent always gets `OPENAI_API_KEY=EMPTY` (as
-a literal `harbor run` argument; `harness.sandbox_api_key` on the result). For every run gbench
-starts a relay: a thread of the gbench process listening on `GBENCH_SWE_BENCH_PRO_TASK_HOST`
+a literal `harbor run` argument; `harness.sandbox_api_key` on the result). For every run gBench
+starts a relay: a thread of the gBench process listening on `GBENCH_SWE_BENCH_PRO_TASK_HOST`
 (default: auto-detected from Docker's `bridge` network gateway, falling back to `172.17.0.1`) at a
 free port. The sandboxes use it as `OPENAI_API_BASE` (it is also the
-one `--allow-agent-host` entry), and it sends each request on to the endpoint gbench was given
+one `--allow-agent-host` entry), and it sends each request on to the endpoint gBench was given
 and returns the endpoint's reply unchanged. When the endpoint has a key (`VLLM_API_KEY`, else
 `OPENAI_API_KEY`; `EMPTY` and the other placeholders are no key) the relay is the key forwarder: it adds `Authorization: Bearer <key>`, and the result
 records it under `harness.key_forwarder`; without a key it adds nothing and is recorded under
 `harness.endpoint_relay` (both: `listens`, `relays_to`, `forwards`: the methods, the allowed
-paths and the one endpoint). The endpoint then only has to be reachable from the gbench host.
+paths and the one endpoint). The endpoint then only has to be reachable from the gBench host.
 If the relay cannot listen on that address, the run hard-errors (`infra_required`) and names the
 variable.
 
@@ -226,7 +226,7 @@ gets no socket; the Harbor container only reads what comes back (the agent's out
 trajectory, the patch, the verifier's files). The residual risk: that container holds
 root-equivalent access to the host's docker daemon (and so to whatever the host can reach) and
 shares the host's network namespace, and it parses text the model influenced; a flaw in Harbor
-that let that text run inside it would reach both. gbench keeps upstream's design (Harbor's
+that let that text run inside it would reach both. gBench keeps upstream's design (Harbor's
 docker backend cannot run without a daemon it can reach) and keeps credentials out of that
 container (`OPENAI_API_KEY=EMPTY` for the agent, `HOME` in the work directory, no Docker client
 configuration; the relay adds the endpoint's key).
@@ -273,7 +273,7 @@ are the v1 ones: Docker + the Python `docker` SDK, a clone of `scaleapi/SWE-benc
   `endpoint_relay` otherwise); `relay` what the relay counted (`endpoint_failures` when it saw
   any);
   `agent` the locked agent,
-  mini-swe-agent version, config and its sha256, and the gbench additions to it (including the
+  mini-swe-agent version, config and its sha256, and the gBench additions to it (including the
   client `timeout` and `max_retries`); `model_client_timeout` the agent's client timeout and
   transport retries (see "Model request timeout" above);
   `harbor_jobs` each job's return code and trial count; `infra_retried_ids` the tasks that got
@@ -305,7 +305,7 @@ are the v1 ones: Docker + the Python `docker` SDK, a clone of `scaleapi/SWE-benc
   task scores 0 (see the verdict rule above).
 - `leaderboard_comparable` is `true` only for a full, unsharded run with `--thinking`, no
   temperature sent, the pinned locked config, every task scoreable and no endpoint failure
-  counted by the relay. gbench always sends a temperature (above), which the locked config does
+  counted by the relay. gBench always sends a temperature (above), which the locked config does
   not, so today no run is comparable and every run names that deviation;
   `leaderboard_comparable_reason` lists each deviation. Comparable means the V2 locked protocol
   with its reference mini-swe-agent agent and the re-graded headline; Scale's leaderboard
@@ -319,7 +319,7 @@ are the v1 ones: Docker + the Python `docker` SDK, a clone of `scaleapi/SWE-benc
   for tens to hundreds of GB: the 642 task images from `ghcr.io/scaleapi/swe-bench_pro-v2`
   (anonymous pulls), plus the small images Harbor pulls itself at run time (its kernel probe and
   the egress sidecar base).
-- **The local harness image** (gbench never pulls it; building it needs network access):
+- **The local harness image** (gBench never pulls it; building it needs network access):
   ```bash
   docker build -t gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt -f gbench/docker/swe_bench_pro_v2.Dockerfile gbench/docker
   ```
@@ -340,22 +340,22 @@ are the v1 ones: Docker + the Python `docker` SDK, a clone of `scaleapi/SWE-benc
   PyPI in each sandbox; some old Debian images fall back to `archive.debian.org` for apt; a few
   Go tasks fetch modules at test time.
 - A served model at an OpenAI-compatible `/v1` endpoint **with tool calling enabled** (vLLM:
-  `--enable-auto-tool-choice --tool-call-parser <the model's parser>`, e.g. `gemma4`; a server gbench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it),
+  `--enable-auto-tool-choice --tool-call-parser <the model's parser>`, e.g. `gemma4`; a server gBench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it),
   reachable
-  from the gbench host: the sandboxes reach it only through gbench's relay (above), which listens
+  from the gBench host: the sandboxes reach it only through gBench's relay (above), which listens
   on the auto-detected docker bridge gateway (`172.17.0.1` fallback, or `GBENCH_SWE_BENCH_PRO_TASK_HOST`),
   an address of
-  the gbench host the sandboxes reach. `VLLM_API_KEY` (else `OPENAI_API_KEY`) if the endpoint
+  the gBench host the sandboxes reach. `VLLM_API_KEY` (else `OPENAI_API_KEY`) if the endpoint
   needs a key; the relay then adds it, and the key never reaches Harbor or a sandbox.
 - **Dataset access**: Hugging Face Hub access (or the pinned revision already in the local HF
   cache) for `ScaleAI/SWE-bench_Pro` at `2d52cb3d`, configs `default` and `hard`; the Python
-  package `datasets` (a base dependency of gbench).
+  package `datasets` (a base dependency of gBench).
 - **On a cloud VM, the metadata server blocked for docker containers.** The sandboxes run the
   in-sandbox agent's commands and the verifier's tests over each patch, with network egress in
   the setup and verifier phases, and a docker container reaches the VM's metadata server at
   `169.254.169.254`, which hands out the VM's service-account token. Before any Harbor job (in
-  both modes), gbench checks that it is unreachable from docker's default bridge and from a
-  user-defined bridge network, the kind of network Harbor's compose projects create (gbench
+  both modes), gBench checks that it is unreachable from docker's default bridge and from a
+  user-defined bridge network, the kind of network Harbor's compose projects create (gBench
   creates a temporary one, `gbench-metadata-probe-<id>`, and removes it right after): a
   short-lived probe container of `gbench-swe-bench-pro-v2:harbor-0.28.0-66f92766-sidecar-rt` (`--pull never`) opens and closes a
   TCP connection to `169.254.169.254:80` and sends nothing. The same probe container resolves
@@ -369,7 +369,7 @@ are the v1 ones: Docker + the Python `docker` SDK, a clone of `scaleapi/SWE-benc
   install`. A name that does not resolve **hard-errors** too (on GCE the VPC DNS resolver is
   `169.254.169.254` itself, so a rule that drops all traffic to it also drops DNS). A connection
   that opens, or a probe without a clear verdict, **hard-errors** (`infra_required`) naming the
-  fix. Block it once on the host; gbench never runs sudo or changes the host's firewall itself:
+  fix. Block it once on the host; gBench never runs sudo or changes the host's firewall itself:
   ```bash
   sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
   sudo apt-get install -y iptables-persistent && sudo netfilter-persistent save   # keep it
@@ -387,7 +387,7 @@ to provision; the suite never skips.
 
 ## Sanity check of the harness image
 The V2 README's own check (the reference patch resolves every task, an empty patch none), run
-through the image the same way gbench runs it, here on one task (add `-i` flags for more):
+through the image the same way gBench runs it, here on one task (add `-i` flags for more):
 ```bash
 W=$(mktemp -d) && docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock \
   -v "$W:$W" -e HOME="$W" --user "$(id -u):$(id -g)" --group-add "$(stat -c %g /var/run/docker.sock)" \
@@ -406,5 +406,5 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 ```
 Start with `--eval-limit 5` (stratified, not comparable); image pulls dominate wall-clock.
 `--max-output-tokens` is optional (defaults to 16384 no-think / 32768 `--thinking`). It is sent as every agentic turn's `max_tokens`
-(gbench's relay; `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` turns that off) and as the one-shot request's
+(gBench's relay; `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` turns that off) and as the one-shot request's
 `max_tokens`.

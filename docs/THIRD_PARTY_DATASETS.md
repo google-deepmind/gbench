@@ -1,11 +1,11 @@
 # Third-party datasets: licenses, gated access, redistribution
 
-gbench does **not** vendor or redistribute benchmark data. Each eval suite pulls its dataset at
+gBench does **not** vendor or redistribute benchmark data. Each eval suite pulls its dataset at
 runtime from its upstream source (mostly the Hugging Face Hub via `datasets.load_dataset`), into
 your local HF cache. Running a benchmark and publishing a score is therefore subject to **that
-dataset's own license and terms of use**, not gbench's Apache-2.0 license.
+dataset's own license and terms of use**, not gBench's Apache-2.0 license.
 
-This inventory covers all built-in eval suites: the datasets gbench loads via
+This inventory covers all built-in eval suites: the datasets gBench loads via
 `load_dataset` / `hf_hub_download`, the pinned upstream data files downloaded from GitHub, and
 the container / upstream-harness suites (each also documented in `docs/evals/<suite>.md`).
 
@@ -123,7 +123,7 @@ attribution (and share-alike for cc-by-sa / gfdl); comply with each license's no
 | GitHub `arcprize/ARC-AGI-2` @f3283f727488ad98fe575ea6a5ac981e4a188e49: `data/evaluation/*.json` | `arc_agi_2` | apache-2.0 (repo LICENSE) |
 | GitHub `trishullab/PutnamBench` @97b5e945: `lean4/src` (downloaded as the commit tarball, cached under `$GBENCH_CACHE_DIR/putnambench/<commit>/`, git-tree-checked) | `putnam_formal` | apache-2.0 (lean4/LICENSE) |
 | `smolagents/browse_comp` | `browsecomp` | apache-2.0 |
-| In-repo, no download: 160 calendar requests and mock tools defined in `gbench/runners/eval_suites/calendar_clarification.py` | `calendar_clarification` | apache-2.0 (gbench) |
+| In-repo, no download: 160 calendar requests and mock tools defined in `gbench/runners/eval_suites/calendar_clarification.py` | `calendar_clarification` | apache-2.0 (gBench) |
 | `zai-org/LongBench-v2` | `longbench_v2_code` | apache-2.0 |
 | `bigcode/bigcodebench` @b74c0d0b, split v0.1.4 | `bigcodebench` | apache-2.0 (Hub license tag) |
 | `lmms-lab-encoder/DocVQA` | `docvqa`, `infographicvqa` | apache-2.0 |

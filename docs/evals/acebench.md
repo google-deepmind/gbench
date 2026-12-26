@@ -4,7 +4,7 @@ ACEBench (Chen et al., 2025; arXiv:2501.12851;
 [chenchen0103/ACEBench](https://github.com/chenchen0103/ACEBench)): function-calling evaluation
 across atomic parameter types, single- and multi-turn dialogues, similar APIs, user preferences
 (Normal), ill-posed requests the model must flag (Special), and multi-turn agent tasks in a
-simulated phone and airline environment (Agent). gbench runs all three categories in both settings
+simulated phone and airline environment (Agent). gBench runs all three categories in both settings
 the leaderboard publishes (English and Chinese) as the repo's `generate.py` + `eval_main.py` do. It
 is a tool-use benchmark, not agentic coding.
 
@@ -45,19 +45,19 @@ records each file's upstream blob id.
 - **`BinOp` arguments** (`x='code ' + str(42)`, `x=[1] + [2]`, `x=1 << 3`): upstream resolves
   them with `eval(ast.unparse(node))` inside the decoding function (`model_inference/utils.py`
   for Normal rows; `multi_turn/common_agent.py`, `multi_turn/execution_role.py` and
-  `multi_step/execution_role_step.py` for the agent roles), and gbench evaluates them the same
+  `multi_step/execution_role_step.py` for the agent roles), and gBench evaluates them the same
   way. Arithmetic over number and string literals is evaluated in-process (the same value). Any
-  other `BinOp` goes to Python's own `eval` (`python -I`, gbench's interpreter) in an
+  other `BinOp` goes to Python's own `eval` (`python -I`, gBench's interpreter) in an
   isolated process, a bubblewrap container of its own, whatever `GBENCH_SANDBOX` says
   (`acebench._evaluator_argv`):
   - new user, PID, IPC, UTS, network and cgroup namespaces (`--unshare-all --unshare-user`, and
     `--disable-userns` where the installed bwrap has it, so no nested namespace), all
-    capabilities dropped, an empty environment, a new session, killed with gbench;
+    capabilities dropped, an empty environment, a new session, killed with gBench;
   - a filesystem that holds only the interpreter: `/usr` and the interpreter's own directories
     (its virtual environment and base prefix) read-only, the `/bin`, `/sbin` and `/lib*` links,
     the dynamic loader's cache, a private minimal `/dev` and a private `/tmp` (64 MiB where the
     installed bwrap has `--size`). No `/proc` is mounted, so the host's processes and their
-    environments are out of reach, and `/run`, `/var`, the gbench cache and every other host path
+    environments are out of reach, and `/run`, `/var`, the gBench cache and every other host path
     are absent, `/home` included (only an interpreter directory under a home directory is there,
     read-only, when the interpreter lives there), so neither the Docker daemon's socket nor a
     credential file is there;
@@ -113,14 +113,14 @@ records each file's upstream blob id.
     (`multi_turn/APIModel_user.py` `APIUSER`, upstream gpt-4o, `generate.py --user-model`), which
     starts the conversation from the row's instruction and ends it with "finish conversation".
     The user simulator is the one replaced component: its prompts and conversation are upstream's,
-    and gbench's Gemini judge cascade answers them (the instructions as the system instruction; the
+    and gBench's Gemini judge cascade answers them (the instructions as the system instruction; the
     simulator's own earlier replies, which upstream sends back with the system role, as its model
     turns, since Gemini takes no system turns inside a conversation). Every request carries
     `APIUSER`'s own sampling (its `__init__` defaults, which `common_inference` uses): temperature
     0.001, top_p 1 and `max_tokens` 1000 for the reply. gpt-4o does not think; the Gemini
     simulator counts its thinking against `max_output_tokens`, so it is sent
     `max_output_tokens` 9192, the 1000 plus the Gemini thinking allowance of 8192
-    (`gemini_budget.GEMINI_THINKING_ALLOWANCE`, the rule gbench's other Gemini graders follow),
+    (`gemini_budget.GEMINI_THINKING_ALLOWANCE`, the rule gBench's other Gemini graders follow),
     so its reply keeps upstream's 1000 tokens. The result records it under `user_simulator` (the
     cascade, the sampling, `max_output_tokens`, `upstream_max_tokens`, `thinking_allowance`, the
     models that answered, the request count). `user_simulator` also counts the replies that
@@ -140,10 +140,10 @@ records each file's upstream blob id.
     categories (Normal, Special and `agent_multi_step`, both languages) run and are scored as
     usual. (Upstream generates the categories `generate.py --category` names, from
     `category.py` `ACE_DATA_CATEGORY`, and its `generate_result_csv` reads a category with no
-    result as 0; gbench does not score the missing category at all, not even as 0.) If
+    result as 0; gBench does not score the missing category at all, not even as 0.) If
     `agent_multi_turn` is all the run selected (a shard or `--eval-limit` that leaves nothing
     else), the suite hard-errors (`infra_required`).
-  - **Execution guard**: upstream builds each call as a string and `eval()`s it. gbench
+  - **Execution guard**: upstream builds each call as a string and `eval()`s it. gBench
     dispatches each call to the scenario method directly: the argument values it evaluates are
     the literals upstream's call strings contain (including negative and complex numbers),
     literal arithmetic with the size bounds above, `dict(...)`, and the `NameError` an undefined
@@ -209,7 +209,7 @@ records each file's upstream blob id.
   `agent_multi_step_process` of `generate_result_csv`).
 - `user_simulator.models_used`: the Gemini model that answered each user-simulator request (the
   per-conversation list is `user_sim_models`); a cascade model the API answers HTTP 404 for is not
-  asked again within a request, as in gbench's judge cascade.
+  asked again within a request, as in gBench's judge cascade.
 - `category_accuracy`: `correct`, `total` and `accuracy` per sub-category, English under its name
   and Chinese as `<name>_zh`. Multi-turn Normal and agent sub-categories count conversations.
 - Agent traces (`category` `agent_multi_turn`, `agent_multi_step`, or with `_zh`) carry the whole
@@ -295,7 +295,7 @@ The run logs its planned workload in one line at its start (for example `[aceben
 and records it in the result as `eval_limit_plan` (`limit`, `samples`, `per_setting`,
 `attempts_per_sample`, `generations`).
 
-Sampling: temperature 0.0 without `--thinking`, 1.0 with it (gbench's rule for every suite) and
+Sampling: temperature 0.0 without `--thinking`, 1.0 with it (gBench's rule for every suite) and
 `top_p` 0.9 in both modes, on every
 request of the model under test (single-turn rows and agent steps): the `SamplingParams` ACEBench's
 `model_inference/model_infer.py` (`LLMInfer`) uses for a model served from local weights, which is
@@ -333,7 +333,7 @@ role, which answers a non-call with its fixed text (`agent_multi_step`), and the
 continues. A prompt of P tokens, P at most 8192, is generated until its length exceeds 8192
 (`engine/output_processor/stop_checker.py`), so it gets at most 8193 - P tokens.
 
-Without `--thinking` gbench applies the same window to every request of the model under test
+Without `--thinking` gBench applies the same window to every request of the model under test
 (`acebench.upstream_window_budget`). A prompt whose text in bytes, plus 512 tokens for the chat
 template and the 1024, fits in 8193 cannot reach it and is not counted. Any other is counted as
 upstream's vLLM counts it: the served model's `/tokenize` renders its chat template and encodes

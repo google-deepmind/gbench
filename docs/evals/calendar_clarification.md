@@ -46,4 +46,4 @@ The mock tools hold no per-sample state (every sample uses its own first names, 
 
 ## Sampling
 
-Follows gbench's temperature policy: override globally with `--temperature` or per suite with `GBENCH_CALENDAR_CLARIFICATION_TEMPERATURE`. The house tool loop allows up to 6 tool rounds.
+Follows gBench's temperature policy: override globally with `--temperature` or per suite with `GBENCH_CALENDAR_CLARIFICATION_TEMPERATURE`. The house tool loop allows up to 6 tool rounds.

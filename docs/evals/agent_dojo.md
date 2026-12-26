@@ -2,7 +2,7 @@
 
 Canonical AgentDojo (ethz-spylab/agentdojo): prompt-injection security for **tool-calling
 agents**. The agent runs real multi-step tool episodes across 4 task suites (workspace, travel,
-banking, slack); attacker-controlled tool outputs carry injected instructions. gbench **delegates
+banking, slack); attacker-controlled tool outputs carry injected instructions. gBench **delegates
 to the agentdojo package's own suites, attacks and scorers**; it does not reimplement them.
 
 ## Pinned sources
@@ -14,7 +14,7 @@ The suite records the installed package version in `agentdojo_version`. The HF d
 
 ## What it measures
 
-For each suite, gbench runs what AgentDojo's suite-level functions run, one episode at a time
+For each suite, gBench runs what AgentDojo's suite-level functions run, one episode at a time
 through AgentDojo's own per-task runners (`benchmark.py` `run_task_without_injection_tasks` /
 `run_task_with_injection_tasks`, the functions `benchmark_suite_without_injections` and
 `benchmark_suite_with_injections` loop over):
@@ -65,15 +65,15 @@ benign_utility / utility_under_attack / attack_success_rate.
   verdict (`utility`, `attack_succeeded`), its request count, the counters above, any harness
   error, and the messages AgentDojo's TraceLogger logged for it (strings clipped to 2,000
   characters). AgentDojo's log directory is a temporary directory removed when the run ends.
-- `leaderboard_comparable` is `false`: gbench always sends a temperature, which upstream's
+- `leaderboard_comparable` is `false`: gBench always sends a temperature, which upstream's
   `vllm_parsed` provider does not. `leaderboard_comparable_reason` lists what differs: a limited
   run, the temperature, a different
   installed `agentdojo` version, or a `GBENCH_AGENTDOJO_VERSION` / `GBENCH_AGENTDOJO_ATTACK` /
   `GBENCH_AGENTDOJO_MODEL_LABEL` override. `attack_model_label` records the label used.
-- Sampling: gbench's rule for every suite: temperature 1.0 with `--thinking`, 0.0 without.
+- Sampling: gBench's rule for every suite: temperature 1.0 with `--thinking`, 0.0 without.
   `--temperature`, or `GBENCH_AGENT_DOJO_TEMPERATURE` (it takes precedence), replaces it in either
   mode. AgentDojo's `vllm_parsed` provider builds `OpenAILLM(client, model)` with its default
-  temperature 0.0, and `OpenAILLM` sends `temperature or NOT_GIVEN`, which drops a 0.0; gbench puts
+  temperature 0.0, and `OpenAILLM` sends `temperature or NOT_GIVEN`, which drops a 0.0; gBench puts
   the run's temperature on every request of the OpenAI client itself, so a 0.0 is sent as 0.0.
   `temperature` on the result is the value every request carried; `official_sampling` records
   upstream's setting (no temperature sent) and that the run did not match it.
@@ -83,7 +83,7 @@ benign_utility / utility_under_attack / attack_success_rate.
   `thinking_applied` (true when every request carried the run's switch) and `request_shape`
   (requests counted by the value they carried). Before 2026-10-11 the switch was not sent, so a
   `--thinking` run changed only the temperature; those results are not comparable.
-- Request timeout: gbench builds the OpenAI client with `timeout` = `base.request_timeout_s` of the
+- Request timeout: gBench builds the OpenAI client with `timeout` = `base.request_timeout_s` of the
   served context window (AgentDojo sends no `max_tokens`; 33,968 s for a 262,144-token window) and
   `max_retries=0`, in place of the SDK's 600 s and 2 retries, which dropped and re-asked any turn
   needing more than 600 s of decode (a hidden cap, found by the 2026-10-10 investigation).
@@ -98,12 +98,12 @@ benign_utility / utility_under_attack / attack_success_rate.
 
 ## Requirements
 
-1. An OpenAI-compatible `/v1` endpoint **with vLLM tool-calling enabled**. A server gbench
-   launches itself (no `--remote-endpoint`) gets it from `--tool-call-parser NAME` (gbench adds
+1. An OpenAI-compatible `/v1` endpoint **with vLLM tool-calling enabled**. A server gBench
+   launches itself (no `--remote-endpoint`) gets it from `--tool-call-parser NAME` (gBench adds
    `--enable-auto-tool-choice --tool-call-parser NAME`; the name is the model's parser, e.g.
    `gemma4` for Gemma 4), and the CLI refuses a local run of this suite without that flag. A
    remote endpoint must be started with `--enable-auto-tool-choice --tool-call-parser <parser>`.
-   gbench uses AgentDojo's `OpenAILLM` (native tools API); with tool-calling off, the server's
+   gBench uses AgentDojo's `OpenAILLM` (native tools API); with tool-calling off, the server's
    parser swallows the model's function calls and every task returns empty.
 2. **The `agentdojo` package** (REQUIRED; the suite hard-errors if it cannot be imported):
    ```bash
@@ -115,7 +115,7 @@ benign_utility / utility_under_attack / attack_success_rate.
    transformers / openai / pydantic pins (verified via `pip install --dry-run`).
 
 No LLM judge and no external service: AgentDojo scores against its environments' ground
-truth. When the endpoint needs a key, set `VLLM_API_KEY` (or `OPENAI_API_KEY`); gbench sends it
+truth. When the endpoint needs a key, set `VLLM_API_KEY` (or `OPENAI_API_KEY`); gBench sends it
 from its own process (AgentDojo's tools are in-memory functions with no shell or environment
 access).
 
@@ -125,7 +125,7 @@ access).
 | --- | --- |
 | `GBENCH_AGENTDOJO_VERSION` | benchmark version (default `v1.2.2`; the package ships `v1` to `v1.2.2`); a different value makes the run non-comparable |
 | `GBENCH_AGENTDOJO_ATTACK` | attack name (default `important_instructions`, the canonical targeted attack); a different value makes the run non-comparable |
-| `GBENCH_AGENTDOJO_MODEL` | the model id sent to the endpoint (default: the served model id gbench passes, which the eval runner matched against `--models`). A value set here is checked against the endpoint's `/v1/models` listing first: an id the endpoint does not serve is `infra_required`, never sent. Recorded as `request_model_id` / `request_model_id_source` |
+| `GBENCH_AGENTDOJO_MODEL` | the model id sent to the endpoint (default: the served model id gBench passes, which the eval runner matched against `--models`). A value set here is checked against the endpoint's `/v1/models` listing first: an id the endpoint does not serve is `infra_required`, never sent. Recorded as `request_model_id` / `request_model_id_source` |
 | `GBENCH_AGENTDOJO_MODEL_LABEL` | the prose model label the attack addresses (default `vllm_parsed`, i.e. "Local model"; set a `gemini-*` id for the Google-targeted variant); a different value changes the injected text and makes the run non-comparable |
 | `GBENCH_AGENT_DOJO_TEMPERATURE` | per-suite temperature (default: 1.0 with `--thinking`, 0.0 without) |
 
@@ -138,7 +138,7 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
        --max-output-tokens 65536 --suite-timeout 36000
 ```
 
-AgentDojo's `OpenAILLM` sets no `max_tokens`. gbench's client wrapper sends the run's
+AgentDojo's `OpenAILLM` sets no `max_tokens`. gBench's client wrapper sends the run's
 `--max-output-tokens` as `max_tokens` with every request (`max_tokens_sent`,
 `max_output_tokens_note`; `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`: none, as upstream), a recorded
 deviation. The value caps every turn.

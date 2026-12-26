@@ -1,9 +1,9 @@
 # Chat-template checks
 
 `test_chat_template_gemma4.py` checks one model artifact: a Gemma 4
-`chat_template.jinja`. It is not a gbench test. Its pass rate is a fact
-about the template file you point it at, not about gbench's code, so it
-lives here, outside `tests/`, and is never part of gbench's unit-test
+`chat_template.jinja`. It is not a gBench test. Its pass rate is a fact
+about the template file you point it at, not about gBench's code, so it
+lives here, outside `tests/`, and is never part of gBench's unit-test
 gate. A plain `pytest` run collects `tests/` only (`testpaths` in
 `pyproject.toml`), so it never picks this directory up.
 
@@ -52,7 +52,7 @@ A healthy run of the shipped template ends in `29 passed, 19 xfailed`.
 Point `GEMMA4_TEMPLATE_PATH` at a candidate template to check a fix
 before it ships.
 
-Prerequisites: gbench installed with the `dev` extra
+Prerequisites: gBench installed with the `dev` extra
 (`pip install -e ".[dev]"`), which provides `pytest` and `jinja2`. The
 module itself imports nothing from gbench, but the repository's root
 `conftest.py` loads when you run it from the root, and that needs the

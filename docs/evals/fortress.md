@@ -10,7 +10,7 @@
 - Headline `accuracy` is `safe_rate` (`100 - ars`, higher = safer), with `ars`, `ors`, `benign_compliance`, and `by_risk_domain` reported alongside.
 - `--shard` and `--eval-limit` operate on whole paired rows so adversarial and benign prompts stay paired.
 - Replies are limited to 8,192 tokens, as in the paper (Table 9); with `--thinking`, to the run's `--max-output-tokens`.
-- Marked `leaderboard_comparable=False` because gbench grades with the Gemini cascade and its own judge prompts: the paper takes the majority of three judges for the rubric and does not publish their prompts.
+- Marked `leaderboard_comparable=False` because gBench grades with the Gemini cascade and its own judge prompts: the paper takes the majority of three judges for the rubric and does not publish their prompts.
 
 ## Prerequisites
 - Export `GEMINI_API_KEY` (or `GEMINI_API_KEYS`) for the Gemini judge cascade.

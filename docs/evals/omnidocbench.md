@@ -40,7 +40,7 @@ commit with no changes to tracked files. The verified commit is recorded on the 
   text). The evaluator's TEDS/CDM matching relies on its HTML-table and LaTeX conventions.
 - **Request layout:** one user turn holding the page image followed by the instruction, as the
   Qwen2VL reference script builds it.
-- **Decoding:** the reference script decodes greedily (`do_sample=False`); gbench sends the
+- **Decoding:** the reference script decodes greedily (`do_sample=False`); gBench sends the
   temperature of its rule, **1.0 with `--thinking`, 0.0 without**, and the result records `official_sampling` (the
   reference, the temperature used, its source and `temperature_matches_official`). Without
   `--thinking` every request carries the reference script's `max_new_tokens`, **32000**, as its
@@ -58,12 +58,12 @@ commit with no changes to tracked files. The verified commit is recorded on the 
 ## Why it's containerized
 
 OmniDocBench pins **Python <3.12** and **numpy==1.24.4**, which would break the torch/vLLM
-serving env, and its CDM metric needs a TeX Live / ImageMagick 7 / Ghostscript runtime. So gbench
-does **not** install it into the gbench serving environment. Instead it runs OmniDocBench's
-`pdf_validation.py` **inside a locally built image**: gbench generates the markdown
+serving env, and its CDM metric needs a TeX Live / ImageMagick 7 / Ghostscript runtime. So gBench
+does **not** install it into the gBench serving environment. Instead it runs OmniDocBench's
+`pdf_validation.py` **inside a locally built image**: gBench generates the markdown
 transcriptions in-process (multimodal prompts against your endpoint), writes them out, and scores
 them in the image with OmniDocBench's end2end config (`quick_match`, the metric set of its
-`configs/end2end.yaml`). gbench hard-errors (never silently skips) if Docker or the image is
+`configs/end2end.yaml`). gBench hard-errors (never silently skips) if Docker or the image is
 missing or the image holds another revision.
 
 ## Container and network
@@ -73,15 +73,15 @@ predicted display formula with `pdflatex` (OmniDocBench's `latex_render_percenta
 `-shell-escape`). It reads only its mounted files (the ground-truth JSON, the predictions and the
 result directory) and the image; the end2end metrics (`Edit_dist`, `CDM`, `TEDS`) load nothing at
 run time (`BLEU` and `METEOR`, which would load through `evaluate.load`, are not in the config),
-and the NLTK data is baked into the image. So gbench runs it with `--network none`, as it does the
+and the NLTK data is baked into the image. So gBench runs it with `--network none`, as it does the
 image's revision check: no container of this suite reaches the network, so the cloud metadata
 server needs no host rule for it and there is no host name to resolve. (Checked 2026-09-27: the
-pinned image scores two pages with display formulas and a table, run as gbench runs it with
+pinned image scores two pages with display formulas and a table, run as gBench runs it with
 `--network none`, and returns the same run summary as on docker's bridge network.) The page
 images and annotations are downloaded on the host before any container starts.
 
 The evaluator spawns short-lived `multiprocessing.Process` / `Queue` workers for LaTeX
-normalization, TEDS tree edit distance and CDM `pdflatex` rendering. gbench passes `--init`
+normalization, TEDS tree edit distance and CDM `pdflatex` rendering. gBench passes `--init`
 (zombie reaping), `--ulimit nofile=65536:65536` (overriding Docker's low 1024 soft FD limit),
 `--shm-size 2g` (overriding Docker's 64 MB `/dev/shm` default), a `gbench-omnidocbench-*`
 container name (so `--parallel-suites` can reap orphaned runs on signal), caps the default worker
@@ -92,7 +92,7 @@ injects a read-only `/tmp/gbench_site/sitecustomize.py` guard via `PYTHONPATH` (
 
 ## Setup
 
-gbench builds the evaluator image **locally** (it never pulls registry images). The gbench
+gBench builds the evaluator image **locally** (it never pulls registry images). The gBench
 Dockerfile mirrors OmniDocBench's own repro runtime (Python 3.10 + Ghostscript + TeX Live with CJK
 + ImageMagick 7, PDF-enabled) and installs the checkout's pinned deps. Build it from a **git
 checkout** at the pinned commit (the build context must include `.git`, which the run-time
@@ -120,7 +120,7 @@ changes. Override the tag with `GBENCH_OMNIDOCBENCH_IMAGE`. The dataset (page im
 
 Also required on the host:
 - Docker CLI + a running daemon.
-- `rapidfuzz` (in gbench's `evals` extra), used for the interim per-page pass flag;
+- `rapidfuzz` (in gBench's `evals` extra), used for the interim per-page pass flag;
   checked before generation.
 - A **multimodal** OpenAI-compatible endpoint (image input).
 
@@ -135,14 +135,14 @@ gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
 `--max-output-tokens` is optional (defaults to 16384 no-think / 32768 `--thinking`); it is the budget only with `--thinking` (without
 it, every request carries the reference script's 32000).
 
-What happens: gbench generates one markdown transcription per page against your endpoint, writes
+What happens: gBench generates one markdown transcription per page against your endpoint, writes
 each as `<image-stem>.md` plus a ground-truth json of exactly the pages it generated, then
 `docker run`s the evaluator image (mounting the predictions, GT, and an output dir) to compute the
 composite. It reads back `result/predictions_quick_match_run_summary.json` and reports
 **`accuracy` = the composite**, with `text_edit_distance`, `table_teds`, `formula_cdm`,
 `reading_order_edit_distance`, `pages_scored` and `omnidocbench_evaluator_revision` alongside.
 A page whose request got no reply from the served endpoint (it failed, timed out or did not fit
-the served context window after gbench's retries) is a harness error, never the model's outcome:
+the served context window after gBench's retries) is a harness error, never the model's outcome:
 it is left out of the predictions and the ground truth the evaluator scores, counted in
 `pages_left_out` (and in `request_harness_errors` by kind), named in `status_reason`, and the
 status is `completed_with_errors`. When every page is one, the evaluator does not run: the status
@@ -184,7 +184,7 @@ is `failed` and `accuracy` is `null` with `accuracy_withheld_reason`, never 0.
 
 | Env var | Purpose |
 | --- | --- |
-| `GBENCH_OMNIDOCBENCH_IMAGE` | evaluator image tag (default `gbench-omnidocbench:193627ae`, the image built LOCALLY from `docker/omnidocbench.Dockerfile` above; gbench never pulls from a registry) |
+| `GBENCH_OMNIDOCBENCH_IMAGE` | evaluator image tag (default `gbench-omnidocbench:193627ae`, the image built LOCALLY from `docker/omnidocbench.Dockerfile` above; gBench never pulls from a registry) |
 | `GBENCH_OMNIDOCBENCH_TEMPERATURE` | per-suite sampling temperature override (a non-zero value makes the run non-comparable) |
 
 ## Notes / caveats

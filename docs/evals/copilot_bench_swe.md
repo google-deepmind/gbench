@@ -19,7 +19,7 @@ The suite name is historical: nothing here selects or measures long context.
 2026-08-16). Its August 2026 commits add the `image`, `eval_script`, `log_parser` and
 `eval_type` columns the v5 harness grades with, drop six `PASS_TO_PASS` entries that match no
 test or fail on template resolution, and sync the eval scripts with the image builders. On
-first use gbench writes that commit's `test` split to
+first use gBench writes that commit's `test` split to
 `$GBENCH_CACHE_DIR/swebench_snapshots/SWE-bench__SWE-bench_Verified@78f471bf655a3137b2e8a75af1501690ec009ec3/test.jsonl`
 (default `GBENCH_CACHE_DIR` is `~/.cache/gbench`) and reuses it afterwards, also offline. The
 rows are checked before they are written and the file again before every reuse: 500 rows,
@@ -39,7 +39,7 @@ This is the setup of the SWE-bench maintainers' current Verified submission
 "mini-SWE-agent 2.4.2 ... using mini's bundled `swebench.yaml` config unchanged", verdicts
 re-derived with the v5 harness; its trajectories carry the bundled 2.4.2 templates unchanged):
 
-1. For each instance gbench starts the instance image
+1. For each instance gBench starts the instance image
    `docker.io/swebench/sweb.eval.x86_64.<instance_id with __ -> _1776_>:latest` (repository at
    `/testbed`, checked out at the base commit).
 2. **mini-swe-agent 2.4.2** runs against it with its bundled `benchmarks/swebench.yaml`,
@@ -59,12 +59,12 @@ images, docker-out-of-docker: `gbench-mini-swe-agent-v2:2.4.2-2.4.6` (one contai
 `gbench/docker/mini_swe_agent_v2_run.py`, which follows 2.4.2's
 `run.benchmarks.swebench.process_instance` step for step) and `gbench-swebench-v5:5.0.2` (the
 harness). Each agent container runs on docker's default bridge network with the placeholder
-key `OPENAI_API_KEY=EMPTY`; it reaches the served endpoint only through gbench's relay
-(`swebench_common.EndpointRelay`, a thread of the gbench process listening on that network's
+key `OPENAI_API_KEY=EMPTY`; it reaches the served endpoint only through gBench's relay
+(`swebench_common.EndpointRelay`, a thread of the gBench process listening on that network's
 gateway, e.g. `172.17.0.1`), which forwards only `/v1/chat/completions`, `/v1/completions` and
 `/v1/models` to the endpoint URL you pass and adds its key, so no credential enters the
 container (`agent.api_base` in the result is the relay's address). Before the first rollout
-gbench checks, with a short-lived probe container of `gbench-mini-swe-agent-v2:2.4.2-2.4.6` on that network
+gBench checks, with a short-lived probe container of `gbench-mini-swe-agent-v2:2.4.2-2.4.6` on that network
 (`--pull never`, nothing sent), that the relay is reachable there (`infra_required` otherwise).
 The agent container mounts the docker socket because upstream's design needs a docker daemon:
 mini-swe-agent 2.x's `DockerEnvironment` starts the instance image with `docker run` and runs
@@ -73,7 +73,7 @@ the host daemon and the model's commands run there, not in the agent container (
 containers get no socket). The socket gives the agent process, which turns the model's tool
 calls into those `docker exec` calls, root-equivalent access to the host's docker daemon: a flaw
 in mini-swe-agent, litellm or the driver that let model output run inside the agent container
-would reach it. gbench keeps upstream's design (the run does not work without a daemon the agent
+would reach it. gBench keeps upstream's design (the run does not work without a daemon the agent
 can reach) and limits what the agent container itself holds: no credential (the placeholder key,
 no Docker client configuration, `HOME=/tmp`), and docker's default bridge network, where the
 cloud metadata server gate has checked that `169.254.169.254` is unreachable. The socket itself
@@ -101,12 +101,12 @@ for the window, since such a resent turn may use all of it; the bundled config s
 `official_sampling.agent_max_tokens_from_run` and `max_output_tokens_per_turn`, and is not
 comparable.
 
-How gbench's run knobs reach the agent (litellm model `openai/<served model>` at the endpoint's
+How gBench's run knobs reach the agent (litellm model `openai/<served model>` at the endpoint's
 `/v1`):
 
 | Knob | Effect on the agent |
 | --- | --- |
-| `--temperature` / `GBENCH_COPILOT_BENCH_SWE_TEMPERATURE` | replaces gbench's rule for every suite: 1.0 with `--thinking` (`temperature_source` `"thinking"`), 0.0 without (`temperature_source` `"default"`); `GBENCH_COPILOT_BENCH_SWE_TEMPERATURE` wins over `--temperature`. The temperature is always sent; the bundled config sends none, so an agentic run is not comparable |
+| `--temperature` / `GBENCH_COPILOT_BENCH_SWE_TEMPERATURE` | replaces gBench's rule for every suite: 1.0 with `--thinking` (`temperature_source` `"thinking"`), 0.0 without (`temperature_source` `"default"`); `GBENCH_COPILOT_BENCH_SWE_TEMPERATURE` wins over `--temperature`. The temperature is always sent; the bundled config sends none, so an agentic run is not comparable |
 | `--eval-thinking` | `chat_template_kwargs.enable_thinking` on every request |
 | `--max-output-tokens` | sent as every agent turn's `max_tokens` (in mini-swe-agent's `model_kwargs`), on by default since 2026-10-11, a recorded deviation (the bundled config sends none). `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0` restores upstream's none (the server grants each turn what the context window has left). The one-shot mode sends it as its single request's `max_tokens` |
 | `--sandboxes` (or the eval concurrency) | parallel agent rollouts, and the harness `--max_workers` |
@@ -119,7 +119,7 @@ How gbench's run knobs reach the agent (litellm model `openai/<served model>` at
 | `GBENCH_SWE_OMP_THREADS` | OpenMP/BLAS thread cap in every agent and harness task container (see `swe_thread_cap.py`; `0` disables) |
 
 Each instance's image is pulled on the host before its agent container starts
-(`swebench_common.host_pull_images` from the gbench process: `docker image inspect`, then
+(`swebench_common.host_pull_images` from the gBench process: `docker image inspect`, then
 `docker pull` only for a missing image), so the pull uses your Docker client configuration
 (`docker login`, credential helpers, `DOCKER_CONFIG`); the agent container gets none
 (`HOME=/tmp`), so no registry credential enters it or any task container, and mini-swe-agent's
@@ -128,7 +128,7 @@ infrastructure failure (`agent_exit_status: "ImagePullFailed"`) and no container
 one-shot mode's harness pass pulls each submitted instance's image (the pinned row's `image`)
 on the host the same way (`harness_image_pulls`). Each instance container stays alive up to 7
 days (mini-swe-agent's 2 h default is too short for a local model) and may take up to an hour
-to pull. The bundled config sends no per-turn `max_tokens`. gbench adds the run's `--max-output-tokens` to
+to pull. The bundled config sends no per-turn `max_tokens`. gBench adds the run's `--max-output-tokens` to
 mini-swe-agent's `model_kwargs` (default on; `GBENCH_AGENT_MAX_TOKENS_FROM_RUN=0`: none, as
 upstream). A turn the server refuses only because of that cap is resent with no `max_tokens`, as
 upstream sends it. A conversation that outgrows the served context window ends the rollout
@@ -157,7 +157,7 @@ uses the same temperature rule (0.0 no-think, 1.0 with `--thinking`), and is alw
   `<run results dir>/agent_trajectories/` (next to the result JSON;
   `GBENCH_COPILOT_BENCH_SWE_TRAJ_DIR` overrides the parent), holding one
   `<instance_id>/` directory per instance (`spec.json`, `result.json`,
-  `<instance_id>.traj.json`). Outside a gbench run it is a new directory in the system temp dir.
+  `<instance_id>.traj.json`). Outside a gBench run it is a new directory in the system temp dir.
 - `dataset` names the pinned commit; `harness_image` the v5 image; `swebench_report` the
   harness's counts, including v5's `infra_failure_ids`, `ambiguous_failure_ids` and
   `failure_reasons` as the harness reported them. Those three are upstream's advisory log
@@ -223,7 +223,7 @@ uses the same temperature rule (0.0 no-think, 1.0 with `--thinking`), and is alw
   unknown). The result's `unmeasured_counters` counts the instances per count, the run totals
   cover the other instances, and the run is not comparable.
 - `leaderboard_comparable` is `true` only for an agentic run over the full, unsharded split,
-  with no temperature sent (gbench always sends one, so today no run is comparable), no
+  with no temperature sent (gBench always sends one, so today no run is comparable), no
   decoding penalties, every instance scored, every count
   measured, no model turn cut off or empty after reasoning, and the bundled
   `benchmarks/swebench.yaml` at sha256
@@ -240,7 +240,7 @@ uses the same temperature rule (0.0 no-think, 1.0 with `--thinking`), and is alw
 
 ## Prerequisites
 - **Docker Engine** with a reachable daemon at `/var/run/docker.sock`, ~50 GB free disk for
-  instance images, and network access to Docker Hub (500 images). gbench pulls them with the
+  instance images, and network access to Docker Hub (500 images). gBench pulls them with the
   host's Docker CLI from its own process, so `docker login` on this host avoids the anonymous
   pull-rate limit:
   ```bash
@@ -249,7 +249,7 @@ uses the same temperature rule (0.0 no-think, 1.0 with `--thinking`), and is alw
   sudo systemctl enable --now docker
   sudo usermod -aG docker $USER && newgrp docker
   ```
-- **The two local images** (gbench never pulls them; each needs network access at build time):
+- **The two local images** (gBench never pulls them; each needs network access at build time):
   ```bash
   docker build -t gbench-mini-swe-agent-v2:2.4.2-2.4.6 -f gbench/docker/mini_swe_agent_v2.Dockerfile gbench/docker
   docker build -t gbench-swebench-v5:5.0.2 -f gbench/docker/swebench_v5.Dockerfile gbench/docker
@@ -271,12 +271,12 @@ uses the same temperature rule (0.0 no-think, 1.0 with `--thinking`), and is alw
   the snapshot (network off) to build every TestSpec. An image without the CLI must be rebuilt
   with the command above.
 - **Python packages** on the host: `datasets` (to write the snapshot; a base
-  dependency of gbench).
+  dependency of gBench).
 - A served model at an OpenAI-compatible `/v1` endpoint **with tool calling enabled** (vLLM:
-  `--enable-auto-tool-choice --tool-call-parser <the model's parser>`, e.g. `gemma4`; a server gbench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it):
+  `--enable-auto-tool-choice --tool-call-parser <the model's parser>`, e.g. `gemma4`; a server gBench launches itself (no `--remote-endpoint`) gets both from `--tool-call-parser NAME`, and the CLI refuses a local run of this suite without it):
   mini-swe-agent 2.x sends a `bash` tool and parses its calls. Without it every turn is refused
   and the run ends as an infrastructure error. Set `VLLM_API_KEY` (else `OPENAI_API_KEY`) if
-  the endpoint requires a key; gbench's relay adds it to each request outside the agent containers, which hold only
+  the endpoint requires a key; gBench's relay adds it to each request outside the agent containers, which hold only
   `EMPTY` (the key is never written to the spec or trajectory files, and a credential value
   found in the runner's `result.json` or trajectory file is replaced with `[REDACTED]`).
 - **docker's default bridge network able to reach this host's gateway address** (e.g.
@@ -288,14 +288,14 @@ uses the same temperature rule (0.0 no-think, 1.0 with `--thinking`), and is alw
   (in each instance's task container) and the tests over its patch (in the harness's task
   containers) run with network access, and a docker container reaches the VM's metadata server
   at `169.254.169.254`, which hands out the VM's service-account token. Before the first rollout
-  (in the one-shot mode: before the first model call), gbench checks that it is unreachable from
-  docker's default bridge and from a user-defined bridge network (gbench creates a temporary
+  (in the one-shot mode: before the first model call), gBench checks that it is unreachable from
+  docker's default bridge and from a user-defined bridge network (gBench creates a temporary
   one, `gbench-metadata-probe-<id>`, and removes it right after): a short-lived probe container
   of `gbench-mini-swe-agent-v2:2.4.2-2.4.6` (in the one-shot mode `gbench-swebench-v5:5.0.2`; `--pull never`)
   opens and closes a TCP connection to `169.254.169.254:80` and sends nothing. Each network's
   verdict is cached for the rest of the run, so the harness pass does not probe again. A
   connection that opens, or a probe without a clear verdict, **hard-errors** (`infra_required`)
-  naming the fix. Block it once on the host; gbench never runs sudo or changes the host's
+  naming the fix. Block it once on the host; gBench never runs sudo or changes the host's
   firewall itself:
   ```bash
   sudo iptables -I DOCKER-USER -d 169.254.169.254/32 -p tcp ! --dport 53 -j DROP
