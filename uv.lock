@@ -1995,6 +1995,9 @@ omnidocbench = [
     { name = "pylatexenc" },
     { name = "rapidfuzz" },
 ]
+tui = [
+    { name = "textual" },
+]
 web = [
     { name = "fastapi" },
     { name = "google-cloud-storage" },
@@ -2068,6 +2071,7 @@ requires-dist = [
     { name = "starlette", marker = "extra == 'web'" },
     { name = "swebench", marker = "extra == 'evals'", specifier = ">=4.1,<5" },
     { name = "sympy", marker = "extra == 'evals'" },
+    { name = "textual", marker = "extra == 'tui'", specifier = ">=3.0.0" },
     { name = "tiktoken", marker = "extra == 'evals'" },
     { name = "tqdm" },
     { name = "tree-sitter", marker = "extra == 'evals'", specifier = "==0.21.3" },
@@ -2075,7 +2079,7 @@ requires-dist = [
     { name = "uvicorn", marker = "extra == 'web'" },
     { name = "xlrd", marker = "extra == 'evals'" },
 ]
-provides-extras = ["local", "dev", "evals", "omnidocbench", "web", "mcp"]
+provides-extras = ["local", "dev", "evals", "omnidocbench", "web", "mcp", "tui"]
 
 [[package]]
 name = "genson"
