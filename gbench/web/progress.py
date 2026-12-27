@@ -262,6 +262,7 @@ class ProgressTracker:
 
         # SpecDec state
         self._specdec_completed = 0
+        self._specdec_saved: set = set()
 
         if self._mode == "performance":
             self._sync_metadata_mm()
@@ -570,8 +571,11 @@ class ProgressTracker:
             self._phase = f"complete · {m.group(1)}/{m.group(2)} passed"
 
     def _feed_specdec(self, line: str) -> None:
-        if _SPECDEC_SAVED_RE.search(line):
-            self._specdec_completed += 1
+        if m := _SPECDEC_SAVED_RE.search(line):
+            saved_to = line[m.end():].strip()
+            if saved_to not in self._specdec_saved:
+                self._specdec_saved.add(saved_to)
+                self._specdec_completed += 1
             self._phase = "saved results"
         elif _SPECDEC_BASELINE_RE.search(line):
             self._phase = "paired baseline"
@@ -638,6 +642,16 @@ class ProgressTracker:
                     total += (1 if do_text else 0) + (1 if mm else 0)
         return total
 
+    def _is_specdec_artifact(self, path: Path) -> bool:
+        """True for a readable specdec result of a model."""
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            return False
+        return (
+            isinstance(data, dict) and data.get("benchmark_type") == "specdec"
+        )
+
     def _is_finalized_throughput_artifact(self, path: Path) -> bool:
         """True only once run_all() has stamped the aggregate run_fingerprint.
 
@@ -699,7 +713,7 @@ class ProgressTracker:
                 disk_done = sum(
                     1
                     for p in self._run_dir.glob("specdec_*.json")
-                    if p.is_file()
+                    if p.is_file() and self._is_specdec_artifact(p)
                 )
             return max(self._specdec_completed, disk_done)
         return 0

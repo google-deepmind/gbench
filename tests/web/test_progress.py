@@ -18,7 +18,6 @@
 import json
 import sys
 
-import pytest
 from fastapi.testclient import TestClient
 
 from gbench.core.config import GpuInfo
@@ -552,7 +551,6 @@ def test_specdec_counts_models_and_recovers_from_artifacts(tmp_path):
     assert ProgressTracker(remote).snapshot().total == 1
 
 
-@pytest.mark.xfail(strict=True, reason="repeated save lines count twice")
 def test_specdec_repeated_save_line_counts_once(tmp_path):
     tracker = _specdec_tracker(tmp_path)
     for _ in range(2):
@@ -560,7 +558,6 @@ def test_specdec_repeated_save_line_counts_once(tmp_path):
     assert tracker.snapshot().completed == 1
 
 
-@pytest.mark.xfail(strict=True, reason="unreadable specdec_*.json counts")
 def test_specdec_unreadable_artifact_is_not_counted(tmp_path):
     _write_artifact(tmp_path, "{bad")
     assert _specdec_tracker(tmp_path).snapshot().completed == 0
