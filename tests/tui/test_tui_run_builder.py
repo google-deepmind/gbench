@@ -484,3 +484,123 @@ async def test_run_builder_preflight_guidance_and_build_button(
         assert app.config_store.load() == []
 
 
+@pytest.mark.asyncio
+async def test_typing_hostname_skips_dns_during_live_preview(
+    tmp_path, monkeypatch, fake_catalog, fake_hardware
+):
+    import socket
+
+    dns_calls: list[tuple[object, ...]] = []
+
+    def fail_dns(*args, **kwargs):
+        dns_calls.append(args)
+        raise AssertionError("socket.getaddrinfo must not run during preview")
+
+    monkeypatch.setattr(socket, "getaddrinfo", fail_dns)
+
+    app = GbenchTuiApp(
+        results_dir=tmp_path / "results",
+        config_dir=tmp_path / "cfg",
+        catalog=fake_catalog,
+        hardware=fake_hardware,
+    )
+    async with app.run_test(size=(140, 40)) as pilot:
+        await pilot.press("2")
+        await pilot.pause()
+        app.query_one("#rb-models", Input).value = "google/gemma-3-27b-it"
+        app.query_one("#rb-tokenizer", Input).value = "google/gemma-3-27b-it"
+        app.query_one("#rb-endpoint", Input).value = (
+            "https://model-server.example.com/v1"
+        )
+        await pilot.pause()
+
+        assert dns_calls == []
+        preview = str(app.query_one("#rb-cli-preview", Static).render())
+        assert "https://model-server.example.com/v1" in preview
+        val_txt = str(app.query_one("#rb-validation", Static).render())
+        assert "Valid canonical gbench command" in val_txt
+
+
+@pytest.mark.asyncio
+async def test_catalog_tools_net_counts_and_passthrough_jobspec_fields(
+    tmp_path, fake_hardware
+):
+    cat = {
+        "pillars": [
+            {
+                "key": "agentic",
+                "label": "TOOL USE & AGENTIC WORKFLOWS",
+                "suites": ["terminal_bench"],
+            }
+        ],
+        "suites": [
+            {
+                "name": "terminal_bench",
+                "pillar": "TOOL USE & AGENTIC WORKFLOWS",
+                "requires_image": True,
+                "tool_calling": True,
+                "per_task_network": True,
+                "gated": False,
+                "named_only": False,
+            }
+        ],
+        "pt_suites": [],
+        "safety_suites": [],
+        "audio_suites": [],
+        "golden_tasks": [],
+        "total_suites_count": 1,
+    }
+    app = GbenchTuiApp(
+        results_dir=tmp_path / "results",
+        config_dir=tmp_path / "cfg",
+        catalog=cat,
+        hardware=fake_hardware,
+    )
+    async with app.run_test(size=(150, 44)) as pilot:
+        await pilot.press("2")
+        await pilot.pause()
+        pane = app.query_one("#run-builder-pane", RunBuilderPane)
+        pane.set_selected_evals(["terminal_bench"])
+        await pilot.pause()
+
+        summary_txt = str(
+            app.query_one("#rb-selected-summary", Static).render()
+        )
+        assert "1x [tools]" in summary_txt
+        assert "1x [net]" in summary_txt
+
+        # Edit in New Run preserves unmodeled JobSpec passthrough fields
+        pane.load_from_spec(
+            {
+                "mode": "evals",
+                "models": ["google/gemma-3-27b-it"],
+                "evals": ["terminal_bench"],
+                "num_gpus": 2,
+                "gpus": ["0", "1"],
+                "max_model_len": 32768,
+                "vllm_serve_args": "--enforce-eager",
+                "shard": "1/2",
+            }
+        )
+        await pilot.pause()
+
+        spec, errors = pane.build_spec(resolve_dns=False)
+        assert errors == []
+        assert spec is not None
+        assert spec.gpus == ["0", "1"]
+        assert spec.max_model_len == 32768
+        assert spec.vllm_serve_args == "--enforce-eager"
+        assert spec.shard == "1/2"
+
+        exported = pane.export_form_state()
+        assert exported["gpus"] == ["0", "1"]
+        assert exported["max_model_len"] == 32768
+
+        preview = str(app.query_one("#rb-cli-preview", Static).render())
+        assert "32768" in preview
+        assert "1/2" in preview
+        val_txt = str(app.query_one("#rb-validation", Static).render())
+        assert "preserving:" in val_txt
+        assert "gpus" in val_txt
+
+

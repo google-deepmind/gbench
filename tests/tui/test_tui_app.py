@@ -28,6 +28,7 @@ from gbench.tui.app import GbenchTuiApp  # noqa: E402
 from gbench.tui.theme import GBENCH_DARK, GBENCH_LIGHT  # noqa: E402
 from gbench.tui.widgets import (  # noqa: E402
     CommandPaletteModal,
+    ConfirmModal,
     HelpModal,
 )
 
@@ -226,3 +227,39 @@ async def test_app_dashboard_navigation_theme_and_help(tmp_path):
         await pilot.pause()
         assert len(app2.runs) == 3
         assert app2.query_one("#dash-runs-table", DataTable).row_count == 3
+
+
+@pytest.mark.asyncio
+async def test_quit_confirms_when_jobs_active_and_shares_web_db(tmp_path):
+    results_dir = tmp_path / "results"
+    app = GbenchTuiApp(
+        results_dir=results_dir,
+        config_dir=tmp_path / "cfg",
+        catalog=FAKE_CATALOG,
+        hardware=FAKE_HARDWARE,
+    )
+    assert app.db.db_path == results_dir / ".gbench_web.sqlite3"
+
+    async with app.run_test(size=(120, 36)) as pilot:
+        await pilot.pause()
+        qpane = app.query_one("#queue-pane")
+        qpane.counts = lambda: (1, 0)
+
+        # Pressing `q` with an active job opens ConfirmModal instead of exiting
+        await pilot.press("q")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfirmModal)
+        assert app.is_running is True
+
+        # Cancel keeps app running
+        await pilot.click("#confirm-no")
+        await pilot.pause()
+        assert not isinstance(app.screen, ConfirmModal)
+        assert app.is_running is True
+
+        # Confirming exits cleanly
+        await pilot.press("q")
+        await pilot.pause()
+        assert isinstance(app.screen, ConfirmModal)
+        await pilot.click("#confirm-yes")
+        await pilot.pause()

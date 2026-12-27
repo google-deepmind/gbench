@@ -49,20 +49,29 @@ async def test_suites_filter_and_endpoint_crud(
         await pilot.pause()
         assert suites_table.row_count == 1
 
-        # Save an endpoint
+        # Invalid endpoint URL is rejected before saving
+        app.query_one("#ep-name", Input).value = "bad-ep"
+        app.query_one("#ep-url", Input).value = "http://169.254.169.254/v1"
+        app.query_one("#btn-ep-save").press()
+        await pilot.pause()
+        assert app.endpoint_store.load() == []
+
+        # Save a valid endpoint
         app.query_one("#ep-name", Input).value = "local"
         app.query_one("#ep-url", Input).value = "http://127.0.0.1:8000/v1"
         app.query_one("#ep-key-env", Input).value = "VLLM_KEY"
-        await pilot.click("#btn-ep-save")
+        app.query_one("#btn-ep-save").press()
         await pilot.pause()
 
         ep_table = app.query_one("#endpoints-table", DataTable)
+        ep_cols = [str(c.label) for c in ep_table.columns.values()]
+        assert "Probe Key" in ep_cols
         assert ep_table.row_count == 1
         saved = app.endpoint_store.load()
         assert len(saved) == 1
         assert saved[0].name == "local"
 
         # Delete the endpoint
-        await pilot.click("#btn-ep-del")
+        app.query_one("#btn-ep-del").press()
         await pilot.pause()
         assert ep_table.row_count == 0
