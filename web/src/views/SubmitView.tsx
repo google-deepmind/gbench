@@ -104,6 +104,77 @@ function parseTokenList(raw: string): string[] {
     .filter(Boolean);
 }
 
+function computeManagedEvalRequirements(
+  spec: JobSpec,
+  catalog: CatalogResponse | null,
+  managedCompute: boolean,
+  isRemote: boolean,
+): { requiresEvalConcurrency: boolean; requiresSandboxes: boolean } {
+  if (!managedCompute || isRemote) {
+    return { requiresEvalConcurrency: false, requiresSandboxes: false };
+  }
+  if (spec.mode !== 'evals' && !spec.evals_only && spec.evals.length === 0) {
+    return { requiresEvalConcurrency: false, requiresSandboxes: false };
+  }
+  const tokens = spec.evals
+    .flatMap((item) => String(item).split(','))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (tokens.length === 0) {
+    const active = spec.mode === 'evals' || spec.evals_only;
+    return { requiresEvalConcurrency: active, requiresSandboxes: active };
+  }
+
+  let requiresEvalConcurrency = false;
+  let requiresSandboxes = false;
+  const suites = catalog?.suites ?? [];
+  const suiteByName = new Map(suites.map((s) => [s.name, s]));
+  const metaLists: Record<string, string[] | undefined> = {
+    pt: catalog?.pt_suites,
+    safety: catalog?.safety_suites,
+    audio: catalog?.audio_suites,
+  };
+
+  for (const token of tokens) {
+    if (token === 'all') {
+      requiresSandboxes = true;
+      const allSuites = suites.filter((s) => !s.named_only);
+      if (allSuites.length === 0 || allSuites.some((s) => !s.sandboxed)) {
+        requiresEvalConcurrency = true;
+      }
+      continue;
+    }
+    if (token in metaLists) {
+      const members = metaLists[token];
+      if (!members || members.length === 0) {
+        requiresEvalConcurrency = true;
+        continue;
+      }
+      for (const member of members) {
+        const meta = suiteByName.get(member);
+        if (!meta) {
+          requiresEvalConcurrency = true;
+        } else if (meta.sandboxed) {
+          requiresSandboxes = true;
+        } else {
+          requiresEvalConcurrency = true;
+        }
+      }
+      continue;
+    }
+    const suite = suiteByName.get(token);
+    if (!suite) {
+      requiresEvalConcurrency = true;
+    } else if (suite.sandboxed) {
+      requiresSandboxes = true;
+    } else {
+      requiresEvalConcurrency = true;
+    }
+  }
+
+  return { requiresEvalConcurrency, requiresSandboxes };
+}
+
 export function SubmitView({
   spec,
   onChange,
@@ -154,6 +225,13 @@ export function SubmitView({
   const isRemote = Boolean(spec.remote_endpoint !== null && spec.remote_endpoint !== undefined);
   const remoteOnly = Boolean(capabilities?.features?.remote_only);
   const managedCompute = Boolean(capabilities?.features?.managed_compute) && !remoteOnly;
+  const showServersInput = managedCompute && !isRemote && spec.mode === 'evals';
+  const { requiresEvalConcurrency, requiresSandboxes } = computeManagedEvalRequirements(
+    spec,
+    catalog,
+    managedCompute,
+    isRemote,
+  );
   const localServing = capabilities?.features?.local_serving;
   const canUseLocalVllm =
     !remoteOnly &&
@@ -643,11 +721,21 @@ export function SubmitView({
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">
+                <div
+                  className={`grid gap-3 items-end ${
+                    showServersInput
+                      ? 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5'
+                      : 'grid-cols-2 sm:grid-cols-4'
+                  }`}
+                >
                   <div>
                     <div className="flex items-center gap-1 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
-                        {spec.preflight ? '--num-gpus' : '--num-gpus *'}
+                        {spec.preflight
+                          ? '--num-gpus'
+                          : managedCompute
+                            ? '--num-gpus (per server) *'
+                            : '--num-gpus *'}
                       </label>
                       <FieldHelp
                         title="--num-gpus"
@@ -690,6 +778,45 @@ export function SubmitView({
                       className="input-instrument w-full px-2.5 py-1.5 rounded text-xs font-mono"
                     />
                   </div>
+                  {showServersInput && (
+                    <div>
+                      <div className="flex items-center gap-1 mb-1">
+                        <label
+                          htmlFor="num-servers-input"
+                          className="text-[11px] font-mono text-[var(--ink-secondary)]"
+                        >
+                          Servers
+                        </label>
+                        <FieldHelp
+                          title="Servers (num_servers)"
+                          text="Number of managed vLLM server replicas to provision for evals. Total GPUs = Servers x --num-gpus."
+                        />
+                      </div>
+                      <input
+                        id="num-servers-input"
+                        type="number"
+                        min={1}
+                        max={64}
+                        placeholder="1"
+                        value={spec.num_servers ?? ''}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          if (raw === '') {
+                            onChange({ ...spec, num_servers: null });
+                            return;
+                          }
+                          const n = Math.trunc(Number(raw));
+                          if (Number.isFinite(n)) {
+                            onChange({
+                              ...spec,
+                              num_servers: Math.min(64, Math.max(1, n)),
+                            });
+                          }
+                        }}
+                        className="input-instrument w-full px-2.5 py-1.5 rounded text-xs font-mono"
+                      />
+                    </div>
+                  )}
                   <div>
                     <div className="flex items-center gap-1 mb-1">
                       <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
@@ -767,6 +894,25 @@ export function SubmitView({
                     />
                   </div>
                 </div>
+
+                {showServersInput && spec.num_gpus != null && spec.num_gpus > 0 && (() => {
+                  const effServers = spec.num_servers ?? 1;
+                  const gpusPerServer = spec.num_gpus;
+                  const totalGpus = effServers * gpusPerServer;
+                  return (
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="text-[11px] font-mono text-[var(--ink-secondary)] tabular-nums"
+                    >
+                      {effServers} {effServers === 1 ? 'server' : 'servers'} × {gpusPerServer}{' '}
+                      {gpusPerServer === 1 ? 'GPU' : 'GPUs'} ={' '}
+                      <span className="font-semibold text-[var(--ink-primary)]">
+                        {totalGpus} {totalGpus === 1 ? 'GPU' : 'GPUs'} total
+                      </span>
+                    </div>
+                  );
+                })()}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -1380,8 +1526,11 @@ export function SubmitView({
                   </div>
                   <div>
                     <div className="flex items-center gap-1 mb-1">
-                      <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
-                        --eval-concurrency
+                      <label
+                        htmlFor="eval-concurrency-input"
+                        className="text-[11px] font-mono text-[var(--ink-secondary)]"
+                      >
+                        {requiresEvalConcurrency ? '--eval-concurrency *' : '--eval-concurrency'}
                       </label>
                       <FieldHelp
                         title="--eval-concurrency"
@@ -1389,9 +1538,11 @@ export function SubmitView({
                       />
                     </div>
                     <input
+                      id="eval-concurrency-input"
                       type="number"
                       min={1}
-                      placeholder="auto"
+                      placeholder={requiresEvalConcurrency ? 'required' : 'auto'}
+                      aria-required={requiresEvalConcurrency ? true : undefined}
                       value={spec.eval_concurrency ?? ''}
                       onChange={(e) =>
                         onChange({
@@ -1399,13 +1550,20 @@ export function SubmitView({
                           eval_concurrency: e.target.value ? Number(e.target.value) : null,
                         })
                       }
-                      className="input-instrument w-full px-2.5 py-1.5 rounded text-xs font-mono"
+                      className={`input-instrument w-full px-2.5 py-1.5 rounded text-xs font-mono${
+                        requiresEvalConcurrency && spec.eval_concurrency == null
+                          ? ' border-[var(--amber)]/60'
+                          : ''
+                      }`}
                     />
                   </div>
                   <div>
                     <div className="flex items-center gap-1 mb-1">
-                      <label className="text-[11px] font-mono text-[var(--ink-secondary)]">
-                        --sandboxes (Docker)
+                      <label
+                        htmlFor="sandboxes-input"
+                        className="text-[11px] font-mono text-[var(--ink-secondary)]"
+                      >
+                        {requiresSandboxes ? '--sandboxes (Docker) *' : '--sandboxes (Docker)'}
                       </label>
                       <FieldHelp
                         title="--sandboxes"
@@ -1413,13 +1571,19 @@ export function SubmitView({
                       />
                     </div>
                     <input
+                      id="sandboxes-input"
                       type="number"
                       min={1}
                       placeholder={
-                        hw?.recommended.sandboxes != null
-                          ? `rec: ${hw.recommended.sandboxes}`
-                          : 'auto'
+                        requiresSandboxes
+                          ? hw?.recommended.sandboxes != null
+                            ? `required (rec: ${hw.recommended.sandboxes})`
+                            : 'required'
+                          : hw?.recommended.sandboxes != null
+                            ? `rec: ${hw.recommended.sandboxes}`
+                            : 'auto'
                       }
+                      aria-required={requiresSandboxes ? true : undefined}
                       value={spec.sandboxes ?? ''}
                       onChange={(e) =>
                         onChange({
@@ -1427,7 +1591,11 @@ export function SubmitView({
                           sandboxes: e.target.value ? Number(e.target.value) : null,
                         })
                       }
-                      className="input-instrument w-full px-2.5 py-1.5 rounded text-xs font-mono"
+                      className={`input-instrument w-full px-2.5 py-1.5 rounded text-xs font-mono${
+                        requiresSandboxes && spec.sandboxes == null
+                          ? ' border-[var(--amber)]/60'
+                          : ''
+                      }`}
                     />
                   </div>
                 </div>
