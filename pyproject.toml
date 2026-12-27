@@ -262,9 +262,10 @@ web = [
 mcp = [
     "mcp>=2,<3",
 ]
-# Optional Textual terminal UI (gbench/tui). Only starting it imports textual.
+# Optional Textual terminal UI (gbench/tui). Only starting it imports textual/rich.
 tui = [
-    "textual>=3.0.0",
+    "textual>=3.0.0,<9",
+    "rich",
 ]
 
 [project.scripts]

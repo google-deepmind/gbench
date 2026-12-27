@@ -1996,6 +1996,7 @@ omnidocbench = [
     { name = "rapidfuzz" },
 ]
 tui = [
+    { name = "rich" },
     { name = "textual" },
 ]
 web = [
@@ -2062,6 +2063,7 @@ requires-dist = [
     { name = "rapidfuzz", marker = "extra == 'omnidocbench'" },
     { name = "regex", marker = "extra == 'evals'" },
     { name = "requests" },
+    { name = "rich", marker = "extra == 'tui'" },
     { name = "ruff", marker = "extra == 'dev'" },
     { name = "sacrebleu", marker = "extra == 'evals'", specifier = "==2.6.0" },
     { name = "scikit-learn", marker = "extra == 'evals'" },
@@ -2071,7 +2073,7 @@ requires-dist = [
     { name = "starlette", marker = "extra == 'web'" },
     { name = "swebench", marker = "extra == 'evals'", specifier = ">=4.1,<5" },
     { name = "sympy", marker = "extra == 'evals'" },
-    { name = "textual", marker = "extra == 'tui'", specifier = ">=3.0.0" },
+    { name = "textual", marker = "extra == 'tui'", specifier = ">=3.0.0,<9" },
     { name = "tiktoken", marker = "extra == 'evals'" },
     { name = "tqdm" },
     { name = "tree-sitter", marker = "extra == 'evals'", specifier = "==0.21.3" },

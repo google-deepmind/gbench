@@ -82,6 +82,7 @@ nav:
       - Results and Compare: results.md
       - Distributed Runs: distributed-gbench.md
       - Web UI: web-ui.md
+      - Terminal UI: tui.md
       - Cloud Run: cloud-run.md
       - MCP Server: mcp.md
       - Deployment Modes: deployment.md

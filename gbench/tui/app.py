@@ -486,11 +486,20 @@ class GbenchTuiApp(App[int]):
             return
 
     def action_open_palette(self) -> None:
+        n_suites = int(
+            self.catalog.get("total_suites_count")
+            or len(self.catalog.get("suites") or [])
+        )
+        suites_label = (
+            f"Suites: {n_suites} canonical evals & endpoints"
+            if n_suites > 0
+            else "Suites: canonical evals & endpoints"
+        )
         items: List[Tuple[str, str, str]] = [
             ("action", "new_run", "New Run: configure canonical benchmark"),
             ("action", "queue", "Live Queue: jobs, progress & logs"),
             ("action", "results", "Results: scores & comparison"),
-            ("action", "suites", "Suites: 143 canonical evals & endpoints"),
+            ("action", "suites", suites_label),
             ("action", "dashboard", "Dashboard: live runs overview"),
             (
                 "action",

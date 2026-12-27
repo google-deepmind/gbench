@@ -259,7 +259,7 @@ class HelpModal(ModalScreen[None]):
                 "2  New Run          Canonical CLI builder & preflight\n"
                 "3  Live Queue       Progress, causes & redacted logs\n"
                 "4  Results          Score bars, compare & Markdown export\n"
-                "5  Suites           143 canonical suites & endpoints\n\n"
+                "5  Suites           Canonical eval suites & endpoints\n\n"
                 "/  Search           Focus filter in the active view\n"
                 "f  Zoom             Maximize active detail/log panel\n"
                 "^K / :  Palette     Quick-jump to suites, runs & actions\n"

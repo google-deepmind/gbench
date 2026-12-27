@@ -53,6 +53,7 @@ Browse the searchable online docs at [google-deepmind.github.io/gbench](https://
 - [Results](https://github.com/google-deepmind/gbench/blob/main/docs/results.md): output layout, result schemas, provenance, comparing two runs (`--compare`) and exit codes.
 - [Distributed runs](https://github.com/google-deepmind/gbench/blob/main/docs/distributed-gbench.md): splitting a sweep across nodes (`--shard`) and merging the results (`--merge`).
 - [Web UI (`gbench-web`)](https://github.com/google-deepmind/gbench/blob/main/docs/web-ui.md): local loopback web interface, job queue, live logs, and results explorer (plus [Cloud Run deployment](https://github.com/google-deepmind/gbench/blob/main/docs/cloud-run.md)).
+- [Terminal UI (`gbench-tui` / `gbt`)](https://github.com/google-deepmind/gbench/blob/main/docs/tui.md): optional keyboard-first terminal interface for configuring, queueing, and comparing runs.
 - [MCP server (`gbench-mcp`)](https://github.com/google-deepmind/gbench/blob/main/docs/mcp.md): read-only access to the benchmark catalog and local results for MCP clients.
 - [Deployment modes](https://github.com/google-deepmind/gbench/blob/main/docs/deployment.md): CLI, client-only CLI container (`deploy/Dockerfile.cli`), local `gbench-web` UI, and Cloud Run container deployment today; Kubernetes mode on the roadmap.
 

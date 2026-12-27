@@ -123,7 +123,6 @@ EXPLAINED = {
                "apply_chat_template rejects messages=[]"),
     "sentence_transformers": "pulls torch; t_eval and api_bank check for it at run time",
     "tau2": "tau2-bench runs in the local gbench-tau2 image (its own pins)",
-    "rich": "imported by tau_common only inside the gbench-tau2 image",
     "rank_bm25": ("imported by tau_common inside the gbench-tau2 image (tau2's `knowledge`) and "
                   "checked at run time by api_bank for upstream apis/search_engine.py"),
     "harbor": "Harbor 0.20.0 runs in the local gbench-terminal-bench image (its own pins)",
