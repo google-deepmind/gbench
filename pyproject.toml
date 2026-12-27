@@ -48,6 +48,7 @@ dependencies = [
     "pandas",
     "pyarrow",
     "numpy",
+    "scipy",
     "huggingface-hub",
     "datasets",
     "requests",
