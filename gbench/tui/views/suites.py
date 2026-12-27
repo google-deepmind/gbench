@@ -140,6 +140,9 @@ class SuitesEndpointsPane(Widget):
         self._on_select_suite = on_select_suite
         self._on_select_endpoint = on_select_endpoint
         self._suites: List[Dict[str, Any]] = list(catalog.get("suites") or [])
+        self._suite_metrics: Dict[str, str] = {}
+        self._suite_haystack: Dict[str, str] = {}
+        self._index_suites()
         self._filtered: List[Dict[str, Any]] = list(self._suites)
         self._selected_suite: Optional[Dict[str, Any]] = None
         self._endpoints: List[EndpointEntry] = []
@@ -245,6 +248,23 @@ class SuitesEndpointsPane(Widget):
         out.append(short_pillar(raw_pillar))
         return out
 
+    def _index_suites(self) -> None:
+        self._suite_metrics = {}
+        self._suite_haystack = {}
+        for s in self._suites:
+            name = str(s.get("name") or "")
+            metric = _infer_suite_metric(s)
+            self._suite_metrics[name] = metric
+            self._suite_haystack[name] = " ".join(
+                [
+                    name,
+                    str(s.get("pillar") or ""),
+                    metric,
+                    _suite_badges_plain(s),
+                    str(s.get("license_id") or ""),
+                ]
+            ).lower()
+
     def _apply_suite_filter(self) -> None:
         t = self._palette.theme
         query = (
@@ -257,29 +277,22 @@ class SuitesEndpointsPane(Widget):
         for s in self._suites:
             if pillar_val != "__all__" and s.get("pillar") != pillar_val:
                 continue
-            if query:
-                hay = " ".join(
-                    [
-                        str(s.get("name") or ""),
-                        str(s.get("pillar") or ""),
-                        _infer_suite_metric(s),
-                        _suite_badges_plain(s),
-                        str(s.get("license_id") or ""),
-                    ]
-                ).lower()
-                if query not in hay:
-                    continue
+            name = str(s.get("name") or "")
+            if query and query not in self._suite_haystack.get(name, ""):
+                continue
             filtered.append(s)
 
         self._filtered = filtered
         table = self.query_one("#suites-table", DataTable)
         table.clear()
         for s in filtered:
+            name = str(s.get("name") or "")
+            metric = self._suite_metrics.get(name) or _infer_suite_metric(s)
             table.add_row(
-                str(s.get("name") or ""),
+                name,
                 self._pillar_cell(str(s.get("pillar") or "")),
                 Text(
-                    _infer_suite_metric(s),
+                    metric,
                     style=Style(color=t.accent or t.primary),
                 ),
                 requirement_chips(

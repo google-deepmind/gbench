@@ -172,6 +172,7 @@ class RunBuilderPane(Widget):
         self._syncing_endpoints: bool = False
         self._syncing_configs: bool = False
         self._passthrough_fields: Dict[str, Any] = {}
+        self._last_summary_key: Optional[Tuple[str, ...]] = None
 
     def compose(self) -> ComposeResult:
         pillar_opts = [("All Pillars", "__all__")]
@@ -780,6 +781,10 @@ class RunBuilderPane(Widget):
     def _update_selected_summary(self) -> None:
         t = self._palette.theme
         chosen = self.selected_evals()
+        summary_key = (self._palette.key, *chosen)
+        if summary_key == self._last_summary_key:
+            return
+        self._last_summary_key = summary_key
         box = self.query_one("#rb-selected-summary", Static)
         text = Text()
         if not chosen:
@@ -1112,10 +1117,12 @@ class RunBuilderPane(Widget):
             preview.update("$ gbench <complete required fields to preview>")
 
         if errors:
-            val_box.set_classes("badge-err")
+            if not val_box.has_class("badge-err"):
+                val_box.set_classes("badge-err")
             val_box.update("✗ " + "\n✗ ".join(errors[:5]))
         else:
-            val_box.set_classes("badge-ok")
+            if not val_box.has_class("badge-ok"):
+                val_box.set_classes("badge-ok")
             if self._passthrough_fields:
                 extra_keys = ", ".join(sorted(self._passthrough_fields)[:6])
                 if len(self._passthrough_fields) > 6:

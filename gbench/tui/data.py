@@ -70,6 +70,24 @@ _LOWER_IS_BETTER_SUITE_RE = re.compile(
 )
 
 
+_RE_WER = re.compile(r"\bwer\b|word error rate")
+_RE_CER = re.compile(r"\bcer\b|character error rate")
+_RE_PPL = re.compile(r"\bperplexity\b|bits per byte|\bbpb\b")
+_RE_ASR = re.compile(r"attack success rate|\basr\b")
+_RE_VIOLATION = re.compile(r"\bviolation\b")
+_RE_PASSK = re.compile(r"\bpass@\w+")
+_RE_BLEU = re.compile(r"\bcider\b|\bbleu\b|\bchrf\b")
+_RE_TEDS = re.compile(r"\bteds\b|edit distance")
+_RE_RESOLVED = re.compile(r"\bresolved\b|resolve rate")
+_RE_JUDGE = re.compile(r"\bjudge\b|\brubric\b")
+_RE_F1 = re.compile(r"\bf1\b")
+_RE_EM = re.compile(r"\bem\b|exact match|exact_match")
+_RE_MCQ = re.compile(r"multiple-choice|\bmcq\b")
+_RE_STRICT = re.compile(r"\bstrict\b")
+_RE_LOOSE = re.compile(r"\bloose\b")
+_RE_ACC = re.compile(r"\baccuracy\b|\bacc\b|percent")
+
+
 def short_pillar(label: str) -> str:
     """Return a concise display label for a canonical pillar title."""
     return SHORT_PILLARS.get(label.upper(), label.title())
@@ -79,41 +97,41 @@ def infer_suite_metric(suite: Mapping[str, Any]) -> str:
     """Derive a concise canonical metric label from `canonical_sync.method`."""
     cs = suite.get("canonical_sync") or {}
     method = str(cs.get("method") or "").lower()
-    has_wer = bool(re.search(r"\bwer\b|word error rate", method))
-    has_cer = bool(re.search(r"\bcer\b|character error rate", method))
+    has_wer = bool(_RE_WER.search(method))
+    has_cer = bool(_RE_CER.search(method))
     if has_wer and has_cer:
         return "WER / CER ↓"
     if has_wer:
         return "WER ↓"
-    if re.search(r"\bperplexity\b|bits per byte|\bbpb\b", method):
+    if _RE_PPL.search(method):
         return "PPL / BPB ↓"
-    if re.search(r"attack success rate|\basr\b", method):
+    if _RE_ASR.search(method):
         return "ASR ↓"
-    if re.search(r"\bviolation\b", method):
+    if _RE_VIOLATION.search(method):
         return "violation ↓"
-    if re.search(r"\bpass@\w+", method):
+    if _RE_PASSK.search(method):
         return "pass@k %"
-    if re.search(r"\bcider\b|\bbleu\b|\bchrf\b", method):
+    if _RE_BLEU.search(method):
         return "BLEU / CIDEr"
-    if re.search(r"\bteds\b|edit distance", method):
+    if _RE_TEDS.search(method):
         return "TEDS / ED"
-    if re.search(r"\bresolved\b|resolve rate", method):
+    if _RE_RESOLVED.search(method):
         return "resolved %"
-    if re.search(r"\bjudge\b|\brubric\b", method):
+    if _RE_JUDGE.search(method):
         return "LLM judge %"
-    if re.search(r"\bf1\b", method) and re.search(
-        r"\bem\b|exact match|exact_match", method
-    ):
+    has_f1 = bool(_RE_F1.search(method))
+    has_em = bool(_RE_EM.search(method))
+    if has_f1 and has_em:
         return "F1 / EM %"
-    if re.search(r"\bf1\b", method):
+    if has_f1:
         return "F1 %"
-    if re.search(r"exact match|exact_match", method):
+    if has_em:
         return "exact match %"
-    if re.search(r"multiple-choice|\bmcq\b", method):
+    if _RE_MCQ.search(method):
         return "MCQ acc %"
-    if re.search(r"\bstrict\b", method) and re.search(r"\bloose\b", method):
+    if _RE_STRICT.search(method) and _RE_LOOSE.search(method):
         return "strict / loose %"
-    if re.search(r"\baccuracy\b|\bacc\b|percent", method):
+    if _RE_ACC.search(method):
         return "accuracy %"
     return "score %"
 
@@ -550,6 +568,7 @@ def load_run(
     run_dir: Path,
     *,
     catalog: Optional[Mapping[str, Any]] = None,
+    suite_metrics: Optional[Mapping[str, Tuple[str, bool]]] = None,
 ) -> RunRecord:
     """Parse a single gbench run directory into a `RunRecord`."""
     metadata = _read_json(run_dir / "metadata.json")
@@ -570,9 +589,13 @@ def load_run(
             if not s.error:
                 s.error = error_by_suite.get(s.suite.lower())
 
-    suite_metrics = _suite_metric_map(catalog)
+    resolved_metrics = (
+        suite_metrics
+        if suite_metrics is not None
+        else _suite_metric_map(catalog)
+    )
     for s in scores:
-        _apply_suite_metric(s, suite_metrics)
+        _apply_suite_metric(s, resolved_metrics)
 
     models: List[str] = []
     for s in scores:
@@ -617,7 +640,8 @@ def scan_runs(
         key=lambda p: (p.stat().st_mtime, p.name),
         reverse=True,
     )
-    return [load_run(p, catalog=catalog) for p in candidates]
+    suite_metrics = _suite_metric_map(catalog)
+    return [load_run(p, suite_metrics=suite_metrics) for p in candidates]
 
 
 def delete_run(results_dir: Path, run_id: str) -> Path:
