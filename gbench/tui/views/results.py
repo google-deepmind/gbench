@@ -24,15 +24,18 @@ from textual.containers import Horizontal, Vertical
 from textual.widget import Widget
 from textual.widgets import Button, DataTable, Input, Static
 
+from gbench.compare import A_HIGHER, B_HIGHER
 from gbench.tui.data import (
     ComparisonRow,
     RunRecord,
+    StatMap,
     SuiteScore,
     compare_runs,
     delete_run,
     format_compare_markdown,
     format_run_markdown,
     load_suite_traces,
+    lookup_stat_entry,
     spec_dict_from_run,
     statistical_compare,
 )
@@ -60,8 +63,7 @@ class ResultsPane(Widget):
         self._palette: PaletteSpec = PALETTE_SPECS[0]
         self._active_scores: List[SuiteScore] = []
         self._active_run: Optional[RunRecord] = None
-        self._active_stat_map: Dict[str, Dict[str, Any]] = {}
-        self._active_compare_suites: List[str] = []
+        self._active_stat_map: StatMap = {}
         self._active_compare_rows: List[ComparisonRow] = []
 
     def compose(self) -> ComposeResult:
@@ -281,15 +283,18 @@ class ResultsPane(Widget):
             meta.update(
                 "Runs: " + "  vs  ".join(r.run_id for r in chosen)
             )
-            cols = ["Suite", "Metric", *[r.run_id for r in chosen]]
+            comp_rows = compare_runs(chosen)
+            self._active_compare_rows = list(comp_rows)
+            has_models = any(r.model for r in comp_rows)
+            cols = ["Suite"]
+            if has_models:
+                cols.append("Model")
+            cols.extend(["Metric", *[r.run_id for r in chosen]])
             if len(chosen) == 2:
                 cols.append("Delta")
                 if stat_map:
                     cols.append("Verdict (Holm)")
             scores_table.add_columns(*cols)
-            comp_rows = compare_runs(chosen)
-            self._active_compare_rows = list(comp_rows)
-            self._active_compare_suites = [r.suite for r in comp_rows]
             for row in comp_rows:
                 row_vals = [
                     v for v in row.scores.values() if v is not None and v > 0
@@ -307,10 +312,19 @@ class ResultsPane(Widget):
                         muted=muted,
                         bar_width=6,
                         scale_max=row_max,
+                        lower_is_better=row.lower_is_better,
                     )
                     for r in chosen
                 ]
-                cells: list[object] = [row.suite, row.metric_label, *vals]
+                cells: list[object] = [row.suite]
+                if has_models:
+                    m_txt = (
+                        f"{row.model} ({row.format})"
+                        if row.model and row.format
+                        else (row.model or "-")
+                    )
+                    cells.append(m_txt)
+                cells.extend([row.metric_label, *vals])
                 if len(chosen) == 2:
                     cells.append(
                         delta_cell(
@@ -318,17 +332,18 @@ class ResultsPane(Widget):
                             good=good,
                             bad=bad,
                             muted=muted,
-                            lower_is_better=(row.metric_label == "ms"),
+                            lower_is_better=row.lower_is_better,
                         )
                     )
                     if stat_map:
                         cells.append(
                             self._verdict_cell(
-                                stat_map.get(row.suite.lower()),
+                                lookup_stat_entry(stat_map, row),
                                 good=good,
                                 bad=bad,
                                 warn=warn,
                                 muted=muted,
+                                lower_is_better=row.lower_is_better,
                             )
                         )
                 scores_table.add_row(*cells)
@@ -340,7 +355,6 @@ class ResultsPane(Widget):
         self._active_run = run
         self._active_scores = list(run.scores) if run is not None else []
         self._active_stat_map = {}
-        self._active_compare_suites = []
         self._active_compare_rows = []
         title.update("Run Detail")
         if run is None:
@@ -388,6 +402,7 @@ class ResultsPane(Widget):
                     muted=muted,
                     bar_width=8,
                     scale_max=scale_max,
+                    lower_is_better=item.lower_is_better,
                 ),
                 qn,
                 status_badge(
@@ -410,6 +425,7 @@ class ResultsPane(Widget):
         bad: str,
         warn: str,
         muted: str,
+        lower_is_better: bool = False,
     ) -> Text:
         if not entry:
             return Text("-", style=Style(color=muted))
@@ -422,10 +438,10 @@ class ResultsPane(Widget):
             "no clear diff" if verdict == "no clear difference" else verdict
         )
         label = f"{short} ({p_txt})" if p_txt else short
-        if "b higher" in verdict.lower() or "higher" in verdict.lower():
-            col = good
-        elif "lower" in verdict.lower() or "a higher" in verdict.lower():
-            col = bad
+        if verdict == B_HIGHER:
+            col = bad if lower_is_better else good
+        elif verdict == A_HIGHER:
+            col = good if lower_is_better else bad
         else:
             col = muted
         return Text(label, style=Style(color=col, bold=(col != muted)))
@@ -452,14 +468,16 @@ class ResultsPane(Widget):
         chosen = [r for r in self._runs if r.run_id in self._compare_ids]
         chosen.sort(key=lambda r: self._compare_ids.index(r.run_id))
         lines = ["Runs: " + "  vs  ".join(r.run_id for r in chosen)]
-        if 0 <= focused_idx < len(self._active_compare_suites):
-            suite = self._active_compare_suites[focused_idx]
-            entry = self._active_stat_map.get(suite.lower())
+        if 0 <= focused_idx < len(self._active_compare_rows):
+            row = self._active_compare_rows[focused_idx]
+            entry = lookup_stat_entry(self._active_stat_map, row)
             if entry:
                 if not entry.get("comparable", True):
-                    probs = "; ".join(entry.get("problems") or [])
-                    detail = probs[:140] if probs else "not comparable"
-                    lines.append(f"{suite}: refused ({detail})")
+                    reason = str(entry.get("reason") or "").strip()
+                    if not reason:
+                        reason = "; ".join(entry.get("problems") or [])
+                    detail = reason[:140] if reason else "not comparable"
+                    lines.append(f"{row.suite}: refused ({detail})")
                 else:
                     ci = entry.get("ci95")
                     ci_s = (
@@ -472,7 +490,7 @@ class ResultsPane(Widget):
                     ti = entry.get("ties")
                     n = entry.get("questions")
                     lines.append(
-                        f"{suite}: N={n} · 95% CI {ci_s} · "
+                        f"{row.suite}: N={n} · 95% CI {ci_s} · "
                         f"W/L/T={w}/{lo}/{ti} · "
                         f"verdict: {entry.get('verdict')}"
                     )

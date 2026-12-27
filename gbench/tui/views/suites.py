@@ -15,7 +15,6 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any, Callable, Dict, List, Optional
 
 from rich.style import Style
@@ -26,27 +25,18 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widget import Widget
 from textual.widgets import Button, DataTable, Input, Select, Static
 
-from gbench.tui.data import EndpointEntry, EndpointStore, probe_endpoint
+from gbench.tui.data import (
+    SHORT_PILLARS,
+    EndpointEntry,
+    EndpointStore,
+    infer_suite_metric,
+    probe_endpoint,
+    short_pillar,
+)
 from gbench.tui.fx import requirement_chips
 from gbench.tui.theme import PALETTE_SPECS, PaletteSpec
 
-_SHORT_PILLARS = {
-    "GENERAL KNOWLEDGE & SCIENTIFIC REASONING": "General Knowledge",
-    "MATHEMATICS & PROOFS": "Math & Proofs",
-    "CODING & ALGORITHMIC DESIGN": "Coding",
-    "LONG CONTEXT & RETRIEVAL": "Long Context",
-    "TOOL USE & AGENTIC WORKFLOWS": "Tool Use & Agentic",
-    "MULTIMODAL VISION & GROUNDING": "Multimodal Vision",
-    "SAFETY & ALIGNMENT": "Safety & Alignment",
-    "PRETRAINING & BASE-MODEL EVALS": "Pretraining",
-    "AUDIO & SPEECH UNDERSTANDING": "Audio & Speech",
-}
-
-_PILLAR_INDEX = {k: idx for idx, k in enumerate(_SHORT_PILLARS)}
-
-
-def _short_pillar(label: str) -> str:
-    return _SHORT_PILLARS.get(label.upper(), label.title())
+_PILLAR_INDEX = {k: idx for idx, k in enumerate(SHORT_PILLARS)}
 
 
 def _suite_badges_plain(suite: Dict[str, Any]) -> str:
@@ -68,43 +58,7 @@ def _suite_badges_plain(suite: Dict[str, Any]) -> str:
 
 def _infer_suite_metric(suite: Dict[str, Any]) -> str:
     """Derive a concise canonical metric label from `canonical_sync.method`."""
-    cs = suite.get("canonical_sync") or {}
-    method = str(cs.get("method") or "").lower()
-    has_wer = bool(re.search(r"\bwer\b|word error rate", method))
-    has_cer = bool(re.search(r"\bcer\b|character error rate", method))
-    if has_wer and has_cer:
-        return "WER / CER ↓"
-    if has_wer:
-        return "WER ↓"
-    if re.search(r"\bperplexity\b|bits per byte|\bbpb\b", method):
-        return "PPL / BPB ↓"
-    if re.search(r"attack success rate|\basr\b", method):
-        return "ASR ↓"
-    if re.search(r"\bviolation\b", method):
-        return "violation ↓"
-    if re.search(r"\bpass@\w+", method):
-        return "pass@k %"
-    if re.search(r"\bcider\b|\bbleu\b|\bchrf\b", method):
-        return "BLEU / CIDEr"
-    if re.search(r"\bteds\b|edit distance", method):
-        return "TEDS / ED"
-    if re.search(r"\bresolved\b|resolve rate", method):
-        return "resolved %"
-    if re.search(r"\bjudge\b|\brubric\b", method):
-        return "LLM judge %"
-    if re.search(r"\bf1\b", method) and re.search(
-        r"\bem\b|exact match|exact_match", method
-    ):
-        return "F1 / EM %"
-    if re.search(r"\bf1\b", method):
-        return "F1 %"
-    if re.search(r"exact match|exact_match", method):
-        return "exact match %"
-    if re.search(r"multiple-choice|\bmcq\b", method):
-        return "MCQ acc %"
-    if re.search(r"\bstrict\b", method) and re.search(r"\bloose\b", method):
-        return "strict/loose %"
-    return "accuracy %"
+    return infer_suite_metric(suite)
 
 
 def _format_suite_detail(suite: Dict[str, Any], palette: PaletteSpec) -> Text:
@@ -118,7 +72,7 @@ def _format_suite_detail(suite: Dict[str, Any], palette: PaletteSpec) -> Text:
         style=Style(color=t.primary, bold=True),
     )
     out.append(
-        f"  ·  {_short_pillar(str(suite.get('pillar') or ''))}  ·  ",
+        f"  ·  {short_pillar(str(suite.get('pillar') or ''))}  ·  ",
         style=Style(color=t.secondary or t.primary),
     )
     out.append(metric, style=Style(color=t.accent or t.primary, bold=True))
@@ -196,7 +150,7 @@ class SuitesEndpointsPane(Widget):
         for pillar in self._catalog.get("pillars") or []:
             label = str(pillar.get("label") or pillar.get("title") or "")
             if label:
-                pillar_opts.append((_short_pillar(label), label))
+                pillar_opts.append((short_pillar(label), label))
 
         with Horizontal(classes="split-horizontal"):
             with Vertical(id="suites-panel", classes="card pane-left"):
@@ -237,7 +191,7 @@ class SuitesEndpointsPane(Widget):
                         )
                     with Horizontal(classes="toolbar"):
                         yield Input(
-                            placeholder="API key env (opt)",
+                            placeholder="Probe API key env (probe-only)",
                             id="ep-key-env",
                         )
                         yield Input(
@@ -271,7 +225,7 @@ class SuitesEndpointsPane(Widget):
         st = self.query_one("#suites-table", DataTable)
         st.add_columns("Suite", "Pillar", "Metric", "Requirements")
         et = self.query_one("#endpoints-table", DataTable)
-        et.add_columns("Name", "URL", "Key", "Status")
+        et.add_columns("Name", "URL", "Probe Key", "Status")
         self._apply_suite_filter()
         self.refresh_endpoints()
 
@@ -287,7 +241,7 @@ class SuitesEndpointsPane(Widget):
         ]
         out = Text()
         out.append("● ", style=Style(color=col, bold=True))
-        out.append(_short_pillar(raw_pillar))
+        out.append(short_pillar(raw_pillar))
         return out
 
     def _apply_suite_filter(self) -> None:

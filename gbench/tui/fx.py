@@ -133,14 +133,22 @@ def gradient_bar(
     return out
 
 
-def score_color(value: float, good: str, warn: str, bad: str) -> str:
+def score_color(
+    value: float,
+    good: str,
+    warn: str,
+    bad: str,
+    *,
+    lower_is_better: bool = False,
+) -> str:
     """Interpolate score color smoothly: bad (<50) -> warn (70) -> good."""
-    if value <= 45.0:
+    eff = 100.0 - value if lower_is_better else value
+    if eff <= 45.0:
         return bad
-    if value < 72.0:
-        return mix_hex(bad, warn, (value - 45.0) / 27.0)
-    if value < 90.0:
-        return mix_hex(warn, good, (value - 72.0) / 18.0)
+    if eff < 72.0:
+        return mix_hex(bad, warn, (eff - 45.0) / 27.0)
+    if eff < 90.0:
+        return mix_hex(warn, good, (eff - 72.0) / 18.0)
     return good
 
 
@@ -153,13 +161,16 @@ def score_bar_cell(
     track: str,
     muted: str,
     bar_width: int = 8,
+    lower_is_better: bool = False,
 ) -> Text:
     """Render a formatted percentage with an inline color-coded micro-bar."""
     out = Text()
     if value is None:
         out.append("   -", style=Style(color=muted))
         return out
-    col = score_color(value, good, warn, bad)
+    col = score_color(
+        value, good, warn, bad, lower_is_better=lower_is_better
+    )
     out.append(f"{value:5.1f}% ", style=Style(color=col, bold=True))
     frac = max(0.0, min(1.0, value / 100.0))
     out.append_text(gradient_bar(frac, bar_width, [col, col], track))
@@ -178,8 +189,9 @@ def metric_cell(
     muted: str,
     bar_width: int = 8,
     scale_max: Optional[float] = None,
+    lower_is_better: bool = False,
 ) -> Text:
-    """Format a score cell according to its unit (`%`, `tok/s`, `ms`)."""
+    """Format a score cell according to its unit (`%`, `tok/s`, `ms`, etc.)."""
     if "%" in metric_label:
         return score_bar_cell(
             value,
@@ -189,6 +201,7 @@ def metric_cell(
             track=track,
             muted=muted,
             bar_width=bar_width,
+            lower_is_better=lower_is_better,
         )
     out = Text()
     if value is None:
@@ -202,6 +215,18 @@ def metric_cell(
         out.append(f"{value:6.1f}", style=Style(color=accent, bold=True))
         out.append(" ms", style=Style(color=muted))
         bar_col = accent
+    elif (
+        lower_is_better
+        and 0.0 <= value <= 100.0
+        and any(
+            tok in metric_label.upper()
+            for tok in ("WER", "CER", "ASR", "VIOLATION")
+        )
+    ):
+        col = score_color(value, good, warn, bad, lower_is_better=True)
+        out.append(f"{value:5.1f}", style=Style(color=col, bold=True))
+        out.append(f" {metric_label}", style=Style(color=muted))
+        bar_col = col
     else:
         out.append(f"{value:6.2f}", style=Style(color=accent, bold=True))
         if metric_label:

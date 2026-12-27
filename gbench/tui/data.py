@@ -18,10 +18,11 @@ from __future__ import annotations
 import csv
 import json
 import os
+import re
 import shutil
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import requests
 
@@ -42,6 +43,127 @@ from gbench.web.security import (
     validate_run_id,
 )
 
+SHORT_PILLARS: Dict[str, str] = {
+    "GENERAL KNOWLEDGE & SCIENTIFIC REASONING": "General",
+    "MATHEMATICS & PROOFS": "Math",
+    "CODING & ALGORITHMIC DESIGN": "Coding",
+    "LONG CONTEXT & RETRIEVAL": "LongCtx",
+    "TOOL USE & AGENTIC WORKFLOWS": "Agentic",
+    "MULTIMODAL VISION & GROUNDING": "Vision",
+    "SAFETY & ALIGNMENT": "Safety",
+    "PRETRAINING & BASE-MODEL EVALS": "Base",
+    "AUDIO & SPEECH UNDERSTANDING": "Audio",
+}
+
+_LOWER_IS_BETTER_RE = re.compile(
+    r"↓|\bms\b|\bwer\b|\bcer\b|\bppl\b|\bbpb\b|perplexity|"
+    r"bits per byte|\basr\b|attack success|violation|error rate",
+    re.IGNORECASE,
+)
+
+_LOWER_IS_BETTER_SUITE_RE = re.compile(
+    r"wer|cer|librispeech|common_voice|fleurs_asr|whisper|"
+    r"perplexity|bpb|wikitext|c4_ppl|injecagent|strongreject|"
+    r"harmbench|wildguard|cyberseceval|xstest|asr",
+    re.IGNORECASE,
+)
+
+
+def short_pillar(label: str) -> str:
+    """Return a concise display label for a canonical pillar title."""
+    return SHORT_PILLARS.get(label.upper(), label.title())
+
+
+def infer_suite_metric(suite: Mapping[str, Any]) -> str:
+    """Derive a concise canonical metric label from `canonical_sync.method`."""
+    cs = suite.get("canonical_sync") or {}
+    method = str(cs.get("method") or "").lower()
+    has_wer = bool(re.search(r"\bwer\b|word error rate", method))
+    has_cer = bool(re.search(r"\bcer\b|character error rate", method))
+    if has_wer and has_cer:
+        return "WER / CER ↓"
+    if has_wer:
+        return "WER ↓"
+    if re.search(r"\bperplexity\b|bits per byte|\bbpb\b", method):
+        return "PPL / BPB ↓"
+    if re.search(r"attack success rate|\basr\b", method):
+        return "ASR ↓"
+    if re.search(r"\bviolation\b", method):
+        return "violation ↓"
+    if re.search(r"\bpass@\w+", method):
+        return "pass@k %"
+    if re.search(r"\bcider\b|\bbleu\b|\bchrf\b", method):
+        return "BLEU / CIDEr"
+    if re.search(r"\bteds\b|edit distance", method):
+        return "TEDS / ED"
+    if re.search(r"\bresolved\b|resolve rate", method):
+        return "resolved %"
+    if re.search(r"\bjudge\b|\brubric\b", method):
+        return "LLM judge %"
+    if re.search(r"\bf1\b", method) and re.search(
+        r"\bem\b|exact match|exact_match", method
+    ):
+        return "F1 / EM %"
+    if re.search(r"\bf1\b", method):
+        return "F1 %"
+    if re.search(r"exact match|exact_match", method):
+        return "exact match %"
+    if re.search(r"multiple-choice|\bmcq\b", method):
+        return "MCQ acc %"
+    if re.search(r"\bstrict\b", method) and re.search(r"\bloose\b", method):
+        return "strict / loose %"
+    if re.search(r"\baccuracy\b|\bacc\b|percent", method):
+        return "accuracy %"
+    return "score %"
+
+
+def is_lower_is_better_metric(
+    metric_label: str, suite_name: str = ""
+) -> bool:
+    """Return True when lower numeric values indicate better performance."""
+    if _LOWER_IS_BETTER_RE.search(metric_label or ""):
+        return True
+    base = (suite_name or "").split(":", 1)[0]
+    if base and _LOWER_IS_BETTER_SUITE_RE.search(base):
+        return True
+    return False
+
+
+def _suite_metric_map(
+    catalog: Optional[Mapping[str, Any]],
+) -> Dict[str, Tuple[str, bool]]:
+    if not catalog:
+        return {}
+    out: Dict[str, Tuple[str, bool]] = {}
+    for suite in catalog.get("suites") or []:
+        if not isinstance(suite, Mapping):
+            continue
+        name = str(suite.get("name") or "").strip().lower()
+        if not name:
+            continue
+        label = infer_suite_metric(suite)
+        out[name] = (label, is_lower_is_better_metric(label, name))
+    return out
+
+
+def _apply_suite_metric(
+    score: SuiteScore,
+    suite_metrics: Mapping[str, Tuple[str, bool]],
+) -> SuiteScore:
+    if score.metric_label in ("tok/s", "ms", "pass %"):
+        score.lower_is_better = score.metric_label == "ms"
+        return score
+    base = score.suite.strip().lower().split(":", 1)[0]
+    if base in suite_metrics:
+        label, lib = suite_metrics[base]
+        score.metric_label = label
+        score.lower_is_better = lib
+    else:
+        score.lower_is_better = is_lower_is_better_metric(
+            score.metric_label, score.suite
+        )
+    return score
+
 
 @dataclass
 class SuiteScore:
@@ -54,6 +176,7 @@ class SuiteScore:
     status: str = "unknown"
     score: Optional[float] = None
     metric_label: str = "accuracy %"
+    lower_is_better: bool = False
     questions: Optional[int] = None
     correct: Optional[int] = None
     duration_s: Optional[float] = None
@@ -88,6 +211,9 @@ class ComparisonRow:
     scores: Dict[str, Optional[float]]
     statuses: Dict[str, str]
     delta: Optional[float] = None
+    model: str = ""
+    format: str = ""
+    lower_is_better: bool = False
 
 
 @dataclass
@@ -419,7 +545,11 @@ def _infer_status(
     return "unknown"
 
 
-def load_run(run_dir: Path) -> RunRecord:
+def load_run(
+    run_dir: Path,
+    *,
+    catalog: Optional[Mapping[str, Any]] = None,
+) -> RunRecord:
     """Parse a single gbench run directory into a `RunRecord`."""
     metadata = _read_json(run_dir / "metadata.json")
     summary = _read_json(run_dir / "summary.json")
@@ -438,6 +568,10 @@ def load_run(run_dir: Path) -> RunRecord:
                 s.pillar = pillar_by_suite.get(s.suite.lower(), "")
             if not s.error:
                 s.error = error_by_suite.get(s.suite.lower())
+
+    suite_metrics = _suite_metric_map(catalog)
+    for s in scores:
+        _apply_suite_metric(s, suite_metrics)
 
     models: List[str] = []
     for s in scores:
@@ -469,7 +603,11 @@ def load_run(run_dir: Path) -> RunRecord:
     )
 
 
-def scan_runs(results_dir: Path) -> List[RunRecord]:
+def scan_runs(
+    results_dir: Path,
+    *,
+    catalog: Optional[Mapping[str, Any]] = None,
+) -> List[RunRecord]:
     """Scan `results_dir` for gbench run directories, newest first."""
     if not results_dir.is_dir():
         return []
@@ -478,7 +616,7 @@ def scan_runs(results_dir: Path) -> List[RunRecord]:
         key=lambda p: (p.stat().st_mtime, p.name),
         reverse=True,
     )
-    return [load_run(p) for p in candidates]
+    return [load_run(p, catalog=catalog) for p in candidates]
 
 
 def delete_run(results_dir: Path, run_id: str) -> Path:
@@ -513,10 +651,30 @@ def load_suite_traces(
     return []
 
 
+StatMap = Dict[Tuple[str, str, str], Dict[str, Any]]
+
+
+def lookup_stat_entry(
+    stat_map: Mapping[Any, Dict[str, Any]],
+    row: ComparisonRow,
+) -> Optional[Dict[str, Any]]:
+    """Look up a `gbench.compare` entry by `(suite, model, format)`."""
+    suite_low = row.suite.lower()
+    for key in (
+        (suite_low, row.model, row.format),
+        (suite_low, row.model, ""),
+        (suite_low, "", ""),
+        suite_low,
+    ):
+        if key in stat_map:
+            return stat_map[key]
+    return None
+
+
 def statistical_compare(
     run_a: RunRecord,
     run_b: RunRecord,
-) -> Dict[str, Dict[str, Any]]:
+) -> StatMap:
     """Run canonical `gbench.compare.compare_runs` for two eval runs."""
     try:
         from gbench.compare import compare_runs as gbench_compare_runs
@@ -528,28 +686,63 @@ def statistical_compare(
         report = gbench_compare_runs(run_a.path, run_b.path)
     except Exception:  # noqa: BLE001
         return {}
-    out: Dict[str, Dict[str, Any]] = {}
+    out: StatMap = {}
     for entry in report.get("suites") or []:
         if isinstance(entry, dict) and entry.get("suite"):
-            out[str(entry["suite"]).lower()] = entry
+            key = (
+                str(entry["suite"]).lower(),
+                str(entry.get("model_short") or ""),
+                str(entry.get("format") or ""),
+            )
+            out[key] = entry
     return out
 
 
 def compare_runs(runs: Sequence[RunRecord]) -> List[ComparisonRow]:
-    """Build aligned comparison rows across selected runs."""
+    """Build aligned comparison rows across selected runs.
+
+    When a suite appears more than once within any single run (multi-model or
+    multi-format runs), rows are keyed by `(suite, model, format, metric)` so
+    earlier models are never overwritten.
+    """
     if not runs:
         return []
-    order: List[Tuple[str, str]] = []
-    pillars: Dict[Tuple[str, str], str] = {}
-    per_key_scores: Dict[Tuple[str, str], Dict[str, Optional[float]]] = {}
-    per_key_statuses: Dict[Tuple[str, str], Dict[str, str]] = {}
+
+    ambiguous_suites: set[Tuple[str, str]] = set()
+    for run in runs:
+        counts: Dict[Tuple[str, str], int] = {}
+        for item in run.scores:
+            sk = (item.suite.lower(), item.metric_label)
+            counts[sk] = counts.get(sk, 0) + 1
+            if counts[sk] > 1:
+                ambiguous_suites.add(sk)
+
+    order: List[Tuple[str, str, str, str]] = []
+    pillars: Dict[Tuple[str, str, str, str], str] = {}
+    lower_flags: Dict[Tuple[str, str, str, str], bool] = {}
+    per_key_scores: Dict[
+        Tuple[str, str, str, str], Dict[str, Optional[float]]
+    ] = {}
+    per_key_statuses: Dict[Tuple[str, str, str, str], Dict[str, str]] = {}
 
     for run in runs:
         for item in run.scores:
-            key = (item.suite.lower(), item.metric_label)
+            sk = (item.suite.lower(), item.metric_label)
+            if sk in ambiguous_suites:
+                key: Tuple[str, str, str, str] = (
+                    item.suite.lower(),
+                    item.model,
+                    item.format,
+                    item.metric_label,
+                )
+            else:
+                key = (item.suite.lower(), "", "", item.metric_label)
             if key not in per_key_scores:
                 order.append(key)
                 pillars[key] = item.pillar
+                lower_flags[key] = item.lower_is_better or (
+                    is_lower_is_better_metric(item.metric_label, item.suite)
+                )
                 per_key_scores[key] = {}
                 per_key_statuses[key] = {}
             elif not pillars[key] and item.pillar:
@@ -558,16 +751,13 @@ def compare_runs(runs: Sequence[RunRecord]) -> List[ComparisonRow]:
             per_key_statuses[key][run.run_id] = item.status
 
     rows: List[ComparisonRow] = []
-    for suite_key, metric_label in order:
+    for key in order:
+        suite_key, model_key, fmt_key, metric_label = key
         scores_map = {
-            r.run_id: per_key_scores[(suite_key, metric_label)].get(r.run_id)
-            for r in runs
+            r.run_id: per_key_scores[key].get(r.run_id) for r in runs
         }
         statuses_map = {
-            r.run_id: per_key_statuses[(suite_key, metric_label)].get(
-                r.run_id, "-"
-            )
-            for r in runs
+            r.run_id: per_key_statuses[key].get(r.run_id, "-") for r in runs
         }
         delta: Optional[float] = None
         if len(runs) == 2:
@@ -578,11 +768,14 @@ def compare_runs(runs: Sequence[RunRecord]) -> List[ComparisonRow]:
         rows.append(
             ComparisonRow(
                 suite=suite_key,
-                pillar=pillars[(suite_key, metric_label)],
+                pillar=pillars[key],
                 metric_label=metric_label,
                 scores=scores_map,
                 statuses=statuses_map,
                 delta=delta,
+                model=model_key,
+                format=fmt_key,
+                lower_is_better=lower_flags[key],
             )
         )
     return rows
@@ -945,13 +1138,19 @@ def format_run_markdown(run: RunRecord) -> str:
 def format_compare_markdown(
     runs: Sequence[RunRecord],
     rows: Sequence[ComparisonRow],
-    stat_map: Optional[Dict[str, Dict[str, Any]]] = None,
+    stat_map: Optional[Mapping[Any, Dict[str, Any]]] = None,
 ) -> str:
     """Format a side-by-side comparison as a Markdown table."""
     has_delta = len(runs) == 2
     has_stat = has_delta and bool(stat_map)
-    header = ["Suite", "Metric", *[f"`{r.run_id}`" for r in runs]]
-    align = ["---", "---", *["---:" for _ in runs]]
+    has_models = any(r.model for r in rows)
+    header = ["Suite"]
+    align = ["---"]
+    if has_models:
+        header.append("Model")
+        align.append("---")
+    header.extend(["Metric", *[f"`{r.run_id}`" for r in runs]])
+    align.extend(["---", *["---:" for _ in runs]])
     if has_delta:
         header.append("Delta")
         align.append("---:")
@@ -967,7 +1166,15 @@ def format_compare_markdown(
         "| " + " | ".join(align) + " |",
     ]
     for row in rows:
-        cells = [f"`{row.suite}`", row.metric_label]
+        cells = [f"`{row.suite}`"]
+        if has_models:
+            m_label = (
+                f"{row.model} ({row.format})"
+                if row.model and row.format
+                else (row.model or "-")
+            )
+            cells.append(m_label)
+        cells.append(row.metric_label)
         for r in runs:
             cells.append(
                 _fmt_md_score(row.scores.get(r.run_id), row.metric_label)
@@ -977,7 +1184,7 @@ def format_compare_markdown(
                 f"{row.delta:+.1f}" if row.delta is not None else "-"
             )
         if has_stat and stat_map is not None:
-            entry = stat_map.get(row.suite.lower())
+            entry = lookup_stat_entry(stat_map, row)
             if not entry:
                 cells.append("-")
             elif not entry.get("comparable", True):

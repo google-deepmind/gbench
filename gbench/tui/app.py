@@ -259,7 +259,7 @@ class GbenchTuiApp(App[int]):
 
     def _refresh_runs_views(self, *, active: int, queued: int) -> None:
         """Re-scan disk runs and update Dashboard and Results views."""
-        self.runs = scan_runs(self.results_dir)
+        self.runs = scan_runs(self.results_dir, catalog=self.catalog)
         self.query_one("#dashboard-pane", DashboardPane).refresh_data(
             catalog=self.catalog,
             hardware=self.hardware,
@@ -566,7 +566,7 @@ class GbenchTuiApp(App[int]):
         self.notify(f"Theme: {spec.label}", timeout=1.8)
 
     def action_refresh(self) -> None:
-        self.runs = scan_runs(self.results_dir)
+        self.runs = scan_runs(self.results_dir, catalog=self.catalog)
         if self._owns_hardware:
             self._refresh_hardware()
         qpane = self.query_one("#queue-pane", QueuePane)

@@ -24,7 +24,7 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widget import Widget
 from textual.widgets import Button, DataTable, Static
 
-from gbench.tui.data import EndpointEntry, RunRecord
+from gbench.tui.data import EndpointEntry, RunRecord, short_pillar
 from gbench.tui.fx import (
     metric_cell,
     mix_hex,
@@ -32,18 +32,6 @@ from gbench.tui.fx import (
     status_badge,
 )
 from gbench.tui.theme import PALETTE_SPECS, PaletteSpec
-
-_SHORT_PILLAR = {
-    "GENERAL KNOWLEDGE & SCIENTIFIC REASONING": "General",
-    "MATHEMATICS & PROOFS": "Math",
-    "CODING & ALGORITHMIC DESIGN": "Coding",
-    "LONG CONTEXT & RETRIEVAL": "LongCtx",
-    "TOOL USE & AGENTIC WORKFLOWS": "Agentic",
-    "MULTIMODAL VISION & GROUNDING": "Vision",
-    "SAFETY & ALIGNMENT": "Safety",
-    "PRETRAINING & BASE-MODEL EVALS": "Base",
-    "AUDIO & SPEECH UNDERSTANDING": "Audio",
-}
 
 
 def _headline_metric(run: RunRecord) -> tuple[float | None, str]:
@@ -399,7 +387,7 @@ class DashboardPane(Widget):
             chunks = []
             for pil in pillars:
                 raw = str(pil.get("label") or pil.get("title") or "")
-                short = _SHORT_PILLAR.get(raw.upper(), raw.title())
+                short = short_pillar(raw)
                 cnt = len(pil.get("suites") or [])
                 chunks.append(f"{short}:{cnt}")
             out.append("  ".join(chunks), style=Style(color=muted))

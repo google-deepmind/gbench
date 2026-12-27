@@ -37,7 +37,11 @@ from textual.widgets import (
 )
 from textual.widgets.selection_list import Selection
 
-from gbench.tui.data import EndpointEntry, SavedConfig
+from gbench.tui.data import (
+    EndpointEntry,
+    SavedConfig,
+    short_pillar,
+)
 from gbench.tui.fx import highlight_cli, requirement_chips
 from gbench.tui.theme import PALETTE_SPECS, PaletteSpec
 from gbench.tui.views.probe_panel import ProbePanel
@@ -77,19 +81,39 @@ SPECDEC_ALGO_OPTIONS = [
     ("Draft Model", "draft_model"),
 ]
 
-_SHORT_PILLARS = {
-    "GENERAL KNOWLEDGE & SCIENTIFIC REASONING": "General",
-    "MATHEMATICS & PROOFS": "Math",
-    "CODING & ALGORITHMIC DESIGN": "Coding",
-    "LONG CONTEXT & RETRIEVAL": "LongCtx",
-    "TOOL USE & AGENTIC WORKFLOWS": "Agentic",
-    "MULTIMODAL VISION & GROUNDING": "Vision",
-    "SAFETY & ALIGNMENT": "Safety",
-    "PRETRAINING & BASE-MODEL EVALS": "Base",
-    "AUDIO & SPEECH UNDERSTANDING": "Audio",
-}
-
 META_TARGETS = ("all", "pt", "safety", "audio")
+
+_MODELED_SPEC_FIELDS: frozenset[str] = frozenset(
+    {
+        "mode",
+        "models",
+        "remote_endpoint",
+        "tokenizer",
+        "eval_thinking",
+        "skip_existing",
+        "eval_limit",
+        "eval_concurrency",
+        "sandboxes",
+        "max_output_tokens",
+        "temperature",
+        "num_gpus",
+        "tensor_parallel",
+        "tool_call_parser",
+        "reasoning_parser",
+        "evals",
+        "evals_only",
+        "golden_only",
+        "golden_track",
+        "quality_only",
+        "preset",
+        "dataset",
+        "serving_only",
+        "text_only",
+        "no_stress_test",
+        "specdec_algorithm",
+        "draft_model",
+    }
+)
 
 
 def _split_csv(raw: str) -> List[str]:
@@ -147,14 +171,14 @@ class RunBuilderPane(Widget):
         self._saved_configs: Dict[str, SavedConfig] = {}
         self._syncing_endpoints: bool = False
         self._syncing_configs: bool = False
+        self._passthrough_fields: Dict[str, Any] = {}
 
     def compose(self) -> ComposeResult:
         pillar_opts = [("All Pillars", "__all__")]
         for pillar in self._catalog.get("pillars") or []:
             label = str(pillar.get("label") or pillar.get("title") or "")
             if label:
-                short = _SHORT_PILLARS.get(label.upper(), label.title())
-                pillar_opts.append((short, label))
+                pillar_opts.append((short_pillar(label), label))
 
         with Horizontal(classes="split-horizontal"):
             with VerticalScroll(id="rb-config-card", classes="card pane-left"):
@@ -444,8 +468,7 @@ class RunBuilderPane(Widget):
         if query:
             btn.label = "All Shown"
         elif pillar_val != "__all__":
-            short = _SHORT_PILLARS.get(pillar_val.upper(), pillar_val.title())
-            btn.label = f"All {short}"
+            btn.label = f"All {short_pillar(pillar_val)}"
         else:
             btn.label = "all"
 
@@ -553,34 +576,37 @@ class RunBuilderPane(Widget):
         tokenizer = (
             self.query_one("#rb-tokenizer", Input).value.strip() or None
         )
-        data: Dict[str, Any] = {
-            "mode": mode,
-            "models": models,
-            "remote_endpoint": endpoint,
-            "tokenizer": tokenizer,
-            "evals": self.selected_evals(),
-            "eval_thinking": bool(
-                self.query_one("#rb-thinking", Switch).value
-            ),
-            "skip_existing": bool(
-                self.query_one("#rb-skip-existing", Switch).value
-            ),
-            "golden_track": str(
-                self.query_one("#rb-golden-track", Select).value or "all"
-            ),
-            "preset": str(
-                self.query_one("#rb-preset", Select).value or "quick"
-            ),
-            "serving_only": bool(
-                self.query_one("#rb-serving-only", Switch).value
-            ),
-            "text_only": bool(
-                self.query_one("#rb-text-only", Switch).value
-            ),
-            "no_stress_test": bool(
-                self.query_one("#rb-no-stress", Switch).value
-            ),
-        }
+        data: Dict[str, Any] = dict(self._passthrough_fields)
+        data.update(
+            {
+                "mode": mode,
+                "models": models,
+                "remote_endpoint": endpoint,
+                "tokenizer": tokenizer,
+                "evals": self.selected_evals(),
+                "eval_thinking": bool(
+                    self.query_one("#rb-thinking", Switch).value
+                ),
+                "skip_existing": bool(
+                    self.query_one("#rb-skip-existing", Switch).value
+                ),
+                "golden_track": str(
+                    self.query_one("#rb-golden-track", Select).value or "all"
+                ),
+                "preset": str(
+                    self.query_one("#rb-preset", Select).value or "quick"
+                ),
+                "serving_only": bool(
+                    self.query_one("#rb-serving-only", Switch).value
+                ),
+                "text_only": bool(
+                    self.query_one("#rb-text-only", Switch).value
+                ),
+                "no_stress_test": bool(
+                    self.query_one("#rb-no-stress", Switch).value
+                ),
+            }
+        )
         ds = str(self.query_one("#rb-dataset", Select).value or "__auto__")
         if ds != "__auto__":
             data["dataset"] = ds
@@ -606,6 +632,15 @@ class RunBuilderPane(Widget):
                 data[key] = raw
         return data
 
+    def _notify_probe_only_key(self, endpoint: EndpointEntry) -> None:
+        if endpoint.api_key_env:
+            self.app.notify(
+                f"Note: '{endpoint.api_key_env}' is probe-only; "
+                "gbench runs read standard env vars (e.g. OPENAI_API_KEY).",
+                severity="information",
+                timeout=4.0,
+            )
+
     def apply_endpoint(self, endpoint: EndpointEntry) -> None:
         """Populate remote endpoint, model, and tokenizer from saved entry."""
         self.query_one("#rb-endpoint", Input).value = endpoint.url
@@ -617,10 +652,19 @@ class RunBuilderPane(Widget):
             tok_inp = self.query_one("#rb-tokenizer", Input)
             if not tok_inp.value.strip():
                 tok_inp.value = endpoint.default_tokenizer
+        self._notify_probe_only_key(endpoint)
         self.refresh_preview()
 
     def load_from_spec(self, spec_data: Dict[str, Any]) -> None:
         """Populate all form fields from a JobSpec dict or run metadata."""
+        known_fields = set(JobSpec.model_fields)
+        self._passthrough_fields = {
+            k: v
+            for k, v in spec_data.items()
+            if k in known_fields
+            and k not in _MODELED_SPEC_FIELDS
+            and v not in (None, False, "", [], {})
+        }
         mode = str(spec_data.get("mode") or "evals")
         valid_modes = {v for _, v in MODE_OPTIONS}
         if mode not in valid_modes:
@@ -714,10 +758,7 @@ class RunBuilderPane(Widget):
     def _suite_option_prompt(self, suite: Dict[str, Any]) -> Text:
         t = self._palette.theme
         name = str(suite.get("name") or "")[:20]
-        pillar = _SHORT_PILLARS.get(
-            str(suite.get("pillar") or "").upper(),
-            str(suite.get("pillar") or "").title(),
-        )[:8]
+        pillar = short_pillar(str(suite.get("pillar") or ""))[:8]
         out = Text()
         out.append(f"{name:<20}", style=Style(color=t.foreground, bold=True))
         out.append(
@@ -763,10 +804,14 @@ class RunBuilderPane(Widget):
             )
             gated_n = sum(1 for s in selected_dicts if s.get("gated"))
             tools_n = sum(
-                1 for s in selected_dicts if s.get("requires_tools")
+                1
+                for s in selected_dicts
+                if s.get("tool_calling") or s.get("requires_tools")
             )
             net_n = sum(
-                1 for s in selected_dicts if s.get("requires_network")
+                1
+                for s in selected_dicts
+                if s.get("per_task_network") or s.get("requires_network")
             )
             text.append("\n")
             reqs: List[Tuple[str, str]] = []
@@ -931,19 +976,22 @@ class RunBuilderPane(Widget):
         if parse_errors:
             return None, parse_errors
 
-        payload: Dict[str, Any] = {
-            "mode": mode,
-            "models": models,
-            "remote_endpoint": endpoint,
-            "tokenizer": tokenizer,
-            "eval_thinking": thinking,
-            "skip_existing": skip_existing,
-            "eval_limit": eval_limit,
-            "eval_concurrency": eval_concurrency,
-            "sandboxes": sandboxes,
-            "max_output_tokens": max_output_tokens,
-            "temperature": temperature,
-        }
+        payload: Dict[str, Any] = dict(self._passthrough_fields)
+        payload.update(
+            {
+                "mode": mode,
+                "models": models,
+                "remote_endpoint": endpoint,
+                "tokenizer": tokenizer,
+                "eval_thinking": thinking,
+                "skip_existing": skip_existing,
+                "eval_limit": eval_limit,
+                "eval_concurrency": eval_concurrency,
+                "sandboxes": sandboxes,
+                "max_output_tokens": max_output_tokens,
+                "temperature": temperature,
+            }
+        )
         if not endpoint:
             payload["num_gpus"] = num_gpus
             payload["tensor_parallel"] = tensor_parallel
@@ -1068,7 +1116,16 @@ class RunBuilderPane(Widget):
             val_box.update("✗ " + "\n✗ ".join(errors[:5]))
         else:
             val_box.set_classes("badge-ok")
-            val_box.update("✓ Valid canonical gbench command")
+            if self._passthrough_fields:
+                extra_keys = ", ".join(sorted(self._passthrough_fields)[:6])
+                if len(self._passthrough_fields) > 6:
+                    extra_keys += ", ..."
+                val_box.update(
+                    "✓ Valid canonical gbench command "
+                    f"(preserving: {extra_keys})"
+                )
+            else:
+                val_box.update("✓ Valid canonical gbench command")
 
     def on_selection_list_selected_changed(
         self, event: SelectionList.SelectedChanged[str]
@@ -1139,6 +1196,7 @@ class RunBuilderPane(Widget):
                     self.query_one("#rb-tokenizer", Input).value = (
                         entry.default_tokenizer
                     )
+                self._notify_probe_only_key(entry)
                 self.refresh_preview()
             return
         self.refresh_preview()
