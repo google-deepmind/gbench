@@ -35,6 +35,7 @@ from gbench.tui.data import (
 )
 from gbench.tui.fx import requirement_chips
 from gbench.tui.theme import PALETTE_SPECS, PaletteSpec
+from gbench.web.security import validate_remote_endpoint
 
 _PILLAR_INDEX = {k: idx for idx, k in enumerate(SHORT_PILLARS)}
 
@@ -402,9 +403,17 @@ class SuitesEndpointsPane(Widget):
                 severity="warning",
             )
             return
+        try:
+            clean_url = validate_remote_endpoint(url, resolve_dns=False)
+        except ValueError as exc:
+            self.app.notify(
+                f"Invalid endpoint URL: {exc}",
+                severity="error",
+            )
+            return
         entry = EndpointEntry(
             name=name,
-            url=url,
+            url=clean_url,
             api_key_env=key_env,
             default_model=model,
             default_tokenizer=tok,

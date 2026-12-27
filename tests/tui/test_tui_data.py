@@ -170,9 +170,10 @@ def test_endpoint_store_roundtrip_and_probe(tmp_path, monkeypatch):
     monkeypatch.setenv("MY_API_KEY", "secret-token")
     captured = {}
 
-    def fake_get(url, headers=None, timeout=None):
+    def fake_get(url, headers=None, timeout=None, allow_redirects=True):
         captured["url"] = url
         captured["headers"] = headers
+        captured["allow_redirects"] = allow_redirects
         return fake_resp
 
     monkeypatch.setattr("gbench.tui.data.requests.get", fake_get)
@@ -182,6 +183,16 @@ def test_endpoint_store_roundtrip_and_probe(tmp_path, monkeypatch):
     assert "1 models" in msg
     assert captured["url"] == "http://127.0.0.1:8000/v1/models"
     assert captured["headers"] == {"Authorization": "Bearer secret-token"}
+    assert captured["allow_redirects"] is False
+
+    fake_resp.status_code = 302
+    ok_redir, _, msg_redir = probe_endpoint(entry.url)
+    assert ok_redir is False
+    assert "redirect" in msg_redir.lower()
+
+    if hasattr(store.path, "stat"):
+        mode = store.path.stat().st_mode & 0o777
+        assert mode == 0o600
 
     store.remove("local-vllm")
     assert store.load() == []

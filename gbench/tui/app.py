@@ -114,7 +114,7 @@ class GbenchTuiApp(App[int]):
         )
         self._owns_hardware = hardware is None
         self.hardware: Dict[str, Any] = (
-            hardware if hardware is not None else load_hardware()
+            hardware if hardware is not None else {}
         )
         self.endpoint_store = EndpointStore(self.config_dir / "endpoints.json")
         self.config_store = ConfigStore(self.config_dir / "configs.json")
@@ -258,18 +258,60 @@ class GbenchTuiApp(App[int]):
             return
 
     def _refresh_runs_views(self, *, active: int, queued: int) -> None:
-        """Re-scan disk runs and update Dashboard and Results views."""
-        self.runs = scan_runs(self.results_dir, catalog=self.catalog)
-        self.query_one("#dashboard-pane", DashboardPane).refresh_data(
-            catalog=self.catalog,
-            hardware=self.hardware,
-            runs=self.runs,
-            endpoints=self.endpoint_store.load(),
-            active_jobs=active,
-            queued_jobs=queued,
-            palette=self._palette,
+        """Re-scan disk runs off the UI thread and refresh views."""
+        self._scan_runs_worker(
+            active=active, queued=queued, include_stores=False
         )
-        self.query_one("#results-pane", ResultsPane).set_runs(self.runs)
+
+    @work(thread=True, exclusive=True, group="scan-runs")
+    def _scan_runs_worker(
+        self,
+        *,
+        active: int,
+        queued: int,
+        include_stores: bool = True,
+    ) -> None:
+        runs = scan_runs(self.results_dir, catalog=self.catalog)
+        self.call_from_thread(
+            self._apply_scanned_runs,
+            runs,
+            active=active,
+            queued=queued,
+            include_stores=include_stores,
+        )
+
+    def _apply_scanned_runs(
+        self,
+        runs: List[RunRecord],
+        *,
+        active: int,
+        queued: int,
+        include_stores: bool = True,
+    ) -> None:
+        if not self.is_running:
+            return
+        self.runs = runs
+        try:
+            endpoints = self.endpoint_store.load()
+            self.query_one("#dashboard-pane", DashboardPane).refresh_data(
+                catalog=self.catalog,
+                hardware=self.hardware,
+                runs=self.runs,
+                endpoints=endpoints,
+                active_jobs=active,
+                queued_jobs=queued,
+                palette=self._palette,
+            )
+            self.query_one("#results-pane", ResultsPane).set_runs(self.runs)
+            if include_stores:
+                rb = self.query_one("#run-builder-pane", RunBuilderPane)
+                rb.set_endpoints(endpoints)
+                rb.set_configs(self.config_store.load())
+                self.query_one(
+                    "#suites-pane", SuitesEndpointsPane
+                ).refresh_endpoints()
+        except NoMatches:
+            return
 
     def sync_endpoints(self) -> None:
         """Push saved endpoints to New Run selector and Dashboard KPI."""
@@ -566,30 +608,15 @@ class GbenchTuiApp(App[int]):
         self.notify(f"Theme: {spec.label}", timeout=1.8)
 
     def action_refresh(self) -> None:
-        self.runs = scan_runs(self.results_dir, catalog=self.catalog)
         if self._owns_hardware:
             self._refresh_hardware()
         qpane = self.query_one("#queue-pane", QueuePane)
         qpane.refresh_queue()
         self._last_terminal_sig = qpane.terminal_signature()
         active, queued = qpane.counts()
-        endpoints = self.endpoint_store.load()
-        self.query_one("#dashboard-pane", DashboardPane).refresh_data(
-            catalog=self.catalog,
-            hardware=self.hardware,
-            runs=self.runs,
-            endpoints=endpoints,
-            active_jobs=active,
-            queued_jobs=queued,
-            palette=self._palette,
+        self._scan_runs_worker(
+            active=active, queued=queued, include_stores=True
         )
-        rb = self.query_one("#run-builder-pane", RunBuilderPane)
-        rb.set_endpoints(endpoints)
-        rb.set_configs(self.config_store.load())
-        self.query_one("#results-pane", ResultsPane).set_runs(self.runs)
-        self.query_one(
-            "#suites-pane", SuitesEndpointsPane
-        ).refresh_endpoints()
 
     def _on_suite_picked(self, suite_name: str) -> None:
         self.query_one("#run-builder-pane", RunBuilderPane).add_suite(

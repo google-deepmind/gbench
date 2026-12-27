@@ -15,10 +15,11 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from rich.style import Style
 from rich.text import Text
+from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.widget import Widget
@@ -64,6 +65,8 @@ class ResultsPane(Widget):
         self._active_scores: List[SuiteScore] = []
         self._active_run: Optional[RunRecord] = None
         self._active_stat_map: StatMap = {}
+        self._active_stat_pair: Optional[Tuple[str, str]] = None
+        self._compare_gen: int = 0
         self._active_compare_rows: List[ComparisonRow] = []
 
     def compose(self) -> ComposeResult:
@@ -273,12 +276,22 @@ class ResultsPane(Widget):
             chosen.sort(key=lambda r: self._compare_ids.index(r.run_id))
             self._active_run = None
             self._active_scores = []
-            stat_map = (
-                statistical_compare(chosen[0], chosen[1])
+            pair_key = (
+                (chosen[0].run_id, chosen[1].run_id)
                 if len(chosen) == 2
-                else {}
+                else None
             )
-            self._active_stat_map = stat_map
+            if pair_key is None:
+                self._active_stat_map = {}
+                self._active_stat_pair = None
+            elif self._active_stat_pair != pair_key:
+                self._active_stat_map = {}
+                self._active_stat_pair = pair_key
+                self._compare_gen += 1
+                self._compute_stat_compare(
+                    chosen[0], chosen[1], pair_key, self._compare_gen
+                )
+            stat_map = self._active_stat_map
             title.update(f"Side-by-Side Comparison ({len(chosen)} runs)")
             meta.update(
                 "Runs: " + "  vs  ".join(r.run_id for r in chosen)
@@ -355,6 +368,7 @@ class ResultsPane(Widget):
         self._active_run = run
         self._active_scores = list(run.scores) if run is not None else []
         self._active_stat_map = {}
+        self._active_stat_pair = None
         self._active_compare_rows = []
         title.update("Run Detail")
         if run is None:
@@ -515,6 +529,35 @@ class ResultsPane(Widget):
             elif len(self._compare_ids) >= 2:
                 self._update_compare_meta(event.cursor_row)
 
+    @work(thread=True, exclusive=True, group="stat-compare")
+    def _compute_stat_compare(
+        self,
+        run_a: RunRecord,
+        run_b: RunRecord,
+        pair_key: Tuple[str, str],
+        gen: int,
+    ) -> None:
+        stat_map = statistical_compare(run_a, run_b)
+        self.app.call_from_thread(
+            self._apply_stat_compare, stat_map, pair_key, gen
+        )
+
+    def _apply_stat_compare(
+        self,
+        stat_map: StatMap,
+        pair_key: Tuple[str, str],
+        gen: int,
+    ) -> None:
+        if (
+            not self.is_mounted
+            or gen != self._compare_gen
+            or self._active_stat_pair != pair_key
+        ):
+            return
+        self._active_stat_map = stat_map
+        self._render_detail()
+        self._update_compare_meta(0)
+
     def on_data_table_row_selected(
         self, event: DataTable.RowSelected
     ) -> None:
@@ -527,9 +570,23 @@ class ResultsPane(Widget):
         if not (0 <= idx < len(self._active_scores)):
             return
         item = self._active_scores[idx]
-        traces = load_suite_traces(self._active_run.path, item.suite)
+        self._load_traces_worker(self._active_run, item)
+
+    @work(thread=True, exclusive=True, group="load-traces")
+    def _load_traces_worker(self, run: RunRecord, item: SuiteScore) -> None:
+        traces = load_suite_traces(run.path, item.suite)
+        self.app.call_from_thread(self._open_trace_modal, run, item, traces)
+
+    def _open_trace_modal(
+        self,
+        run: RunRecord,
+        item: SuiteScore,
+        traces: List[Dict[str, Any]],
+    ) -> None:
+        if not self.is_mounted:
+            return
         summary_lines = [
-            f"Run:    {self._active_run.run_id} ({self._active_run.mode})",
+            f"Run:    {run.run_id} ({run.mode})",
             f"Suite:  {item.suite} · Model: {item.model or '-'}",
             f"Status: {item.status} · Score: {item.score} {item.metric_label}",
         ]

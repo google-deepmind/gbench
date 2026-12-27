@@ -1279,6 +1279,14 @@ class RunBuilderPane(Widget):
                     severity="warning",
                 )
                 return
+            try:
+                clean_url = validate_remote_endpoint(url, resolve_dns=False)
+            except ValueError as exc:
+                self.app.notify(
+                    f"Invalid endpoint URL: {exc}",
+                    severity="error",
+                )
+                return
             models = _split_csv(self.query_one("#rb-models", Input).value)
             model = models[0] if models else None
             tok = (
@@ -1295,7 +1303,7 @@ class RunBuilderPane(Widget):
                     confirm_label="Save Endpoint",
                 ),
                 callback=lambda name: self._finish_save_ep(
-                    name, url, model, tok
+                    name, clean_url, model, tok
                 ),
             )
             return

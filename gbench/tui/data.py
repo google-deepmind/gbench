@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+import tempfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -781,6 +782,36 @@ def compare_runs(runs: Sequence[RunRecord]) -> List[ComparisonRow]:
     return rows
 
 
+def _atomic_write_json(
+    path: Path, payload: Any, *, sort_keys: bool = False
+) -> None:
+    """Atomically write JSON with restrictive `0o600` file permissions."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(payload, indent=2, sort_keys=sort_keys) + "\n"
+    fd, tmp_name = tempfile.mkstemp(
+        dir=str(path.parent),
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        try:
+            os.chmod(tmp_path, 0o600)
+        except OSError:
+            pass
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
 class EndpointStore:
     """Lightweight JSON store for saved OpenAI-compatible remote endpoints."""
 
@@ -832,12 +863,8 @@ class EndpointStore:
         return entries
 
     def save(self, entries: Sequence[EndpointEntry]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = [asdict(entry) for entry in entries]
-        self.path.write_text(
-            json.dumps(payload, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        _atomic_write_json(self.path, payload)
 
     def upsert(self, entry: EndpointEntry) -> List[EndpointEntry]:
         entries = [e for e in self.load() if e.name != entry.name]
@@ -874,10 +901,17 @@ def probe_endpoint(
             headers["Authorization"] = f"Bearer {token}"
 
     try:
-        resp = requests.get(models_url, headers=headers, timeout=timeout_s)
+        resp = requests.get(
+            models_url,
+            headers=headers,
+            timeout=timeout_s,
+            allow_redirects=False,
+        )
     except requests.RequestException as exc:
         return False, [], str(exc)
 
+    if 300 <= resp.status_code < 400:
+        return False, [], f"HTTP {resp.status_code} redirect rejected"
     if resp.status_code >= 400:
         return False, [], f"HTTP {resp.status_code}"
 
@@ -911,11 +945,7 @@ class PreferencesStore:
         return raw if isinstance(raw, dict) else {}
 
     def save(self, prefs: Dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(
-            json.dumps(prefs, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
+        _atomic_write_json(self.path, prefs, sort_keys=True)
 
     def get_theme(self) -> Optional[str]:
         val = self.load().get("theme")
@@ -963,12 +993,8 @@ class ConfigStore:
         return out
 
     def save(self, configs: Sequence[SavedConfig]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = [asdict(cfg) for cfg in configs]
-        self.path.write_text(
-            json.dumps(payload, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        _atomic_write_json(self.path, payload)
 
     def upsert(self, config: SavedConfig) -> List[SavedConfig]:
         items = [c for c in self.load() if c.name != config.name]
