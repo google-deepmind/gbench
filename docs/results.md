@@ -132,6 +132,9 @@ difference B-A with a 95% interval, the questions B wins, loses and ties, a p-va
 - **Unscored and lost samples** count as 0 and are counted (`unscored_*`, `missing_*`). A saved
   headline leaves unscored samples out, so the two numbers can differ; a note then gives both. A
   difference that disappears when those samples are left out is reported as `no clear difference`.
+  If a run counts more samples than the two sets of traces can account for, the suite is
+  `not comparable`. For example, if both runs lost the same attempt, neither can tell us
+  which question to count it against.
 - **What is compared.** `is_correct`, or the graded field that makes the headline of `textvqa`,
   `spoken_squad` and `graphwalks`. For a suite whose headline is something else (a macro average, a
   rubric mean, pass@2, ...) a note says that the verdict is not about the headline.

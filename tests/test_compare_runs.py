@@ -277,6 +277,32 @@ def test_a_missing_sample_counts_as_0_or_is_another_question_set(run):
     assert "global_idx 30" in row["reason"]
 
 
+def test_shared_missing_question_cannot_create_a_winner(run):
+    # Six wins for B and one for A. Losing both traces of A's win
+    # must not turn a 6-1 comparison into a significant 6-0 result.
+    a, b = run("a", wrong=range(6)), run("b", wrong=[6])
+    control = _only(compare_runs(a, b))
+    assert control["verdict"] == "no clear difference"
+    assert control["p_value"] == 0.125
+    for directory in (a, b):
+        _edit(directory, lambda r: r.update(sample_traces=[
+            t for t in r["sample_traces"] if t["global_idx"] != 6
+        ]))
+    row = _only(compare_runs(a, b))
+    assert row["verdict"] == "not comparable"
+    assert "neither run" in row["reason"]
+
+
+def test_disjoint_missing_traces_can_still_be_paired(run):
+    a, b = run("a"), run("b")
+    _edit(a, lambda r: r["sample_traces"].pop(0))
+    _edit(b, lambda r: r["sample_traces"].pop(1))
+    row = _only(compare_runs(a, b))
+    assert row["comparable"] and row["questions"] == N
+    assert row["missing_a"] == row["missing_b"] == 1
+    assert row["score_a"] == row["score_b"] == 97.5
+
+
 def test_attempts_of_one_question_are_one_observation(run):
     # Both attempts at 0-4 fail in A only: 10 discordant samples, but 5 questions.
     a = run("a", wrong=lambda i, k: i < 5, attempt_count=2)

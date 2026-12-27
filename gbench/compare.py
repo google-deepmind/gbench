@@ -439,7 +439,16 @@ def compare_results(a: Entry, b: Entry) -> Dict[str, Any]:
     for side, other, result in (("a", "b", ra), ("b", "a", rb)):
         only = [_label(q) for q in questions if q not in sides[side]]
         row[f"only_in_{other}"] = only
-        if missing[side] <= _lost(result):
+        # A loss absent from both runs has no key in the union above.
+        # Ignoring it can change the denominator and even the verdict.
+        lost = _lost(result)
+        if lost > missing[side]:
+            problems.append(
+                f"run {side.upper()} counts {lost - missing[side]} additional "
+                "sample(s) that neither run can identify from its traces"
+            )
+            continue
+        if missing[side] == lost:
             continue
         if only:
             named = ", ".join(only[:_NAMED] + ["..."] * (len(only) > _NAMED))
