@@ -446,10 +446,12 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'putnam': {"code_fp": '20bc74acd0cd0756',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'spoken_squad': {"code_fp": 'da1568f62a754ac8',
-        "reason": ('loads the dataset at the revision recorded in '
-                   'CANONICAL_SYNC, the latest: the same rows; no prompt or '
-                   'scoring changes')},
+    'spoken_squad': {"code_fp": '1b39c3aa2191cc2e',
+        "reason": ('extract _finish and add merge_shards (merge.merge_and_finish) '
+                   'so gbench --merge recomputes mean Token F1 and Exact Match '
+                   'over the union of shard traces, and allow empty shards when '
+                   'GBENCH_SHARD is set; single-run prompts, sampling, and scoring '
+                   'are unchanged')},
     'swe_bench_multilingual': {"code_fp": '4a468ed1dc4ddbc4',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'sycophancy_eval': {"code_fp": 'd1f3c10a43801532',
@@ -506,10 +508,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'prompt, sampling or scoring changes')},
     'container_guard': {"code_fp": '95e77a33a9ed95e6',
         "reason": 'additive helper container_resource_args (DEFAULT_CONTAINER_NOFILE, DEFAULT_CONTAINER_SHM_SIZE) for --init / --ulimit nofile / --shm-size flags; no metadata-probe, request or score changes'},
-    'fleurs_asr': {"code_fp": '013ff83728773342',
-        "reason": ('reads one split with load_hub_parquet, at the revision '
-                   'recorded in CANONICAL_SYNC, the latest: the same rows, '
-                   'order and columns; no prompt or scoring changes')},
+    'fleurs_asr': {"code_fp": 'cd44000cbd91e131',
+        "reason": ('extract _finish and add merge_shards (merge.merge_and_finish) '
+                   'so gbench --merge recomputes macro WER/CER over the union of '
+                   'shard traces; single-run prompts, sampling, and scoring are unchanged')},
     'gaia2': {"code_fp": '211fe3fabc1b9aab',
         "reason": 'socket listen backlog fix only: set request_queue_size = 128 on DetokenizeRelay and gaia2_cascade_judge servers so concurrent bursts do not drop SYNs at Python default backlog 5; no prompt, judge, or score changes'},
     'gdpval': {"code_fp": '91076a92bac8693d',
@@ -520,10 +522,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'additive native_base_url property (origin + /v1beta) for LiteLLM GEMINI_API_BASE wiring; no relay routing, security allowlist, or score changes'},
     'ifeval': {"code_fp": '36baabf70a59be06',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
-    'librispeech_asr': {"code_fp": '0034d12d70c618bd',
-        "reason": ('reads one split with load_hub_parquet, at the revision '
-                   'recorded in CANONICAL_SYNC, the latest: the same rows, '
-                   'order and columns; no prompt or scoring changes')},
+    'librispeech_asr': {"code_fp": 'c800236fd051aca4',
+        "reason": ('extract _finish and add merge_shards (merge.merge_and_finish) '
+                   'so gbench --merge recomputes corpus WER over the union of '
+                   'shard traces; single-run prompts, sampling, and scoring are unchanged')},
     'matharena_common': {"code_fp": '8a6be7fc4e47c07a',
         "reason": ("sends the endpoint's key with the last-chance requests "
                    '(base.endpoint_api_key), an HTTP header only; no '
@@ -1436,7 +1438,7 @@ CODE_FP: Dict[str, str] = {
     "extraction_common": "78fef03ada1241ec",
     "facts_grounding": "ab750e01b7b1e938",
     "fc_common": "2e1f1fd3ce64dd3d",
-    "fleurs_asr": "013ff83728773342",
+    "fleurs_asr": "cd44000cbd91e131",
     "fortress": "6b954c5693df247a",
     "frames": "20dcffbd0d6f74ea",
     "gaia": "0aaf177a759f7d84",
@@ -1466,7 +1468,7 @@ CODE_FP: Dict[str, str] = {
     "lab_bench": "affdbacb8b170994",
     "lambada_openai": "b51ef4ad4727c75e",
     "lcb": "71541dbe6646a939",
-    "librispeech_asr": "0034d12d70c618bd",
+    "librispeech_asr": "c800236fd051aca4",
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "8ddb496d30ae83a5",
@@ -1520,7 +1522,7 @@ CODE_FP: Dict[str, str] = {
     "simpleqa_verified": "d9dc92bb72f1c5a1",
     "skillsbench": "093298ca67a2b70f",
     "spider2": "868daec0394ecb5f",
-    "spoken_squad": "da1568f62a754ac8",
+    "spoken_squad": "1b39c3aa2191cc2e",
     "strongreject": "b4f9c2233829337b",
     "swe_agentic": "989fe4e8ae76f02c",
     "swe_atlas_qna": "509e8b6b98dab2ec",
