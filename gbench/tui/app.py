@@ -51,6 +51,7 @@ from gbench.tui.views.run_builder import RunBuilderPane
 from gbench.tui.views.suites import SuitesEndpointsPane
 from gbench.tui.widgets import (
     CommandPaletteModal,
+    ConfirmModal,
     HelpModal,
     KeycapFooter,
     TopBar,
@@ -118,11 +119,11 @@ class GbenchTuiApp(App[int]):
         self.endpoint_store = EndpointStore(self.config_dir / "endpoints.json")
         self.config_store = ConfigStore(self.config_dir / "configs.json")
         self._owns_db = db is None
-        self.db = (
-            db
-            if db is not None
-            else JobDatabase(self.config_dir / "queue.sqlite3")
-        )
+        if db is not None:
+            self.db = db
+        else:
+            self.results_dir.mkdir(parents=True, exist_ok=True)
+            self.db = JobDatabase(self.results_dir / ".gbench_web.sqlite3")
         self.queue_manager = (
             queue_manager
             if queue_manager is not None
@@ -625,7 +626,30 @@ class GbenchTuiApp(App[int]):
         self.push_screen(HelpModal())
 
     def action_quit_app(self) -> None:
+        active = 0
+        try:
+            active, _ = self.query_one("#queue-pane", QueuePane).counts()
+        except NoMatches:
+            active = 0
+        if active > 0:
+            noun = "job is" if active == 1 else "jobs are"
+            self.push_screen(
+                ConfirmModal(
+                    title="Quit with active jobs?",
+                    message=(
+                        f"{active} benchmark {noun} currently running.\n"
+                        "Quitting will stop and cancel active subprocesses."
+                    ),
+                    confirm_label="Quit & Cancel Jobs",
+                ),
+                callback=self._on_quit_confirmed,
+            )
+            return
         self.exit(0)
+
+    def _on_quit_confirmed(self, confirmed: Optional[bool]) -> None:
+        if confirmed:
+            self.exit(0)
 
 
 def run_tui(

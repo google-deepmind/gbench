@@ -22,6 +22,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 from pydantic import ValidationError
 from rich.style import Style
 from rich.text import Text
+from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.widget import Widget
@@ -43,6 +44,7 @@ from gbench.tui.views.probe_panel import ProbePanel
 from gbench.tui.widgets import PromptModal
 from gbench.web.cli_contract import build_argv, validate_job_spec
 from gbench.web.schemas import JobSpec
+from gbench.web.security import validate_remote_endpoint
 
 MODE_OPTIONS = [
     ("Evals (--evals)", "evals"),
@@ -860,7 +862,9 @@ class RunBuilderPane(Widget):
         self._update_all_button_label()
         self._update_selected_summary()
 
-    def build_spec(self) -> Tuple[Optional[JobSpec], List[str]]:
+    def build_spec(
+        self, *, resolve_dns: bool = True
+    ) -> Tuple[Optional[JobSpec], List[str]]:
         """Construct and validate a canonical `JobSpec` from form fields."""
         mode = str(self.query_one("#rb-mode", Select).value or "evals")
         models = _split_csv(self.query_one("#rb-models", Input).value)
@@ -993,6 +997,16 @@ class RunBuilderPane(Widget):
             if draft:
                 payload["draft_model"] = draft
 
+        clean_endpoint: Optional[str] = None
+        if endpoint and not resolve_dns:
+            try:
+                clean_endpoint = validate_remote_endpoint(
+                    endpoint, resolve_dns=False
+                )
+            except ValueError as exc:
+                return None, [f"remote_endpoint: {exc}"]
+            payload["remote_endpoint"] = "http://127.0.0.1:8000/v1"
+
         try:
             spec = JobSpec(**payload)
         except ValidationError as exc:
@@ -1001,6 +1015,11 @@ class RunBuilderPane(Widget):
                 for e in exc.errors()
             ]
             return None, msgs
+
+        if clean_endpoint is not None:
+            spec = spec.model_copy(
+                update={"remote_endpoint": clean_endpoint}
+            )
 
         errors = validate_job_spec(spec)
         return spec, errors
@@ -1022,7 +1041,7 @@ class RunBuilderPane(Widget):
             mode == "specdec"
         )
         self._update_selected_summary()
-        spec, errors = self.build_spec()
+        spec, errors = self.build_spec(resolve_dns=False)
         self._last_spec = spec if not errors else None
         preview = self.query_one("#rb-cli-preview", Static)
         val_box = self.query_one("#rb-validation", Static)
@@ -1224,7 +1243,7 @@ class RunBuilderPane(Widget):
             return
 
         if bid == "btn-rb-copy":
-            spec, _ = self.build_spec()
+            spec, _ = self.build_spec(resolve_dns=False)
             if spec is None:
                 self.app.notify(
                     "Complete required fields to copy the CLI command.",
@@ -1241,15 +1260,58 @@ class RunBuilderPane(Widget):
 
         if bid not in ("btn-rb-submit", "btn-rb-preflight", "btn-rb-dryrun"):
             return
-        spec, errors = self.build_spec()
+        spec, errors = self.build_spec(resolve_dns=False)
         if spec is None or errors:
             self.app.notify(
                 "Fix validation errors before running.",
                 severity="warning",
             )
             return
+        draft = self.export_form_state()
+        if spec.remote_endpoint:
+            self._validate_dns_and_dispatch(bid, spec, draft)
+            return
+        self._dispatch_validated_action(bid, spec, draft)
+
+    @work(thread=True, exclusive=True, group="rb-dns-validate")
+    def _validate_dns_and_dispatch(
+        self, bid: str, spec: JobSpec, draft: Dict[str, Any]
+    ) -> None:
+        assert spec.remote_endpoint is not None
+        try:
+            clean_url = validate_remote_endpoint(
+                spec.remote_endpoint, resolve_dns=True
+            )
+        except ValueError as exc:
+            self.app.call_from_thread(
+                self._notify_dns_error, str(exc)
+            )
+            return
+        resolved_spec = spec.model_copy(
+            update={"remote_endpoint": clean_url}
+        )
+        self.app.call_from_thread(
+            self._dispatch_validated_action, bid, resolved_spec, draft
+        )
+
+    def _notify_dns_error(self, message: str) -> None:
+        if not self.is_mounted:
+            return
+        val_box = self.query_one("#rb-validation", Static)
+        val_box.set_classes("badge-err")
+        val_box.update(f"✗ remote_endpoint: {message}")
+        self.app.notify(
+            f"Endpoint validation failed: {message}",
+            severity="error",
+        )
+
+    def _dispatch_validated_action(
+        self, bid: str, spec: JobSpec, draft: Dict[str, Any]
+    ) -> None:
+        if not self.is_mounted:
+            return
         if hasattr(self.app, "remember_draft"):
-            self.app.remember_draft(self.export_form_state())  # type: ignore[attr-defined]
+            self.app.remember_draft(draft)  # type: ignore[attr-defined]
         if bid == "btn-rb-submit":
             if self._on_submit is not None:
                 self._on_submit(spec)

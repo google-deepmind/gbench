@@ -72,7 +72,10 @@ def build_cli_parser(prog: Optional[str] = None) -> argparse.ArgumentParser:
         "--config-dir",
         type=Path,
         default=None,
-        help="Directory for TUI state such as queue DB and saved endpoints.",
+        help=(
+            "Directory for TUI preferences, saved configs, and endpoints "
+            "(queue DB is shared with gbench-web under <results-dir>)."
+        ),
     )
     parser.add_argument(
         "--theme",
