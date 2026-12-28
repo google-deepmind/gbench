@@ -565,22 +565,32 @@ def compare_runs(dir_a: Path, dir_b: Path) -> Dict[str, Any]:
     rows = _compare_suites(found[0], found[1])
     tested = [r for r in rows if r["comparable"]]
     adjusted = holm([r["p_value"] for r in tested])
-    # The same question with the unscored samples left out: a difference made
-    # by an outage is not a difference between the models.
-    strict = holm([(r["scored_only"] or r)["p_value"] for r in tested])
-    for row, p, p_strict in zip(tested, adjusted, strict):
+    # Leaving out unscored questions can change the Holm rank of even a
+    # fully scored suite. Keep the same family of tests, using p = 1 for
+    # a suite with no fully scored pairs left.
+    scored = [
+        r["scored_only"] if r["questions_not_fully_scored"] else r
+        for r in tested
+    ]
+    strict = holm([s["p_value"] if s is not None else 1.0 for s in scored])
+    for row, p, only, p_strict in zip(tested, adjusted, scored, strict):
         row["p_holm"] = p
         row["verdict"] = _verdict(row, p)
-        rests = row["questions_not_fully_scored"]
-        if row["verdict"] == NO_DIFFERENCE or not rests:
+        if row["verdict"] == NO_DIFFERENCE:
             continue
-        only = row["scored_only"]
-        if only is None or _verdict(only, p_strict) != row["verdict"]:
+        if only is not None and _verdict(only, p_strict) == row["verdict"]:
+            continue
+        if row["questions_not_fully_scored"]:
             row["notes"].append(
                 f"{row['verdict']} only because of unscored or missing "
                 "samples: not so on the questions both runs scored"
             )
-            row["verdict"] = NO_DIFFERENCE
+        else:
+            row["notes"].append(
+                f"p Holm rises to {_p_text(p_strict)} when unscored or "
+                "missing samples in other suites are left out"
+            )
+        row["verdict"] = NO_DIFFERENCE
     return {
         "run_a": str(dir_a),
         "run_b": str(dir_b),

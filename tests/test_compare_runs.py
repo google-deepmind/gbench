@@ -402,6 +402,28 @@ def test_p_values_are_adjusted_over_the_suites(run, tmp_path):
     assert report["p_adjustment"] == "Holm over 2 suite(s)"
 
 
+@pytest.mark.parametrize("dead_b", [(), range(10, N)],
+                         ids=["some-paired", "none-paired"])
+def test_scored_only_holm_rechecks_fully_scored_suites(run, dead_b):
+    # Six wins give p = 0.03125. The other suite looks more significant only
+    # because requests failed. Its fully scored pairs are all ties, if any.
+    a, b = run("a", wrong=range(6)), run("b")
+    sources = run("c", dead=range(10)), run("d", dead=dead_b)
+    for dest, source in zip((a, b), sources):
+        result = json.loads(next(source.glob("eval_*.json")).read_text())
+        result["eval_name"] = "other"
+        (dest / "eval_other_m_hf.json").write_text(json.dumps(result))
+
+    complete, other = compare_runs(a, b)["suites"]
+    assert other["verdict"] == "no clear difference"
+    assert other["questions_not_fully_scored"] == 10 + len(dead_b)
+    assert complete["questions_not_fully_scored"] == 0
+    assert complete["p_value"] == complete["p_holm"] == 0.03125
+    # With the outages left out, the six wins need the two-suite correction.
+    assert complete["verdict"] == "no clear difference"
+    assert "0.0625" in " ".join(complete["notes"])
+
+
 def test_repeated_suite_rows_and_notes_identify_the_model_and_format(run):
     a, b = run("a"), run("b")
     for directory in (a, b):
