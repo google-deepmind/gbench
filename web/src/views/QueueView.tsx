@@ -153,7 +153,13 @@ export function QueueView({
   const leases = hardwareData?.leases ?? [];
   const paused = hardwareData?.paused ?? false;
 
-  const queuedJobs = jobs.filter((j) => j.status === 'queued');
+  // The API lists jobs newest first, but workers take the highest priority and
+  // then the lowest position. Show queued rows in that order so the arrows match.
+  const queuedJobs = jobs
+    .filter((j) => j.status === 'queued')
+    .sort((a, b) => b.priority - a.priority || a.position - b.position);
+  let nextQueued = 0;
+  const rows = jobs.map((j) => (j.status === 'queued' ? queuedJobs[nextQueued++] : j));
   const selectedJob = jobs.find((j) => j.id === selectedJobId) ?? jobs[0] ?? null;
 
   const leasedGpuCount = new Set(leases.flatMap((l) => l.gpu_uuids)).size;
@@ -348,7 +354,7 @@ export function QueueView({
                     </td>
                   </tr>
                 ) : (
-                  jobs.map((job) => {
+                  rows.map((job) => {
                     const selected = selectedJob?.id === job.id;
                     const qIdx = queuedJobs.findIndex((q) => q.id === job.id);
                     return (
