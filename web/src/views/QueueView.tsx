@@ -142,8 +142,16 @@ export function QueueView({
   onCloneToComposer,
   onOpenRun,
 }: QueueViewProps) {
+  // The API lists jobs newest first, but workers take the highest priority and
+  // then the lowest position. Show queued rows in that order so the arrows match.
+  const queuedJobs = jobs
+    .filter((j) => j.status === 'queued')
+    .sort((a, b) => b.priority - a.priority || a.position - b.position);
+  let nextQueued = 0;
+  const rows = jobs.map((j) => (j.status === 'queued' ? queuedJobs[nextQueued++] : j));
+
   const [selectedJobId, setSelectedJobId] = useState<string | null>(
-    () => jobs.find((j) => j.status === 'running')?.id ?? jobs[0]?.id ?? null,
+    () => jobs.find((j) => j.status === 'running')?.id ?? rows[0]?.id ?? null,
   );
   const [cancelTarget, setCancelTarget] = useState<JobSummary | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -153,14 +161,7 @@ export function QueueView({
   const leases = hardwareData?.leases ?? [];
   const paused = hardwareData?.paused ?? false;
 
-  // The API lists jobs newest first, but workers take the highest priority and
-  // then the lowest position. Show queued rows in that order so the arrows match.
-  const queuedJobs = jobs
-    .filter((j) => j.status === 'queued')
-    .sort((a, b) => b.priority - a.priority || a.position - b.position);
-  let nextQueued = 0;
-  const rows = jobs.map((j) => (j.status === 'queued' ? queuedJobs[nextQueued++] : j));
-  const selectedJob = jobs.find((j) => j.id === selectedJobId) ?? jobs[0] ?? null;
+  const selectedJob = jobs.find((j) => j.id === selectedJobId) ?? rows[0] ?? null;
 
   const leasedGpuCount = new Set(leases.flatMap((l) => l.gpu_uuids)).size;
   const leasedPorts = leases

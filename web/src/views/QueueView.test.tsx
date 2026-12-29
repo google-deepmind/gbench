@@ -27,7 +27,9 @@ vi.mock('../api/client', () => ({
   resumeQueue: vi.fn(),
 }));
 
-vi.mock('../components/LogViewer', () => ({ LogViewer: () => null }));
+vi.mock('../components/LogViewer', () => ({
+  LogViewer: ({ job }: { job: JobSummary | null }) => <div data-testid="log-job">{job?.id}</div>,
+}));
 
 afterEach(() => {
   cleanup();
@@ -64,11 +66,13 @@ function renderQueue(jobs: JobSummary[]) {
 }
 
 function rowOf(id: string): HTMLElement {
-  return screen.getByText(id).closest('tr')!;
+  return within(screen.getByRole('table')).getByText(id).closest('tr')!;
 }
 
 function shownIds(): string[] {
-  return screen.getAllByText(/^job-/).map((el) => el.textContent ?? '');
+  return within(screen.getByRole('table'))
+    .getAllByText(/^job-/)
+    .map((el) => el.textContent ?? '');
 }
 
 // GET /api/jobs returns newest first, while workers take the lowest position.
@@ -117,5 +121,10 @@ describe('QueueView reordering', () => {
     expect(down('job-a').disabled).toBe(false);
     expect(up('job-c').disabled).toBe(false);
     expect(down('job-c').disabled).toBe(true);
+  });
+
+  it('opens the log of the next job to run when nothing is running', () => {
+    renderQueue(newestFirst.slice(0, 3));
+    expect(screen.getByTestId('log-job').textContent).toBe('job-a');
   });
 });
