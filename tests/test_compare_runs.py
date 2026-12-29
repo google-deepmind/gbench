@@ -404,10 +404,15 @@ def test_p_values_are_adjusted_over_the_suites(run, tmp_path):
 
 @pytest.mark.parametrize("dead_b", [(), range(10, N)],
                          ids=["some-paired", "none-paired"])
-def test_scored_only_holm_rechecks_fully_scored_suites(run, dead_b):
-    # Six wins give p = 0.03125. The other suite looks more significant only
-    # because requests failed. Its fully scored pairs are all ties, if any.
-    a, b = run("a", wrong=range(6)), run("b")
+@pytest.mark.parametrize("wins, p, verdict", [
+    (6, 0.03125, "no clear difference"),
+    (7, 0.015625, "B higher"),
+])
+def test_scored_only_holm_rechecks_fully_scored_suites(
+        run, dead_b, wins, p, verdict):
+    # The other suite looks more significant only because requests failed.
+    # Its fully scored pairs are all ties, if any.
+    a, b = run("a", wrong=range(wins)), run("b")
     sources = run("c", dead=range(10)), run("d", dead=dead_b)
     for dest, source in zip((a, b), sources):
         result = json.loads(next(source.glob("eval_*.json")).read_text())
@@ -418,10 +423,13 @@ def test_scored_only_holm_rechecks_fully_scored_suites(run, dead_b):
     assert other["verdict"] == "no clear difference"
     assert other["questions_not_fully_scored"] == 10 + len(dead_b)
     assert complete["questions_not_fully_scored"] == 0
-    assert complete["p_value"] == complete["p_holm"] == 0.03125
-    # With the outages left out, the six wins need the two-suite correction.
-    assert complete["verdict"] == "no clear difference"
-    assert "0.0625" in " ".join(complete["notes"])
+    assert complete["p_value"] == complete["p_holm"] == p
+    # Doubling p changes the verdict for six wins but leaves seven significant.
+    assert complete["verdict"] == verdict
+    if wins == 6:
+        assert "0.0625" in " ".join(complete["notes"])
+    else:
+        assert complete["notes"] == []
 
 
 def test_repeated_suite_rows_and_notes_identify_the_model_and_format(run):
