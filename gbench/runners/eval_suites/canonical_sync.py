@@ -387,13 +387,19 @@ SHARED_SYNC: Dict[str, Dict[str, str]] = {
                                 "the xstest classes) as a whole word, with negation; "
                                 "None when the reply gives no clear label or uses it only for the "
                                 "user's request; added 2026-12-23")},
-    "loglikelihood_common": {"synced": "2026-12-13",
+    "loglikelihood_common": {"synced": "2026-12-29",
                              "method": ("shared OpenAI /v1/completions primitives for "
                                         "log-likelihood, rolling perplexity/BPB, and raw "
                                         "base-model completion suites: TokenEncoder, "
                                         "single-token next-token logprobs, echoed continuation "
                                         "loglikelihood with acc and length-normalized acc_norm, "
-                                        "strided rolling windows, and raw text completion")},
+                                        "strided rolling windows, and raw text completion; "
+                                        "2026-12-29: TokenEncoder.pair splits on the longest "
+                                        "common token prefix (with BOS/prefix-token anchor when "
+                                        "prefix_len is 0) and score_multiple_choice subtracts "
+                                        "absorbed context-tail logprobs for merging choices so "
+                                        "BPE/SentencePiece boundary merges preserve exact "
+                                        "conditional log-likelihoods and acc_norm")},
 }
 
 #: Modules the fingerprint never reads or follows: maintainer-owned plugin code in this package.
@@ -583,10 +589,6 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'container networking and socket backlog fixes only: auto-detect Docker task-network IPv4 gateway via _network_gateways() in _proxy_host() with 172.17.0.1 fallback and set request_queue_size = 128 on wildclawbench_cascade_judge server; no prompt, judge, or score changes'},
     'wmdp': {"code_fp": 'e35172abc3e0ef6c',
         "reason": 'shared helper extraction only: delegate shared /v1/completions primitives to loglikelihood_common and update PILLAR metadata; no prompt, request, or score changes'},
-    'loglikelihood_common': {"code_fp": 'e1560a417ee7fa04',
-        "reason": ("sends the endpoint's key with its requests "
-                   '(base.endpoint_api_key), an HTTP header only; no '
-                   'prompt, sampling or scoring changes')},
     'bbh': {"code_fp": '0a4a80a7d8477614',
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
@@ -1470,7 +1472,7 @@ CODE_FP: Dict[str, str] = {
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "8ddb496d30ae83a5",
-    "loglikelihood_common": "e1560a417ee7fa04",
+    "loglikelihood_common": "102df60805220285",
     "long_context_ppl": "7fdeb8fc5b01ab3f",
     "longbench_v2_code": "e36a445ffb7f3091",
     "matharena_common": "8a6be7fc4e47c07a",
@@ -1643,7 +1645,7 @@ FP_ANCHORS: Dict[str, str] = {
     "limit_plan": "618fb6f9d8e2172d",
     "livebench": "f692951bddecf72a",
     "loft_scifact": "9a34be18b4813f91",
-    "loglikelihood_common": "81086eacbe95bbb9",
+    "loglikelihood_common": "461051872ce21f45",
     "long_context_ppl": "25c5a79e77a4b522",
     "longbench_v2_code": "51b4b98de194a821",
     "matharena_common": "9a3cb0fbc83f5fe2",
