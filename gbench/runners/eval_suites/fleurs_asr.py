@@ -247,6 +247,7 @@ def run_fleurs_asr(
         temperature=kwargs.get("temperature"),
     )
     res["eval_limit_plan"] = eval_plan
+    flag_audio_cap(res)
     return _finish(res)
 
 
@@ -298,8 +299,11 @@ def _finish(res: Dict[str, Any]) -> Dict[str, Any]:
     res["headline_metrics"] = headline
     res["category_accuracy"] = cat_acc
 
-    res["leaderboard_comparable"] = True
-    res["leaderboard_comparable_reason"] = None
+    # flag_audio_cap's reason stays: a merge may run where the variable is not set
+    capped = [r for r in str(res.get("leaderboard_comparable_reason")).split("; ")
+              if r.startswith("audio clips capped at ")]
+    res["leaderboard_comparable"] = not capped
+    res["leaderboard_comparable_reason"] = "; ".join(capped) or None
     if len(cat_acc) < 102:
         add_comparability_reason(
             res,
@@ -308,7 +312,6 @@ def _finish(res: Dict[str, Any]) -> Dict[str, Any]:
     limit = (res.get("eval_limit_plan") or {}).get("limit")
     if limit:
         add_comparability_reason(res, f"subset run (--eval-limit {limit})")
-    flag_audio_cap(res)
     if res.get("status") != "success":
         add_comparability_reason(res, f"status={res.get('status')}")
     return finalize_shard_fields(res)
