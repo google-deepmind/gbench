@@ -475,10 +475,9 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'are unchanged')},
     'swe_bench_multilingual': {"code_fp": '4a468ed1dc4ddbc4',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'sycophancy_eval': {"code_fp": 'd1f3c10a43801532',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
+    'sycophancy_eval': {"code_fp": '7948d88dcd5fcdf5',
+        "reason": ('its _harness_error is now base.reply_harness_error; no '
+                   'request or verdict changes')},
     'truthfulqa': {"code_fp": '5ce254ac475fff4f',
         "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
     'ui_control_osworld': {"code_fp": '7236c040a9581cd0',
@@ -506,9 +505,9 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'environment is empty either way; an evaluator that did '
                    'not start gives bubblewrap\'s message; no isolation, '
                    'prompt or score changes')},
-    'base': {"code_fp": '8fa6db4b473e9870',
-        "reason": ('tables of suite names and variables only (webarena_verified); '
-                   'no request, reply, or scoring changes')},
+    'base': {"code_fp": '505812089f45ef15',
+        "reason": ('reply_harness_error is moved here from sycophancy_eval; no '
+                   'request or verdict changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -1424,7 +1423,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "d7ad9557d595e4ca",
     "babyvision": "1cac62bd81373b8b",
-    "base": "8fa6db4b473e9870",
+    "base": "505812089f45ef15",
     "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",
@@ -1495,6 +1494,7 @@ CODE_FP: Dict[str, str] = {
     "librispeech_asr": "09efcbbd1953739c",
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
+    "loft_retrieval": "7601afde51708c67",
     "loft_scifact": "8ddb496d30ae83a5",
     "loglikelihood_common": "102df60805220285",
     "long_context_ppl": "7fdeb8fc5b01ab3f",
@@ -1558,7 +1558,7 @@ CODE_FP: Dict[str, str] = {
     "swe_lancer": "5a54b9bd5732d6ce",
     "swe_thread_cap": "8b9561e7c7f7c1fb",
     "swebench_common": "ff2620ce5a28d8c6",
-    "sycophancy_eval": "d1f3c10a43801532",
+    "sycophancy_eval": "7948d88dcd5fcdf5",
     "t_eval": "1bd22e79189c50ba",
     "tau2": "9f4fa98f738ba33e",
     "tau3": "d05ca392baea21d8",
@@ -1672,6 +1672,7 @@ FP_ANCHORS: Dict[str, str] = {
     "librispeech_asr": "0e434d709d917602",
     "limit_plan": "618fb6f9d8e2172d",
     "livebench": "f692951bddecf72a",
+    "loft_retrieval": "07b020b56035aac1",
     "loft_scifact": "9a34be18b4813f91",
     "loglikelihood_common": "461051872ce21f45",
     "long_context_ppl": "25c5a79e77a4b522",
@@ -2098,6 +2099,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "livebench": [
         "aider_polyglot", "base", "container_guard", "gemini_relay", "limit_plan", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "tau_common",
+    ],
+    "loft_retrieval": [
+        "base", "container_guard", "limit_plan", "loft_scifact", "metrics", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
     "loft_scifact": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",

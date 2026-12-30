@@ -82,6 +82,7 @@ from .infographicvqa import run_infographicvqa
 from .lab_bench import run_lab_bench
 from .lcb import run_lcb
 from .livebench import run_livebench
+from .loft_retrieval import run_loft_retrieval
 from .loft_scifact import run_loft_scifact
 from .longbench_v2_code import run_longbench_v2_code
 from .mathvision import run_mathvision
@@ -237,6 +238,7 @@ SUITES = {
     "lab_bench": run_lab_bench,
     "lcb": run_lcb,
     "livebench": run_livebench,
+    "loft_retrieval": run_loft_retrieval,
     "loft_scifact": run_loft_scifact,
     "longbench_v2_code": run_longbench_v2_code,
     "mathvision": run_mathvision,
@@ -495,6 +497,7 @@ __all__ = [
     "run_lcb",
     "run_librispeech_asr",
     "run_livebench",
+    "run_loft_retrieval",
     "run_loft_scifact",
     "run_longbench_v2_code",
     "run_mathvision",

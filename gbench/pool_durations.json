@@ -332,6 +332,12 @@
    "source": "ws10_rerun_f3/09-12-004415",
    "status": "success"
   },
+  "loft_retrieval": {
+   "duration_s": 180.0,
+   "estimate": "initial estimate for five prompts of 128K tokens and one short reply each (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "loft_scifact": {
    "duration_s": 87.4,
    "source": "smoke-lane3/10-10-193132",

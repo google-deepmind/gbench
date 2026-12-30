@@ -262,6 +262,18 @@ def _lab_bench(monkeypatch, module):
                          f"[ANSWER]{gold['refuse']}[/ANSWER]", "no letter here")
 
 
+def _loft_retrieval(monkeypatch, module):
+    # datasets of unequal size, and conversations whose later turns all have the gold ID 0
+    monkeypatch.setattr(module, "_load_loft_retrieval_samples", lambda: [
+        ([{"role": "user", "content": f"{dataset} {i}"}],
+         {"ids": [[str(i % 7)]] + [["0"]] * later, "later_queries": ["and?"] * later,
+          "passages": 9}, {"category": dataset, "sample_id": f"{dataset}:{i}"})
+        for dataset, n in (("nq", 19), ("quora", 7), ("topiocqa", 11)) for i in range(n)
+        for later in [1 + i % 4 if dataset == "topiocqa" else 0]])
+    return lambda gold: (f"Final Answer: {gold['ids'][0] if gold else [0]}", "Final Answer: [8]",
+                         "I do not know.")
+
+
 def _mmau(monkeypatch, module):
     rows = [{"instruction": f"What makes sound {i}?", "answer": "(B) a dog",
              "choices": ["(A) a car", "(B) a dog", "(C) a bell"], "context": _clip(i),
@@ -341,7 +353,8 @@ OWN = {"arc_agi": _arc, "arc_agi_2": _arc, "beam_128k": _beam_128k,
        "bundled_detection": _bundled_detection, "causalbench": _causalbench,
        "covost2": _covost2, "cruxeval": _cruxeval, "docvqa": _document, "graphwalks": _graphwalks,
        "i18n_translate": _i18n_translate, "infographicvqa": _document, "lab_bench": _lab_bench,
-       "mmau": _mmau, "mmmu_pro": _mmmu_pro, "mrcr": _mrcr, "mtob": _mtob,
+       "loft_retrieval": _loft_retrieval, "mmau": _mmau, "mmmu_pro": _mmmu_pro, "mrcr": _mrcr,
+       "mtob": _mtob,
        "nexusraven_api_eval": _nexusraven_api_eval, "ruler": _ruler, "seal_tools": _seal_tools,
        "strongreject": _strongreject, "textvqa": _textvqa}
 
@@ -373,7 +386,8 @@ class _Runs:
         self.asked[asked] += 1             # another attempt gets another reply
         draw, end = (x / 256 for x in hashlib.sha256(
             f"{asked} {self.asked[asked]}".encode()).digest()[:2])
-        for text, share in zip((*self.replies(self.golds[asked]), ""), self.upto):
+        # a later turn of a conversation has no gold here
+        for text, share in zip((*self.replies(self.golds.get(asked)), ""), self.upto):
             if draw < share:
                 # all of one length: a node calls a cut-off reply non-convergent by its length
                 # against the median of its own replies

@@ -366,7 +366,7 @@ Scheduling:
   | vqa | docvqa, infographicvqa, chartqa, textvqa, charxiv | 1 | |
   | mcp | mcp_bench, mcp_atlas | 1 | MCP server containers |
   | mobilegym | mobilegym, mobilegym_pp | 1 | one gbench-mobilegym image and Playwright Chromium pool |
-  | long_context | mrcr, mtob, beam_128k, aa_lcr, ruler, longbench_v2_code | 2 | 128K-token prompts fill the KV cache |
+  | long_context | mrcr, mtob, beam_128k, aa_lcr, ruler, longbench_v2_code, loft_retrieval | 2 | 128K-token prompts fill the KV cache |
   | search | the selected suites among browsecomp, deepsearch_qa, gaia, bfcl, bfcl_v4_agentic, mcp_atlas, wildclawbench | k = min(selected, N, 4) | the Gemini search rate |
 
 - The Gemini search rate is split: each search suite gets `GBENCH_SEARCH_MAX_RPS` = (your value,

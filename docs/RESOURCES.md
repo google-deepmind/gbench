@@ -88,6 +88,7 @@ until it is provisioned.
 * **FACTS Grounding (`facts_grounding`)**: Google DeepMind's 860 public requests for a long-form answer that a document of up to 32k tokens supports ([Setup Guide](evals/facts_grounding.md) | `https://huggingface.co/datasets/google/FACTS-grounding-public`)
 * **GraphWalks (`graphwalks`)**: OpenAI long-context multi-hop graph reasoning (1,150 rows, node-set F1) ([Setup Guide](evals/graphwalks.md) | `https://huggingface.co/datasets/openai/graphwalks`)
 * **LOFT SciFact retrieval (128k)** (`loft_scifact`, renamed from `loft_x_arxiv`): in-context retrieval, LOFT recall@1 ([Setup Guide](evals/loft_scifact.md) | `https://github.com/google-deepmind/loft`)
+* **LOFT text retrieval (128k)** (`loft_retrieval`): all 13 text datasets of LOFT's retrieval task, named-only ([Setup Guide](evals/loft_retrieval.md) | `https://github.com/google-deepmind/loft`)
 * **LongBench-v2 Code (`longbench_v2_code`, renamed from `culer`)**: LongBench-v2 Code Repository Understanding domain ([Setup Guide](evals/longbench_v2_code.md) | `https://huggingface.co/datasets/zai-org/LongBench-v2`)
 * **MRCR**: multi-round co-reference resolution, 8 bins from 4K to 1M tokens; the bins that fit the served window are evaluated (`https://huggingface.co/datasets/openai/mrcr`)
 * **MTOB (`mtob`)**: translation between English and Kalamang, a language that the model learns from a grammar book in the prompt ([Setup Guide](evals/mtob.md) | `https://github.com/lukemelas/mtob`)

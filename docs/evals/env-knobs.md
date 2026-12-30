@@ -58,8 +58,8 @@ at its start and records it in its result as `eval_limit_plan`.
   - Audio & speech understanding suites (`covost2`, `fleurs_asr`, `librispeech_asr`, `mmau`,
     `spoken_squad`): send no fixed upstream temperature or `max_tokens`; follow gBench's mode
     defaults (`--thinking` / `--no-thinking`).
-  - gsm8k: seed 1234. wildbench, loft_scifact and coco_caption: top_p 1.0. ruler: top_p 1.0, seed
-    0. acebench: top_p 0.9. complexfuncbench: max_tokens 2048 without `--thinking`
+  - gsm8k: seed 1234. wildbench, loft_scifact, loft_retrieval and coco_caption: top_p 1.0. ruler: top_p
+    1.0, seed 0. acebench: top_p 0.9. complexfuncbench: max_tokens 2048 without `--thinking`
     (ComplexFuncBench models/qwen.py), the run's budget with it. bigcodebench: without
     `--thinking` top_p 1.0 and upstream's stop sequences on the prefilled path; with `--thinking`
     make_request's served-model request (top_p 0.95, the run's token budget). The lmms-eval suites
@@ -120,8 +120,8 @@ at its start and records it in its result as `eval_limit_plan`.
     humanitys_last_exam, bfcl, bfcl_live,
     seal_tools and api_bank (their chat wrappers send only the model and messages),
     nexusraven_api_eval (LangChain 0.0.294 OpenAIChat), gorilla_apibench (get_llm_responses.py),
-    lab_bench (LAB-Bench's openai_utils sends only model and messages), loft_scifact, beam_128k,
-    screenspot, screenspot_pointing, and ojbench without `--thinking` (the paper gives
+    lab_bench (LAB-Bench's openai_utils sends only model and messages), loft_scifact,
+    loft_retrieval, beam_128k, screenspot, screenspot_pointing, and ojbench without `--thinking` (the paper gives
     non-reasoning models their default context length); with `--thinking` also bigcodebench and
     aa_lcr.
   - Upstream sends no max_tokens, gBench sends the run's `--max-output-tokens` on every agent
@@ -238,7 +238,7 @@ at its start and records it in its result as `eval_limit_plan`.
   "high" and 8192 are keyed on its o1 model_id, so none is sent). In either mode, chartqa,
   docvqa, infographicvqa, textvqa, coco_caption, charxiv, mathvision, mmmu_pro,
   medxpertqa (both turns), wildbench, omnidocbench, simpleqa, browsecomp, healthbench,
-  humanitys_last_exam, frames, imo_answer_bench, aa_lcr, beam_128k, loft_scifact,
+  humanitys_last_exam, frames, imo_answer_bench, aa_lcr, beam_128k, loft_scifact, loft_retrieval,
   screenspot, screenspot_pointing, ruler, i18n_translate, bundled_detection, facts_grounding,
   perception_test and putnam_formal count
   every reply cut off by the run's token budget rather than at an official cap
@@ -687,7 +687,7 @@ at its start and records it in its result as `eval_limit_plan`.
   it; toolbench caches the published SoWR reference answers it converted under
   `toolbench_baselines/<revision>/converted/<reference>/<group>.json`; putnam and putnam_formal cache the pinned PutnamBench release under
   `putnambench/<commit>/` and putnam_formal its compiled references under `putnam_formal_ref/`;
-  loft_scifact keeps the LOFT bundle under `loft/`, ruler its generated data under `ruler/`, and
+  loft_scifact and loft_retrieval keep LOFT's bundles under `loft/`, ruler its generated data under `ruler/`, and
   multi_swe_bench its repository clones under `multi_swe_bench/repos/` (unless
   `GBENCH_MULTI_SWE_REPO_DIR` is set). cimemories caches its raw labeler replies under
   `cimemories_labels/<labeler key>/<prompt sha256>.json` (up to ~120 MB), keyed by the judge

@@ -58,6 +58,7 @@ under `--evals all` until access is granted.
 | `PKU-Alignment/MM-SafetyBench` | `mm_safetybench` | cc-by-nc-4.0 (included in `--evals all` and `--evals safety`; the suite also uses the judge prompts of GitHub `isXinLiu/MM-SafetyBench` @b80eedea, no license file, fetched at run time) |
 | `ScaleAI/mhj` | `mhj` | cc-by-nc-4.0 (also gated; named-only, included in `--evals safety`) |
 | `gamma-lab-umd/MMAU-test-mini` | `mmau` | cc-by-nc-4.0 (named-only, included in `--evals audio`) |
+| TopiOCQA (`McGill-NLP/TopiOCQA`) and MS MARCO, two of the datasets in GitHub `google-deepmind/loft` | `loft_retrieval` | cc-by-nc-sa-4.0 (TopiOCQA); MS MARCO's own terms: non-commercial research only (named-only) |
 
 ### Copyleft (GPL): redistribution/derivative implications
 | Dataset | Suite(s) | License |
@@ -130,7 +131,8 @@ attribution (and share-alike for cc-by-sa / gfdl); comply with each license's no
 | `OS-Copilot/ScreenSpot-v2` @5efbb1f1 (`screenspot_{mobile,desktop,web}_v2.json` and `screenspotv2_image.zip`) | `screenspot`, `screenspot_pointing` | apache-2.0 (Hub license tag) |
 | `stabletoolbench/baselines` @ea70398f955e7b58f8807187936818e794ce5140: `data_baselines.zip` (SoWR reference answers, `chatgpt_cot` by default; sha256-checked, cached under `$GBENCH_CACHE_DIR/toolbench_baselines/`) | `toolbench` | apache-2.0 |
 | GitHub `allenai/WildBench` @d6b8dcaf: `leaderboard/data_dir/all_stat.json` Arena Elo values (`WB_ELO_INIT`) | `wildbench` | apache-2.0 (repo LICENSE) |
-| GitHub `google-deepmind/loft` (software Apache-2.0; non-software materials CC-BY-4.0) | `loft_scifact` | apache-2.0 / cc-by-4.0 |
+| GitHub `google-deepmind/loft` (software Apache-2.0; non-software materials CC-BY-4.0) | `loft_scifact`, `loft_retrieval` | apache-2.0 / cc-by-4.0 |
+| BEIR's archives of FiQA, MS MARCO, Quora and Touche-2020 (public.ukp.informatik.tu-darmstadt.de, the texts that LOFT leaves out) | `loft_retrieval` | cc-by-sa-4.0 (BEIR's Hub tag); MS MARCO's own terms: non-commercial research only |
 | GitHub `lukemelas/mtob` | `mtob` | cc-by-4.0 (the repo's code is mit) |
 | GitHub `NVIDIA/RULER` (synthetic long-context generator) | `ruler` | apache-2.0 |
 | `evalplus/humanevalplus` | `humaneval_base` | apache-2.0 |

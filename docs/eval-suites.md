@@ -6,7 +6,7 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 115 canonical Python benchmarks under `--evals all` (plus 36 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 5 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 11 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, `ui_control_osworld`, and `webarena_verified`; and `perception_test`, which downloads 67 GB of videos; 151 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
+Runs 115 canonical Python benchmarks under `--evals all` (plus 37 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 5 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 11 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, `ui_control_osworld`, and `webarena_verified`; `perception_test`, which downloads 67 GB of videos; and `loft_retrieval`, which has `loft_scifact` as one of its 13 datasets; 152 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
@@ -63,6 +63,7 @@ Runs 115 canonical Python benchmarks under `--evals all` (plus 36 named-only sui
 | | `facts_grounding` | FACTS Grounding | Google DeepMind's FACTS Grounding v2 (860 public examples): long-form answers from a document of up to 32k tokens, graded for following the request and for making no claim the document doesn't support ([Setup Guide](evals/facts_grounding.md)) | Standard |
 | | `graphwalks` | GraphWalks | OpenAI long-context multi-hop graph reasoning (1,150 BFS & parents tasks, verbatim README parser, node-set F1 headline; optional `GBENCH_GRAPHWALKS_MAX_CHARS`) ([Setup Guide](evals/graphwalks.md)) | Standard |
 | | `loft_scifact` | LOFT SciFact (128k) | In-context retrieval over a 128k passage corpus (LOFT recall@1; renamed from `loft_x_arxiv`) ([Setup Guide](evals/loft_scifact.md)) | Standard |
+| | `loft_retrieval` | LOFT text retrieval (128k) | In-context retrieval over 13 corpora of about 128K tokens each (LOFT Recall@1 or MRecall@k per dataset, and their mean); named-only ([Setup Guide](evals/loft_retrieval.md)) | Named-only |
 | | `longbench_v2_code` | LongBench-v2 Code | LongBench-v2 Code Repository Understanding domain (long-context MCQ, non-CoT and w/ CoT settings; renamed from `culer`) ([Setup Guide](evals/longbench_v2_code.md)) | Standard |
 | | `mrcr` | MRCR | Multi-round co-reference resolution, 8 bins from 4K to 1M tokens (those that fit the served window) ([Setup Guide](evals/mrcr.md)) | Standard |
 | | `mtob` | MTOB | Machine Translation from One Book: 50 sentences each from English into Kalamang and back, with a grammar book, a word list and 375 translated sentences in the prompt (about 128K tokens, or 256K with `GBENCH_MTOB_BOOK=full`), sacreBLEU chrF ([Setup Guide](evals/mtob.md)) | Standard |
