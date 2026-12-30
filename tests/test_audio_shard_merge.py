@@ -347,3 +347,16 @@ def test_audio_merge_preserves_mixed_replies_and_ignores_host_shard(monkeypatch,
     assert merged["leaderboard_comparable"] is False
     assert MIXED_REPLIES_REASON in str(merged["leaderboard_comparable_reason"])
     assert merged["accuracy"] == whole["accuracy"]
+
+
+@pytest.mark.parametrize("fixture_fn", FIXTURES)
+@pytest.mark.parametrize("run_cap,merge_cap", [("5", ""), ("", "5")])
+def test_audio_merge_reports_the_audio_cap_of_the_run(monkeypatch, fixture_fn, run_cap, merge_cap):
+    monkeypatch.setenv("GBENCH_AUDIO_MAX_DURATION_S", run_cap)
+    suite_name, whole, shards = _run_whole_and_shards(monkeypatch, fixture_fn, 2)
+    monkeypatch.setenv("GBENCH_AUDIO_MAX_DURATION_S", merge_cap)
+    merged = json.loads(json.dumps(merge.merge_suite(suite_name, shards)))
+
+    reason = merged["leaderboard_comparable_reason"] or ""
+    assert ("audio clips capped at 5 s" in reason) is bool(run_cap)
+    assert _figures(merged) == _figures(whole)
