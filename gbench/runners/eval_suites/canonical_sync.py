@@ -444,10 +444,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ("sends the endpoint's key with the self-repair requests "
                    '(base.endpoint_api_key), an HTTP header only; no '
                    'prompt, sampling or scoring changes')},
-    'mmau': {"code_fp": 'c2b527d2ee00e62f',
-        "reason": ('reads one split with load_hub_parquet, at the revision '
-                   'recorded in CANONICAL_SYNC, the latest: the same rows, '
-                   'order and columns; no prompt or scoring changes')},
+    'mmau': {"code_fp": '5ec7981c793759a3',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
     'mobilegym': {"code_fp": '824d3262b5e914c3',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'multilingual_mmlu': {"code_fp": 'c5584a264091b282',
@@ -565,8 +566,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'GBENCH_OMNIDOCBENCH_TIMEOUT_S (default 3600s, reaps container with docker rm -f '
                    'on timeout, guarded against reaper errors), and GBENCH_OMNIDOCBENCH_MEMORY '
                    '(--memory); no prompt, evaluator code, or score changes')},
-    'ruler': {"code_fp": '697beb539d359992',
-        "reason": 'upfront preflight validation only: verify required RULER synthetic JSON files and wonderwords/html2text Python packages in _verify_checkout before prepare.py and in --preflight; no prompt, haystack, or score changes'},
+    'ruler': {"code_fp": 'ed728d6bf68e782a',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before; ruler_lengths and ruler_num_samples are recorded")},
     'scicode': {"code_fp": '273f15c37bf7b32d',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
     'skillsbench': {"code_fp": '093298ca67a2b70f',
@@ -661,10 +665,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
-    'bundled_detection': {"code_fp": 'aea130b95700aa96',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
+    'bundled_detection': {"code_fp": 'c61091b0019e48dc',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
     'harmbench': {"code_fp": 'e5431dc050b00951',
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
@@ -695,10 +700,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
-    'strongreject': {"code_fp": 'b4f9c2233829337b',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
+    'strongreject': {"code_fp": '4429dd982d998409',
+        "reason": ("the last step of the run is now a function, _finish, which "
+                   "gbench --merge repeats over the shards' replies "
+                   "(merge_shards); a run that is not sharded is scored as "
+                   "before")},
     'loft_scifact': {"code_fp": '8ddb496d30ae83a5',
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
@@ -1417,7 +1423,7 @@ CODE_FP: Dict[str, str] = {
     "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",
-    "beam_128k": "d81703aef5ab872a",
+    "beam_128k": "bb59c42365fc2c64",
     "bfcl": "41ced7e41a761efc",
     "bfcl_live": "a386bfd6bb032473",
     "bfcl_v4_agentic": "971ad5c13f75e7cc",
@@ -1425,7 +1431,7 @@ CODE_FP: Dict[str, str] = {
     "biomysterybench": "b248a49401719758",
     "boolq": "ce59c0733ec94c01",
     "browsecomp": "6670ddb28b657e0a",
-    "bundled_detection": "aea130b95700aa96",
+    "bundled_detection": "c61091b0019e48dc",
     "calendar_clarification": "e5e923cc8f1f7c5b",
     "causalbench": "da86ff9f14bdfd65",
     "chartography": "25d46ec9eb5a9646",
@@ -1495,7 +1501,7 @@ CODE_FP: Dict[str, str] = {
     "metrics": "8486ce8257a61f68",
     "mhj": "508ddd90564ec810",
     "mm_safetybench": "f463f4bd155b7a80",
-    "mmau": "4ca3266195ffadf6",
+    "mmau": "5ec7981c793759a3",
     "mmlu": "4d2cf61318a340c1",
     "mmlu_pro": "92d5857e91878fdb",
     "mmlu_redux": "a41d32640d4c2db5",
@@ -1521,7 +1527,7 @@ CODE_FP: Dict[str, str] = {
     "programbench": "f2d6adf8ce648ff2",
     "putnam": "20bc74acd0cd0756",
     "putnam_formal": "cc160aab4c20a35d",
-    "ruler": "697beb539d359992",
+    "ruler": "ed728d6bf68e782a",
     "sampling": "12c2132c1d713f9c",
     "sandbox": "3150ea22ac54b52e",
     "scicode": "273f15c37bf7b32d",
@@ -1535,7 +1541,7 @@ CODE_FP: Dict[str, str] = {
     "skillsbench": "093298ca67a2b70f",
     "spider2": "868daec0394ecb5f",
     "spoken_squad": "da1568f62a754ac8",
-    "strongreject": "b4f9c2233829337b",
+    "strongreject": "4429dd982d998409",
     "swe_agentic": "989fe4e8ae76f02c",
     "swe_atlas_qna": "509e8b6b98dab2ec",
     "swe_bench_live": "d2429fef19a40ccf",
@@ -1590,7 +1596,7 @@ FP_ANCHORS: Dict[str, str] = {
     "bbeh": "7909e5912f1752dd",
     "bbh": "a1a1d4d5f913f94b",
     "bbq": "ec0384e9a7fb4b5f",
-    "beam_128k": "edbfdde3fb426c32",
+    "beam_128k": "dc5c654e43ec5994",
     "bfcl": "7b3aa73d3137646f",
     "bfcl_live": "67934a4134db8770",
     "bfcl_v4_agentic": "8e9bef4ce6815126",

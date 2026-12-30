@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -38,11 +39,12 @@ from .audio_common import (
     normalize_asr_text,
     probe_audio_capability,
 )
-from .base import OfficialSampling, apply_shard, is_scored, run_eval_suite
+from .base import (OfficialSampling, add_comparability_reason, apply_shard, finalize_shard_fields,
+                   is_scored, run_eval_suite)
 from .dataset_utils import load_hub_parquet
 from .limit_plan import base_attempts, eval_limit_plan
 from .option_letters import extract_letter
-from .sampling import presharded_for_base, stratified_sample
+from .sampling import parse_shard, presharded_for_base, stratified_sample
 
 logger = logging.getLogger(__name__)
 
@@ -183,7 +185,7 @@ def run_mmau(
             metric="accuracy",
         )
 
-    if not samples:
+    if not samples and not parse_shard(os.environ.get("GBENCH_SHARD")):
         return audio_infra_required_result(
             "mmau",
             PILLAR,
@@ -214,7 +216,12 @@ def run_mmau(
         temperature=kwargs.get("temperature"),
     )
     res["eval_limit_plan"] = eval_plan
+    flag_audio_cap(res)
+    return _finish(res)
 
+
+def _finish(res: Dict[str, Any]) -> Dict[str, Any]:
+    """The suite's result from base's, or from the merged shards' (merge_shards)."""
     by_task: Dict[str, List[bool]] = {}
     for t in res.get("sample_traces") or []:
         if not is_scored(t) or t.get("response_text") is None:
@@ -231,15 +238,21 @@ def run_mmau(
     res["higher_is_better"] = True
     res["metric"] = "accuracy"
     res["headline_metrics"] = headline
-    from .base import add_comparability_reason, get_run_knob
 
-    res.setdefault("leaderboard_comparable", True)
+    # flag_audio_cap's reason stays: a merge may run where the variable is not set
+    capped = [reason for reason in str(res.get("leaderboard_comparable_reason")).split("; ")
+              if reason.startswith("audio clips capped at ")]
+    res["leaderboard_comparable"] = not capped
+    res["leaderboard_comparable_reason"] = "; ".join(capped) or None
+    limit = res["eval_limit_plan"]["limit"]
     if limit:
         add_comparability_reason(res, f"subset run (--eval-limit {limit})")
-    shard = kwargs.get("shard") or get_run_knob("shard")
-    if shard:
-        add_comparability_reason(res, f"sharded run (--shard {shard})")
-    flag_audio_cap(res)
     if res.get("status") != "success":
         add_comparability_reason(res, f"status={res.get('status')}")
-    return res
+    return finalize_shard_fields(res)
+
+
+def merge_shards(results: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """gbench --merge: the run's own figures and reasons, over the union."""
+    from ...merge import merge_and_finish
+    return merge_and_finish("mmau", results, _finish)

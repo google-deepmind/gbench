@@ -48,10 +48,12 @@ Ported from [mohammadtavakoli78/BEAM](https://github.com/mohammadtavakoli78/BEAM
   tokens it returns an empty history, an upstream bug that is not reproduced); gBench counts the
   exact prompt (the server's `/tokenize`, else the run's tokenizer, else a conservative
   estimate). Each
-  conversation is pruned once, sized for the drawn question whose turns after the history (its
-  own plus the earlier question turns above) have the most tokens (not characters), so all its
-  questions share one prefix and every one of them fits. Upstream prunes once too, for the
-  conversation's first question, and adds the carried turns without pruning again.
+  conversation is pruned once, sized for the question whose turns after the history (its own plus
+  the earlier question turns above) have the most tokens (not characters), so all its questions
+  share one prefix and every one of them fits. All its questions count, also when `--shard` or
+  `--eval-limit` leaves some of them out, so the prompts are those of a full run. Upstream prunes
+  once too, for the conversation's first question, and adds the carried turns without pruning
+  again.
 - **Judge** (`src/evaluation/compute_metrics.py`): every rubric item is judged in its own call
   with `unified_llm_judge_base_prompt` (verbatim, `src/prompts.py`). The judge sees only the rubric
   item and the response, not the question or the reference answer, and returns JSON with a
@@ -163,6 +165,5 @@ the conversations (under a minute with a local tokenizer at a 128K window).
 `--eval-limit` draw, which is then taken within the shard (N shards run up to N x `--eval-limit`
 questions). The result records `shard`, `shard_index` and `shard_count`, and a shard of more than
 one is not leaderboard-comparable (the shard reason is named in `leaderboard_comparable_reason`);
-`gbench --merge` combines the shards' results as docs/distributed-gbench.md describes: it
-re-counts the union of their traces, and refuses a suite whose headline is not a correct / scored
-count over them unless the suite defines its own merge.
+`gbench --merge` computes the ability means again over the shards' replies, as one run of the full
+set does (docs/distributed-gbench.md).

@@ -678,7 +678,7 @@ def merge_and_finish(suite: str, results: List[Dict[str, Any]],
 
     The step is taken over each shard alone first. If that does not give the
     shard's own score, another version of the suite wrote it: a MergeError."""
-    from .runners.eval_suites.base import add_comparability_reason
+    from .runners.eval_suites.base import SELF_JUDGE_REASON, add_comparability_reason
     from .runners.evals import MIXED_REPLIES_REASON
 
     def over(shards: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -706,9 +706,10 @@ def merge_and_finish(suite: str, results: List[Dict[str, Any]],
     finally:
         if shard is not None:
             os.environ["GBENCH_SHARD"] = shard
-    # The eval runner adds this reason after `finish`.
-    if any(MIXED_REPLIES_REASON in str(r.get("leaderboard_comparable_reason")) for r in results):
-        add_comparability_reason(merged, MIXED_REPLIES_REASON)
+    # The eval runner adds these reasons after `finish`.
+    for reason in (MIXED_REPLIES_REASON, SELF_JUDGE_REASON):
+        if any(reason in str(r.get("leaderboard_comparable_reason")) for r in results):
+            add_comparability_reason(merged, reason)
     left = {k: v for k, v in merged.pop("merge_unreconciled_fields", {}).items()
             if k not in merged}
     if left:
