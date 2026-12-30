@@ -484,10 +484,9 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'environment is empty either way; an evaluator that did '
                    'not start gives bubblewrap\'s message; no isolation, '
                    'prompt or score changes')},
-    'base': {"code_fp": '95a65b1194063160',
-        "reason": ('opt-in --rescore-only fail-fast guard in _replay_or_send and env-forwarding '
-                   'allowlist for GBENCH_OMNIDOCBENCH_{WORKERS,TIMEOUT_S,MEMORY}; no request, '
-                   'reply, or scoring changes')},
+    'base': {"code_fp": 'd5925f7c22a56e18',
+        "reason": ('starts the requests in the order of the samples; the '
+                   'requests themselves do not change')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -1408,7 +1407,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "55d1025ea90aaaf0",
     "babyvision": "1cac62bd81373b8b",
-    "base": "95a65b1194063160",
+    "base": "d5925f7c22a56e18",
     "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",

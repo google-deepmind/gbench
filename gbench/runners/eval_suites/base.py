@@ -4931,11 +4931,14 @@ async def _run_suite_async(
         try:
             async with aiohttp.ClientSession(connector=connector, timeout=timeout,
                                              headers=endpoint_auth_headers()) as session:
-                coroutines = [
-                    _fetch_sample(idx, sample[0], sample[1], sample[2] if len(sample) > 2 else {})
+                # Tasks start in this order. as_completed would start coroutines in a random one,
+                # and prompts that share a long beginning would miss the server's prefix cache.
+                tasks = [
+                    asyncio.ensure_future(_fetch_sample(
+                        idx, sample[0], sample[1], sample[2] if len(sample) > 2 else {}))
                     for idx, sample in enumerate(samples)
                 ]
-                for future in asyncio.as_completed(coroutines):
+                for future in asyncio.as_completed(tasks):
                     (idx, reply, gold_answer, category, messages,
                      sample_extra_payload, skip_reason) = await future
                     resp_text, tool_calls = reply.text, reply.tool_calls
