@@ -56,7 +56,11 @@ from .merge import (
 )
 
 ALPHA = 0.05
-_BETTING_STAKE = 0.9  # Fixed before observing scores.
+# Betting stakes and their weights, fixed before observing scores. The large
+# stake finds big differences in few questions; the small ones find small
+# differences in many, where the large stake alone loses evidence.
+_BETTING_STAKES = np.array([0.9, 0.5, 0.25, 0.1, 0.05, 0.025, 0.01])
+_LOG_STAKE_WEIGHTS = np.log([0.75] + [0.25 / 6] * 6)
 _Z95 = 1.959963984540054
 _NAMED = 5  # sample names quoted in a reason (the JSON lists them all)
 
@@ -118,10 +122,10 @@ def bounded_mean_test(
 ) -> Tuple[float, Tuple[float, float]]:
     """Finite-sample test and 95% CI for independent bounded paired means.
 
-    For fixed c = _BETTING_STAKE, products of (1+c*d)/(1+c*m)
-    and (1-c*d)/(1-c*m) are positive mean-one martingales under
-    a common conditional mean m. Invert their Markov bounds,
-    spending ALPHA/2 per tail. c < 1 prevents endpoint collapse.
+    For a fixed stake c, products of (1+c*d)/(1+c*m) and (1-c*d)/(1-c*m)
+    are positive mean-one martingales under a common conditional mean m, and
+    so is their average over _BETTING_STAKES with fixed weights. Invert the
+    Markov bounds, spending ALPHA/2 per tail. c < 1 prevents endpoint collapse.
     """
     d = np.asarray(diffs, dtype=float)
     if not d.size or not np.isfinite(d).all() or np.any(np.abs(d) > 1 + 1e-12):
@@ -129,21 +133,37 @@ def bounded_mean_test(
             "Paired score differences must be finite and in [-1, 1]"
         )
 
-    d = np.clip(d, -1.0, 1.0)
-    c = _BETTING_STAKE
-    log_up = float(np.log1p(c * d).sum())
-    log_down = float(np.log1p(-c * d).sum())
+    # Sorted, so that rounding does not depend on the order of the questions.
+    d = np.sort(np.clip(d, -1.0, 1.0))
+    log_up = np.array([np.log1p(c * d).sum() for c in _BETTING_STAKES])
+    log_down = np.array([np.log1p(-c * d).sum() for c in _BETTING_STAKES])
 
-    strongest = max(log_up, log_down)
+    def evidence(logs: np.ndarray, m: float = 0.0) -> float:
+        """Log of the weighted average of the bets against a mean of m."""
+        return float(np.logaddexp.reduce(
+            logs - d.size * np.log1p(_BETTING_STAKES * m) + _LOG_STAKE_WEIGHTS
+        ))
+
+    strongest = max(evidence(log_up), evidence(log_down))
     p_value = (
         min(1.0, 2.0 * math.exp(-strongest))
         if strongest > math.log(2.0) else 1.0
     )
 
     threshold = math.log(2.0 / ALPHA)
-    low = max(-1.0, math.expm1((log_up - threshold) / d.size) / c)
-    high = min(1.0, -math.expm1((log_down - threshold) / d.size) / c)
-    return p_value, (low, high)
+
+    def lower_bound(logs: np.ndarray) -> float:
+        # The evidence falls as m grows: bisect for the largest rejected mean.
+        rejected, kept = -1.0, 1.0
+        for _ in range(60):
+            m = (rejected + kept) / 2
+            if evidence(logs, m) >= threshold:
+                rejected = m
+            else:
+                kept = m
+        return rejected
+
+    return p_value, (lower_bound(log_up), -lower_bound(log_down))
 
 
 def holm(p_values: Sequence[float]) -> List[float]:

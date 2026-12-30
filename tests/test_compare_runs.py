@@ -25,6 +25,7 @@ import math
 import random
 import re
 
+import numpy as np
 import pytest
 
 from gbench import cli, compare
@@ -95,9 +96,15 @@ def test_graded_betting_resists_asymmetric_zero_mean_false_winner():
     )
 
 
+def _betting_p(wins):
+    """The p-value written out: 2 / (weighted average of the bets on B)."""
+    stakes = {0.9: 0.75, **dict.fromkeys((0.5, 0.25, 0.1, 0.05, 0.025, 0.01), 0.25 / 6)}
+    return 2 / sum(w * math.prod(1 + c * d for d in wins) for c, w in stakes.items())
+
+
 def test_graded_betting_has_consistent_p_values_and_intervals():
     p, ci = compare.bounded_mean_test([0.25] * 20 + [0.0] * 20)
-    assert p == pytest.approx(2 / 1.225**20)
+    assert p == pytest.approx(_betting_p([0.25] * 20))
     assert p < 0.05 and ci[0] > 0
 
     reverse_p, reverse_ci = compare.bounded_mean_test(
@@ -110,9 +117,8 @@ def test_graded_betting_has_consistent_p_values_and_intervals():
     assert p == 1.0 and ci[0] < 0 < ci[1]
 
     p, ci = compare.bounded_mean_test([1.0] * 10)
-    assert p == pytest.approx(2 / 1.9**10)
+    assert p == pytest.approx(_betting_p([1.0] * 10))
     assert ci[1] == 1.0
-
 
 
 def test_bounded_betting_retains_power_with_both_endpoints():
@@ -128,6 +134,52 @@ def test_bounded_betting_retains_power_with_both_endpoints():
         assert stats["p_value"] < 0.05
         assert 0 < stats["ci95"][0] < stats["ci95"][1] < 100
         assert compare._verdict(stats, stats["p_value"]) == "B higher"
+
+
+def _attempt_mean_differences(rng, n, p_a, p_b, attempts=4):
+    return (rng.binomial(attempts, p_b, n) - rng.binomial(attempts, p_a, n)) / attempts
+
+
+def test_graded_betting_gains_power_and_precision_with_more_questions():
+    # Success rates of 55% and 60%, 4 attempts per question. A single stake of
+    # 0.9 loses evidence with every question here (power 13%, 8%, 2%).
+    rng = np.random.default_rng(11)
+    power, width = [], []
+    for n in (400, 1319, 4326):
+        results = [compare.bounded_mean_test(_attempt_mean_differences(rng, n, 0.55, 0.60))
+                   for _ in range(200)]
+        power.append(np.mean([p < 0.05 and ci[0] > 0 for p, ci in results]))
+        width.append(np.mean([ci[1] - ci[0] for _, ci in results]))
+        assert np.mean([ci[0] <= 0.05 <= ci[1] for _, ci in results]) >= 0.95
+
+    assert power[0] < power[1] <= power[2]
+    assert power[1] >= 0.85 and power[2] >= 0.99
+    assert width[1] < 0.65 * width[0] and width[2] < 0.65 * width[1]
+
+
+@pytest.mark.parametrize("n", [40, 198, 1319])
+def test_graded_betting_false_positives_stay_below_alpha(n):
+    rng = np.random.default_rng(13)
+    improvement = 0.01 * 0.95 / 0.99
+    nulls = {
+        "equal attempts": lambda: _attempt_mean_differences(rng, n, 0.55, 0.55),
+        "asymmetric": lambda: np.where(rng.random(n) < 0.01, -0.95, improvement),
+        # the two means differ between questions and cancel out
+        "mixed means": lambda: _attempt_mean_differences(
+            rng, n, np.resize([0.3, 0.7], n), np.resize([0.7, 0.3], n)),
+    }
+    for name, draw in nulls.items():
+        results = [compare.bounded_mean_test(draw()) for _ in range(400)]
+        assert np.mean([p < 0.05 for p, _ in results]) <= 0.05, name
+        assert np.mean([not ci[0] <= 0 <= ci[1] for _, ci in results]) <= 0.05, name
+
+
+def test_graded_betting_does_not_depend_on_question_order():
+    rng = np.random.default_rng(17)
+    diffs = _attempt_mean_differences(rng, 500, 0.5, 0.6, attempts=3)
+    expected = compare.bounded_mean_test(diffs)
+    for _ in range(5):
+        assert compare.bounded_mean_test(rng.permutation(diffs)) == expected
 
 
 def test_false_positives_under_the_null():
