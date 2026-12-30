@@ -119,6 +119,7 @@ SUITE_LICENSES: Dict[str, SuiteLicenseInfo] = {
     "loft_scifact": _lic("cc-by-4.0", "permissive"),
     "longbench_v2_code": _lic("apache-2.0", "permissive"),
     "mrcr": _lic("mit", "permissive"),
+    "mtob": _lic("cc-by-4.0", "permissive"),
     "ruler": _lic("apache-2.0", "permissive"),
     # 5. TOOL USE & AGENTIC WORKFLOWS
     "acebench": _lic("mit", "permissive"),

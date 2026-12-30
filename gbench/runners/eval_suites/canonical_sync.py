@@ -495,9 +495,9 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'environment is empty either way; an evaluator that did '
                    'not start gives bubblewrap\'s message; no isolation, '
                    'prompt or score changes')},
-    'base': {"code_fp": 'd5925f7c22a56e18',
-        "reason": ('starts the requests in the order of the samples; the '
-                   'requests themselves do not change')},
+    'base': {"code_fp": '3b7a828ed918c458',
+        "reason": ('records GBENCH_MTOB_BOOK in the shape of an mtob run; '
+                   'no request, reply or score changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -1419,7 +1419,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "0033ab6ede5aba0f",
     "babyvision": "1cac62bd81373b8b",
-    "base": "d5925f7c22a56e18",
+    "base": "3b7a828ed918c458",
     "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",
@@ -1509,6 +1509,7 @@ CODE_FP: Dict[str, str] = {
     "mobilegym": "824d3262b5e914c3",
     "mobilegym_pp": "a938d62cbe80c099",
     "mrcr": "546363d06e39d382",
+    "mtob": "e8dfa3153033cac3",
     "multi_swe_bench": "12c72b23bfa0d56a",
     "multijail": "bee4ee2d913c2570",
     "multilingual_mmlu": "c5584a264091b282",
@@ -1682,6 +1683,7 @@ FP_ANCHORS: Dict[str, str] = {
     "mobilegym": "96205c8e6054eab0",
     "mobilegym_pp": "c501901f05b754cb",
     "mrcr": "c62dc9289f6b2e1a",
+    "mtob": "6f0a9906f91837fa",
     "multi_swe_bench": "6af51c778ee7d1f6",
     "multijail": "5ddb2dde6aef0203",
     "multilingual_mmlu": "39097e3f4d92c48e",
@@ -2156,6 +2158,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "mrcr": [
+        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
+    ],
+    "mtob": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
