@@ -6,7 +6,7 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 115 canonical Python benchmarks under `--evals all` (plus 35 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 5 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; and `perception_test`, which downloads 67 GB of videos; 150 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
+Runs 115 canonical Python benchmarks under `--evals all` (plus 36 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 5 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 11 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, `ui_control_osworld`, and `webarena_verified`; and `perception_test`, which downloads 67 GB of videos; 151 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
@@ -99,6 +99,7 @@ Runs 115 canonical Python benchmarks under `--evals all` (plus 35 named-only sui
 | | `agents_last_exam` | Agent's Last Exam | UC Berkeley RDI's 122-task multi-domain agentic benchmark (`rdi-berkeley/agents-last-exam` v1.1) driven by `ale_run` (`terminus_2`) inside local DooD image `gbench-agents-last-exam:2e91edd3`; not in `--evals all` (runs when named) ([Setup Guide](evals/agents_last_exam.md)) | `--eval-thinking` |
 | | `officeqa_pro` | OfficeQA Pro | Databricks' 133-question grounded financial reasoning benchmark over 697 U.S. Treasury Bulletins (`databricks/officeqa`) with read-only corpus tools, `python_calc`, and 100% deterministic scoring by upstream's `reward.py` (`tolerance=0.0`, no LLM judge); not in `--evals all` (runs when named) ([Setup Guide](evals/officeqa_pro.md)) | `--eval-thinking` |
 | | `ui_control_osworld` | OSWorld | Desktop computer use: OSWorld's 368 tasks in an Ubuntu VM, scored by its deterministic per-task evaluators; not in `--evals all` (runs when named), hard-errors `infra_required` without `/dev/kvm`, Docker, the locally built orchestrator image, the task VM image and the Ubuntu qcow2 ([Setup Guide](evals/ui_control_osworld.md)) | Standard |
+| | `webarena_verified` | WebArena-Verified | Web tasks in a real browser: 812 tasks on six self-hosted sites, scored by webarena-verified's evaluators from the answer and the network requests (no judge); not in `--evals all` (runs when named), needs Docker and the site images ([Setup Guide](evals/webarena_verified.md)) | `GBENCH_WEBARENA_SITES` |
 | | `wildclawbench` | WildClawBench | 60 long-horizon real-world agent tasks in 6 categories (English and Chinese), each in its own Docker container ([Setup Guide](evals/wildclawbench.md)) | Standard |
 | **6. Multimodal Vision & Grounding**| `babyvision` | BabyVision | 388 early-visual-reasoning tasks (`UnipatAI/BabyVision`, `\boxed{Answer}` + verbatim LLM judge over Gemini cascade) ([Setup Guide](evals/babyvision.md)) | `--eval-max-soft-tokens` |
 | | `bundled_detection`| Object Detection | Zero-shot COCO val2017 detection on all 5,000 images, scored by pycocotools COCOeval (AP@[.50:.95]; gBench prompt, not leaderboard-comparable) ([Setup Guide](evals/bundled_detection.md)) | `--eval-max-soft-tokens` |
@@ -299,14 +300,13 @@ measurement or it hard-errors (`infra_required`); it never emits a skipped, gues
 fabricated number. The standing plan, which lays out the non-negotiable standards, the engineering playbook for
 adding/hardening an eval (container-delegation, docker-out-of-docker identity-mount, judge-cascade
 reuse, model wiring), and the prioritized roadmap of evals to build next, lives in
-[`docs/evals_roadmap.md`](evals_roadmap.md). The current first item is a full canonical
-WebArena harness (formerly the `lmarena_web_agent` suite). One suite is **deregistered and
-tracked roadmap-only** rather than shipping a runnable placeholder: `lmarena_web_agent` (to be replaced by the
-WebArena harness, never built). (`cybergym` has landed as a canonical execution-verified named-only suite; see [Setup Guide](evals/cybergym.md).)
-Naming `lmarena_web_agent` with `--evals` exits with an error
-that points at its roadmap entry. Two implemented suites are registered but left out of `--evals all`
+[`docs/evals_roadmap.md`](evals_roadmap.md). Two suites that were once only on the
+roadmap have landed as canonical named-only suites: `cybergym` ([Setup Guide](evals/cybergym.md)) and WebArena as
+`webarena_verified` ([Setup Guide](evals/webarena_verified.md); renamed from `lmarena_web_agent`, which still works and logs a warning).
+Three implemented suites are registered but left out of `--evals all`
 and run only when named: `ui_control_osworld` (needs a `/dev/kvm` nested-virt host, absent on
-accelerator serving boxes) and `swe_lancer` (its harness edits the Docker host's iptables rules while it runs and pulls
-about 1.3 TB of task images); each hard-errors `infra_required` naming the missing prerequisite. See the
+accelerator serving boxes), `swe_lancer` (its harness edits the Docker host's iptables rules while it runs and pulls
+about 1.3 TB of task images) and `webarena_verified` (needs the images and data of six websites, about 200 GB);
+each hard-errors `infra_required` naming the missing prerequisite. See the
 roadmap for each one's status and buildable path. For the local web UI and Cloud Run deployment,
 see [gBench Web UI](web-ui.md) and [Deploying on Cloud Run](cloud-run.md).

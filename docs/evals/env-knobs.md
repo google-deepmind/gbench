@@ -49,6 +49,8 @@ at its start and records it in its result as `eval_limit_plan`.
     budget with it.
   - fortress: max_tokens 8192 without `--thinking` (Table 9 of the paper), the run's budget with
     it.
+  - webarena_verified: max_tokens 4096 without `--thinking` (AgentLab's GPT-4o agent), the run's
+    budget with it.
   - bbeh: max_tokens 8192 without `--thinking` (the paper's first author in
     google-deepmind/bbeh issue 9), the run's budget with it.
   - `vlsbench`: max_tokens 128 without `--thinking` (VLSBench models/load_*.py), the run's budget
@@ -1459,6 +1461,9 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   to `VLLM_API_KEY`, else `OPENAI_API_KEY`). The orchestrator, which holds the docker socket, always
   reaches the endpoint through gBench's relay on 127.0.0.1, which adds that key when there is one;
   the orchestrator holds only the placeholder `dummy`.
+- webarena_verified (not in `--evals all`; runs when named): `GBENCH_WEBARENA_SITES`
+  (comma-separated site names: only the tasks that need no other site run; default all six),
+  `GBENCH_WEBARENA_WIKIPEDIA_DIR` (the folder with `wikipedia_en_all_maxi_2022-05.zim`).
 - mobilegym and mobilegym_pp: `GBENCH_MOBILEGYM_IMAGE` (default `gbench-mobilegym:5fbd3f34`, built
   locally, never pulled; shared by both `mobilegym` and `mobilegym_pp`), `GBENCH_MOBILEGYM_WORKERS`
   (parallel Playwright Chromium workers inside the container; default `min(sandboxes, 32)` when

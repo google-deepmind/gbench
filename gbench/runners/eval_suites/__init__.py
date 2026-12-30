@@ -134,6 +134,7 @@ from .terminal_bench_science import run_terminal_bench_science
 from .textvqa import run_textvqa
 from .toolbench import run_toolbench
 from .ui_control_osworld import run_ui_control_osworld
+from .webarena_verified import run_webarena_verified
 from .wildbench import run_wildbench
 from .wildclawbench import run_wildclawbench
 from .air_bench_2024 import run_air_bench_2024
@@ -288,6 +289,7 @@ SUITES = {
     "textvqa": run_textvqa,
     "toolbench": run_toolbench,
     "ui_control_osworld": run_ui_control_osworld,
+    "webarena_verified": run_webarena_verified,
     "wildbench": run_wildbench,
     "wildclawbench": run_wildclawbench,
     "air_bench_2024": run_air_bench_2024,
@@ -375,7 +377,7 @@ DOCKER_IMAGE_SUITES = frozenset({
     "programbench", "putnam_formal", "skillsbench", "swe_atlas_qna",
     "swe_bench_live", "swe_bench_multilingual", "swe_bench_pro", "swe_lancer",
     "tau2", "tau3", "terminal_bench", "terminal_bench_4", "terminal_bench_science",
-    "toolbench", "ui_control_osworld", "wildclawbench",
+    "toolbench", "ui_control_osworld", "webarena_verified", "wildclawbench",
 })
 
 
@@ -547,6 +549,7 @@ __all__ = [
     "run_textvqa",
     "run_toolbench",
     "run_ui_control_osworld",
+    "run_webarena_verified",
     "run_wildbench",
     "run_wildclawbench",
     "run_air_bench_2024",

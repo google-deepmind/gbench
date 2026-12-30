@@ -224,12 +224,13 @@ gBench commit; otherwise it writes its own `<timestamp>` directory too (`results
   `simpleqa_verified`, `skillsbench`, `spoken_squad`, `strongreject`, `swe_atlas_qna`,
   `sycophancy_eval`, `tau2`, `tau3`, `terminal_bench`, `terminal_bench_4`,
   `terminal_bench_science`, `textvqa`, `toolbench`, `ui_control_osworld`, `vlsbench`,
-  `wildclawbench`, and the `pt` suites `bbh`, `long_context_ppl`, `paloma`, `truthfulqa_mc` and
-  `wikitext`, whose bits per byte, perplexities, macro means and MC2 are recomputed from the merged
-  traces, never averaged over shards: a suite that makes its score in a last step of its run (an
-  F1, a mean ANLS, the better of two prompts) repeats that step over the merged traces
-  (`merge.merge_and_finish`) and refuses a shard whose own score the step does not give (another
-  gBench version wrote it), `lcb` recomputes every LiveCodeBench field from the stored verdicts,
+  `webarena_verified`, `wildclawbench`, and the `pt` suites `bbh`, `long_context_ppl`, `paloma`,
+  `truthfulqa_mc` and `wikitext`, whose bits per byte, perplexities, macro means and MC2 are
+  recomputed from the merged traces, never averaged over shards: a suite that makes its score in a
+  last step of its run (an F1, a mean ANLS, the better of two prompts) repeats that step over the
+  merged traces (`merge.merge_and_finish`) and refuses a shard whose own score the step does not
+  give (another gBench version wrote it), `lcb` recomputes every LiveCodeBench field from the stored
+  verdicts,
   `codeforces` its coverage and `amc_aime` its components; `livebench` refuses a question found
   in two shards, as the generic merge does; `gaia2` and `ui_control_osworld` keep each shard's
   draw as `selection_by_shard`),

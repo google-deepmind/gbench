@@ -105,9 +105,9 @@ Per suite:
   complex_constraints, cybergym, deepswe, mathvision, multipl_e, officeqa_pro, ojbench,
   perception_test, programbench, spider2, coco_caption, complexfuncbench, gaia, gaia2, mobilegym,
   mobilegym_pp, skillsbench, swe_atlas_qna, terminal_bench, terminal_bench_4,
-  terminal_bench_science, toolbench, wildclawbench, putnam, putnam_formal, swe_lancer,
-  ui_control_osworld), the MCP image and server-credential checks (mcp_atlas, mcp_bench), the
-  MathArena image check
+  terminal_bench_science, toolbench, webarena_verified, wildclawbench, putnam, putnam_formal,
+  swe_lancer, ui_control_osworld), the MCP image and server-credential checks (mcp_atlas,
+  mcp_bench), the MathArena image check
   (aime, hmmt), the checkout and image checks of aider_polyglot, livebench, omnidocbench,
   gorilla_apibench, api_bank, cyberseceval, nestful and ruler, the isolated `check_binop_evaluator`
   bubblewrap check (acebench), the code-execution sandbox (bubblewrap on Linux,
@@ -232,8 +232,8 @@ Notes on the rules:
   mcp_bench, mobilegym, mobilegym_pp, multi_swe_bench, officeqa_pro, programbench, skillsbench,
   swe_atlas_qna, swe_bench_live, swe_bench_multilingual, swe_bench_pro, swe_lancer, tau2, tau3,
   terminal_bench, terminal_bench_4, terminal_bench_science, toolbench, ui_control_osworld,
-  wildclawbench. The follow-up is seen on the tap (a longer conversation after an answered
-  request) or in the relay's record (`smoke_second_requests`).
+  webarena_verified, wildclawbench. The follow-up is seen on the tap (a longer conversation after
+  an answered request) or in the relay's record (`smoke_second_requests`).
 - The scorer is the suite's real one: a smoke result records `smoke_scored` before its accuracy
   is withheld.
 

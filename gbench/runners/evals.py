@@ -229,6 +229,7 @@ BUILTIN_PILLARS = [
             "terminal_bench_science",
             "toolbench",
             "ui_control_osworld",
+            "webarena_verified",
             "wildclawbench",
         ],
     ),
@@ -332,7 +333,7 @@ NAMED_ONLY_SUITES = (
     "lambada_openai", "librispeech_asr", "long_context_ppl", "mbpp_base", "mhj",
     "mmau", "nq_open", "officeqa_pro", "paloma", "perception_test", "piqa",
     "programbench", "spoken_squad", "swe_lancer", "triviaqa", "truthfulqa_mc",
-    "ui_control_osworld", "wikitext", "wildguard", "winogrande",
+    "ui_control_osworld", "webarena_verified", "wikitext", "wildguard", "winogrande",
 )
 
 

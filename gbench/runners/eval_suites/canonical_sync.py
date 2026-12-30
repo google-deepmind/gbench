@@ -506,9 +506,9 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'environment is empty either way; an evaluator that did '
                    'not start gives bubblewrap\'s message; no isolation, '
                    'prompt or score changes')},
-    'base': {"code_fp": '9a7345e83d52a56f',
-        "reason": ('records GBENCH_COVOST2_LANGS in the shape of a covost2 '
-                   'run; no request, reply or score changes')},
+    'base': {"code_fp": '8fa6db4b473e9870',
+        "reason": ('tables of suite names and variables only (webarena_verified); '
+                   'no request, reply, or scoring changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -1424,7 +1424,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "d7ad9557d595e4ca",
     "babyvision": "1cac62bd81373b8b",
-    "base": "9a7345e83d52a56f",
+    "base": "8fa6db4b473e9870",
     "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",
@@ -1574,6 +1574,7 @@ CODE_FP: Dict[str, str] = {
     "ui_control_osworld": "7236c040a9581cd0",
     "vlsbench": "0a19b2aaba2f0be5",
     "vqa_common": "891527af55a8d7d4",
+    "webarena_verified": "852f53e03798a703",
     "wikitext": "81f4994c2bd7678c",
     "wildbench": "46bc1eb07c46eb4c",
     "wildclawbench": "0bf47457395b6619",
@@ -1750,6 +1751,7 @@ FP_ANCHORS: Dict[str, str] = {
     "ui_control_osworld": "1834133b9901ab84",
     "vlsbench": "a38ccac7e90732d0",
     "vqa_common": "8ea8ee6755e2694f",
+    "webarena_verified": "5ffd2ee4fadf41e7",
     "wikitext": "4c25836d0ead9eac",
     "wildbench": "9aed98a58885fea1",
     "wildclawbench": "89e6b509210d797a",
@@ -2393,6 +2395,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
     "vqa_common": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
+    ],
+    "webarena_verified": [
+        "base", "container_guard", "gemini_relay", "limit_plan", "sampling", "sandbox",
+        "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "wikitext": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",

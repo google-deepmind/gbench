@@ -610,6 +610,12 @@
    "source": "smoke-evalcloud/10-09-175120",
    "status": "failed"
   },
+  "webarena_verified": {
+   "duration_s": 1800.0,
+   "estimate": "initial estimate for the start of the sites and five episodes of up to 30 steps (--eval-limit 5)",
+   "source": "estimate",
+   "status": "success"
+  },
   "wildbench": {
    "duration_s": 30.8,
    "estimate": "that run was completed_with_errors: a lower bound on the suite's time",

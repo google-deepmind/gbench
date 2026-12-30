@@ -1591,6 +1591,7 @@ RENAMED_SUITES: Dict[str, str] = {
     "loft_x_arxiv": "loft_scifact",
     "culer": "longbench_v2_code",
     "nexus_function_calling": "nexusraven_api_eval",
+    "lmarena_web_agent": "webarena_verified",
 }
 
 #: Deregistered suites that are planned in docs/evals_roadmap.md, name -> roadmap entry: suites
@@ -1598,9 +1599,7 @@ RENAMED_SUITES: Dict[str, str] = {
 #: one on the command line is an error that points at its roadmap entry instead of an
 #: unknown-suite error. An implemented suite whose prerequisite a host lacks is registered and
 #: hard-errors infra_required instead (see evals.NAMED_ONLY_SUITES).
-ROADMAP_SUITES: Dict[str, str] = {
-    "lmarena_web_agent": "#1",
-}
+ROADMAP_SUITES: Dict[str, str] = {}
 
 
 def roadmap_suite_error(name: str) -> str:
@@ -2066,6 +2065,7 @@ RUN_SHAPING_SUITE_ENV: Dict[str, Dict[str, str]] = {
     "ui_control_osworld": {"GBENCH_OSWORLD_DOMAIN": "dataset", "GBENCH_OSWORLD_MAX_STEPS": "prompt",
                            "GBENCH_OSWORLD_LIMIT": "dataset", "GBENCH_OSWORLD_TEST_META": "dataset",
                            "GBENCH_OSWORLD_OBS_TYPE": "prompt"},
+    "webarena_verified": {"GBENCH_WEBARENA_SITES": "dataset"},
     # tau2 and tau3 share tau_common's knobs (USER_LLM / EVAL_LLM select a Gemini model for the
     # user simulator and the NL judge)
     "tau2": {"GBENCH_TAU2_NUM_TRIALS": "dataset", "GBENCH_TAU2_MAX_STEPS": "prompt",
@@ -2218,7 +2218,7 @@ NON_RUN_SHAPING_ENV: Dict[str, str] = {
         "GBENCH_TAU2_BENCH_SRC", "GBENCH_TAU2_IMAGE", "GBENCH_TAU2_LLM_BACKOFF",
         "GBENCH_TAU_SANDBOX_MAX_AGE_H", "GBENCH_TOOLBENCH_IMAGE", "GBENCH_UI_CONTROL_OSWORLD_IMAGE",
         "GBENCH_UI_CONTROL_OSWORLD_TASK_IMAGE", "GBENCH_UI_CONTROL_OSWORLD_TIMEOUT_S",
-        "GBENCH_WILDCLAWBENCH_HOST_DIR", "GBENCH_WILDCLAWBENCH_IMAGE",
+        "GBENCH_WEBARENA_WIKIPEDIA_DIR", "GBENCH_WILDCLAWBENCH_HOST_DIR", "GBENCH_WILDCLAWBENCH_IMAGE",
         "GBENCH_WILDCLAWBENCH_JUDGE_PORT", "GBENCH_WILDCLAWBENCH_JUDGE_REQUEST_TIMEOUT_S",
         "GBENCH_WILDCLAWBENCH_PARALLEL", "GBENCH_WILDCLAWBENCH_SKIP_KEY_VALIDATION",
         "GBENCH_WILDCLAWBENCH_TASK_ENDPOINT", "GBENCH_WILDCLAWBENCH_TASK_HOST",

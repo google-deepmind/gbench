@@ -154,6 +154,7 @@ SUITE_LICENSES: Dict[str, SuiteLicenseInfo] = {
     "terminal_bench_science": _lic("upstream-harness", "undeclared"),
     "toolbench": _lic("apache-2.0", "permissive"),
     "ui_control_osworld": _lic("upstream-harness", "undeclared"),
+    "webarena_verified": _lic("apache-2.0", "permissive"),
     "wildclawbench": _lic("upstream-harness", "undeclared"),
     # 6. MULTIMODAL VISION & GROUNDING
     "babyvision": _lic("mit", "permissive"),

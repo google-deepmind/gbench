@@ -205,6 +205,7 @@ harnesses at runtime. Each carries its own upstream license and setup prerequisi
 | `swe_atlas_qna`, `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `skillsbench` | Harbor 0.28.0 (`gbench-terminal-bench:harbor-0.28.0`, Harbor Hub / Zenodo datasets) |
 | `deepswe`, `programbench` | `datacurve/deep-swe` (gated) / `datacurve-ai/pier`; `facebookresearch/ProgramBench` + `programbench/ProgramBench-Tests` (HF metadata `mit`, kept `upstream-harness` / `undeclared` for mixed per-instance task repos) |
 | `swe_lancer`, `ui_control_osworld` | Upstream SWE-Lancer and OSWorld container harnesses (named-only) |
+| `webarena_verified` | `ServiceNow/webarena-verified` 1.2.3 (Apache-2.0: tasks, evaluators and site images); AgentLab and BrowserGym (Apache-2.0) in the local `gbench-webarena-verified` image (named-only) |
 | `spider2`, `mcp_bench`, `wildclawbench`, `gaia2`, `agents_last_exam` | Local Docker / upstream agent harnesses (`rdi-berkeley/agents-last-exam`, Spider2, MCP-Bench, WildClawBench [HF metadata `mit`, kept `upstream-harness` / `undeclared` for mixed task repos], GAIA2 [`meta-agents-research-environments/gaia2` and `gaia2_filesystem`, both `cc-by-4.0` / `permissive`]) |
 | `tau2` / `tau3` (tau2-bench, MIT) | Cloned into the local `gbench-tau2` image |
 | `agent_dojo` | ETH Zurich `ethz-spylab/agentdojo` (MIT) |
