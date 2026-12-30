@@ -4826,6 +4826,20 @@ async def _run_suite_async(
                                   "content": ((reply.text or "") if rendered_history
                                               else reply_content(reply)),
                                   "tool_calls": reply.tool_calls})
+                    # OpenAI Chat Completions requires every tool_call_id on an
+                    # assistant message to be answered by a matching tool message
+                    # before the following user message in _forced_final_answer().
+                    for call in reply.tool_calls:
+                        fn = call.get("function") or {}
+                        convo.append({
+                            "role": "tool",
+                            "tool_call_id": call.get("id", ""),
+                            "name": fn.get("name", ""),
+                            "content": (
+                                "Error: tool call not executed because the "
+                                "maximum number of tool rounds was reached."
+                            ),
+                        })
                     forced = await _forced_final_answer()
                     if forced is not None:
                         reply = forced
