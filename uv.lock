@@ -1927,7 +1927,6 @@ dependencies = [
     { name = "pyarrow" },
     { name = "pydantic" },
     { name = "requests" },
-    { name = "scipy" },
     { name = "tqdm" },
 ]
 
@@ -2063,7 +2062,6 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'" },
     { name = "sacrebleu", marker = "extra == 'evals'", specifier = "==2.6.0" },
     { name = "scikit-learn", marker = "extra == 'evals'" },
-    { name = "scipy" },
     { name = "scipy", marker = "extra == 'evals'" },
     { name = "soundfile", marker = "extra == 'evals'" },
     { name = "spacy", marker = "extra == 'evals'", specifier = ">=3.8,<4" },
