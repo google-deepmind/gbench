@@ -3076,6 +3076,14 @@ def main(argv: Optional[list[str]] = None):
         )
     if flat_evals and getattr(args, "eval_custom_jsonl", None) and "custom_jsonl" not in _planned_suites:
         _planned_suites.append("custom_jsonl")
+    if not _planned_suites and (flat_evals or _default_evals):
+        # An eval selection that expands to nothing (e.g. --evals plugins with no
+        # plugin discovered) must not run as a green no-op.
+        parser.error(
+            "no eval suite is selected: the selection expanded to no suites. "
+            "For --evals plugins, check --eval-plugins-dir (or "
+            "GBENCH_EVAL_PLUGINS_PATH) points at a directory holding plugins."
+        )
     if not remote and not getattr(args, "stage_to_gcs", None) \
             and not getattr(args, "preflight", False) \
             and not getattr(args, "tool_call_parser", None):

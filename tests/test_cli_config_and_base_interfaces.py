@@ -414,6 +414,17 @@ def test_eval_names_are_case_insensitive(monkeypatch):
     assert args.evals == ["gpqa", "gsm8k"]
 
 
+def test_plugins_with_none_discovered_is_refused(monkeypatch, capsys, tmp_path):
+    monkeypatch.delenv("GBENCH_EVAL_PLUGINS_PATH", raising=False)
+    for argv in (
+        [*REMOTE, "--evals", "plugins"],
+        [*REMOTE, "--evals-only", "--eval-plugins-dir", str(tmp_path)],
+    ):
+        with pytest.raises(SystemExit):
+            cli.main(argv)
+        assert "no eval suite is selected" in capsys.readouterr().err
+
+
 def test_gguf_is_refused(capsys):
     with pytest.raises(SystemExit):
         cli.main(["--models", "org/m", "--format", "gguf", "--preset", "quick"])
