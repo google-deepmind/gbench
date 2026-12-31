@@ -550,12 +550,12 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('upfront preflight check only: probe `import dmoj.cptbox.tracer` inside the '
                    'ojbench judge image in check_ojbench_prerequisites; no prompt, judging, or '
                    'score changes')},
-    'omnidocbench': {"code_fp": 'd51b95b12ac0b2a4',
+    'omnidocbench': {"code_fp": '63d0ad0b6f15570f',
         "reason": ('container resource/timeout controls only: adds optional '
                    'GBENCH_OMNIDOCBENCH_WORKERS (preserves 13-worker ceiling when unset), '
                    'GBENCH_OMNIDOCBENCH_TIMEOUT_S (default 3600s, reaps container with docker rm -f '
-                   'on timeout), and GBENCH_OMNIDOCBENCH_MEMORY (--memory); no prompt, evaluator '
-                   'code, or score changes')},
+                   'on timeout, guarded against reaper errors), and GBENCH_OMNIDOCBENCH_MEMORY '
+                   '(--memory); no prompt, evaluator code, or score changes')},
     'ruler': {"code_fp": '697beb539d359992',
         "reason": 'upfront preflight validation only: verify required RULER synthetic JSON files and wonderwords/html2text Python packages in _verify_checkout before prepare.py and in --preflight; no prompt, haystack, or score changes'},
     'scicode': {"code_fp": '273f15c37bf7b32d',
@@ -1507,7 +1507,7 @@ CODE_FP: Dict[str, str] = {
     "nq_open": "76e7a89736437d02",
     "officeqa_pro": "465ac93547c51cbc",
     "ojbench": "f17f7a89b0299646",
-    "omnidocbench": "d51b95b12ac0b2a4",
+    "omnidocbench": "63d0ad0b6f15570f",
     "option_letters": "2402263519218010",
     "or_bench": "561cc477d310e89a",
     "paloma": "075e6e9e65c09f9e",

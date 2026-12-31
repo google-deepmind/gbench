@@ -738,7 +738,11 @@ def _score_pages_in(result: Dict[str, Any], workdir: str, *, image: str,
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
     except subprocess.TimeoutExpired as e:
-        subprocess.run(["docker", "rm", "-f", container_name], capture_output=True, timeout=30)
+        try:
+            subprocess.run(["docker", "rm", "-f", container_name], capture_output=True, timeout=30)
+        except (subprocess.SubprocessError, OSError) as rm_err:
+            logger.warning("omnidocbench: failed to remove timed-out container %s: %s",
+                           container_name, rm_err)
         raise RuntimeError(
             f"omnidocbench: evaluator container {container_name!r} timed out after {timeout_s}s "
             f"(killed and removed). Lower GBENCH_OMNIDOCBENCH_WORKERS (was {workers}) or raise "

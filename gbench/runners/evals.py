@@ -1270,7 +1270,13 @@ class EvalsBenchmarkRunner:
             if rescore_only:
                 target_model_id = getattr(self.config, "served_model_id", None) or model.name
                 served_how = "rescore-only (offline journal replay)"
-                window = None
+                explicit_window = getattr(self.config, "max_model_len_explicit", None)
+                window = (explicit_window if isinstance(explicit_window, int)
+                          and not isinstance(explicit_window, bool) and explicit_window > 0
+                          else None)
+                # Populate _SERVER_MAX_LEN so _server_max_model_len(base_url) never probes
+                # rescore-only://offline over HTTP when preparing the suite.
+                _SERVER_MAX_LEN[base_url] = window
                 logger.info("Rescore-only mode: replaying saved journal replies for '%s' (no endpoint)",
                             target_model_id)
             else:
@@ -1331,6 +1337,15 @@ class EvalsBenchmarkRunner:
                     from .eval_suites.swebench_common import relay_count
                     relay_mark = relay_count()
                     try:
+                        if rescore_only and (journal is None or not journal._saved):
+                            if journal is not None:
+                                journal.close()
+                            raise RuntimeError(
+                                f"--rescore-only: no saved reply journal found for {eval_name} "
+                                f"({model.name}); pass --results-dir or GBENCH_REUSE_ROOT "
+                                "pointing to a directory containing a saved .journal_eval_*.jsonl "
+                                "file"
+                            )
                         res = self._run_single_eval(
                             eval_name=eval_name,
                             model_name=target_model_id,

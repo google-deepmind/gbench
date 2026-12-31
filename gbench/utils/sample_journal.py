@@ -85,9 +85,24 @@ class SampleJournal:
     def claim(self, roots: Iterable[Any]) -> None:
         """Take over the newest journal under `roots` that this run may replay, if any."""
         found: Dict[Path, float] = {}
+        suite = self._header["identity"].get("suite")
+        want_shard = ".shard-" in self._prefix
+        if self.rescore_only and suite:
+            # --rescore-only forces ModelFormat.REMOTE on the CLI, so the source journal may
+            # carry another format (e.g. "hf" from a local vLLM run); _claim() still enforces
+            # exact suite and model identity, and take() enforces per-request SHA-256 equality.
+            if want_shard:
+                shard_part = self._prefix[self._prefix.index(".shard-"):]
+                pattern = f".journal_eval_{suite}_*{shard_part}*.jsonl"
+            else:
+                pattern = f".journal_eval_{suite}_*.jsonl"
+        else:
+            pattern = self._prefix + "*.jsonl"
         for root in roots:
             try:
-                for p in Path(root).rglob(self._prefix + "*.jsonl"):
+                for p in Path(root).rglob(pattern):
+                    if self.rescore_only and (".shard-" in p.name) != want_shard:
+                        continue
                     found[p.resolve()] = p.stat().st_mtime
             except OSError as e:
                 logger.warning("--resume-samples: could not search %s (%s)", root, e)

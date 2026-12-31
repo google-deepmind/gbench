@@ -194,6 +194,88 @@ def test_rescore_only_journal_copies_cross_host_and_blocks_endpoint(tmp_path):
         j_bad.close()
 
 
+def test_omnidocbench_timeout_reaper_error_does_not_mask_timeout(monkeypatch, tmp_path):
+    monkeypatch.setenv("GBENCH_OMNIDOCBENCH_TIMEOUT_S", "5")
+
+    def fake_run(cmd, **kw):
+        if cmd[:2] == ["docker", "run"]:
+            raise subprocess.TimeoutExpired(cmd=cmd, timeout=5)
+        if cmd[:3] == ["docker", "rm", "-f"]:
+            raise subprocess.TimeoutExpired(cmd=cmd, timeout=30)
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(O.subprocess, "run", fake_run)
+    result = {"sample_traces": [
+        {"response_text": "# hi", "gold_answer": json.dumps({"page_name": "p1.jpg"})}
+    ]}
+    anno = {"p1.jpg": {"page_info": {"image_path": "images/p1.jpg"}, "layout_dets": []}}
+    with pytest.raises(RuntimeError, match="timed out after 5.0s"):
+        O._score_pages_in(result, str(tmp_path), image="img", anno_by_name=anno, limit=1,
+                          enable_thinking=False)
+
+
+def test_rescore_only_claims_local_hf_journal_and_ignores_mismatched_shards(tmp_path):
+    src_dir = tmp_path / "archive"
+    src_dir.mkdir()
+    hf_journal = src_dir / ".journal_eval_hmmt_m_hf.old123.jsonl"
+    shard_journal = src_dir / ".journal_eval_hmmt_m_hf.shard-1of2.newer999.jsonl"
+    req = {"model_name": "org/m", "messages": [{"role": "user", "content": "1+1?"}],
+           "extra_payload": {}, "max_output_tokens": 64, "temperature": 0.0, "thinking": False}
+    digest = base.request_sha256(base.chat_payload(**req))
+    reply = base.Reply(text="2", tool_calls=[], finish_reason="stop")
+    payload = (
+        json.dumps({"schema": SCHEMA, "session": "old123",
+                    "identity": {"host": "gpu-box", "suite": "hmmt", "model": "org/m",
+                                 "format": "hf"}}) + "\n"
+        + json.dumps({"at": [0, 0, 0], "request": digest, "reply": reply._asdict()}) + "\n"
+    )
+    hf_journal.write_text(payload, encoding="utf-8")
+    shard_journal.write_text(payload, encoding="utf-8")
+
+    lm = LogManager(str(tmp_path / "rescore_out"))
+    j = SampleJournal(
+        lm, "eval_hmmt_m_remote-endpoint.json",
+        {"host": "local-host", "suite": "hmmt", "model": "org/m", "format": "remote-endpoint"},
+        rescore_only=True,
+    )
+    try:
+        j.claim([src_dir])
+        assert hf_journal.exists()
+        assert len(j._saved) == 1
+        assert j._saved[(0, 0, 0)]["reply"]["text"] == "2"
+    finally:
+        j.close()
+
+
+def test_rescore_only_fails_fast_when_no_journal_is_found(tmp_path, monkeypatch):
+    from gbench.core.config import BenchmarkConfig
+    from gbench.core.models import ModelConfig
+    from gbench.runners import evals as E
+
+    from gbench.utils import endpoint as EP
+
+    lm = LogManager(str(tmp_path / "empty_out"))
+    cfg = BenchmarkConfig(
+        evals=["hmmt"],
+        rescore_only=True,
+        max_model_len_explicit=8192,
+    )
+    cfg.log_manager = lm
+    runner = E.EvalsBenchmarkRunner(cfg)
+    model = ModelConfig(short_name="m", hf_model_id="org/m")
+
+    with mock.patch.object(runner, "_run_single_eval") as run_mock, \
+            mock.patch.object(EP, "list_served_models") as list_mock:
+        out = runner.run(model, ModelFormat.REMOTE)
+
+    run_mock.assert_not_called()
+    list_mock.assert_not_called()
+    assert len(out) == 1
+    assert out[0]["status"] == "error"
+    assert "--rescore-only: no saved reply journal found" in out[0]["error"]
+    assert E._SERVER_MAX_LEN.get("rescore-only://offline") == 8192
+
+
 def test_cli_rescore_only_uses_remote_format():
     ns = argparse.Namespace(remote_endpoint=None, rescore_only=True)
     assert cli.get_formats_from_args(ns) == [ModelFormat.REMOTE]
