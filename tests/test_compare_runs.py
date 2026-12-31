@@ -502,6 +502,90 @@ def test_gpqa_copies_pair_only_with_the_same_question_in_the_same_order():
 
 
 # --------------------------------------------------------------------------- #
+# Several Perception Test questions about the same video
+# --------------------------------------------------------------------------- #
+def _video_result(sizes, right=(), excluded=()):
+    traces = []
+    for video, size in enumerate(sizes):
+        for question in range(size):
+            i = len(traces)
+            sample = ([], {}, {"sample_id": f"video_{video}/{question}"})
+            traces.append({
+                "sample_key": base.sample_key(sample), "global_idx": i,
+                "is_correct": i in right, "scoring_excluded": i in excluded,
+            })
+    scored = [t for t in traces if base.is_scored(t)]
+    result = {
+        "eval_name": "perception_test", "status": "success",
+        "accuracy": 100 * sum(t["is_correct"] for t in scored) / len(scored),
+        "total_questions": len(traces), "sample_traces": traces,
+        "run_shape": {"suite": "perception_test"}, "scaffold_id": "s",
+    }
+    return result, {}, "eval_perception_test.json"
+
+
+def test_perception_test_groups_the_evidence_but_still_scores_questions():
+    # Eight wins on two videos would give p = 2 / 256 as independent wins.
+    sizes = [4] * 8
+    a, b = _video_result(sizes), _video_result(sizes, range(8))
+    b[0]["sample_traces"].reverse()
+    row = compare.compare_results(a, b)
+    assert (row["questions"], row["b_wins"], row["ties"]) == (32, 8, 24)
+    assert row["score_is_headline"] and row["difference"] == 25.0
+    assert compare._verdict(row, row["p_value"]) == compare.NO_DIFFERENCE
+    assert row["ci95"][0] < 0 < row["ci95"][1]
+    assert row["videos"] == 8 and row["test"] == "video_bounded_betting"
+
+    # Eight wins on eight different videos still use the exact test.
+    sizes = [1] * 32
+    row = compare.compare_results(
+        _video_result(sizes), _video_result(sizes, range(8))
+    )
+    assert row["test"] == "mcnemar_exact" and row["p_value"] == 2 / 256
+
+
+def test_perception_test_unequal_video_sizes_keep_the_question_mean():
+    # Ten videos of four, ten of one. B wins on the forty questions
+    # from the larger videos. A mean of video accuracies would give 50%.
+    sizes = [4] * 10 + [1] * 10
+    a, b = _video_result(sizes), _video_result(sizes, range(40))
+    row = compare.compare_results(a, b)
+    assert row["score_b"] == row["difference"] == 80.0
+    p, (lo, hi) = compare.bounded_mean_test([1.0] * 10 + [0.0] * 10)
+    assert row["p_value"] == pytest.approx(p)
+    assert row["ci95"] == [round(lo * 160, 2), min(100, round(hi * 160, 2))]
+    assert compare._verdict(row, p) == compare.B_HIGHER
+    back = compare.compare_results(b, a)
+    assert back["ci95"] == [-row["ci95"][1], -row["ci95"][0]]
+    assert compare._verdict(back, back["p_value"]) == compare.A_HIGHER
+
+
+def test_perception_test_scored_only_regroups_after_exclusions():
+    sizes = [4] * 8
+    a = _video_result(sizes, excluded=range(8, 32))
+    b = _video_result(sizes, right=range(32))
+    row = compare.compare_results(a, b)
+    clean = row["scored_only"]
+    assert compare._verdict(row, row["p_value"]) == compare.B_HIGHER
+    assert clean["questions"] == 8 and clean["videos"] == 2
+    assert compare._verdict(clean, clean["p_value"]) == compare.NO_DIFFERENCE
+
+
+@pytest.mark.parametrize("videos", [["a"], ["a", "b", "c"]])
+def test_video_ids_must_match_the_paired_questions(videos):
+    with pytest.raises(ValueError, match="one video id per paired question"):
+        compare.paired_statistics([compare.Paired(0, 1, True)] * 2, videos=videos)
+
+
+@pytest.mark.parametrize("key", ["sample_id:/0", "sample_id:video_1/0/part"])
+def test_perception_test_refuses_malformed_video_keys(key):
+    entry = _video_result([2])
+    entry[0]["sample_traces"][0]["sample_key"] = key
+    row = compare.compare_results(entry, entry)
+    assert not row["comparable"] and "video" in row["reason"]
+
+
+# --------------------------------------------------------------------------- #
 # The command
 # --------------------------------------------------------------------------- #
 def test_the_command(run, tmp_path, capsys):
