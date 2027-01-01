@@ -505,9 +505,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'environment is empty either way; an evaluator that did '
                    'not start gives bubblewrap\'s message; no isolation, '
                    'prompt or score changes')},
-    'base': {"code_fp": '39e49a5a4b8a9e35',
-        "reason": ('records GBENCH_MTOB_BOOK in the shape of an mtob run; '
-                   'no request, reply or score changes')},
+    'base': {"code_fp": '824a3e091b6e0419',
+        "reason": ('transport retry only: a chat request waits before it is '
+                   'tried again after HTTP 408, 425, 429 or 5xx, and is not '
+                   'repeated after another 4xx; no request body, reply, or '
+                   'scoring changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -1423,7 +1425,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "0033ab6ede5aba0f",
     "babyvision": "1cac62bd81373b8b",
-    "base": "39e49a5a4b8a9e35",
+    "base": "824a3e091b6e0419",
     "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",

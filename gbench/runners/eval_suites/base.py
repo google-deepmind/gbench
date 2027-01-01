@@ -23,7 +23,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import calendar
 import contextvars
+import email.utils
 import functools
 import hashlib
 import http.client
@@ -3980,6 +3982,32 @@ async def _replay_or_send(journal: Any, at: Tuple[int, int, int], request: Dict[
     return reply
 
 
+#: The longest wait before a chat request is tried again, in seconds (plus up to 1 s of jitter).
+#: With three attempts, a server that never recovers holds a request for two such waits at most.
+_REQUEST_RETRY_CAP_S = 30.0
+
+
+def _request_retry_delay_s(status: int, retry_after: Optional[str],
+                           attempt: int) -> Optional[float]:
+    """Seconds to wait before trying a chat request again after HTTP `status`, or None when the
+    same request would fail again (a 4xx other than 408, 425 and 429). The wait is a growing
+    backoff (1 s, 2 s, ...) or the server's `Retry-After` (seconds or an HTTP date) if that is
+    longer, plus up to 1 s of jitter so requests that failed together do not return together."""
+    if status < 500 and status not in (408, 425, 429):
+        return None
+    asked = 0.0
+    value = (retry_after or "").strip()
+    if re.fullmatch(r"[0-9]+", value):
+        asked = float(value)
+    elif value:
+        try:
+            when = email.utils.parsedate_to_datetime(value)
+            asked = calendar.timegm(when.utctimetuple()) - time.time()
+        except (TypeError, ValueError, OverflowError):      # not a date: use the backoff
+            pass
+    return min(_REQUEST_RETRY_CAP_S, max(asked, 2.0 ** attempt)) + random.random()
+
+
 async def _send_single_request(
     session: aiohttp.ClientSession,
     api_url: str,
@@ -4023,6 +4051,7 @@ async def _send_single_request(
         # after a "prompt too long" 400 must not use up the attempts a flaky network needs.
         attempt, context_retries = 0, 0
         while attempt < 3:
+            retry_delay = 0.0
             try:
                 body = payload
                 if _has_media_file(messages):
@@ -4176,6 +4205,11 @@ async def _send_single_request(
                         # Kept as the request's error, so a failed request names its cause.
                         last_error = f"HTTP {resp.status}: {err[:200]}"
                         logger.warning(f"HTTP {resp.status} on eval request: {err[:200]}")
+                        delay = _request_retry_delay_s(
+                            resp.status, resp.headers.get("Retry-After"), attempt)
+                        if delay is None:
+                            return Reply(None, None, None, None, last_error)
+                        retry_delay = delay
             except asyncio.TimeoutError:
                 # Distinct from any other failure: a timeout means the generation was still
                 # running, so it is the LONG answers that get dropped - exactly the ones the
@@ -4197,6 +4231,9 @@ async def _send_single_request(
                     logger.warning(f"Request exception on attempt {attempt+1}: {e}")
                 await asyncio.sleep(0.5 * (attempt + 1))
             attempt += 1
+            if retry_delay and attempt < 3:
+                # The slot stays taken: a throttled server gets fewer requests, not the next ones.
+                await asyncio.sleep(retry_delay)
         return Reply(None, None, None, None, last_error)
 
 
