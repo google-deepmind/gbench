@@ -90,6 +90,7 @@ until it is provisioned.
 * **LOFT SciFact retrieval (128k)** (`loft_scifact`, renamed from `loft_x_arxiv`): in-context retrieval, LOFT recall@1 ([Setup Guide](evals/loft_scifact.md) | `https://github.com/google-deepmind/loft`)
 * **LongBench-v2 Code (`longbench_v2_code`, renamed from `culer`)**: LongBench-v2 Code Repository Understanding domain ([Setup Guide](evals/longbench_v2_code.md) | `https://huggingface.co/datasets/zai-org/LongBench-v2`)
 * **MRCR**: multi-round co-reference resolution, 8 bins from 4K to 1M tokens; the bins that fit the served window are evaluated (`https://huggingface.co/datasets/openai/mrcr`)
+* **MTOB (`mtob`)**: translation between English and Kalamang, a language that the model learns from a grammar book in the prompt ([Setup Guide](evals/mtob.md) | `https://github.com/lukemelas/mtob`)
 * **RULER**: 13 long-context tasks at 6 bands from 4k to 128k; data generated per tokenizer by NVIDIA RULER's own prepare.py at commit db43f92f (`https://github.com/NVIDIA/RULER`)
 
 ### Pillar 5: Tool Use & Agentic Workflows

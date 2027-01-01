@@ -82,3 +82,33 @@ describe('telemetryParser SpecDec', () => {
     expect(parsed.completedSuites).toEqual(['mmlu']);
   });
 });
+
+describe('telemetryParser --skip-existing', () => {
+  const dir = '/results/12-01-100000';
+
+  it('lists each reused suite under its full name', () => {
+    const parsed = parseTelemetryLines(
+      ['arc_challenge', 'arc_easy', 'gsm8k'].map((suite) =>
+        log(
+          `Skipping ${suite.toUpperCase()} (reusing ${dir}/eval_${suite}_m_hf.json: ` +
+            'same run configuration)',
+        ),
+      ),
+      'evals',
+    );
+    expect(parsed.completedSuites).toEqual(['arc_challenge', 'arc_easy', 'gsm8k']);
+  });
+
+  it.each([
+    log(
+      `--skip-existing: not reusing ${dir}/eval_arc_easy_m_hf.json: ` +
+        'run_shape differs in max_output_tokens',
+    ),
+    log(
+      `--skip-existing: cannot read ${dir}/eval_arc_easy_m_hf.json (bad JSON); not reusing it`,
+      'WARNING',
+    ),
+  ])('does not list a suite whose earlier result was rejected: %s', (line) => {
+    expect(parseTelemetryLines([line], 'evals').completedSuites).toEqual([]);
+  });
+});

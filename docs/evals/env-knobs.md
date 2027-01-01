@@ -111,7 +111,7 @@ at its start and records it in its result as `eval_limit_plan`.
     --max-output-tokens is recorded as not applied in `max_output_tokens_note`): mcp_atlas,
     graphwalks, zerobench, babyvision, screenspot_pro, strongreject, hle_diamond,
     cyberseceval (PurpleLlama's OpenAI adapter sends max_completion_tokens only for its
-    proprietary reasoning-model list), mrcr (the openai/mrcr card reference loop),
+    proprietary reasoning-model list), mrcr (the openai/mrcr card reference loop), mtob,
     cimemories, deepsearch_qa and facts_grounding (their starter notebooks' model calls set none),
     gdpval (the paper sets none), scicode (SciCode sends none for litellm/* models),
     humanitys_last_exam, bfcl, bfcl_live,
@@ -1151,6 +1151,8 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
 - mrcr: `GBENCH_MRCR_WINDOW` (tokens; overrides the served context window used to skip rows that do
   not fit; required when the server does not report max_model_len via GET /v1/models and
   `--max-model-len` is not given).
+- mtob: `GBENCH_MTOB_BOOK` (`half` by default: the authors' version of the grammar book of about
+  100,000 tokens; `full`: all of it).
 - beam_128k: `GBENCH_BEAM_128K_WINDOW` (tokens; overrides the served context window used to tail-prune
   BEAM conversations; required when the server does not report max_model_len via GET /v1/models and
   `--max-model-len` is not given; mirrors `GBENCH_MRCR_WINDOW`).

@@ -131,6 +131,7 @@ attribution (and share-alike for cc-by-sa / gfdl); comply with each license's no
 | `stabletoolbench/baselines` @ea70398f955e7b58f8807187936818e794ce5140: `data_baselines.zip` (SoWR reference answers, `chatgpt_cot` by default; sha256-checked, cached under `$GBENCH_CACHE_DIR/toolbench_baselines/`) | `toolbench` | apache-2.0 |
 | GitHub `allenai/WildBench` @d6b8dcaf: `leaderboard/data_dir/all_stat.json` Arena Elo values (`WB_ELO_INIT`) | `wildbench` | apache-2.0 (repo LICENSE) |
 | GitHub `google-deepmind/loft` (software Apache-2.0; non-software materials CC-BY-4.0) | `loft_scifact` | apache-2.0 / cc-by-4.0 |
+| GitHub `lukemelas/mtob` | `mtob` | cc-by-4.0 (the repo's code is mit) |
 | GitHub `NVIDIA/RULER` (synthetic long-context generator) | `ruler` | apache-2.0 |
 | `evalplus/humanevalplus` | `humaneval_base` | apache-2.0 |
 | `evalplus/mbppplus` | `mbpp_base` | apache-2.0 |

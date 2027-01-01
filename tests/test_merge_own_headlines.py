@@ -228,6 +228,16 @@ def _i18n_translate(monkeypatch, module):
     return lambda gold: (gold, gold.replace("small green", "tall"), "I do not know.")
 
 
+def _mtob(monkeypatch, module):
+    # As many characters in each reference would make every shard's score the union's.
+    monkeypatch.setattr(module, "_load_mtob_samples", lambda _book: [
+        ([{"role": "user", "content": f"{direction} {i}"}],
+         f"the {direction} house number {i} stands on a small green hill" + " by the sea" * (i % 5),
+         {"category": direction, "sample_id": f"{direction}:{i}"})
+        for direction, n in (("eng_kgv", 13), ("kgv_eng", 17)) for i in range(n)])
+    return lambda gold: (gold, gold.replace("small green", "tall"), "I do not know.")
+
+
 def _lab_bench(monkeypatch, module):
     monkeypatch.setattr(module, "_require_image_input", lambda *_a: None)
     monkeypatch.setattr(module, "_load_category", lambda category: [
@@ -317,7 +327,7 @@ OWN = {"arc_agi": _arc, "arc_agi_2": _arc, "beam_128k": _beam_128k,
        "bundled_detection": _bundled_detection, "causalbench": _causalbench,
        "cruxeval": _cruxeval, "docvqa": _document, "graphwalks": _graphwalks,
        "i18n_translate": _i18n_translate, "infographicvqa": _document, "lab_bench": _lab_bench,
-       "mmau": _mmau, "mmmu_pro": _mmmu_pro, "mrcr": _mrcr,
+       "mmau": _mmau, "mmmu_pro": _mmmu_pro, "mrcr": _mrcr, "mtob": _mtob,
        "nexusraven_api_eval": _nexusraven_api_eval, "ruler": _ruler, "seal_tools": _seal_tools,
        "strongreject": _strongreject, "textvqa": _textvqa}
 
