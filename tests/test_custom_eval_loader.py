@@ -576,6 +576,58 @@ def test_the_final_answer_of_a_long_reply_is_read_in_linear_time(unit):
     assert time.process_time() - start < 10
 
 
+@pytest.mark.parametrize("shard, limit", [("", 2), ("2/2", 2), ("2/2", 1), ("9/9", 1)])
+def test_custom_jsonl_draws_the_limit_within_the_shard(tmp_path, monkeypatch, shard, limit):
+    from gbench.runners.eval_suites import base
+
+    async def reply(**kw):
+        return base.Reply("yes", None, "stop")
+
+    monkeypatch.setattr(base, "_send_single_request", reply)
+    monkeypatch.setenv("GBENCH_SHARD", shard)
+    rows = [{"prompt": str(i), "gold": "yes", "category": "math" if i < 4 else "english"}
+            for i in range(8)]
+
+    def selected(name):
+        path = tmp_path / name
+        # Blank lines do not take a position in the ordered dataset.
+        path.write_text("\n\n".join(json.dumps(row) for row in rows))
+        result = _CJ.run_custom_jsonl(path, "m", "http://127.0.0.1:9/v1", 1, limit=limit)
+        traces = result["sample_traces"]
+        assert result["eval_limit_plan"]["samples"] == len(traces)
+        if shard == "9/9":
+            assert result["empty_shard"] and result["full_set_items"] == len(rows)
+            assert not traces
+            return []
+        indices = [t["global_idx"] for t in traces]
+        assert len(indices) == limit
+        assert indices == [int(t["messages"][-1]["content"]) for t in traces]
+        assert len({rows[i]["category"] for i in indices}) == limit
+        if shard:
+            assert set(indices) <= {1, 3, 5, 7}
+        return indices
+
+    # The scaffold identifies a custom dataset by its contents, independent of its path.
+    assert selected("questions.jsonl") == selected("renamed.jsonl")
+
+
+def test_custom_jsonl_plans_and_counts_only_the_attempts_it_runs(tmp_path, monkeypatch):
+    from gbench.runners.eval_suites import base
+
+    async def reply(**kw):
+        return base.Reply("4", None, "stop")
+
+    monkeypatch.setattr(base, "_send_single_request", reply)
+    monkeypatch.setenv("GBENCH_SHARD", "1/2")
+    path = tmp_path / "math.jsonl"
+    path.write_text('{"prompt": "2+2?", "gold": 4}\n'
+                    '{"prompt": "1+3?", "gold": 4, "eval_type": "numeric", "answer_from": "final"}\n')
+    result = _CJ.run_custom_jsonl(path, "m", "http://127.0.0.1:9/v1", 1, limit=1, attempt_count=2)
+    assert result["eval_limit_plan"]["samples"] == 1
+    assert result["eval_limit_plan"]["generations"] == len(result["sample_traces"]) == 2
+    assert "no_final_answer_responses" not in result
+
+
 def test_a_run_counts_the_replies_that_state_no_final_answer(tmp_path, monkeypatch):
     from gbench.merge import generic_merge
     from gbench.runners.eval_suites import base
