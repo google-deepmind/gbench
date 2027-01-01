@@ -243,6 +243,7 @@ BUILTIN_PILLARS = [
             "coco_caption",
             "docvqa",
             "infographicvqa",
+            "mathvision",
             "mmmu_pro",
             "omnidocbench",
             "perception_test",
@@ -1284,7 +1285,8 @@ class EvalsBenchmarkRunner:
             # window: the previous model of a sweep must not budget this one.
             base_mod._RUN_KNOBS.update(_image_soft_tokens_knobs(model))
             if rescore_only:
-                target_model_id = getattr(self.config, "served_model_id", None) or model.name
+                # The saved request hashes the full served id, not the result's short name.
+                target_model_id = query.override or model.hf_model_id or model.name
                 served_how = "rescore-only (offline journal replay)"
                 explicit_window = getattr(self.config, "max_model_len_explicit", None)
                 window = (explicit_window if isinstance(explicit_window, int)
@@ -1329,18 +1331,17 @@ class EvalsBenchmarkRunner:
 
             for eval_name in evals_to_run:
                 try:
+                    shape = self._run_shape(eval_name, shard_label, target_model_id, window)
                     ctx = {"served_id": target_model_id, "served_how": served_how,
                            "window_source": window_source,
-                           "shape": self._run_shape(eval_name, shard_label, target_model_id,
-                                                    window),
-                           "provenance": provenance}
+                           "shape": shape, "provenance": provenance}
                     filename = eval_result_filename(eval_name, model.short_name, format.value,
                                                     shard)
                     output_file = lm.results_dir / filename
 
                     if skip_existing:
                         hit = self._reusable_result(eval_name, filename, output_file,
-                                                    ctx["shape"], provenance)
+                                                    shape, provenance)
                         if hit is not None:
                             prev_file, cached_res = hit
                             logger.info(f"Skipping {eval_name.upper()} (reusing {prev_file}: "

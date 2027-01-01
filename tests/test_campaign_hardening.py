@@ -214,6 +214,31 @@ def test_omnidocbench_timeout_reaper_error_does_not_mask_timeout(monkeypatch, tm
                           enable_thinking=False)
 
 
+def test_rescore_only_repairs_torn_tail_on_copy_of_read_only_journal(tmp_path):
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    source = archive / ".journal_eval_hmmt_m_hf.old.jsonl"
+    identity = {"suite": "hmmt", "model": "org/m"}
+    header = {"schema": SCHEMA, "session": "old", "identity": identity}
+    record = {"at": [0, 0, 0], "request": "req", "reply": {"text": "2"}}
+    complete = (json.dumps(header) + "\n" + json.dumps(record) + "\n").encode()
+    original = complete + b'{"at":'
+    source.write_bytes(original)
+    source.chmod(0o400)
+    mode = source.stat().st_mode
+    lm = LogManager(str(tmp_path / "out"))
+    journal = SampleJournal(lm, "eval_hmmt_m_remote-endpoint.json", identity, rescore_only=True)
+    try:
+        journal.claim([archive])
+        assert journal.take((0, 0, 0), "req") == record
+        assert journal.path.read_bytes() == complete
+        assert journal.path.stat().st_mode & 0o200  # also exercise this when run as root
+        assert source.stat().st_mode == mode
+        assert source.read_bytes() == original
+    finally:
+        journal.close()
+
+
 def test_rescore_only_claims_local_hf_journal_and_ignores_mismatched_shards(tmp_path):
     src_dir = tmp_path / "archive"
     src_dir.mkdir()

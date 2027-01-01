@@ -1273,14 +1273,16 @@ def run_pool_cli(args: Any, argv: Sequence[str], parser: Any, suites: Sequence[s
     if (explicit_pc is not None or explicit_env_pc) and budget is not None:
         if not env_inflight_raw:
             opts.max_inflight = max(opts.max_inflight, budget)
-    gate = AdmissionGate(metrics_url(normalize_endpoint(args.remote_endpoint)),
-                         opts.max_inflight)
+    endpoint = normalize_endpoint(args.remote_endpoint)
+    gate = AdmissionGate(metrics_url(endpoint) if endpoint else None, opts.max_inflight)
     child_env = None
     if getattr(args, "skip_existing", False) or getattr(args, "resume_samples", False):
         # each child's --results-dir is a new pool-*/<suite>/ directory: --skip-existing and
         # --resume-samples also search the run's own --results-dir, as a serial run does
         # (earlier pools included)
         reuse_root = str(Path(args.results_dir).absolute())
+        if getattr(args, "rescore_only", False):
+            reuse_root = (os.environ.get("GBENCH_REUSE_ROOT") or "").strip() or reuse_root
         child_env = lambda _s, _o: {"GBENCH_REUSE_ROOT": reuse_root}       # noqa: E731
     child_extra = None
     if budget is not None and eval_conc is None:

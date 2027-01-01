@@ -139,6 +139,9 @@ class SampleJournal:
             try:
                 if self.rescore_only:
                     shutil.copy2(path, self.path)
+                    # copy2 keeps an archive's read-only mode. _load opens the
+                    # local copy for writing to trim a torn final record.
+                    self.path.chmod(0o600)
                 else:
                     os.replace(path, self.path)
             finally:
