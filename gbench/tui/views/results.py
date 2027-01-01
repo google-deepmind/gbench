@@ -574,7 +574,12 @@ class ResultsPane(Widget):
 
     @work(thread=True, exclusive=True, group="load-traces")
     def _load_traces_worker(self, run: RunRecord, item: SuiteScore) -> None:
-        traces = load_suite_traces(run.path, item.suite)
+        traces = load_suite_traces(
+            run.path,
+            item.suite,
+            model=item.model or None,
+            format=item.format or None,
+        )
         self.app.call_from_thread(self._open_trace_modal, run, item, traces)
 
     def _open_trace_modal(
@@ -585,9 +590,14 @@ class ResultsPane(Widget):
     ) -> None:
         if not self.is_mounted:
             return
+        model_desc = (
+            f"{item.model} ({item.format})"
+            if item.model and item.format
+            else (item.model or "-")
+        )
         summary_lines = [
             f"Run:    {run.run_id} ({run.mode})",
-            f"Suite:  {item.suite} · Model: {item.model or '-'}",
+            f"Suite:  {item.suite} · Model: {model_desc}",
             f"Status: {item.status} · Score: {item.score} {item.metric_label}",
         ]
         if item.error:

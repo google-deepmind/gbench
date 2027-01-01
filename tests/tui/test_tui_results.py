@@ -428,3 +428,101 @@ async def test_multimodel_comparison_and_lower_is_better_metrics(
         cols = [str(c.label) for c in scores_tbl.columns.values()]
         assert "Model" in cols
         assert scores_tbl.row_count == 4
+
+
+@pytest.mark.asyncio
+async def test_multimodel_enter_opens_matching_model_and_format_traces(
+    tmp_path, fake_catalog, fake_hardware
+):
+    results_dir = tmp_path / "results"
+    run_dir = results_dir / "12-22-100000"
+    run_dir.mkdir(parents=True)
+
+    entries = [
+        ("model-a", "remote", 70.0, "TRACE_MODEL_A_REMOTE"),
+        ("model-b", "remote", 85.0, "TRACE_MODEL_B_REMOTE"),
+        ("model-b", "hf", 88.0, "TRACE_MODEL_B_HF"),
+    ]
+    for model_short, fmt, acc, marker in entries:
+        (run_dir / f"eval_gsm8k_{model_short}_{fmt}.json").write_text(
+            json.dumps(
+                {
+                    "eval_name": "gsm8k",
+                    "model_short": model_short,
+                    "model_name": f"org/{model_short}",
+                    "format": fmt,
+                    "status": "success",
+                    "accuracy": acc,
+                    "sample_traces": [
+                        {
+                            "is_correct": True,
+                            "gold_answer": marker,
+                            "response_text": f"answer {marker}",
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+    (run_dir / "summary.json").write_text(
+        json.dumps(
+            {
+                "timestamp": "12-22-100000",
+                "total_configurations": len(entries),
+                "successful_configurations": len(entries),
+                "failed_configurations": 0,
+                "models": [
+                    {
+                        "benchmark_type": "eval",
+                        "eval_name": "gsm8k",
+                        "model_short": model_short,
+                        "format": fmt,
+                        "status": "success",
+                        "accuracy": acc,
+                    }
+                    for model_short, fmt, acc, _ in entries
+                ],
+                "failures": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    app = GbenchTuiApp(
+        results_dir=results_dir,
+        config_dir=tmp_path / "cfg",
+        catalog=fake_catalog,
+        hardware=fake_hardware,
+    )
+    async with app.run_test(size=(130, 40)) as pilot:
+        await pilot.pause(0.2)
+        await pilot.press("4")
+        await pilot.pause()
+
+        scores_table = app.query_one("#res-scores-table", DataTable)
+        assert scores_table.row_count == 3
+
+        # Row 1: model-b (remote)
+        scores_table.focus()
+        scores_table.move_cursor(row=1)
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        assert isinstance(app.screen, TraceModal)
+        body = str(app.screen.query_one("#trace-body", Static).render())
+        assert "TRACE_MODEL_B_REMOTE" in body
+        assert "TRACE_MODEL_A_REMOTE" not in body
+        await pilot.press("escape")
+        await pilot.pause()
+
+        # Row 2: model-b (hf)
+        scores_table.move_cursor(row=2)
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        assert isinstance(app.screen, TraceModal)
+        body_hf = str(app.screen.query_one("#trace-body", Static).render())
+        assert "TRACE_MODEL_B_HF" in body_hf
+        assert "TRACE_MODEL_B_REMOTE" not in body_hf
+        await pilot.press("escape")
+        await pilot.pause()

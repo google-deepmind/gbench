@@ -658,22 +658,80 @@ def load_suite_traces(
     run_dir: Path,
     suite: str,
     *,
+    model: Optional[str] = None,
+    format: Optional[str] = None,  # noqa: A002
     limit: int = 25,
 ) -> List[Dict[str, Any]]:
-    """Read saved `sample_traces` for a suite from `eval_*.json` files."""
+    """Read saved `sample_traces` for a suite from `eval_*.json` files.
+
+    When `model` or `format` is provided, matches against `model_short`,
+    `model_name`, `model`, and `format` in each eval JSON so multi-model or
+    multi-format runs open the traces belonging to the selected row.
+    """
     if not run_dir.is_dir():
         return []
     target = suite.strip().lower().split(":", 1)[0]
+    want_model = (model or "").strip().lower()
+    want_model_short = want_model.rsplit("/", 1)[-1] if want_model else ""
+    want_format = (format or "").strip().lower()
+
+    best_rank: Optional[Tuple[int, int]] = None
+    best_traces: Optional[List[Dict[str, Any]]] = None
+
     for path in sorted(run_dir.glob("eval_*.json")):
         data = _read_json(path)
         ev = str(data.get("eval_name") or "").strip().lower()
-        if ev == target or path.name.lower().startswith(f"eval_{target}_"):
-            traces = data.get("sample_traces")
-            if isinstance(traces, list):
-                return [
-                    t for t in traces[:limit] if isinstance(t, dict)
-                ]
-    return []
+        if ev:
+            if ev != target:
+                continue
+        elif not path.name.lower().startswith(f"eval_{target}_"):
+            continue
+
+        traces = data.get("sample_traces")
+        if not isinstance(traces, list):
+            continue
+
+        model_rank = 2
+        if want_model:
+            json_models = {
+                str(data.get(k) or "").strip().lower()
+                for k in ("model_short", "model_name", "model")
+                if str(data.get(k) or "").strip()
+            }
+            if json_models:
+                if want_model in json_models:
+                    model_rank = 2
+                elif want_model_short and any(
+                    m.rsplit("/", 1)[-1] == want_model_short
+                    for m in json_models
+                ):
+                    model_rank = 1
+                else:
+                    continue
+            else:
+                model_rank = 0
+
+        fmt_rank = 2
+        if want_format:
+            json_fmt = str(data.get("format") or "").strip().lower()
+            if json_fmt:
+                if json_fmt == want_format:
+                    fmt_rank = 2
+                else:
+                    continue
+            else:
+                fmt_rank = 0
+
+        rank = (model_rank, fmt_rank)
+        if best_rank is None or rank > best_rank:
+            best_rank = rank
+            best_traces = [
+                t for t in traces[:limit] if isinstance(t, dict)
+            ]
+            if rank == (2, 2):
+                break
+
+    return best_traces if best_traces is not None else []
 
 
 StatMap = Dict[Tuple[str, str, str], Dict[str, Any]]

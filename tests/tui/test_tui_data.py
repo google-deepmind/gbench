@@ -243,18 +243,58 @@ def test_scan_runs_parses_serving_metrics_and_normalizes_modes(tmp_path):
     assert not removed.exists()
     assert scan_runs(tmp_path) == []
 
-    # Trace loader reads sample_traces from eval_*.json
+    # Trace loader reads sample_traces from eval_*.json and matches
+    # model_short / model_name / format in multi-model runs
     tdir = tmp_path / "trace-run"
     tdir.mkdir()
-    (tdir / "eval_gsm8k_m_remote.json").write_text(
+    (tdir / "eval_gsm8k_model-a_remote.json").write_text(
         json.dumps(
             {
                 "eval_name": "gsm8k",
+                "model_short": "model-a",
+                "model_name": "org/model-a",
+                "format": "remote",
                 "sample_traces": [
                     {
                         "is_correct": True,
-                        "gold_answer": "42",
-                        "response_text": "#### 42",
+                        "gold_answer": "42-A",
+                        "response_text": "#### 42-A",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tdir / "eval_gsm8k_model-b_remote.json").write_text(
+        json.dumps(
+            {
+                "eval_name": "gsm8k",
+                "model_short": "model-b",
+                "model_name": "org/model-b",
+                "format": "remote",
+                "sample_traces": [
+                    {
+                        "is_correct": False,
+                        "gold_answer": "42-B-remote",
+                        "response_text": "#### 0",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (tdir / "eval_gsm8k_model-b_hf.json").write_text(
+        json.dumps(
+            {
+                "eval_name": "gsm8k",
+                "model_short": "model-b",
+                "model_name": "org/model-b",
+                "format": "hf",
+                "sample_traces": [
+                    {
+                        "is_correct": True,
+                        "gold_answer": "42-B-hf",
+                        "response_text": "#### 42-B-hf",
                     }
                 ],
             }
@@ -263,7 +303,25 @@ def test_scan_runs_parses_serving_metrics_and_normalizes_modes(tmp_path):
     )
     traces = load_suite_traces(tdir, "gsm8k")
     assert len(traces) == 1
-    assert traces[0]["gold_answer"] == "42"
+    assert traces[0]["gold_answer"] == "42-A"
+
+    traces_b_remote = load_suite_traces(
+        tdir, "gsm8k", model="model-b", format="remote"
+    )
+    assert len(traces_b_remote) == 1
+    assert traces_b_remote[0]["gold_answer"] == "42-B-remote"
+
+    traces_b_hf = load_suite_traces(
+        tdir, "gsm8k", model="org/model-b", format="hf"
+    )
+    assert len(traces_b_hf) == 1
+    assert traces_b_hf[0]["gold_answer"] == "42-B-hf"
+
+    # Non-matching model does not fall back to Model A's traces
+    assert (
+        load_suite_traces(tdir, "gsm8k", model="model-c", format="remote")
+        == []
+    )
 
     # Path traversal is rejected by canonical validate_run_id
     try:
