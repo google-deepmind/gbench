@@ -29,6 +29,7 @@ Key verification mechanisms:
 - Media: local images are sent as Base64 data URIs (`data:image/...;base64,...`) in `image_url` parts, and audio as Base64 in `input_audio` parts.
 - Summary breakdown: `summary.json` records `golden_track`, `by_track`, `by_category`, `chat_template_leak_check`, and `twin_diagnostics` (per-pair causal attribution for the 4 chat-template pairs).
 - Endpoint auth: sends `VLLM_API_KEY` (or `OPENAI_API_KEY`); for a remote endpoint with `GBENCH_GCP_AUTH=1` and no key it fetches a gcloud identity token (never for `localhost`, `127.0.0.1` or `0.0.0.0`).
+- Structured JSON matcher (`json_exact`): for `structured_json` and `structured_json_nested`, gBench extracts the last top-level JSON value and compares it recursively against `canonical_answer` without conflating JSON booleans (`true`/`false`) with numbers (`1`/`0`).
 
 ### Capability track (33 cases)
 
