@@ -54,14 +54,17 @@ pip install -e ".[evals]"
 # OR install the local Web UI (`gbench-web`)
 pip install -e ".[web]"
 
+# OR install the optional Textual Terminal UI (`gbench-tui` / `gbt`, see tui.md)
+pip install -e ".[tui]"
+
 # OR install the read-only MCP server (`gbench-mcp`, see mcp.md)
 pip install -e ".[mcp]"
 
 # OR install what the unit tests need, in a test environment (then run `pytest`; see
 # "Developer guide" in ../README.md and tests/README.md)
 pip install -e ".[dev,evals,omnidocbench]" transformers
-# Include the web extra when running tests/web/ (gbench-web)
-pip install -e ".[web]"
+# Include the web extra when running tests/web/ (gbench-web), and tui for tests/tui/ (gbench-tui)
+pip install -e ".[web,tui]"
 python -m nltk.downloader punkt punkt_tab stopwords averaged_perceptron_tagger_eng
 ```
 
@@ -138,8 +141,8 @@ python -m nltk.downloader punkt punkt_tab stopwords averaged_perceptron_tagger_e
 > container running model-controlled code with network access call gBench's guard
 > (`require_metadata_blocked` or `require_task_network_blocked`) first: `api_bank`, `bfcl`,
 > `bfcl_v4_agentic`, `bigcodebench`, `gaia2`, `mcp_atlas`, `mcp_bench`, `mobilegym`,
-> `mobilegym_pp`, `tau2`, `tau3`, `toolbench`, `wildclawbench`, `livebench`, `aider_polyglot`,
-> and the quality pillar (`require_metadata_blocked`), plus the SWE family (`copilot_bench_swe`,
+> `mobilegym_pp`, `tau2`, `tau3`, `toolbench`, `webarena_verified`, `wildclawbench`, `livebench`,
+> `aider_polyglot`, and the quality pillar (`require_metadata_blocked`), plus the SWE family (`copilot_bench_swe`,
 > `multi_swe_bench`, `swe_bench_live`, `swe_bench_multilingual`, `swe_bench_pro`),
 > `agents_last_exam`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`,
 > `programbench`, `skillsbench`, `swe_atlas_qna`, `swe_lancer`, `terminal_bench`,

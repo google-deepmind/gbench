@@ -1,7 +1,9 @@
 # Optional toolchains
 
-Most suites need nothing beyond the base install (`pip install -e .` in the gBench checkout;
-gBench is installed from its source checkout, not from PyPI). The ones below execute code,
+Most suites need nothing beyond the base install (`pip install gbench` from PyPI, or
+`pip install -e .` in a gBench source checkout; a source checkout is needed to build the local
+suite Dockerfiles under `docker/` and `gbench/docker/` or to run the unit tests). The ones below
+execute code,
 drive containers, or wrap a third-party harness, and **hard-error** when their
 prerequisite is missing: the error names the exact missing piece and points here.
 Nothing is scored on a partial environment.
@@ -15,12 +17,12 @@ run would execute without generating.
 
 | Install | Needed by |
 | --- | --- |
-| `pip install -e ".[evals]"` (from the checkout) | pulls `docker`, `pytest`, `swebench` 4.1 (the main env; copilot_bench_swe and swe_bench_multilingual score with swebench 5.0.2 in the local image `gbench-swebench-v5:5.0.2`), plus `mini-swe-agent>=1.15,<2` (the in-process 1.x runner of swe_agentic.py; copilot_bench_swe and swe_bench_multilingual run 2.x in `gbench-mini-swe-agent-v2:2.4.2-2.4.6`, swe_bench_live and multi_swe_bench run their reference scaffolds in their own images) with `litellm` (mini-swe-agent's model client, checked by the agentic SWE runner), `multi-swe-bench==1.1.2` (`multi_swe_bench`), `google-genai` (the Gemini judge cascade and every other Gemini model role), `openai>=2.31` + `tiktoken` (`mmlu_pro`, `mrcr`), `pycocoevalcap` (`coco_caption`), `pycocotools==2.0.11` (`bundled_detection`), `sacrebleu==2.6.0` + `portalocker` (`i18n_translate`; portalocker is its cache lock; `covost2` scores with sacrebleu too), `h5py` + `scipy` + `sympy` + `matplotlib` (`scicode`; one of its test problems imports mpl_toolkits), `math-verify` + `latex2sympy2_extended` (`math_equiv`), `pyyaml` (`hmmt` / `aime` read MathArena's vendored configs; `cimemories` reads the release's eval/prompts.yaml), `loguru` + `regex` (the vendored MathArena grader and parser of `hmmt` / `aime`), `more-itertools` (with `regex`, Whisper's vendored text normalizer of `librispeech_asr`), `rapidfuzz` (`omnidocbench`), `tree-sitter==0.21.3` + `tree-sitter-python==0.21.0` (`gorilla_apibench`; x86/x86_64 wheels only - on arm64/aarch64 build `tree-sitter-python @ git+https://github.com/tree-sitter/tree-sitter-python@v0.21.0`, see [gorilla_apibench.md](gorilla_apibench.md)), `scikit-learn` (`nestful`), `openpyxl` + `pymupdf` + `xlrd` (`gaia`; openpyxl and pymupdf also `gdpval`), `python-pptx` + `python-docx` (`gdpval`), `soundfile` (`gdpval` plus the Pillar 9 audio suites `fleurs_asr`, `librispeech_asr`, `mmau`, `spoken_squad`), `json_repair` (the mcp_bench judge helper the host imports), `langdetect` + `nltk` (`ifeval`, and `nltk` for `causalbench`; then `python -m nltk.downloader punkt punkt_tab`), `emoji` + `syllapy` (`ifbench`, with `nltk`; then `python -m nltk.downloader punkt_tab stopwords averaged_perceptron_tagger_eng`), `jsonschema` (`mcp_atlas`), `networkx` (`t_eval`), `agentdojo==0.1.35` (`agent_dojo`, which runs in-process) and `spacy` + `datasketch<2` (the copyright check of `harmbench`); `datasets` and `pandas` come with the base install; covers most of this table |
+| `pip install -e ".[evals]"` (from the checkout) | pulls `docker`, `pytest`, `swebench` 4.1 (the main env; copilot_bench_swe and swe_bench_multilingual score with swebench 5.0.2 in the local image `gbench-swebench-v5:5.0.2`), plus `mini-swe-agent>=1.15,<2` (the in-process 1.x runner of swe_agentic.py; copilot_bench_swe and swe_bench_multilingual run 2.x in `gbench-mini-swe-agent-v2:2.4.2-2.4.6`, swe_bench_live and multi_swe_bench run their reference scaffolds in their own images) with `litellm` (mini-swe-agent's model client, checked by the agentic SWE runner), `multi-swe-bench==1.1.2` (`multi_swe_bench`), `google-genai` (the Gemini judge cascade and every other Gemini model role), `openai>=2.31` + `tiktoken` (`mmlu_pro`, `mrcr`), `pycocoevalcap` (`coco_caption`), `pycocotools==2.0.11` (`bundled_detection`), `sacrebleu==2.6.0` + `portalocker` (`i18n_translate`; portalocker is its cache lock; `covost2` and `mtob` score with sacrebleu too), `h5py` + `scipy` + `sympy` + `matplotlib` (`scicode`; one of its test problems imports mpl_toolkits), `math-verify` + `latex2sympy2_extended` (`math_equiv`), `pyyaml` (`hmmt` / `aime` read MathArena's vendored configs; `cimemories` reads the release's eval/prompts.yaml), `loguru` + `regex` (the vendored MathArena grader and parser of `hmmt` / `aime`), `more-itertools` (with `regex`, Whisper's vendored text normalizer of `librispeech_asr`), `rapidfuzz` (`omnidocbench`), `tree-sitter==0.21.3` + `tree-sitter-python==0.21.0` (`gorilla_apibench`; x86/x86_64 wheels only - on arm64/aarch64 build `tree-sitter-python @ git+https://github.com/tree-sitter/tree-sitter-python@v0.21.0`, see [gorilla_apibench.md](gorilla_apibench.md)), `scikit-learn` (`nestful`), `openpyxl` + `pymupdf` + `xlrd` (`gaia`; openpyxl and pymupdf also `gdpval`), `python-pptx` + `python-docx` (`gdpval`), `soundfile` (`gdpval` plus the Pillar 9 audio suites `covost2`, `fleurs_asr`, `librispeech_asr`, `mmau`, `spoken_squad`), `json_repair` (the mcp_bench judge helper the host imports), `langdetect` + `nltk` (`ifeval`, and `nltk` for `causalbench`; then `python -m nltk.downloader punkt punkt_tab`), `emoji` + `syllapy` (`ifbench`, with `nltk`; then `python -m nltk.downloader punkt_tab stopwords averaged_perceptron_tagger_eng`), `jsonschema` (`mcp_atlas`), `networkx` (`t_eval`), `agentdojo==0.1.35` (`agent_dojo`, which runs in-process) and `spacy` + `datasketch<2` (the copyright check of `harmbench`); `datasets` and `pandas` come with the base install; covers most of this table |
 | `pip install multi-swe-bench==1.1.2` | `multi_swe_bench` (any other version hard-errors) |
 | `pip install sentence-transformers networkx` (networkx also in the `evals` extra) + torch from your serving stack | `t_eval`: the vendored T-Eval evaluators (BERTScore embedders all-mpnet-base-v2 / gte-large-zh and the plan graph matching); checked before the first request, infra_required naming a missing package; not needed to list or run other suites. See [t_eval.md](t_eval.md) |
 | `pip install pycocoevalcap` (already in the `evals` extra) + a Java runtime (`apt install default-jre-headless`) | `coco_caption` (PTB tokenizer, BLEU-1..4, METEOR, ROUGE-L, CIDEr; the tokenizer and METEOR run Java). The suite runs every scorer on a small fixture first and hard-errors (infra_required) if the package, Java or a scorer is missing |
 | `pip install rapidfuzz` (already in the `evals` extra) | `omnidocbench` interim per-page pass flag; the suite hard-errors (infra_required) without it. Its reported scores come from the evaluator image below, not from this package |
-| `pip install sacrebleu==2.6.0` (in the `evals` extra) | `i18n_translate`: sacrebleu's `wmt19` test-set definition (the suite downloads data.statmt.org/wmt19/translation-task/test.tgz itself, sha256-checked) and sacreBLEU BLEU / chrF; `mtob`: sacreBLEU chrF. Both suites hard-error (infra_required) without it |
+| `pip install sacrebleu==2.6.0` (in the `evals` extra) | `i18n_translate`: sacrebleu's `wmt19` test-set definition (the suite downloads data.statmt.org/wmt19/translation-task/test.tgz itself, sha256-checked) and sacreBLEU BLEU / chrF; `covost2`: sacreBLEU corpus BLEU; `mtob`: sacreBLEU chrF. All three suites hard-error (infra_required) without it |
 | `pip install pycocotools==2.0.11` (in the `evals` extra) | `bundled_detection`: pycocotools COCOeval; the official COCO zips (about 1 GB) download from images.cocodataset.org on first use. `beam_128k` needs no json_repair install: it uses the vendored json_repair 0.44.1 |
 | `pip install google-genai` | every LLM-judged suite and acebench's user simulator (also needs `GEMINI_API_KEY`) |
 | `pip install openai tiktoken` (in the `evals` extra) + network access to openaipublic.blob.core.windows.net on the first run (or `TIKTOKEN_CACHE_DIR` holding cl100k_base) | `mmlu_pro`: TIGER-Lab evaluate_from_apiX.py streams through openai AsyncOpenAI (2.31 or later) and counts tokens with tiktoken cl100k_base; the suite hard-errors (infra_required) without them. See [mmlu_pro.md](mmlu_pro.md) |
@@ -347,14 +349,19 @@ The suites that call it:
   key; the relay resolves `generativelanguage.googleapis.com` on this host), and always reach the
   endpoint through gBench's endpoint relay there; gBench checks that a TCP connection to each relay
   opens from that network.
-- `gaia2` and `toolbench`, on docker's bridge network: their containers run the model's tool
-  calls (ARE's in-process apps; StableToolBench's cached server, which passes an uncached call on
+- `gaia2`, `toolbench`, `api_bank`, `mobilegym`, `mobilegym_pp`, and `webarena_verified`:
+  `gaia2` and `toolbench` run on docker's bridge network (their containers run the model's tool
+  calls: ARE's in-process apps; StableToolBench's cached server, which passes an uncached call on
   to the ToolBench real-API proxy and the Gemini simulator). They reach the model endpoint and the
   Gemini API only through gBench's relays on the bridge gateway (`swebench_common.EndpointRelay`,
   `gemini_relay.GeminiRelay`), and the containers hold the Gemini relay's placeholder, no key.
   `gaia2` resolves no name either (it reads its datasets offline from the image and reaches
   gBench's relays and token-id decoder at the gateway address);
-  `toolbench` resolves no name (the real-API proxy is an IP address).
+  `toolbench` resolves no name (the real-API proxy is an IP address). `api_bank` checks the bridge
+  network for its `googletrans` worker container; `mobilegym` and `mobilegym_pp` check the bridge
+  network for their local Playwright/Chromium container; and `webarena_verified` checks the per-run
+  bridge network created for its site containers and Chromium agent before any site or browser
+  starts.
 - `quality`, whose container runs with `--network none`, so the gate needs no probe
   ([quality.md](../quality.md)).
 
@@ -378,7 +385,13 @@ single-turn checker and `bfcl evaluate`.
 
 ## Checking what is available
 
-There is no separate probe command: run the suite. Anything whose prerequisite is missing
-returns `status: error` with the exact missing piece and a docs pointer, costs no
-generation, and is reported as an **error**, never as 0%. Read the run summary and
-install from the tables above.
+Use `gbench --doctor` for read-only local environment diagnostics (OS, Python and gBench versions,
+declared core dependencies, optional serving stack, Docker CLI, free disk space, and suite-name
+validation without network requests). Use `gbench --preflight --evals <suites> --remote-endpoint <url>/v1 --tokenizer <model>`
+to run every selected suite's prerequisite checks, free-disk check, Docker daemon check, Gemini key
+check, and endpoint `/v1/models` reachability check up front without sending model generations (prints
+a PASS/FAIL table and exits 2 on any FAIL; see [smoke.md](../smoke.md)).
+
+During a real run, any suite whose prerequisite is missing fails closed with `status: infra_required`
+(printed as `INFRA REQUIRED`), naming the exact missing piece and its docs pointer, costs no
+generation, and is never scored as 0%. Read the run summary and install from the tables above.

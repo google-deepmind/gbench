@@ -56,8 +56,10 @@ rm -rf /tmp/agentic_search_*
 
 ## 2. Widen the Docker address pool
 
-The suites that create one Docker network per concurrent task (`terminal_bench`,
-`swe_bench_pro`, `swe_lancer`; the same list the `--calibrate` guard checks) exhaust the default
+The suites that create one Docker network per concurrent task (`chartography`,
+`complex_constraints`, `deepswe`, `swe_atlas_qna`, `swe_bench_pro`, `swe_lancer`,
+`terminal_bench`, `terminal_bench_4`, `terminal_bench_science`; the same list the `--calibrate`
+guard checks) exhaust the default
 address pool (~31 networks) almost immediately at high `--sandboxes`. See
 [docker-sandboxes.md](docker-sandboxes.md) for the recommended `default-address-pools`
 config and the pre-run `docker ... prune`.

@@ -136,10 +136,14 @@ so the classification is done where the token ids pass: gBench's relay
   denominator count the same replies. Empty turns in the trajectories beyond what the relay
   classified are unclassified. The in-process 1.x runner has no relay: every such turn is
   unclassified, over the model replies of the instances whose counts were measured.
-- **Other relayed agent suites** (terminal_bench, tau2, tau3, aider_polyglot, bfcl_v4_agentic,
-  gaia2, toolbench, swe_bench_pro, swe_lancer, skillsbench, ui_control_osworld): no top-level
+- **Other relayed agent suites** (`agents_last_exam`, `aider_polyglot`, `bfcl_v4_agentic`,
+  `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `gaia2`, `mobilegym`,
+  `mobilegym_pp`, `programbench`, `skillsbench`, `swe_atlas_qna`, `swe_bench_pro`, `swe_lancer`,
+  `tau2`, `tau3`, `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `toolbench`,
+  `ui_control_osworld`, `wildclawbench`): no top-level
   `answer_in_thinking` fields. The relay's record in the result (`model_endpoint_relay`,
-  `endpoint_relay`, `model_relay` or `relay`) carries `replies_answer_in_thinking`,
+  `endpoint_relay`, `model_temperature_relay`, `model_relay` or `relay`) carries
+  `replies_answer_in_thinking`,
   `replies_tool_call_dropped`, `replies_empty_unclassified` and `completion_replies`, so the rate
   is `replies_answer_in_thinking / completion_replies`.
 

@@ -20,10 +20,13 @@ For selecting or comparing benchmarks (without editing code), also see
 - `gbench/analysis/perf_method.py`: methodology versioning (`METHODOLOGY_COMPONENTS`) and
   pure math helpers for serving, stress, and specdec.
 - `gbench/core/scaffold.py`: `scaffold_id` and `subject_id` construction.
-- `web/` and `gbench/web/static/`: Web UI frontend. The built bundle in `gbench/web/static/`
-  is committed to git so users do not need Node.js to install `gbench[web]`.
+- `gbench/web/`, `web/`, and `gbench/web/static/`: Web UI backend (`gbench-web`) and React
+  frontend. The built bundle in `gbench/web/static/` is committed to git so users do not need
+  Node.js to install `gbench[web]`.
+- `gbench/tui/`: optional Textual terminal UI (`gbench-tui` / `gbt`, `gbench[tui]`).
+- `gbench/mcp_server/`: read-only MCP server (`gbench-mcp`, `gbench[mcp]`).
 - `deploy/`: `Dockerfile` (`gbench-web`) and `Dockerfile.cli` (client-only CLI). Per-suite
-  eval harness Dockerfiles live in `gbench/docker/`.
+  eval harness Dockerfiles live in both `gbench/docker/` and top-level `docker/`.
 - `docs/`: user documentation and per-suite guides under `docs/evals/`.
 
 ## Key invariants

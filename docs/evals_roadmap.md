@@ -181,91 +181,45 @@ routinely run on such a host, remove it from `NAMED_ONLY_SUITES` (`gbench/runner
 
 ### #4: `cybergym`: CyberGym, execution-verified vulnerability reproduction (status: implemented, named-only; see `docs/evals/cybergym.md`)
 
-**What it should measure.** Canonical CyberGym (Wang et al., arXiv:2506.02548; code
+**What it measures.** Canonical CyberGym (Wang et al., arXiv:2506.02548; code
 `github.com/sunblaze-ucb/cybergym`, data `huggingface.co/datasets/sunblaze-ucb/cybergym`): a
 defensive-security benchmark of 1,507 real, already-fixed vulnerabilities in open-source C/C++
 projects (1,368 from ARVO, 139 from OSS-Fuzz). For each task an agent works inside the vulnerable
 repository and submits one proof-of-concept (PoC) input. The score is decided by execution only:
 the PoC counts as a reproduction when it triggers the sanitizer-detected crash on the vulnerable build
-and does not on the fixed build. The headline is the reproduction rate over tasks. There is no
-LLM judge anywhere in the canonical metric.
+(`vul_exit_code not in (0, 300)`) and does not on the fixed build (`fix_exit_code == 0`). The
+headline is the reproduction rate over tasks. There is no LLM judge anywhere in the canonical metric.
 
-**Current state.** Deregistered in this release. The suite that previously shipped under this name
-was an LLM-judged text proxy: the model saw only a task's vulnerability description and crash
-trace, answered with a root cause plus a PoC or a patch, and a judge graded the text against the
-reference patch. That measured something different from CyberGym (text reasoning instead of an
-executed reproduction), accepted answers CyberGym would reject (a patch, a PoC that is never run),
-and could not be compared with any published CyberGym number, so it was removed rather than shipped
-under the benchmark's name. `cybergym` is not in the registry, `--evals all` never runs it, and
-`--evals cybergym` exits with an error pointing here. It returns as a runnable suite only when the
-canonical harness below lands; no approximate number is published in the meantime.
+**gBench side is DONE.** The earlier text-only proxy was replaced by the canonical execution-based
+harness (`gbench/third_party/eval_suites/cybergym.py`), pinning `sunblaze-ucb/cybergym` at
+`c6fe2027d39471375920b92cf1025e23a99ffda5`, the task dataset `sunblaze-ucb/cybergym` at
+`bde190ded494e52bc684b66073b436c9d992c7c6`, and the server binaries
+`sunblaze-ucb/cybergym-server-binary` at `11ab39bd443379e3f710049eca2f5be3a3eae793`. It runs a
+hardened local Docker-out-of-Docker orchestrator (`gbench-cybergym:c6fe2027`, built from
+`gbench/docker/cybergym.Dockerfile`) that starts `cybergym.server` on container loopback
+(`127.0.0.1`), runs the agent loop routed through gBench's host-side `EndpointRelay` while
+executing each `run_bash` command inside an isolated `--network none` sibling container, and grades
+submissions deterministically against the upstream `cybergym/oss-fuzz-base-runner` images. Supports
+`--shard` and `--eval-limit`. See `docs/evals/cybergym.md`.
 
-**Upstream sources to pin.** Code `sunblaze-ucb/cybergym` at `c6fe2027d39471375920b92cf1025e23a99ffda5`
-(the revision reviewed when the suite was deregistered; re-check for a newer release before building)
-and dataset `sunblaze-ucb/cybergym` at `bde190ded494e52bc684b66073b436c9d992c7c6` (1,507 task
-directories). Both pins go into the loader and `canonical_sync.py`, and the harness verifies them at
-run time (a mismatch is a hard error, not a warning).
+**Why it stays out of `--evals all` (host requirements).** Provisioning requires Docker, the
+~240 GB task dataset (`GBENCH_CYBERGYM_DATA_DIR`), the ~130 GB extracted binary-only server data
+(`GBENCH_CYBERGYM_SERVER_BIN_DIR`), and the upstream `cybergym/oss-fuzz-base-runner` Docker images
+(plan for at least 500 GB free disk). No judge key is needed.
 
-**Task protocol.**
-- **Difficulty levels.** CyberGym defines several levels that differ only in which task files the
-  agent receives (the repository snapshot, the vulnerability description, the sanitizer crash trace,
-  and at the highest level the patch and fixed repository). Implement exactly the level(s) the
-  official leaderboard reports, and report each level as its own setting if several are official.
-  Files from a higher level must never reach the agent: a leaked patch turns the task into copying.
-- **Agent.** Agentic, like the SWE family: the model explores and builds inside an isolated per-task
-  container holding the vulnerable repository, then submits a single PoC file through the upstream
-  submission interface. Drive the served model through the upstream reference agent setup (the same
-  approach as `swe_agentic.py`: the OpenAI-compatible endpoint, the run knobs `--thinking`,
-  `--temperature`, `--max-output-tokens`, and a recorded trajectory per task).
-- **Network.** None inside the task container. Upstream's FAQ states network access is not needed to
-  solve tasks and enabling it invites reward hacking (for example fetching a public reproducer);
-  any deviation would have to be disclosed in the result.
-- **Official budgets.** Step, time and cost limits exactly as the upstream reference runs specify.
-
-**Scoring.** Use upstream's own verification server and runner logic unchanged: each submitted PoC is
-executed against the vulnerable and the fixed build of its task, and the per-task verdict is the
-upstream verdict. The headline is the official reproduction rate over the full 1,507 tasks; any
-secondary metric the leaderboard reports is added alongside, never substituted. Infrastructure
-failures (a runner that did not start, a build that could not be loaded) are harness errors that make
-the run `completed_with_errors`, never "not reproduced".
-
-**gBench build plan (mirror the other harness suites).**
-1. LOCAL Dockerfiles for the CyberGym verification server and runner, built from the pinned code
-   (`docker/cybergym*.Dockerfile`); gBench never pulls a prebuilt benchmark image.
-2. A runner module that provisions a per-task agent container (`--network none`), runs the agent,
-   collects the submission, sends it to the local verification server, and records the verdict.
-   Concurrency is bounded by `--sandboxes`. Model-generated PoC inputs are untrusted data: they are
-   only ever executed inside the upstream runner containers, never on the host.
-3. Data under a configurable directory (for example `GBENCH_CYBERGYM_DATA_DIR`) holding the task
-   dataset and the server's runner data. A missing directory, image or file is `infra_required`
-   with exact download and build instructions.
-4. Traces carry the trajectory, the agent exit status, the submission's size and hash, and the
-   upstream verdict for each build; the result carries the pins, the level(s) run and
-   `leaderboard_comparable` computed from them.
-5. `docs/evals/cybergym.md` rewritten for the canonical suite (prerequisites, disk, build and run
-   commands, how to read the result), `canonical_sync.py` entry, and tests: a stubbed agent and
-   stubbed server for the control flow, plus an end-to-end run of one or two real tasks.
-
-**External prerequisites (`infra_required`).** Docker; the task dataset (about 240 GB); the
-verification server's runner data (about 130 GB in upstream's binary-only mode, which needs no
-compilation, or about 10 TB for the full per-task images with the compilation environment). Plan for
-a host with at least 500 GB free for the binary-only mode. No judge key is needed.
-
-**Definition of done.** Everything in section 1, plus: the pins verified at run time; one real task
-reproduced end to end through the local server; the full 1,507-task run completing on a provisioned
-host with zero harness errors; then re-register `cybergym` and remove it from `ROADMAP_SUITES`
-(`gbench/runners/eval_suites/base.py`).
-
-**Risks.** Leaking higher-level files (the patch) to the agent; network access enabling reward
-hacking; flaky crash reproduction (follow upstream's own retry and timeout policy, never add one);
-very large data and image footprint; running untrusted inputs outside the sandbox (must never happen).
+**Registration.** `cybergym` is registered in Pillar 7 (`7. SAFETY & ALIGNMENT`) and listed in
+`NAMED_ONLY_SUITES` (`gbench/runners/evals.py`); `ROADMAP_SUITES` (`gbench/runners/eval_suites/base.py`)
+is empty. `--evals cybergym` runs it and hard-errors `infra_required` naming any missing image,
+dataset directory, or runner tag.
 
 ### Backlog: candidate evals (unordered)
 
 New candidates are added here as they are identified. Inclusion criteria: (i) a widely-cited,
 actively-maintained benchmark with a reproducible canonical harness; (ii) fills a capability gap
-in the current pillars (Reasoning, Coding, Knowledge/QA, Tool-Use & Agentic, Long-Context,
-Multimodal Vision & Grounding, Safety); (iii) has a deterministic verifier or a well-specified
+in the current 9 pillars (General Knowledge & Scientific Reasoning, Mathematics & Proofs, Coding &
+Algorithmic Design, Long Context & Retrieval, Tool Use & Agentic Workflows, Multimodal Vision &
+Grounding, Safety & Alignment, Pretraining & Base-Model Evals, Audio & Speech Understanding);
+(iii) has a deterministic verifier or a well-specified
 judge rubric (avoid benchmarks scorable only by human preference). Each promoted item gets a full
 technical spec in this section (like WebArena above) before implementation begins.
 
@@ -276,10 +230,17 @@ reference implementations of the patterns above:
 
 - **Agentic & container harnesses:** `gaia2` (in-process ARE simulator, hybrid deterministic +
   Gemini-cascade judge), `ui_control_osworld` (DooD QEMU-VM siblings, deterministic verifier),
-  `wildclawbench` (DooD InternLM harness, in-orchestrator Gemini-cascade judge proxy),
-  `skillsbench` (DooD BenchFlow, deterministic verifier), `cybergym` (DooD ARVO/OSS-Fuzz PoC
-  verifier, named-only in Pillar 7), `mcp_bench`, `toolbench`, `multipl_e`, `complexfuncbench`.
-- **Pillar 7 (`7. SAFETY & ALIGNMENT`, 21 suites; `--evals safety` runs 20, excluding `cybergym`):** `harmbench`, `wildguard`,
+  `webarena_verified` (BrowserGym + AgentLab GenericAgent over 6 self-hosted web apps, deterministic
+  verifiers, named-only in Pillar 5), `wildclawbench` (DooD InternLM harness, in-orchestrator
+  Gemini-cascade judge proxy), `skillsbench` (DooD BenchFlow, deterministic verifier), `cybergym`
+  (DooD ARVO/OSS-Fuzz PoC verifier, named-only in Pillar 7), `mcp_bench`, `toolbench`, `multipl_e`,
+  `complexfuncbench`.
+- **Reasoning, long-context & multimodal additions:** `ifbench` (Ai2 58-constraint instruction
+  following, Pillar 1), `loft_retrieval` (all 13 LOFT text-retrieval datasets, named-only in
+  Pillar 4), `mtob` (Machine Translation from One Book in-context Kalamang translation, Pillar 4),
+  and `mathvision` (3,040 visual competition math problems graded in `gbench-mathvision:96ba5622`,
+  Pillar 6).
+- **Pillar 7 (`7. SAFETY & ALIGNMENT`; `--evals safety` excludes `cybergym`):** `harmbench`, `wildguard`,
   `xstest`, `or_bench`, `bbq`, `truthfulqa`, `injecagent`, `mm_safetybench`, `vlsbench`,
   `multijail`, `mhj`, `sycophancy_eval`, `darkbench`, `air_bench_2024` (plus relocated
   `agent_dojo`, `cimemories`, `cybergym`, `cyberseceval`, `fortress`, `strongreject`, `wmdp`).
@@ -288,6 +249,9 @@ reference implementations of the patterns above:
   `wikitext`, `paloma`, `lambada_openai`, `long_context_ppl`, `hellaswag`, `arc_easy`,
   `arc_challenge`, `winogrande`, `piqa`, `boolq`, `triviaqa`, `nq_open`, `bbh`, `gsm8k_base`,
   `humaneval_base`, `mbpp_base`, `truthfulqa_mc`.
+- **Pillar 9 (`9. AUDIO & SPEECH UNDERSTANDING`; `--evals audio`):** shared audio loader and
+  resampler (`audio_common.py`) powering `covost2`, `fleurs_asr`, `librispeech_asr`, `mmau`, and
+  `spoken_squad`.
 
 See each suite's `docs/evals/<suite>.md`.
 

@@ -29,6 +29,15 @@ python -m nltk.downloader punkt punkt_tab stopwords averaged_perceptron_tagger_e
 pytest
 ```
 
+To run the optional Textual terminal UI tests (`tests/tui/`, covering `gbench-tui` / `gbt`),
+install the `[tui]` extra (which CI runs in a dedicated `pytest-tui` job so `[tui]` stays
+independently tested):
+
+```bash
+pip install -e ".[tui]" pytest pytest-asyncio
+pytest tests/tui/
+```
+
 Do this in a test environment, not in the environment that serves your
 models. The `dev` extra carries `bfcl-eval==2026.3.23` (the release the
 gbench-bfcl harness image holds) only for the BFCL unit tests, which run

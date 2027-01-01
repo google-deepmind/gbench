@@ -23,8 +23,10 @@ We welcome contributions from developers, researchers, hardware partners, and fr
    python -m nltk.downloader punkt punkt_tab stopwords averaged_perceptron_tagger_eng
    ```
    The `omnidocbench` extra carries the TEDS and formula edit-distance metrics the OmniDocBench
-   unit tests exercise. The system tools the tests exercise are bubblewrap, a Java runtime and
-   Docker. `transformers`
+   unit tests exercise. To run the optional Textual terminal UI (`gbench-tui` / `gbt`) and its
+   unit tests (`tests/tui/`), install `pip install -e ".[tui]"` (CI exercises `tests/tui/` in a
+   separate `pytest-tui` job with the standalone `[tui]` extra). The system tools the tests
+   exercise are bubblewrap, a Java runtime and Docker. `transformers`
    (the serving stack's tokenizer library) is not a gBench dependency; torch's CPU build is
    enough for it. Keep this test environment apart from the one that serves your models: the
    `dev` extra's `bfcl-eval` pins `numpy==1.26.4` and `filelock==3.20.0` (see

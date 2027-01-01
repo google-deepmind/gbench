@@ -3,9 +3,10 @@
 Several suites run each task inside its own Docker container (and, for compose-based ones,
 its own Docker **network**):
 
-- `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `swe_atlas_qna`, `chartography`, `complex_constraints`, `deepswe`: Harbor spins up one Docker Compose environment per trial
-- `swe_bench_pro`, `swe_bench_live`, `swe_lancer`, `multi_swe_bench`, `programbench`: one container per
-  instance, applying the model's patch and running the repo's tests
+- `terminal_bench`, `terminal_bench_4`, `terminal_bench_science`, `swe_atlas_qna`, `chartography`, `complex_constraints`, `deepswe`: Harbor spins up one Docker Compose environment (and network) per trial
+- `swe_bench_pro`, `swe_bench_live`, `swe_lancer`, `copilot_bench_swe`, `swe_bench_multilingual`, `multi_swe_bench`, `programbench`: per-instance containers for agent rollouts and/or patch verification (`swe_bench_pro` and `swe_lancer` also create per-task networks)
+- `agents_last_exam`, `biomysterybench`, `cybergym`, `skillsbench`, `wildclawbench`, `ui_control_osworld`, `webarena_verified`: DooD or per-task container orchestrators (isolated sandboxes, sibling VMs, or self-hosted site stacks)
+- `aider_polyglot`, `api_bank`, `bfcl`, `bfcl_live`, `bfcl_v4_agentic`, `bigcodebench`, `cyberseceval`, `gaia2`, `hmmt`, `aime`, `livebench`, `mathvision`, `mcp_atlas`, `mcp_bench`, `mobilegym`, `mobilegym_pp`, `multipl_e`, `ojbench`, `omnidocbench`, `putnam_formal`, `tau2`, `tau3`, `toolbench`, and the `quality` runner: local harness or evaluator containers built from `docker/` and `gbench/docker/`
 
 At `--sandboxes N` these run up to N containers/networks **concurrently**. That concurrency
 is what makes them fast, and it is also what exhausts two finite Docker resources if the
@@ -114,6 +115,16 @@ If you cannot edit the daemon (no root), keep `--sandboxes` at or below ~12-16 f
 suites so concurrent networks stay under the ~31 default limit, and prune first. It is
 slower, but it avoids the silent 0-score failures above.
 
+
+## macOS Docker runtimes (Docker Desktop, Colima, Podman)
+
+On macOS, Docker runs inside a Linux virtual machine rather than natively on the host kernel.
+gBench handles the networking and socket differences automatically: relays bind to `127.0.0.1` on
+the Mac and containers reach them via `host.docker.internal`, and harness containers resolve the
+VM-side `/var/run/docker.sock` group inside a short-lived probe container. If you use Colima (which
+shares only your home directory by default), export `TMPDIR` to a directory under `$HOME` before
+running containerized suites so bind-mounted temp directories are visible inside containers. For
+full details, see [toolchains.md#macos-relays-and-docker](toolchains.md#macos-relays-and-docker).
 
 ## What a rebuild of a local image reproduces
 

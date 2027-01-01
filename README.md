@@ -90,13 +90,15 @@ pip install transformers         # --remote-endpoint: prompt sizing (--tokenizer
 pip install vllm                 # local GPU serving, and remote real-dataset workloads (--campaign chat-like,
                                  # --dataset custom/hf); gBench never installs vllm/torch itself
 pip install "gbench[evals]"      # the eval suites' client, scorer and harness dependencies
+pip install "gbench[tui]"        # optional Textual terminal UI (gbench-tui / gbt)
 
 # Or install from source:
 git clone https://github.com/google-deepmind/gbench.git
 cd gbench && pip install -e ".[evals]"
+# Optional extras from source: ".[web]" (gbench-web), ".[tui]" (gbench-tui / gbt), ".[mcp]" (gbench-mcp)
 ```
 
-The [installation guide](https://github.com/google-deepmind/gbench/blob/main/docs/installation.md) covers cross-platform requirements (Linux, macOS, and Windows for client orchestration / `--remote-endpoint`; Linux for local vLLM GPU serving), conda, the optional installs per suite, and the test environment. On macOS, code-execution eval suites (`codeforces`, `cruxeval`, `humaneval_base`, `lcb`, `mbpp_base`, `scicode`) isolate model code through built-in Seatbelt (`/usr/bin/sandbox-exec`, nothing to install; see [toolchains.md](https://github.com/google-deepmind/gbench/blob/main/docs/evals/toolchains.md#macos-seatbelt)).
+The [installation guide](https://github.com/google-deepmind/gbench/blob/main/docs/installation.md) covers cross-platform requirements (Linux, macOS, and Windows for client orchestration / `--remote-endpoint`; Linux for local vLLM GPU serving), conda, the optional installs per suite, and the test environment. On macOS, code-execution eval suites (`codeforces`, `cruxeval`, `humaneval_base`, `lcb`, `mbpp_base`, `scicode`) and `acebench`'s BinOp evaluator isolate model code through built-in Seatbelt (`/usr/bin/sandbox-exec`, nothing to install; see [toolchains.md](https://github.com/google-deepmind/gbench/blob/main/docs/evals/toolchains.md#macos-seatbelt)).
 
 ---
 

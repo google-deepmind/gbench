@@ -1,10 +1,14 @@
 # The endpoint relay: progress, request shape, smoke episodes, client closes
 
 `EndpointRelay` (`gbench/runners/eval_suites/swebench_common.py`) sits between an agent harness and
-the served model for the suites that cannot be pointed at the endpoint directly: swe_bench_live,
-swe_bench_pro, swe_bench_multilingual, copilot_bench_swe, multi_swe_bench, terminal_bench,
-skillsbench, tau2/tau3, toolbench, gaia2, wildclawbench, swe_lancer, ui_control_osworld, aider_polyglot,
-livebench, bfcl_v4_agentic, and the re-ask relay of gpqa/causalbench/longbench_v2_code. It adds the
+the served model for the suites that cannot be pointed at the endpoint directly: `agents_last_exam`,
+`aider_polyglot`, `bfcl`, `bfcl_v4_agentic`, `chartography`, `complex_constraints`,
+`copilot_bench_swe`, `cybergym`, `deepswe`, `gaia2`, `livebench`, `mobilegym`, `mobilegym_pp`,
+`multi_swe_bench`, `programbench`, `skillsbench`, `swe_atlas_qna`, `swe_bench_live`,
+`swe_bench_multilingual`, `swe_bench_pro`, `swe_lancer`, `tau2`, `tau3`, `terminal_bench`,
+`terminal_bench_4`, `terminal_bench_science`, `toolbench`, `ui_control_osworld`,
+`webarena_verified`, `wildclawbench`, and the re-ask relay of `gpqa`, `gpqa_diamond`,
+`causalbench`, and `longbench_v2_code`. It adds the
 endpoint's key and the run's body fields (e.g. the thinking switch), refuses every path but the
 model routes (and the server-root paths a caller names, `root_paths`: toolbench's POST
 `/tokenize`, recorded as `root_paths`, `root_requests_relayed` and `root_path_errors`), and

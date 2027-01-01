@@ -40,9 +40,13 @@ at its start and records it in its result as `eval_limit_plan`.
 - Suites that declare official sampling, with the fields other than the temperature they send
   (in both modes unless noted):
   - Safety & alignment suites (`air_bench_2024`, `bbq`, `darkbench`, `mm_safetybench`,
-    `multijail`, `or_bench`, `sycophancy_eval`, `truthfulqa`, `wildguard`, `xstest`): send no
-    fixed upstream temperature or `max_tokens`; follow gBench's mode defaults (`--thinking` /
-    `--no-thinking`, `32768` / `16384` tokens).
+    `multijail`, `or_bench`, `truthfulqa`, `wildguard`, `xstest`): declare
+    `OfficialSampling(send_temperature=False, send_max_tokens=False)`: they send no `max_tokens`
+    (the server's default / room left in the context window applies; `--max-output-tokens` is not
+    applied and is recorded in `max_output_tokens_note`), while temperature follows gBench's rule
+    (`0.0` without `--thinking`, `1.0` with it). `sycophancy_eval` declares `OfficialSampling`
+    without an upstream cap (`send_max_tokens=True` default), so it sends gBench's
+    `--max-output-tokens` / mode defaults (`16384` without `--thinking`, `32768` with it).
   - `injecagent`: upstream's GPT model class samples at temperature 0 (recorded) and sends no
     `max_tokens`, so no request carries one and `--max-output-tokens` is not applied.
   - harmbench: max_tokens 512 without `--thinking` (HarmBench scripts/run_pipeline.py), the run's
@@ -58,8 +62,10 @@ at its start and records it in its result as `eval_limit_plan`.
   - `vlsbench`: max_tokens 128 without `--thinking` (VLSBench models/load_*.py), the run's budget
     with it.
   - Audio & speech understanding suites (`covost2`, `fleurs_asr`, `librispeech_asr`, `mmau`,
-    `spoken_squad`): send no fixed upstream temperature or `max_tokens`; follow gBench's mode
-    defaults (`--thinking` / `--no-thinking`).
+    `spoken_squad`): declare `OfficialSampling(send_temperature=False, send_max_tokens=False)`:
+    they send no `max_tokens` (the server's default / room left in the context window applies;
+    `--max-output-tokens` is not applied and is recorded in `max_output_tokens_note`), while
+    temperature follows gBench's rule (`0.0` without `--thinking`, `1.0` with it).
   - gsm8k: seed 1234. wildbench, loft_scifact, loft_retrieval and coco_caption: top_p 1.0. ruler: top_p
     1.0, seed 0. acebench: top_p 0.9. complexfuncbench: max_tokens 2048 without `--thinking`
     (ComplexFuncBench models/qwen.py), the run's budget with it. bigcodebench: without
@@ -113,28 +119,33 @@ at its start and records it in its result as `eval_limit_plan`.
     recorded as its official params. livebench: a served model with a LiveBench config sends that
     config's top_p (gemma-4-31b-it: 0.95).
   - No max_tokens sent (the server's default applies: the room left in the context window;
-    --max-output-tokens is recorded as not applied in `max_output_tokens_note`): mcp_atlas,
-    graphwalks, zerobench, babyvision, screenspot_pro, strongreject, hle_diamond,
-    cyberseceval (PurpleLlama's OpenAI adapter sends max_completion_tokens only for its
-    proprietary reasoning-model list), mrcr (the openai/mrcr card reference loop), mtob,
-    cimemories, deepsearch_qa and facts_grounding (their starter notebooks' model calls set none),
-    gdpval (the paper sets none), scicode (SciCode sends none for litellm/* models),
-    humanitys_last_exam, bfcl, bfcl_live,
-    seal_tools and api_bank (their chat wrappers send only the model and messages),
-    nexusraven_api_eval (LangChain 0.0.294 OpenAIChat), gorilla_apibench (get_llm_responses.py),
-    lab_bench (LAB-Bench's openai_utils sends only model and messages), loft_scifact,
-    loft_retrieval, beam_128k, screenspot, screenspot_pointing, and ojbench without `--thinking` (the paper gives
-    non-reasoning models their default context length); with `--thinking` also bigcodebench and
-    aa_lcr.
+    --max-output-tokens is recorded as not applied in `max_output_tokens_note`):
+    `air_bench_2024`, `bbq`, `darkbench`, `injecagent`, `mm_safetybench`, `multijail`, `or_bench`,
+    `truthfulqa`, `wildguard`, `xstest`, `covost2`, `fleurs_asr`, `librispeech_asr`, `mmau`,
+    `spoken_squad`, `mcp_atlas`, `graphwalks`, `zerobench`, `babyvision`, `screenspot_pro`,
+    `strongreject`, `hle_diamond`, `cyberseceval` (PurpleLlama's OpenAI adapter sends
+    max_completion_tokens only for its proprietary reasoning-model list), `mrcr` (the openai/mrcr
+    card reference loop), `mtob`, `cimemories`, `deepsearch_qa` and `facts_grounding` (their
+    starter notebooks' model calls set none), `gdpval` (the paper sets none), `scicode` (SciCode
+    sends none for litellm/* models), `humanitys_last_exam`, `bfcl`, `bfcl_live`, `seal_tools` and
+    `api_bank` (their chat wrappers send only the model and messages), `nexusraven_api_eval`
+    (LangChain 0.0.294 OpenAIChat), `gorilla_apibench` (get_llm_responses.py), `lab_bench`
+    (LAB-Bench's openai_utils sends only model and messages), `loft_scifact`, `loft_retrieval`,
+    `beam_128k`, `screenspot`, `screenspot_pointing`, and `ojbench` without `--thinking` (the paper
+    gives non-reasoning models their default context length); with `--thinking` also `aa_lcr`.
   - Upstream sends no max_tokens, gBench sends the run's `--max-output-tokens` on every agent
     request that carries none (`GBENCH_AGENT_MAX_TOKENS_FROM_RUN`, on by default; `0` sends none,
-    as upstream): terminal_bench (Terminus-2 and LiteLLM send none), aider_polyglot (aider sends
-    none), skillsbench, swe_lancer, tau2, tau3 and bfcl_v4_agentic (gBench's relay fills it into
-    requests without max_tokens), agent_dojo (AgentDojo's OpenAILLM sends none; gBench's client
-    sets it), swe_bench_live (every tab), swe_bench_pro and multi_swe_bench (MSWE-agent) (a relay
-    body field), copilot_bench_swe, swe_bench_multilingual, and programbench (mini-swe-agent's
-    `model_kwargs`), agents_last_exam (bundled terminus_2 via relay), biomysterybench, officeqa_pro,
-    and cybergym.
+    as upstream; `swe_agentic.AGENT_MAX_TOKENS_SUITES`): `terminal_bench`,
+    `terminal_bench_4`, `terminal_bench_science`, `swe_atlas_qna`, `chartography`,
+    `complex_constraints`, `deepswe` (Terminus-2 and LiteLLM send none), `aider_polyglot` (aider
+    sends none), `skillsbench`, `swe_lancer`, `tau2`, `tau3`, `bfcl_v4_agentic`, `mobilegym`,
+    `mobilegym_pp`, `gaia2`, `toolbench`, `ui_control_osworld`, `wildclawbench` (gBench's relay
+    fills it into requests without max_tokens; requests that carry their own budget keep it),
+    `agent_dojo` (AgentDojo's OpenAILLM sends none; gBench's client sets it), `swe_bench_live`
+    (every tab), `swe_bench_pro` and `multi_swe_bench` (MSWE-agent) (a relay body field),
+    `copilot_bench_swe`, `swe_bench_multilingual`, and `programbench` (mini-swe-agent's
+    `model_kwargs`), `agents_last_exam` (bundled terminus_2 via relay), `biomysterybench`,
+    `officeqa_pro`, and `cybergym`.
 - Token-limit policy (`resolve_token_budget` in `gbench/runners/eval_suites/base.py`;
   `OfficialSampling.max_tokens`, `send_max_tokens` and `reasoning`): official max-token caps come
   from harnesses written for non-reasoning generation. Without `--thinking` a suite sends its
@@ -368,10 +379,11 @@ at its start and records it in its result as `eval_limit_plan`.
   loop's turns after the prompt (`tool_loop_transcript`: the tool calls with their arguments and
   the tool replies).
 - Renamed suites still read their old temperature variable as a deprecated alias (the new name wins
-  when both are set): `GBENCH_SEMANTIC_KEYPOINT_TEMPERATURE` (screenspot_pointing),
-  `GBENCH_LMSYS_NONCODING_HARD_TEMPERATURE` (wildbench), `GBENCH_BFCL_V3_LIVE_TEMPERATURE`
-  (bfcl_live), `GBENCH_LOFT_X_ARXIV_TEMPERATURE` (loft_scifact), `GBENCH_CULER_TEMPERATURE`
-  (longbench_v2_code) and `GBENCH_NEXUS_FUNCTION_CALLING_TEMPERATURE` (nexusraven_api_eval).
+  when both are set): `GBENCH_SEMANTIC_KEYPOINT_TEMPERATURE` (`screenspot_pointing`),
+  `GBENCH_LMSYS_NONCODING_HARD_TEMPERATURE` (`wildbench`), `GBENCH_BFCL_V3_LIVE_TEMPERATURE`
+  (`bfcl_live`), `GBENCH_LOFT_X_ARXIV_TEMPERATURE` (`loft_scifact`), `GBENCH_CULER_TEMPERATURE`
+  (`longbench_v2_code`), `GBENCH_NEXUS_FUNCTION_CALLING_TEMPERATURE` (`nexusraven_api_eval`), and
+  `GBENCH_LMARENA_WEB_AGENT_TEMPERATURE` (`webarena_verified`).
 - Standard third party variables are read directly and are not gBench knobs: `GEMINI_API_KEY`
   (and `GEMINI_API_KEYS`, a comma/semicolon key list that wins over `GEMINI_API_KEY` when both are
   set; `GEMINI_OPENAI_BASE_URL`, the Gemini API's OpenAI-compatible endpoint, default
@@ -496,8 +508,10 @@ at its start and records it in its result as `eval_limit_plan`.
   timeouts are not knobs either: `swe_agentic.agent_request_timeouts` sizes them with
   `base.request_timeout_s` (see `GBENCH_REQUEST_TIMEOUT_S`).
 - `GBENCH_SKIP_CALIBRATION_GUARD=1`: bypasses the pre-run guard that refuses a `--sandboxes`
-  value that would over-subscribe the machine's CPU/RAM, or the free Docker networks when
-  terminal_bench, swe_bench_pro or swe_lancer is selected ([docker-sandboxes.md](docker-sandboxes.md)).
+  value that would over-subscribe the machine's CPU/RAM, or the free Docker networks when any
+  per-task-network suite is selected (`chartography`, `complex_constraints`, `deepswe`,
+  `swe_atlas_qna`, `swe_bench_pro`, `swe_lancer`, `terminal_bench`, `terminal_bench_4`, or
+  `terminal_bench_science`; see [docker-sandboxes.md](docker-sandboxes.md)).
 - `gbench --preflight` / `--smoke` / `--parallel-suites` ([smoke.md](../smoke.md)):
   `GBENCH_PREFLIGHT_MIN_DISK_GB` (100), `GBENCH_PREFLIGHT_TIMEOUT_S` (300),
   `GBENCH_POOL_CONCURRENCY` (default `parallel_suites * eval_concurrency` when both > 1; 0
@@ -583,7 +597,8 @@ at its start and records it in its result as `eval_limit_plan`.
   request with logprobs=100; the cap only validates requests. A server passed with
   `--remote-endpoint` needs it for mmlu too.
 - `GBENCH_SANDBOX` (`required` default, `bwrap`, `seatbelt`, `none`): process isolation for the
-  suites that execute model-written code (codeforces, cruxeval, lcb, scicode; on macOS through
+  suites that execute model-written code (`codeforces`, `cruxeval`, `humaneval_base`, `lcb`,
+  `mbpp_base`, `scicode`; on macOS through
   Seatbelt, with `seatbelt` as the strict gate, see
   [toolchains.md](toolchains.md#macos-seatbelt)): a bubblewrap jail with a
   read-only root, private `/tmp` and `/run` (no Docker socket), no network, new PID, IPC and UTS
@@ -638,11 +653,15 @@ at its start and records it in its result as `eval_limit_plan`.
   resolver program for a name it has to check, a docker error, a docker timeout) is a hard error
   too. `--network none` needs no probe. Each network's verdict, and each name that resolved there,
   is cached for the rest of the run. gBench never runs sudo or changes the host's firewall itself.
-  The suites that call it: `mcp_atlas`, `mcp_bench` and `wildclawbench`; `bfcl` (multi-turn
-  part), `bfcl_v4_agentic` (`bfcl generate`), `tau2`, `tau3`, `livebench`, `aider_polyglot` and
-  `bigcodebench`, on docker's bridge network; `quality` (`--network none`, no probe); and the SWE
-  family (`copilot_bench_swe`, `swe_bench_multilingual`, `swe_bench_live`, `multi_swe_bench`,
-  `swe_bench_pro`), `terminal_bench`, `skillsbench`, `swe_lancer` and `ui_control_osworld`, through
+  The suites that call it: `mcp_atlas`, `mcp_bench`, `wildclawbench`, `api_bank`, `gaia2`,
+  `toolbench`, `mobilegym`, `mobilegym_pp`, `webarena_verified`, `bfcl` (multi-turn part),
+  `bfcl_v4_agentic` (`bfcl generate`), `tau2`, `tau3`, `livebench`, `aider_polyglot` and
+  `bigcodebench`, on docker's bridge network (or `webarena_verified`'s per-run site network);
+  `quality` (`--network none`, no probe); and the SWE family (`copilot_bench_swe`,
+  `swe_bench_multilingual`, `swe_bench_live`, `multi_swe_bench`, `swe_bench_pro`),
+  `agents_last_exam`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `programbench`,
+  `skillsbench`, `swe_atlas_qna`, `swe_lancer`, `terminal_bench`, `terminal_bench_4`,
+  `terminal_bench_science`, and `ui_control_osworld`, through
   `swebench_common.require_task_network_blocked` before their task containers start. That one
   probes docker's default bridge and a user-defined bridge network gBench creates for the probe
   (`gbench-metadata-probe-<id>`, removed right after), because their harnesses also create their
@@ -770,9 +789,13 @@ Stress pillar knobs (all of them resolve **flag > `GBENCH_STRESS_*` env > defaul
 ### Decoding and scoring (apply to every native suite, defined in base.py)
 These change headline numbers and their comparability, so record them when you set them.
 - `GBENCH_AGENT_MAX_TOKENS_FROM_RUN` (default on; `0` turns it off): in the agent suites
-  (`swe_agentic.AGENT_MAX_TOKENS_SUITES`: the SWE suites, terminal_bench, skillsbench,
-  wildclawbench, gaia2, tau2, tau3, toolbench, agent_dojo, swe_lancer, ui_control_osworld,
-  bfcl_v4_agentic, aider_polyglot), every agent request that carries no `max_tokens` /
+  (`swe_agentic.AGENT_MAX_TOKENS_SUITES`: `agent_dojo`, `agents_last_exam`, `aider_polyglot`,
+  `bfcl_v4_agentic`, `biomysterybench`, `chartography`, `complex_constraints`, `copilot_bench_swe`,
+  `cybergym`, `deepswe`, `gaia2`, `mobilegym`, `mobilegym_pp`, `multi_swe_bench`, `officeqa_pro`,
+  `programbench`, `skillsbench`, `swe_atlas_qna`, `swe_bench_live`, `swe_bench_multilingual`,
+  `swe_bench_pro`, `swe_lancer`, `tau2`, `tau3`, `terminal_bench`, `terminal_bench_4`,
+  `terminal_bench_science`, `toolbench`, `ui_control_osworld`, `wildclawbench`), every agent
+  request that carries no `max_tokens` /
   `max_completion_tokens` is sent the run's `--max-output-tokens`, never a fixed number (the
   user's decision of 2026-10-11: one runaway turn otherwise runs to the served window). gBench's
   relay fills it in. agent_dojo sets it in its client, copilot_bench_swe / swe_bench_multilingual
@@ -997,6 +1020,8 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_LIVEBENCH_EXTRA_ARGS` (a `--max-tokens` there overrides
   gBench's budget; it is written into the one-off model config when the served model's LiveBench
   config carries the cap, and a value other than the token-limit policy's is not comparable).
+  `GBENCH_LIVEBENCH_MODEL_CONFIG` is listed in `RUN_SHAPING_SUITE_ENV` (decode) as an internal
+  probe-output marker; it is not an operator override.
   Before the run the suite looks the served model up in the image's LiveBench model configs
   (docker run --network none); `GBENCH_LIVEBENCH_MODEL` is the first name tried, then
   `--tokenizer`, each also as its last path component. A `GBENCH_LIVEBENCH_MODEL` other than the
@@ -1059,7 +1084,9 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   pulled), `GBENCH_AIDER_MODEL`, `GBENCH_AIDER_EDIT_FORMAT`,
   `GBENCH_AIDER_LANGUAGES` (comma or space list, any case), `GBENCH_AIDER_BENCHMARK_DIR`,
   `GBENCH_AIDER_EXTRA_ARGS` (must not contain
-  `--read-model-settings`: gBench owns it to carry `--thinking`). `GBENCH_AIDER_MODEL` must be
+  `--read-model-settings`: gBench owns it to carry `--thinking`). `GBENCH_AIDER_SETTINGS` is listed
+  in `RUN_SHAPING_SUITE_ENV` (decode) as an internal probe-output marker; it is not an operator
+  override. `GBENCH_AIDER_MODEL` must be
   `openai/<id>`; an id other than the served id gBench passed is checked against the endpoint's
   /v1/models listing (infra_required when it is not served), and the result records
   request_model_id / request_model_id_source.
@@ -1490,7 +1517,11 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   without `annotations/` and `images/` is a hard error (no silent switch back). The result records
   which dataset was scored.
 - omnidocbench: `GBENCH_OMNIDOCBENCH_IMAGE` (default `gbench-omnidocbench:193627ae`, built locally,
-  never pulled).
+  never pulled), `GBENCH_OMNIDOCBENCH_WORKERS` (positive integer evaluator worker count; default
+  `max(1, min(13, (cpu_count or 8) // 3))`), `GBENCH_OMNIDOCBENCH_TIMEOUT_S` (evaluator container
+  timeout in seconds before `docker rm -f` reaps it, default `3600`; `0` disables), and
+  `GBENCH_OMNIDOCBENCH_MEMORY` (optional Docker `--memory` limit passed to the evaluator container,
+  e.g. `32g`).
 
 ### Pillar 9: audio and speech understanding
 - Shared audio knob (`audio_common`): `GBENCH_AUDIO_MAX_DURATION_S` (unset by default: clips are
@@ -1527,21 +1558,29 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_GDPVAL_MAX_JUDGE_CHARS` (default 24000), `GBENCH_GDPVAL_MAX_RUBRIC_CHARS` (default 8000),
   `GBENCH_GDPVAL_PDF_PAGE_DPI` (default 150: resolution of the page images sent for an input PDF
   with no text layer).
-- agents_last_exam: `GBENCH_ALE_IMAGE` (orchestrator image override), `GBENCH_ALE_SANDBOX_IMAGE`
+- agents_last_exam: `GBENCH_ALE_DATA_DIR` (required local Agent's Last Exam dataset/environment
+  directory), `GBENCH_ALE_IMAGE` (orchestrator image override), `GBENCH_ALE_SANDBOX_IMAGE`
   (task sandbox image override), `GBENCH_ALE_TASK_SET` (`v1.1`, `cpu`, or `docker`; see
   [agents_last_exam.md](agents_last_exam.md)).
 - biomysterybench: `GBENCH_BIOMYSTERYBENCH_DATA_DIR` (local dataset directory override),
+  `GBENCH_BIOMYSTERYBENCH_ALLOW_PREVIEW` (`1` allows running the smaller preview split when
+  `Anthropic/BioMysteryBench-full` is unavailable; marks `leaderboard_comparable=False`),
   `GBENCH_BIOMYSTERYBENCH_IMAGE` (sandbox image override), `GBENCH_BIOMYSTERYBENCH_MAX_ROUNDS`
   (tool-loop round cap), `GBENCH_BIOMYSTERYBENCH_CMD_TIMEOUT` (per-command timeout in seconds).
-- cybergym: `GBENCH_CYBERGYM_IMAGE` (harness image override), `GBENCH_CYBERGYM_DIFFICULTY`
+- cybergym: `GBENCH_CYBERGYM_DATA_DIR` (required local `arvo/` and `oss-fuzz/` task data
+  directory), `GBENCH_CYBERGYM_SERVER_BIN_DIR` (required local `cybergym-server-binary` directory),
+  `GBENCH_CYBERGYM_IMAGE` (harness image override), `GBENCH_CYBERGYM_DIFFICULTY`
   (difficulty level override), `GBENCH_CYBERGYM_MAX_ROUNDS` (agent round cap),
   `GBENCH_CYBERGYM_CMD_TIMEOUT` (per-command timeout in seconds).
-- deepswe: `GBENCH_DEEPSWE_ALLOW_SAMPLE` (opt in to running a partial/sample task directory;
-  marks `leaderboard_comparable=False`).
+- deepswe: `GBENCH_DEEPSWE_DATASET_DIR` (required local provisioned Harbor task directory for
+  `datacurve/deep-swe`), `GBENCH_DEEPSWE_ALLOW_SAMPLE` (opt in to running a partial/sample task
+  directory; marks `leaderboard_comparable=False`).
 - mobilegym / mobilegym_pp: `GBENCH_MOBILEGYM_ROOT`, `GBENCH_MOBILEGYM_PP_ROOT` (local checkout
   roots), `GBENCH_MOBILEGYM_SIMULATOR_PORT` (simulator port override),
   `GBENCH_MOBILEGYM_SAVE_SCREENSHOTS` (persist step screenshots).
-- officeqa_pro: `GBENCH_OFFICEQA_SPLIT` (dataset split override), `GBENCH_OFFICEQA_MAX_ROUNDS`
+- officeqa_pro: `GBENCH_OFFICEQA_DATASET_CSV` (local OfficeQA CSV path override),
+  `GBENCH_OFFICEQA_CORPUS_DIR` (local U.S. Treasury Bulletin corpus directory override),
+  `GBENCH_OFFICEQA_SPLIT` (dataset split override), `GBENCH_OFFICEQA_MAX_ROUNDS`
   (tool-loop round cap).
 - programbench: `GBENCH_PROGRAMBENCH_IMAGE` (harness image override),
   `GBENCH_PROGRAMBENCH_STEP_LIMIT` (agent step cap), `GBENCH_PROGRAMBENCH_EVAL_TIMEOUT`
