@@ -2051,6 +2051,7 @@ RUN_SHAPING_SUITE_ENV: Dict[str, Dict[str, str]] = {
     "ruler": {"GBENCH_RULER_NUM_SAMPLES": "dataset", "GBENCH_RULER_LENGTHS": "dataset",
               "GBENCH_RULER_TOKENIZER": "dataset"},
     "mrcr": {"GBENCH_MRCR_WINDOW": "prompt"},
+    "mtob": {"GBENCH_MTOB_BOOK": "prompt"},
     "beam_128k": {"GBENCH_BEAM_128K_WINDOW": "prompt"},
     "agent_dojo": {"GBENCH_AGENTDOJO_VERSION": "dataset", "GBENCH_AGENTDOJO_ATTACK": "prompt",
                    "GBENCH_AGENTDOJO_MODEL": "prompt", "GBENCH_AGENTDOJO_MODEL_LABEL": "prompt"},

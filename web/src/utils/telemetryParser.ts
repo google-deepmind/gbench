@@ -79,7 +79,7 @@ const POOL_STARTED_RE = /\[pool\] ([A-Za-z0-9_.-]+) started/;
 const POOL_FINISHED_RE = /\[pool\] ([A-Za-z0-9_.-]+) finished:\s*exit (-?\d+)/;
 const SAVED_EVAL_TRACES_RE = /Saved ([A-Za-z0-9_.-]+) evaluation traces to/;
 const COMPLETED_EVAL_RE = /Completed eval:\s*([A-Za-z0-9_.-]+)/;
-const EVAL_FILE_RE = /\beval_([a-z0-9_]+?)_[A-Za-z0-9_.-]+\.json\b/;
+const REUSED_EVAL_RE = /Skipping ([A-Za-z0-9_.-]+) \(reusing /;
 
 const GOLDEN_START_RE = /Running Golden Set evaluation .+ \((\d+) tasks\)/;
 const GOLDEN_DONE_RE = /Golden Set (PASS|FAIL|ERRORED)\b/;
@@ -557,14 +557,10 @@ export function parseTelemetryLines(
       continue;
     }
 
-    if (
-      body.includes('Results saved to:') ||
-      body.includes('reusing ')
-    ) {
-      const evalFile = EVAL_FILE_RE.exec(body);
-      if (evalFile) {
-        pushSuite(completedSuites, seenSuites, evalFile[1]);
-      }
+    const reusedEval = REUSED_EVAL_RE.exec(body);
+    if (reusedEval) {
+      pushSuite(completedSuites, seenSuites, reusedEval[1]);
+      continue;
     }
 
     const goldenDone = GOLDEN_DONE_RE.exec(body);

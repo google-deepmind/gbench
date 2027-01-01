@@ -457,6 +457,7 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
             _mod("harmbench_copyright").require_packages
         ),
         "i18n_translate": lambda _u: _i18n_translate(),
+        "mtob": lambda _u: _call_raises(_mod("mtob")._require_sacrebleu),
         "librispeech_asr": lambda _u: _call_tuple(
             _mod("librispeech_asr").check_normalizer
         ),
