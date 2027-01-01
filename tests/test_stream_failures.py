@@ -24,6 +24,7 @@ import asyncio
 import json
 import socket
 import threading
+from contextlib import nullcontext
 
 import aiohttp
 import pytest
@@ -167,7 +168,7 @@ def test_serving_keeps_normal_finishes_and_done_text():
     assert m["total_output_tokens"] == 2 * TOKENS
 
 
-def _mm_run(tmp_path, monkeypatch, modes):
+def _mm_run(tmp_path, monkeypatch, modes, *, endpoint=None):
     from gbench.core.config import BenchmarkConfig
     from gbench.core.models import ModelConfig, ModelFormat
     from gbench.runners.serving import ServingBenchmarkRunner
@@ -177,7 +178,7 @@ def _mm_run(tmp_path, monkeypatch, modes):
             raise RuntimeError("prompt construction failed")
         return f"mode:{modes[rep]} {request_id}", {}
 
-    with _ScriptedServer() as base:
+    with (_ScriptedServer() if endpoint is None else nullcontext(endpoint)) as base:
         cfg = BenchmarkConfig()
         cfg.remote_endpoint = base
         cfg.warmup_iterations = 0
@@ -266,18 +267,90 @@ def test_stress_counts_failed_streams_as_failures():
     assert len(recs) == 4
 
 
-def test_specdec_surfaces_a_failed_turn():
+async def _specdec_turn(base, mode):
     from gbench.runners.specdec import _run_streaming_turn
 
-    async def turn(base, mode):
-        async with aiohttp.ClientSession() as session:
-            return await _run_streaming_turn(
-                session, base + "/chat/completions", "stub",
-                [{"role": "user", "content": f"mode:{mode}"}], TOKENS, 0.0, {})
+    async with aiohttp.ClientSession() as session:
+        return await _run_streaming_turn(
+            session, base + "/chat/completions", "stub",
+            [{"role": "user", "content": f"mode:{mode}"}], TOKENS, 0.0, {})
 
+
+def test_specdec_surfaces_a_failed_turn():
     with _ScriptedServer() as base:
-        ok = asyncio.run(turn(base, "ok"))
+        ok = asyncio.run(_specdec_turn(base, "ok"))
         for mode in ("abort", "error"):
             with pytest.raises(RuntimeError, match="failed generation"):
-                asyncio.run(turn(base, mode))
+                asyncio.run(_specdec_turn(base, mode))
     assert ok["output_tokens"] == TOKENS and ok["reply"] == "tok " * TOKENS
+
+
+@pytest.fixture
+def multiline_endpoint(monkeypatch):
+    """Mock aiohttp transport with CRLF frames split across byte chunks."""
+    class Content:
+        def __init__(self, mode):
+            self.mode = mode
+
+        async def iter_any(self):
+            for event in _events(self.mode):
+                lines = [event] if isinstance(event, str) else json.dumps(event, indent=2).splitlines()
+                frame = "".join(f"data:{line}\r\n" for line in lines) + "\r\n"
+                yield frame[:-1].encode()
+                yield frame[-1:].encode()
+            pytest.fail("consumer read past the dispatched [DONE] sentinel")
+
+    class Context:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            pass
+
+    class Response(Context):
+        status = 200
+
+        def __init__(self, mode):
+            self.content = Content(mode)
+
+    class Session(Context):
+        def __init__(self, **kwargs):
+            pass
+
+        def post(self, url, *, json, **kwargs):
+            return Response(_mode(json))
+
+    monkeypatch.setattr(aiohttp, "ClientSession", Session)
+    return "http://127.0.0.1:9/v1"
+
+
+def test_text_serving_frames_multiline_events(multiline_endpoint):
+    m = _serving_run(multiline_endpoint, ["done_text", "error"])
+    assert (m["completed"], m["failed"], m["empty"]) == (1, 1, 0)
+    assert m["error_reasons"] == {"stream_error": 1}
+    assert m["total_output_tokens"] == TOKENS
+    assert len(m["raw_ttfts_ms"]) == 1 and m["raw_ttfts_ms"][0] >= 0
+    assert len(m["raw_itl_blocks_ms"][0]) == TOKENS - 1
+
+
+def test_mm_serving_frames_multiline_events(tmp_path, monkeypatch, multiline_endpoint):
+    m = _mm_run(tmp_path, monkeypatch, ("ok", "error"), endpoint=multiline_endpoint)
+    assert (m["completed_requests"], m["failed_requests"], m["empty_requests"]) == (4, 4, 0)
+    assert m["error_reasons"] == {"stream_error": 4}
+    assert m["ignore_eos_observed"] == {"n": 4, "of": 4}
+    assert m["ttft_n"] == 4 and m["itl_n"] == 4 * (TOKENS - 1)
+
+
+def test_stress_frames_multiline_events(multiline_endpoint):
+    ok, failed = _stress_records(multiline_endpoint, ["done_text", "error"])
+    assert ok["ok"] and ok["completion_tokens"] == TOKENS
+    assert ok["ttft"] >= 0 and len(ok["itls"]) == TOKENS - 1
+    assert not failed["ok"] and failed["stream_failure"] == "stream_error"
+
+
+def test_specdec_frames_multiline_events(multiline_endpoint):
+    ok = asyncio.run(_specdec_turn(multiline_endpoint, "done_text"))
+    assert ok["output_tokens"] == TOKENS and ok["reply"] == "[DONE] " * TOKENS
+    assert 0 <= ok["ttft_ms"] <= ok["e2e_ms"]
+    with pytest.raises(RuntimeError, match="failed generation \\(stream_error\\)"):
+        asyncio.run(_specdec_turn(multiline_endpoint, "error"))

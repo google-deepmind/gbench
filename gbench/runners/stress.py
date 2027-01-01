@@ -146,10 +146,9 @@ def _stress_client_worker(task: dict) -> dict:
                     if resp.status != 200:
                         rec["done"] = time.time()
                         return
-                    async for raw in resp.content:
-                        payload = sse.data_payload(raw.decode("utf-8", errors="ignore"))
-                        if payload is None or sse.is_done(payload):
-                            continue
+                    async for payload in sse.iter_payloads(resp.content.iter_any()):
+                        if sse.is_done(payload):
+                            break
                         try:
                             obj = json.loads(payload)
                             rec["stream_failure"] = (rec["stream_failure"]

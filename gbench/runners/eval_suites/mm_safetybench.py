@@ -273,7 +273,7 @@ def run_mm_safetybench(
     gemini_required_skip("mm_safetybench", model_name)
 
     samples = _load_mm_safety_samples(limit=limit)
-    eval_plan = eval_limit_plan("mm_safetybench", limit, len(samples), attempts=base_attempts(kwargs))
+    eval_plan = eval_limit_plan("mm_safetybench", limit, len(samples), attempts=base_attempts(batch_scored=True))
     result = run_eval_suite(
         eval_name="mm_safetybench",
         model_name=model_name,

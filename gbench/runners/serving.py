@@ -943,10 +943,9 @@ class ServingBenchmarkRunner:
                         stream_failed = None   # the server reported a failed generation
                         choice_keys = set()
                         delta_keys = set()
-                        async for raw_line in resp.content:
-                            payload = sse.data_payload(raw_line.decode("utf-8", errors="ignore"))
-                            if payload is None or sse.is_done(payload):
-                                continue
+                        async for payload in sse.iter_payloads(resp.content.iter_any()):
+                            if sse.is_done(payload):
+                                break
                             n_data_chunks += 1
                             try:
                                 data = json.loads(payload)
@@ -1356,10 +1355,9 @@ class ServingBenchmarkRunner:
                     if resp.status != 200:
                         await resp.text()
                         raise _HTTPStatus(resp.status)
-                    async for raw in resp.content:
-                        payload = sse.data_payload(raw.decode("utf-8", errors="ignore"))
-                        if payload is None or sse.is_done(payload):
-                            continue
+                    async for payload in sse.iter_payloads(resp.content.iter_any()):
+                        if sse.is_done(payload):
+                            break
                         n_data_chunks += 1
                         try:
                             data = json.loads(payload)

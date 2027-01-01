@@ -38,9 +38,11 @@ __all__ = ["eval_limit_plan", "base_attempts", "per_category", "planned_for", "m
 _PLANNED: Dict[str, Dict[str, Any]] = {}
 
 
-def base_attempts(batch_scored: bool = False, supports_attempts: bool = False) -> int:
+def base_attempts(*, batch_scored: bool = False, supports_attempts: bool = False) -> int:
     """The attempts per sample base.run_eval_suite makes from the run's --attempt-count (a
     batch-scored suite that does not declare supports_attempts runs 1)."""
+    if not isinstance(batch_scored, bool) or not isinstance(supports_attempts, bool):
+        raise TypeError("batch_scored and supports_attempts must be booleans")
     from .base import get_run_knob
     attempts = max(1, int(get_run_knob("attempt_count", 1) or 1))
     return 1 if batch_scored and not supports_attempts else attempts

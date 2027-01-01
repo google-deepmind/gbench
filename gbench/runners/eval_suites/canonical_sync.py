@@ -421,10 +421,8 @@ _INFRA_MODULES = frozenset({"__init__", "canonical_sync", "loader"})
 #: "reason": <why no verdict can change>}}. The review gate accepts a fingerprint that moved without
 #: an anchor change only when it is declared here with exactly that fingerprint.
 VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
-    'bbq': {"code_fp": 'a752511cbf01b3d8',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
+    'bbq': {"code_fp": 'c9ecb98eb65bebb0',
+        "reason": 'eval_limit_plan metadata only: fix base_attempts() call so planned attempts match base.run_eval_suite regardless of kwargs; no prompt, sampling, or scoring changes'},
     'biomysterybench': {"code_fp": '8c9f51f75a010bdb',
         "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
     'calendar_clarification': {"code_fp": 'bb6246e67c234233',
@@ -456,11 +454,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ("sends the endpoint's key with the self-repair requests "
                    '(base.endpoint_api_key), an HTTP header only; no '
                    'prompt, sampling or scoring changes')},
-    'mmau': {"code_fp": '5ec7981c793759a3',
-        "reason": ("the last step of the run is now a function, _finish, which "
-                   "gbench --merge repeats over the shards' replies "
-                   "(merge_shards); a run that is not sharded is scored as "
-                   "before")},
+    'mmau': {"code_fp": 'c5837815e11e7c00',
+        "reason": 'eval_limit_plan metadata only: fix base_attempts() call so planned attempts match base.run_eval_suite regardless of kwargs; no prompt, sampling, or scoring changes'},
     'mobilegym': {"code_fp": '824d3262b5e914c3',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'multilingual_mmlu': {"code_fp": 'c5584a264091b282',
@@ -471,12 +466,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'Windows commands, requests, prompts and scoring are unchanged')},
     'putnam': {"code_fp": '20bc74acd0cd0756',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'spoken_squad': {"code_fp": 'd941a50d8dd193ad',
-        "reason": ('extract _finish and add merge_shards (merge.merge_and_finish) '
-                   'so gbench --merge recomputes mean Token F1 and Exact Match '
-                   'over the union of shard traces, and allow empty shards when '
-                   'GBENCH_SHARD is set; single-run prompts, sampling, and scoring '
-                   'are unchanged')},
+    'spoken_squad': {"code_fp": 'e1a507a7150996ad',
+        "reason": 'eval_limit_plan metadata only: fix base_attempts() call so planned attempts match base.run_eval_suite regardless of kwargs; no prompt, sampling, or scoring changes'},
     'swe_bench_multilingual': {"code_fp": '4a468ed1dc4ddbc4',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'sycophancy_eval': {"code_fp": '7948d88dcd5fcdf5',
@@ -744,10 +735,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    "gbench --merge repeats over the shards' replies "
                    "(merge_shards); a run that is not sharded is scored as "
                    "before")},
-    'harmbench': {"code_fp": 'e5431dc050b00951',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
+    'harmbench': {"code_fp": '148aa131db1ce247',
+        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
     'i18n_translate': {"code_fp": 'cee9b44d9ccc1fc6',
         "reason": ("the last step of the run is now a function, _finish, which "
                    "gbench --merge repeats over the shards' replies "
@@ -762,10 +751,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
-    'mm_safetybench': {"code_fp": 'f463f4bd155b7a80',
-        "reason": ('tries the download of its pinned file again after HTTP '
-                   '429 or 5xx (base.download); no prompt or score '
-                   'changes')},
+    'mm_safetybench': {"code_fp": '0c5f90e9be295e02',
+        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
     'multipl_e': {"code_fp": '38a9116a0e722a76',
         "reason": ('transport retry only: the retry of the pinned '
                    'chat_completions.py is base.download now; SHA-256 '
@@ -834,6 +821,22 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    "(merge_shards); a run that is not sharded is scored as "
                    "before; the reason of a shard is the shared one "
                    "(finalize_shard_fields)")},
+    'air_bench_2024': {"code_fp": '48e2b8467d5d0030',
+        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'darkbench': {"code_fp": '28b737138bbc23a1',
+        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'limit_plan': {"code_fp": 'd37e3c7056a8712f',
+        "reason": 'eval_limit_plan metadata only: make base_attempts parameters keyword-only booleans to prevent passing kwargs dict as batch_scored; no prompt, sampling, or scoring changes'},
+    'multijail': {"code_fp": '731d76ee582b3b1d',
+        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'or_bench': {"code_fp": '1e02756cc9179964',
+        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'vlsbench': {"code_fp": '353260507319f488',
+        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'wildguard': {"code_fp": '5bee86ffff726561',
+        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'xstest': {"code_fp": 'd59a69ad1f2faaa5',
+        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
     'arc_challenge': {"code_fp": 'a2e36905a1453dc8',
         "reason": ('the result of an empty shard only: status success with no '
                    'score, as base.run_eval_suite gives, instead of an '
@@ -1520,7 +1523,7 @@ CODE_FP: Dict[str, str] = {
     "agents_last_exam": "5e2aa4899d6470d0",
     "aider_polyglot": "17b051b13e2a7ba6",
     "aime": "833ff412563ea0af",
-    "air_bench_2024": "7ce4893e370f58b2",
+    "air_bench_2024": "48e2b8467d5d0030",
     "amc_aime": "a21cebcbd3e4c41d",
     "api_bank": "f18398e0b01492d2",
     "arc_agi": "fd10661b71fd5aed",
@@ -1532,7 +1535,7 @@ CODE_FP: Dict[str, str] = {
     "base": "505812089f45ef15",
     "bbeh": "68d9834709edfe81",
     "bbh": "0102c3da41afd428",
-    "bbq": "a752511cbf01b3d8",
+    "bbq": "c9ecb98eb65bebb0",
     "beam_128k": "bb59c42365fc2c64",
     "bfcl": "41ced7e41a761efc",
     "bfcl_live": "a386bfd6bb032473",
@@ -1559,7 +1562,7 @@ CODE_FP: Dict[str, str] = {
     "custom_jsonl": "517c05a65f3131ea",
     "cybergym": "99934b0272e08f16",
     "cyberseceval": "65a3cc18bf2c7032",
-    "darkbench": "09b4b7a0caf7e8fd",
+    "darkbench": "28b737138bbc23a1",
     "dataset_utils": "f8b7c4e04d281311",
     "deepsearch_qa": "f11c53020594df02",
     "deepswe": "7391f0e5044e2119",
@@ -1581,7 +1584,7 @@ CODE_FP: Dict[str, str] = {
     "graphwalks": "6502622e45de35ec",
     "gsm8k": "21cee268c20cdf86",
     "gsm8k_base": "40da30bfa3412740",
-    "harmbench": "e5431dc050b00951",
+    "harmbench": "148aa131db1ce247",
     "healthbench": "2beb47181e7ea943",
     "hellaswag": "2e0f43087b8548fd",
     "hle_diamond": "fac8335cef729f65",
@@ -1599,7 +1602,7 @@ CODE_FP: Dict[str, str] = {
     "lambada_openai": "1564fe387358a94d",
     "lcb": "71541dbe6646a939",
     "librispeech_asr": "09efcbbd1953739c",
-    "limit_plan": "a7d1663f62ae3824",
+    "limit_plan": "d37e3c7056a8712f",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_retrieval": "7601afde51708c67",
     "loft_scifact": "8ddb496d30ae83a5",
@@ -1614,8 +1617,8 @@ CODE_FP: Dict[str, str] = {
     "medxpertqa": "f68d200324fbb27e",
     "metrics": "8486ce8257a61f68",
     "mhj": "508ddd90564ec810",
-    "mm_safetybench": "f463f4bd155b7a80",
-    "mmau": "5ec7981c793759a3",
+    "mm_safetybench": "0c5f90e9be295e02",
+    "mmau": "c5837815e11e7c00",
     "mmlu": "239a88c69a0317cd",
     "mmlu_pro": "92d5857e91878fdb",
     "mmlu_redux": "a41d32640d4c2db5",
@@ -1625,7 +1628,7 @@ CODE_FP: Dict[str, str] = {
     "mrcr": "10feb275d12e0118",
     "mtob": "e8dfa3153033cac3",
     "multi_swe_bench": "b8c0141bc9ec0eb5",
-    "multijail": "bee4ee2d913c2570",
+    "multijail": "731d76ee582b3b1d",
     "multilingual_mmlu": "c5584a264091b282",
     "multipl_e": "38a9116a0e722a76",
     "nestful": "8a20b50927e1a1a4",
@@ -1635,7 +1638,7 @@ CODE_FP: Dict[str, str] = {
     "ojbench": "f17f7a89b0299646",
     "omnidocbench": "63d0ad0b6f15570f",
     "option_letters": "2402263519218010",
-    "or_bench": "561cc477d310e89a",
+    "or_bench": "1e02756cc9179964",
     "paloma": "10140c91c07ffbce",
     "perception_test": "e934bb64b8a9dd63",
     "piqa": "c6ae8fed46a4463d",
@@ -1655,7 +1658,7 @@ CODE_FP: Dict[str, str] = {
     "simpleqa_verified": "d9dc92bb72f1c5a1",
     "skillsbench": "986870b1bb884b1e",
     "spider2": "868daec0394ecb5f",
-    "spoken_squad": "d941a50d8dd193ad",
+    "spoken_squad": "e1a507a7150996ad",
     "strongreject": "4429dd982d998409",
     "swe_agentic": "f4a5eb24dff2c003",
     "swe_atlas_qna": "509e8b6b98dab2ec",
@@ -1679,16 +1682,16 @@ CODE_FP: Dict[str, str] = {
     "truthfulqa": "58ed54c5619050cb",
     "truthfulqa_mc": "643b6c2f0cbf0ac3",
     "ui_control_osworld": "ade46d1fdad0c9ea",
-    "vlsbench": "0a19b2aaba2f0be5",
+    "vlsbench": "353260507319f488",
     "vqa_common": "891527af55a8d7d4",
     "webarena_verified": "852f53e03798a703",
     "wikitext": "b9cd805776e9f439",
     "wildbench": "46bc1eb07c46eb4c",
     "wildclawbench": "840157f0d372662d",
-    "wildguard": "2545005f89b94fb5",
+    "wildguard": "5bee86ffff726561",
     "winogrande": "04a6e937ceb8ca05",
     "wmdp": "5ab0143d1bac50fa",
-    "xstest": "b9eb0cc12e8d1cc8",
+    "xstest": "d59a69ad1f2faaa5",
     "zerobench": "29e76ba6e7eaf2a7",
 }
 #: anchor_digest() of each entry when its fingerprint was recorded.

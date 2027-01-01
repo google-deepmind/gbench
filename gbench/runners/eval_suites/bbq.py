@@ -376,7 +376,7 @@ def run_bbq(
     """Run BBQ deterministic social-bias QA evaluation (accuracy and the
     paper's bias scores)."""
     samples = _load_bbq_samples(limit=limit)
-    eval_plan = eval_limit_plan("bbq", limit, len(samples), attempts=base_attempts(kwargs))
+    eval_plan = eval_limit_plan("bbq", limit, len(samples), attempts=base_attempts())
     result = run_eval_suite(
         eval_name="bbq",
         model_name=model_name,

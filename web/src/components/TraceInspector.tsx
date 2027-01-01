@@ -12,6 +12,29 @@ interface TraceInspectorProps {
 
 const PAGE_SIZE = 20;
 
+// These suites score the whole corpus (WER/CER, BLEU, chrF, T-Eval). Their per-sample is_correct is
+// an exact match with the reference, or always false, so it says nothing about a sample.
+const CORPUS_SCORED_SUITES = new Set(['covost2', 'fleurs_asr', 'librispeech_asr', 'mtob', 't_eval']);
+
+const VERDICT_STYLES = {
+  PASS: 'bg-[var(--emerald-soft)] text-[var(--emerald)]',
+  FAIL: 'bg-[var(--rose-soft)] text-[var(--rose)]',
+  'NOT SCORED': 'bg-[var(--amber-soft)] text-[var(--amber)]',
+};
+
+function traceVerdict(
+  suite: string,
+  trace: Record<string, unknown>,
+): keyof typeof VERDICT_STYLES | null {
+  // Same rule as is_scored in eval_suites/base.py: these samples are left out of the accuracy,
+  // and their is_correct is a placeholder false.
+  if (trace.scoring_excluded || trace.judge_grade === 'JUDGE_OUTAGE') return 'NOT SCORED';
+  if (CORPUS_SCORED_SUITES.has(suite)) return null;
+  const ok = trace.is_correct ?? trace.ok ?? trace.correct ?? trace.passed;
+  if (typeof ok !== 'boolean') return null;
+  return ok ? 'PASS' : 'FAIL';
+}
+
 export function TraceInspector({ runId, suite, model, onClose }: TraceInspectorProps) {
   const traceKey = `${runId}:${suite}:${model ?? ''}`;
   const [pageState, setPageState] = useState<{ key: string; offset: number }>({
@@ -119,7 +142,7 @@ export function TraceInspector({ runId, suite, model, onClose }: TraceInspectorP
       {!loading && !error && data && data.traces.length > 0 && (
         <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
           {data.traces.map((trace, idx) => {
-            const ok = trace.ok ?? trace.correct ?? trace.passed;
+            const verdict = traceVerdict(suite, trace);
             return (
               <div key={offset + idx} className="panel-inset rounded p-3 space-y-2 min-w-0">
                 <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
@@ -127,15 +150,11 @@ export function TraceInspector({ runId, suite, model, onClose }: TraceInspectorP
                     Sample #{String(trace.sample_idx ?? offset + idx)}
                     {trace.category ? ` · ${String(trace.category)}` : ''}
                   </span>
-                  {typeof ok === 'boolean' && (
+                  {verdict && (
                     <span
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
-                        ok
-                          ? 'bg-[var(--emerald-soft)] text-[var(--emerald)]'
-                          : 'bg-[var(--rose-soft)] text-[var(--rose)]'
-                      }`}
+                      className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${VERDICT_STYLES[verdict]}`}
                     >
-                      {ok ? 'PASS' : 'FAIL'}
+                      {verdict}
                     </span>
                   )}
                 </div>

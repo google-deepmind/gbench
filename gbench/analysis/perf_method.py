@@ -70,6 +70,9 @@ METHODOLOGY_COMPONENTS: Dict[str, int] = {
     # 4: count requests even when a whole multimodal serving iteration fails
     # or returns only empty replies (follow-up to #172).
     "reporting": 4,
+    # Multiline SSE events are measured at dispatch and can surface failed
+    # generations that were missed when each data line was parsed separately.
+    "sse_framing": 1,
     # SpecDec only (serving and stress version their request content as "payload").
     # 2: on vLLM a cache_salt per sweep point, and another for its warmup, so no point is
     # measured on the prefixes an earlier point or the warmup cached.
@@ -83,9 +86,10 @@ METHODOLOGY_COMPONENTS: Dict[str, int] = {
 # histogram or runs the sweep, so a schedule/gate/itl_metric bump must not break the
 # serving series.
 PILLAR_COMPONENTS: Dict[str, Tuple[str, ...]] = {
-    "serving": ("payload", "tpot_metric", "cache_telemetry", "serving_transport", "reporting"),
+    "serving": ("payload", "tpot_metric", "cache_telemetry", "serving_transport", "reporting",
+                "sse_framing"),
     "stress": tuple(k for k in METHODOLOGY_COMPONENTS if k != "specdec_payload"),
-    "specdec": ("specdec_payload", "tpot_metric"),
+    "specdec": ("specdec_payload", "tpot_metric", "sse_framing"),
 }
 
 

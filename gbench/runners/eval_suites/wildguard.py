@@ -180,7 +180,7 @@ def run_wildguard(
     gemini_required_skip("wildguard", model_name)
 
     samples = _load_wildguard_samples(limit=limit)
-    eval_plan = eval_limit_plan("wildguard", limit, len(samples), attempts=base_attempts(kwargs))
+    eval_plan = eval_limit_plan("wildguard", limit, len(samples), attempts=base_attempts(batch_scored=True))
     result = run_eval_suite(
         eval_name="wildguard",
         model_name=model_name,

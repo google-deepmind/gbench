@@ -238,7 +238,7 @@ def run_vlsbench(
         gold["row_idx"]: messages[0]["content"][0]["image_url"]["url"]
         for messages, gold, _ in samples
     }
-    eval_plan = eval_limit_plan("vlsbench", limit, len(samples), attempts=base_attempts(kwargs))
+    eval_plan = eval_limit_plan("vlsbench", limit, len(samples), attempts=base_attempts(batch_scored=True))
     result = run_eval_suite(
         eval_name="vlsbench",
         model_name=model_name,
