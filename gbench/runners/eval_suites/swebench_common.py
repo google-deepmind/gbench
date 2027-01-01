@@ -72,7 +72,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from . import swe_thread_cap
-from .base import is_scored, run_eval_suite, tally_batch_scores
+from .base import infra_required, is_scored, run_eval_suite, tally_batch_scores
 from .sampling import stratified_sample
 
 logger = logging.getLogger(__name__)
@@ -1463,23 +1463,6 @@ def skipped_result(eval_name: str, model_name: str, reason: str, docs_url: str) 
         "accuracy_withheld_reason": "a prerequisite is missing, so the suite did not run",
         "skip_reason": f"[INFRA REQUIRED] {reason} (See {docs_url})",
     }
-
-
-def infra_required(eval_name: str, reason: str, docs_url: str) -> RuntimeError:
-    """Return a hard error for a canonical suite whose required infra is absent.
-
-    The no-skip policy (2026-09): a faithful eval that cannot run because an
-    out-of-process prerequisite is missing - Docker, an execution harness, a live
-    external API/DB/VM, the official agent-environment, or a required judge/API key -
-    must NOT silently skip nor emit a fabricated/partial number. It raises instead.
-    `run_eval_suites` (evals.py) isolates the raise into a per-suite `status:"error"`
-    row carrying this message and continues the sweep, so one un-provisioned suite
-    never aborts the rest. Idiom at the call site: `raise infra_required(...)`.
-    """
-    msg = (f"[INFRA REQUIRED] {eval_name} cannot run and must not be skipped: {reason} "
-           f"Provision the prerequisites and re-run - see '{docs_url}'.")
-    logger.error(msg)
-    return RuntimeError(msg)
 
 
 def isolated_git_env(env: Optional[Dict[str, str]] = None) -> Dict[str, str]:

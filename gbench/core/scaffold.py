@@ -194,11 +194,11 @@ SCAFFOLD_FIELDS: Tuple[ContractField, ...] = (
 
 CONTRACT_FIELDS: Tuple[ContractField, ...] = SUBJECT_FIELDS + SCAFFOLD_FIELDS
 
-# What a Golden Set run genuinely pins today. Three of these six are
+# What a Golden Set run genuinely pins today. Three of these fields are
 # covered by subsumption rather than by a field of their own: the case
 # JSON holds the prompt (`conversation.messages`), the schema
 # (`golden_truth`) and the tool declarations (top-level `tools` and
-# `tool_choice`, present on 3 of the 16 cases), so a content hash over
+# `tool_choice`, present on 14 of the 49 cases), so a content hash over
 # the dataset detects a change in any of them. The contract doc says so
 # in as many words, because an id that pins something as a side effect
 # should not read as though it has a dedicated mechanism.
@@ -347,6 +347,7 @@ class ConfigLike(Protocol):
     """
 
     # Serving environment.
+    rescore_only: bool
     remote_endpoint: Optional[str]
     num_gpus: int
     tensor_parallel_size: Optional[int]
@@ -396,12 +397,16 @@ class ConfigLike(Protocol):
     dataset_path: Optional[str]
     gemmaclaw_commit: str
     selected_scenarios: Optional[List[str]]
+    golden_track: str
     evals: Optional[List[str]]
     eval_categories: Optional[str]
     eval_limit: Optional[int]
     shard: Optional[str]
     eval_custom_jsonl: Optional[str]
     eval_plugins_dir: Optional[List[str]]
+    exclude_nc: bool
+    exclude_gated: bool
+    exclude_undeclared: bool
 
     # Speculative decoding / MTP benchmark.
     specdec_algorithm: Optional[str]
@@ -1315,6 +1320,25 @@ def _perf_prompt_version(config: ConfigLike) -> Dict[str, JSONValue]:
     }
 
 
+_DEFAULT_PERF_SEED = 83
+
+
+def _perf_seed_override() -> Optional[int]:
+    """Return a non-default ``GBENCH_PERF_SEED``, or None when unset or equal to the 83 default.
+
+    Matches ``ServingBenchmarkRunner`` and ``StressTestRunner``
+    (``int(os.environ.get("GBENCH_PERF_SEED") or 83)``), so whitespace-only or non-integer
+    values raise ``ValueError`` consistently across scaffold and runners. Only non-default
+    overrides are recorded in the scaffold payload so existing default-seed ``scaffold_id``
+    hashes stay unchanged while custom-seed runs receive a distinct id.
+    """
+    raw = os.environ.get("GBENCH_PERF_SEED")
+    if not raw:
+        return None
+    seed = int(raw)
+    return None if seed == _DEFAULT_PERF_SEED else seed
+
+
 def _mm_images_per_request(config: ConfigLike, runner_default: int) -> int:
     """Images per multimodal request as the runners resolve it: the config override
     (``--personal`` sets 1), else the runner's default."""
@@ -1400,6 +1424,9 @@ def build_performance_scaffold(
         # The measurement method (perf_method): a change there changes the numbers,
         # so it changes the id. Offline throughput uses none of it.
         dataset = {**dataset, "workload_version": methodology_record("serving")["methodology_version"]}
+        perf_seed = _perf_seed_override()
+        if perf_seed is not None:
+            dataset = {**dataset, "perf_seed": perf_seed}
     pinned: Dict[str, JSONValue] = {
         ContractField.SERVING_ENVIRONMENT.value: build_serving_environment(config).to_dict(),
         ContractField.LOAD_SHAPE.value: load.to_dict(),
@@ -1480,6 +1507,9 @@ def build_stress_scaffold(
             "content_hashed": False,
         }
     dataset = {**dataset, "workload_version": methodology_record("stress")["methodology_version"]}
+    perf_seed = _perf_seed_override()
+    if perf_seed is not None:
+        dataset = {**dataset, "perf_seed": perf_seed}
     return Scaffold(
         pillar=pillar,
         covers=STRESS_COVERS,

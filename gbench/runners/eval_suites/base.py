@@ -6141,13 +6141,29 @@ def gemini_openai_base_url() -> Tuple[Optional[str], str]:
     return check_gemini_openai_base_url(os.environ.get("GEMINI_OPENAI_BASE_URL"))
 
 
+def infra_required(eval_name: str, reason: str, docs_url: str) -> RuntimeError:
+    """Return a hard error for a canonical suite whose required infra is absent.
+
+    The no-skip policy (2026-09): a faithful eval that cannot run because an
+    out-of-process prerequisite is missing - Docker, an execution harness, a live
+    external API/DB/VM, the official agent-environment, or a required judge/API key -
+    must NOT silently skip nor emit a fabricated/partial number. It raises instead.
+    `run_eval_suites` (evals.py) isolates the raise into a per-suite `status:"error"`
+    row carrying this message and continues the sweep, so one un-provisioned suite
+    never aborts the rest. Idiom at the call site: `raise infra_required(...)`.
+    """
+    msg = (f"[INFRA REQUIRED] {eval_name} cannot run and must not be skipped: {reason} "
+           f"Provision the prerequisites and re-run - see '{docs_url}'.")
+    logger.error(msg)
+    return RuntimeError(msg)
+
+
 def require_gemini_openai_base_url(eval_name: str, docs_url: Optional[str] = None) -> str:
     """gemini_openai_base_url()'s URL, or an infra_required hard error naming the refused
     variable (never its value). For a suite that forwards GEMINI_OPENAI_BASE_URL into a container
     or proxy: forward the returned URL, never the raw variable."""
     base, why = gemini_openai_base_url()
     if base is None:
-        from .swebench_common import infra_required
         raise infra_required(eval_name, why + ".", docs_url or f"docs/evals/{eval_name}.md")
     return base
 
@@ -6216,14 +6232,12 @@ def gemini_required_skip(eval_name: str, model_name: str) -> None:
     resolve_judge_model(model_name)
     key = ",".join(gemini_api_keys())
     if not key:
-        from .swebench_common import infra_required
         raise infra_required(
             eval_name,
             "requires GEMINI_API_KEY (or GEMINI_API_KEYS) for canonical LLM-judge grading",
             f"docs/evals/{eval_name}.md")
     ok, why = gemini_key_live_valid(key)
     if not ok:
-        from .swebench_common import infra_required
         if str(why).startswith(MODELS_NOT_SERVED_PREFIX):
             raise infra_required(
                 eval_name, f"{why}; every model of the Gemini cascade must be one the API serves "

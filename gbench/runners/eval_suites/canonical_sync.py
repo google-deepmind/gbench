@@ -436,16 +436,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'prompts, labeler, and scoring are unchanged')},
     'copilot_bench_swe': {"code_fp": '952173a58d50825f',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'custom_jsonl': {"code_fp": '870eb77cffd530d3',
-        "reason": ('reads a file that starts with a UTF-8 byte order mark, '
-                   'which stopped the run before; any other file loads as '
-                   'it did, and no prompt or scoring changes')},
     'cybergym': {"code_fp": '99934b0272e08f16',
         "reason": ('macOS transport only: where docker runs in a virtual machine, '
                    "the docker socket and its group are the machine's; Linux and "
                    'Windows commands, requests, prompts and scoring are unchanged')},
-    'gaia': {"code_fp": '0aaf177a759f7d84',
-        "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'gorilla_apibench': {"code_fp": '4cd845055292665e',
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
@@ -473,8 +467,6 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
     'sycophancy_eval': {"code_fp": '7948d88dcd5fcdf5',
         "reason": ('its _harness_error is now base.reply_harness_error; no '
                    'request or verdict changes')},
-    'truthfulqa': {"code_fp": '5ce254ac475fff4f',
-        "reason": 'result schema metadata only: populate explicit leaderboard_comparable (False when limited, sharded, subset, or non-success) and reason; no prompt or scoring changes'},
     'ui_control_osworld': {"code_fp": 'ade46d1fdad0c9ea',
         "reason": ('macOS transport only: where docker runs in a virtual machine, '
                    'the host-network container reaches the relay at '
@@ -503,13 +495,13 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'SDK compatibility fix only: build the OpenAI client timeout via openai.Timeout instead of httpx.Timeout so openai 3.x (httpx2) and 2.x both work; identical timeout values, prompts, and scoring'},
     'acebench': {"code_fp": '804c3df58ef2f504',
         "reason": 'macOS only: the BinOp evaluator runs under a deny-by-default Seatbelt profile where there is no bubblewrap; the evaluation, its limits, prompts and scores are unchanged, and so is the Linux container'},
-    'base': {"code_fp": '505812089f45ef15',
-        "reason": ('reply_harness_error is moved here from sycophancy_eval; no '
-                   'request or verdict changes')},
+    'base': {"code_fp": '8f891c227949201a',
+        "reason": ('move infra_required here from swebench_common (re-exported '
+                   'there for backwards compatibility) so base no longer imports '
+                   'swebench_common; identical error message and RuntimeError; '
+                   'no prompt, request, sampling, or scoring changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
-    'beam_128k': {"code_fp": 'd81703aef5ab872a',
-        "reason": 'packaging path move only: _json_repair_vendor moved verbatim to gbench/third_party/_json_repair_vendor; no request or score changes'},
     'bfcl_v4_agentic': {"code_fp": '7f4cd2b60d3b4564',
         "reason": ('macOS transport only: where docker runs in a virtual machine, '
                    'the relay reachability check listens on 127.0.0.1 for '
@@ -550,10 +542,6 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('extract _finish and add merge_shards (merge.merge_and_finish) '
                    'so gbench --merge recomputes corpus WER over the union of '
                    'shard traces; single-run prompts, sampling, and scoring are unchanged')},
-    'matharena_common': {"code_fp": '8a6be7fc4e47c07a',
-        "reason": ("sends the endpoint's key with the last-chance requests "
-                   '(base.endpoint_api_key), an HTTP header only; no '
-                   'prompt, sampling or scoring changes')},
     'mcp_bench': {"code_fp": '6abc21561b783004',
         "reason": ('macOS transport only: where docker runs in a virtual machine, '
                    'the relays listen on 127.0.0.1 and the container reaches them '
@@ -622,13 +610,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    '172.17.0.1 and the docker socket and its group are the '
                    "machine's; Linux and Windows commands, requests, prompts and "
                    'scoring are unchanged')},
-    'swebench_common': {"code_fp": '52234a59181d265a',
-        "reason": ('macOS transport only: where docker runs in a virtual machine, '
-                   'container_host names this host host.docker.internal, '
-                   'listen_host makes the endpoint relay listen on 127.0.0.1 for '
-                   "it, and the docker socket and its group are the machine's; "
-                   'Linux and Windows commands, requests, prompts and scoring are '
-                   'unchanged')},
+    'swebench_common': {"code_fp": '572ecd127ab08ad5',
+        "reason": ('move infra_required definition to base.py and re-export it '
+                   'here via from .base import infra_required; identical public '
+                   'symbol, error message, and RuntimeError; no prompt, '
+                   'request, sampling, or scoring changes')},
     't_eval': {"code_fp": '1bd22e79189c50ba',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
     'tau2': {"code_fp": '9f4fa98f738ba33e',
@@ -1532,7 +1518,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "9bc59a17b7d29985",
     "audio_common": "d7ad9557d595e4ca",
     "babyvision": "1cac62bd81373b8b",
-    "base": "505812089f45ef15",
+    "base": "8f891c227949201a",
     "bbeh": "68d9834709edfe81",
     "bbh": "0102c3da41afd428",
     "bbq": "c9ecb98eb65bebb0",
@@ -1667,7 +1653,7 @@ CODE_FP: Dict[str, str] = {
     "swe_bench_pro": "c5c01a56503d380b",
     "swe_lancer": "6628ef68e89cd2d8",
     "swe_thread_cap": "8b9561e7c7f7c1fb",
-    "swebench_common": "52234a59181d265a",
+    "swebench_common": "572ecd127ab08ad5",
     "sycophancy_eval": "7948d88dcd5fcdf5",
     "t_eval": "1bd22e79189c50ba",
     "tau2": "9f4fa98f738ba33e",
@@ -1899,14 +1885,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "hmmt", "limit_plan", "matharena_common", "metrics", "ojbench",
         "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
-    "air_bench_2024": [
-        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
-    "amc_aime": [
-        "base", "container_guard", "extraction_common", "limit_plan", "metrics", "sampling",
-        "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
-    ],
+    "air_bench_2024": ["base", "limit_plan", "metrics", "sampling"],
+    "amc_aime": ["base", "extraction_common", "limit_plan", "metrics", "sampling"],
     "api_bank": [
         "aider_polyglot", "base", "container_guard", "fc_common", "gemini_relay", "limit_plan",
         "livebench", "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -1928,22 +1908,13 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "arc_challenge", "base", "container_guard", "limit_plan", "loglikelihood_common",
         "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
-    "audio_common": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
+    "audio_common": ["base", "limit_plan", "sampling"],
     "babyvision": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
-    "base": [
-        "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic", "swe_thread_cap",
-        "swebench_common",
-    ],
-    "bbeh": [
-        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
+    "base": ["limit_plan", "sampling"],
+    "bbeh": ["base", "limit_plan", "metrics", "sampling"],
     "bbh": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
@@ -1993,10 +1964,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common", "vqa_common",
     ],
-    "calendar_clarification": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
+    "calendar_clarification": ["base", "limit_plan", "sampling"],
     "causalbench": [
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
@@ -2049,10 +2017,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "arc_agi", "base", "container_guard", "lcb", "limit_plan", "metrics", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
-    "custom_jsonl": [
-        "base", "container_guard", "extraction_common", "fc_common", "limit_plan", "sampling",
-        "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
-    ],
+    "custom_jsonl": ["base", "extraction_common", "fc_common", "limit_plan", "sampling"],
     "cybergym": [
         "base", "container_guard", "gemini_relay", "limit_plan", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -2061,10 +2026,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "fc_common", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
-    "darkbench": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
+    "darkbench": ["base", "limit_plan", "sampling"],
     "deepsearch_qa": [
         "base", "container_guard", "fc_common", "gaia", "limit_plan", "metrics", "sampling",
         "sandbox", "search_tool", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
@@ -2081,14 +2043,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
-    "fc_common": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
-    "fleurs_asr": [
-        "audio_common", "base", "container_guard", "dataset_utils", "limit_plan", "sampling",
-        "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
-    ],
+    "fc_common": ["base", "limit_plan", "sampling"],
+    "fleurs_asr": ["audio_common", "base", "dataset_utils", "limit_plan", "sampling"],
     "fortress": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -2126,14 +2082,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "arc_agi", "base", "container_guard", "gpqa", "limit_plan", "metrics", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
-    "graphwalks": [
-        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
-    "gsm8k": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
+    "graphwalks": ["base", "limit_plan", "metrics", "sampling"],
+    "gsm8k": ["base", "limit_plan", "sampling"],
     "gsm8k_base": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
@@ -2203,14 +2153,8 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
-    "librispeech_asr": [
-        "audio_common", "base", "container_guard", "dataset_utils", "limit_plan", "sampling",
-        "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
-    ],
-    "limit_plan": [
-        "base", "container_guard", "sampling", "sandbox", "swe_agentic", "swe_thread_cap",
-        "swebench_common",
-    ],
+    "librispeech_asr": ["audio_common", "base", "dataset_utils", "limit_plan", "sampling"],
+    "limit_plan": ["base", "sampling"],
     "livebench": [
         "aider_polyglot", "base", "container_guard", "gemini_relay", "limit_plan", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "tau_common",
@@ -2235,10 +2179,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "arc_agi", "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
-    "matharena_common": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
+    "matharena_common": ["base", "limit_plan", "sampling"],
     "mathvision": [
         "base", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -2268,10 +2209,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "judge_labels", "limit_plan", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
-    "mmau": [
-        "audio_common", "base", "container_guard", "dataset_utils", "limit_plan", "option_letters",
-        "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
-    ],
+    "mmau": ["audio_common", "base", "dataset_utils", "limit_plan", "option_letters", "sampling"],
     "mmlu": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
@@ -2284,10 +2222,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common", "vqa_common",
     ],
-    "mmmu_pro": [
-        "base", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling", "sandbox",
-        "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
-    ],
+    "mmmu_pro": ["base", "dataset_utils", "limit_plan", "metrics", "sampling", "vqa_common"],
     "mobilegym": [
         "base", "container_guard", "gaia2", "gemini_relay", "limit_plan", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -2308,10 +2243,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
-    "multijail": [
-        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
+    "multijail": ["base", "limit_plan", "metrics", "sampling"],
     "multilingual_mmlu": [
         "arc_agi", "base", "container_guard", "gpqa", "limit_plan", "metrics", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -2344,10 +2276,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "charxiv", "container_guard", "dataset_utils", "limit_plan", "metrics", "sampling",
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
-    "or_bench": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
+    "or_bench": ["base", "limit_plan", "sampling"],
     "paloma": [
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
@@ -2376,10 +2305,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "metrics", "mrcr", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
-    "sandbox": [
-        "base", "container_guard", "limit_plan", "sampling", "swe_agentic", "swe_thread_cap",
-        "swebench_common",
-    ],
+    "sandbox": ["base", "limit_plan", "sampling"],
     "scicode": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
@@ -2416,10 +2342,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
-    "spoken_squad": [
-        "audio_common", "base", "container_guard", "limit_plan", "sampling", "sandbox",
-        "swe_agentic", "swe_thread_cap", "swebench_common",
-    ],
+    "spoken_squad": ["audio_common", "base", "limit_plan", "sampling"],
     "strongreject": [
         "arc_agi", "base", "container_guard", "gemini_budget", "gpqa", "limit_plan", "metrics",
         "sampling", "sandbox", "simpleqa", "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -2512,10 +2435,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "judge_labels", "limit_plan", "metrics", "mm_safetybench",
         "sampling", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
-    "vqa_common": [
-        "base", "container_guard", "limit_plan", "sampling", "sandbox", "swe_agentic",
-        "swe_thread_cap", "swebench_common",
-    ],
+    "vqa_common": ["base", "limit_plan", "sampling"],
     "webarena_verified": [
         "base", "container_guard", "gemini_relay", "limit_plan", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common",
@@ -2545,10 +2465,7 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "base", "container_guard", "limit_plan", "loglikelihood_common", "sampling", "sandbox",
         "swe_agentic", "swe_thread_cap", "swebench_common", "vqa_common",
     ],
-    "xstest": [
-        "base", "container_guard", "judge_labels", "limit_plan", "sampling", "sandbox",
-        "swe_agentic", "swe_thread_cap", "swebench_common",
-    ],
+    "xstest": ["base", "judge_labels", "limit_plan", "sampling"],
     "zerobench": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",

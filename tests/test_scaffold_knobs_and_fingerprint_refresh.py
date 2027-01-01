@@ -220,11 +220,11 @@ def _env_names_read(path):
 
 
 def test_every_variable_the_suites_code_and_containers_read_is_classified():
-    """eval_suites (vendored subpackages included), gbench/docker and docker/: every GBENCH_*
+    """eval_suites (gbench/third_party included), gbench/docker and docker/: every GBENCH_*
     name read there is run-shaping (declared, an alias, or a suite temperature) or listed in
     base.NON_RUN_SHAPING_ENV with its reason."""
     classified = set(_all_knob_names()) | set(base.NON_RUN_SHAPING_ENV)
-    roots = [SUITES_DIR, REPO / "gbench" / "docker", REPO / "docker"]
+    roots = [SUITES_DIR, REPO / "gbench" / "third_party", REPO / "gbench" / "docker", REPO / "docker"]
     unclassified = {}
     for root in roots:
         for path in sorted(p for p in root.rglob("*") if p.is_file() and not _skipped(p)):

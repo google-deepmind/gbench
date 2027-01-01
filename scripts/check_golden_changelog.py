@@ -96,6 +96,20 @@ def _read_head(head: Optional[str], path: str) -> Optional[str]:
     return full.read_text(encoding="utf-8") if full.exists() else None
 
 
+def _is_case_path(path: str) -> bool:
+    """True when `path` is a top-level Golden Set case JSON, matching FileChange.is_case."""
+    return (
+        path.startswith(f"{DATASET_ROOT}/")
+        and path.endswith(".json")
+        and "/" not in path[len(DATASET_ROOT) + 1:]
+    )
+
+
+def _is_asset_path(path: str) -> bool:
+    """True when `path` is under the Golden Set assets directory, matching FileChange.is_asset."""
+    return path.startswith(f"{DATASET_ROOT}/{ASSETS_SUBDIR}/")
+
+
 def collect_changes(base: str, head: Optional[str]) -> List[FileChange]:
     """Read the diff and resolve both sides of every golden dataset path."""
     args = ["diff", "--name-status", "-M", "-z", base]
@@ -117,26 +131,55 @@ def collect_changes(base: str, head: Optional[str]) -> List[FileChange]:
             old_path = new_path = fields[index + 1]
             index += 2
 
-        if not new_path.startswith(f"{DATASET_ROOT}/"):
+        old_is_case = _is_case_path(old_path)
+        new_is_case = _is_case_path(new_path)
+        old_is_asset = _is_asset_path(old_path)
+        new_is_asset = _is_asset_path(new_path)
+
+        if letter == "R":
+            if old_is_case and new_is_case:
+                changes.append(FileChange(
+                    path=new_path,
+                    status=ChangeStatus.RENAMED,
+                    before=_show(base, old_path),
+                    after=_read_head(head, new_path),
+                ))
+                continue
+            if old_is_case or old_is_asset:
+                changes.append(FileChange(
+                    path=old_path,
+                    status=ChangeStatus.DELETED,
+                    before=_show(base, old_path) if old_is_case else None,
+                    after=None,
+                ))
+            if new_is_case or new_is_asset:
+                changes.append(FileChange(
+                    path=new_path,
+                    status=ChangeStatus.ADDED,
+                    before=None,
+                    after=_read_head(head, new_path) if new_is_case else None,
+                ))
+            continue
+
+        if not (new_is_case or new_is_asset):
             continue
 
         status = _STATUS.get(letter)
         if status is None:
             continue
 
-        is_asset = new_path.startswith(f"{DATASET_ROOT}/{ASSETS_SUBDIR}/")
         changes.append(FileChange(
             path=new_path,
             status=status,
             before=(
-                None
-                if is_asset or status is ChangeStatus.ADDED
-                else _show(base, old_path)
+                _show(base, old_path)
+                if new_is_case and status is not ChangeStatus.ADDED
+                else None
             ),
             after=(
-                None
-                if is_asset or status is ChangeStatus.DELETED
-                else _read_head(head, new_path)
+                _read_head(head, new_path)
+                if new_is_case and status is not ChangeStatus.DELETED
+                else None
             ),
         ))
 

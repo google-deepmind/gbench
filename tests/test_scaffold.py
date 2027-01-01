@@ -121,6 +121,7 @@ class _Config:
     """
 
     def __init__(self, **overrides):
+        self.rescore_only = False
         self.remote_endpoint = None
         self.num_gpus = 1
         self.tensor_parallel_size = None
@@ -164,12 +165,16 @@ class _Config:
         self.dataset_path = None
         self.gemmaclaw_commit = "main"
         self.selected_scenarios = None
+        self.golden_track = "all"
         self.evals = None
         self.eval_categories = None
         self.eval_limit = None
         self.shard = None
         self.eval_custom_jsonl = None
         self.eval_plugins_dir = None
+        self.exclude_nc = False
+        self.exclude_gated = False
+        self.exclude_undeclared = False
         self.specdec_algorithm = None
         self.specdec_draft_model = None
         self.specdec_draft_length = 3
@@ -1451,4 +1456,73 @@ def test_specdec_scaffold_pins_no_baseline_and_sweeps():
     thinking_cond = build_condition(Pillar.SPECDEC, _Model(), ModelFormat.HF, config=thinking_cfg)
     assert thinking_cond.scaffold.pinned["decode"]["thinking"] is True
     assert thinking_cond.scaffold.scaffold_id != base_id
+
+
+def test_rescore_only_omits_serving_server_flags_and_moves_scaffold_id():
+    """A rescore-only run contacts no server, so local/remote server flags must not be pinned."""
+    rescore_local = build_serving_environment(_Config(rescore_only=True, num_gpus=8))
+    rescore_remote = build_serving_environment(
+        _Config(rescore_only=True, remote_endpoint=REMOTE_ENDPOINT)
+    )
+    assert rescore_local == ServingEnvironment(gbench_started_server=False, endpoint=None)
+    assert rescore_remote == rescore_local
+
+    normal = build_evals_scaffold(_Config(evals=["gsm8k"]))
+    rescore = build_evals_scaffold(_Config(evals=["gsm8k"], rescore_only=True))
+    assert rescore.scaffold_id != normal.scaffold_id
+
+
+def test_golden_track_pins_non_default_track_and_moves_scaffold_id():
+    """Default 'all' omits golden_track; filtering to a track moves both snapshot and scaffold_id."""
+    full = build_golden_scaffold(DATASET, config=_Config(golden_track="all"))
+    cap = build_golden_scaffold(DATASET, config=_Config(golden_track="capability"))
+    api = build_golden_scaffold(DATASET, config=_Config(golden_track="api_contract"))
+
+    assert "golden_track" not in full.pinned
+    assert cap.pinned["golden_track"] == "capability"
+    assert api.pinned["golden_track"] == "api_contract"
+    assert len({full.scaffold_id, cap.scaffold_id, api.scaffold_id}) == 3
+    assert cap.dataset.case_count + api.dataset.case_count == full.dataset.case_count
+
+
+def test_perf_seed_default_preserves_id_while_override_moves_serving_and_stress(monkeypatch):
+    """Unset or default (83) GBENCH_PERF_SEED keeps existing ids; a custom seed moves serving/stress."""
+    monkeypatch.delenv("GBENCH_PERF_SEED", raising=False)
+    serving_default = build_performance_scaffold(Pillar.SERVING, _Config())
+    serving_mm_default = build_performance_scaffold(Pillar.SERVING_MULTIMODAL, _Config())
+    stress_default = build_stress_scaffold(_Config())
+    stress_mm_default = build_stress_scaffold(_Config(), Pillar.STRESS_TEST_MULTIMODAL)
+    tp_default = build_performance_scaffold(Pillar.THROUGHPUT, _Config())
+
+    assert "perf_seed" not in serving_default.pinned["dataset_snapshot"]
+    assert "perf_seed" not in stress_default.pinned["dataset_snapshot"]
+
+    # Explicit default seed (83) produces the exact same scaffold_id as unset.
+    monkeypatch.setenv("GBENCH_PERF_SEED", "83")
+    assert build_performance_scaffold(Pillar.SERVING, _Config()).scaffold_id == serving_default.scaffold_id
+    assert build_stress_scaffold(_Config()).scaffold_id == stress_default.scaffold_id
+
+    # Non-default seed moves serving and stress ids, but not offline throughput.
+    monkeypatch.setenv("GBENCH_PERF_SEED", "42")
+    serving_custom = build_performance_scaffold(Pillar.SERVING, _Config())
+    serving_mm_custom = build_performance_scaffold(Pillar.SERVING_MULTIMODAL, _Config())
+    stress_custom = build_stress_scaffold(_Config())
+    stress_mm_custom = build_stress_scaffold(_Config(), Pillar.STRESS_TEST_MULTIMODAL)
+    tp_custom = build_performance_scaffold(Pillar.THROUGHPUT, _Config())
+
+    assert serving_custom.pinned["dataset_snapshot"]["perf_seed"] == 42
+    assert stress_custom.pinned["dataset_snapshot"]["perf_seed"] == 42
+    assert serving_custom.scaffold_id != serving_default.scaffold_id
+    assert serving_mm_custom.scaffold_id != serving_mm_default.scaffold_id
+    assert stress_custom.scaffold_id != stress_default.scaffold_id
+    assert stress_mm_custom.scaffold_id != stress_mm_default.scaffold_id
+    assert tp_custom.scaffold_id == tp_default.scaffold_id
+
+    # Whitespace-only GBENCH_PERF_SEED raises ValueError, matching serving/stress runners.
+    monkeypatch.setenv("GBENCH_PERF_SEED", "   ")
+    with pytest.raises(ValueError):
+        build_performance_scaffold(Pillar.SERVING, _Config())
+    with pytest.raises(ValueError):
+        build_stress_scaffold(_Config())
+
 

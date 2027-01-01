@@ -26,6 +26,7 @@ import ast
 import re
 import subprocess
 from pathlib import Path
+from typing import Optional
 
 import pytest
 
@@ -35,6 +36,16 @@ from gbench.runners.eval_suites.canonical_sync import CANONICAL_SYNC, canonical_
 
 PKG = Path(cs.__file__).resolve().parent
 ROOT = PKG.parents[2]
+TP_PKG = ROOT / "gbench" / "third_party" / "eval_suites"
+
+
+def _resolve_eval_module(name: str) -> Optional[Path]:
+    """Locate an eval suite or shared module across runners/eval_suites and third_party/eval_suites."""
+    for directory in (PKG, TP_PKG):
+        candidate = directory / f"{name}.py"
+        if candidate.exists():
+            return candidate
+    return None
 
 
 def test_known_suite_is_reconciled_with_required_fields():
@@ -53,6 +64,7 @@ def test_unknown_suite_is_honestly_unverified():
 def test_every_entry_has_a_date_and_method():
     for name, entry in CANONICAL_SYNC.items():
         assert entry.get("synced"), f"{name} missing synced date"
+        assert entry.get("upstream"), f"{name} missing upstream"
         assert entry.get("method"), f"{name} missing method"
 
 
@@ -152,8 +164,8 @@ def test_every_pin_a_suite_holds_is_in_its_entry():
     a secondary harness's included, moves the suite's scaffold id."""
     missing = []
     for name, entry in sorted(CANONICAL_SYNC.items()):
-        module = PKG / f"{name}.py"
-        if not module.exists():
+        module = _resolve_eval_module(name)
+        if module is None:
             continue
         recorded = " ".join(str(entry.get(f, "")) for f in ("revision", "dataset", "checksum"))
         missing += [f"{name}.{const}={sha}" for const, sha in _module_pins(module)
@@ -201,7 +213,7 @@ def test_every_module_several_suites_share_has_its_own_entry():
 
 def test_shared_entries_name_modules_and_carry_a_date_and_method():
     for name, entry in cs.SHARED_SYNC.items():
-        assert (PKG / f"{name}.py").exists(), name
+        assert _resolve_eval_module(name) is not None, name
         assert name not in CANONICAL_SYNC, name
         assert cs.SYNCED_RE.match(entry["synced"]) and entry["method"], name
 
@@ -210,7 +222,24 @@ def test_verdict_preserving_declarations_are_well_formed():
     for name, decl in cs.VERDICT_PRESERVING.items():
         assert cs.registry_entry(name) is not None, name
         assert re.fullmatch(r"[0-9a-f]{16}", decl.get("code_fp", "")), name
+        assert decl["code_fp"] == cs.CODE_FP.get(name), (
+            f"VERDICT_PRESERVING[{name!r}] has stale code_fp {decl['code_fp']!r} "
+            f"(CODE_FP is {cs.CODE_FP.get(name)!r}); remove the stale entry if "
+            "synced was bumped, or update code_fp"
+        )
         assert str(decl.get("reason", "")).strip(), name
+
+
+def test_base_is_decoupled_from_swe_and_sandbox_modules():
+    """base.py must not drag SWE/Docker/sandbox modules into every non-SWE suite's scaffold_id."""
+    from gbench.runners.eval_suites import base, swebench_common
+
+    swe_modules = {"container_guard", "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common"}
+    assert set(cs.DEPENDS_ON.get("base", [])).isdisjoint(swe_modules)
+    assert cs.DEPENDS_ON.get("base") == ["limit_plan", "sampling"]
+    signal = cs.scoring_signal(["gsm8k"])
+    assert set(signal["depends_on"]).isdisjoint(swe_modules)
+    assert swebench_common.infra_required is base.infra_required
 
 
 def test_every_suite_depends_on_the_engine_it_runs_through():

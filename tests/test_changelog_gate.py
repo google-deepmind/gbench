@@ -502,3 +502,161 @@ def test_collect_changes_includes_untracked_golden_cases(tmp_path, monkeypatch):
     assert changes[0].status is ChangeStatus.ADDED
     assert changes[0].before is None
     assert changes[0].after == "{}"
+
+
+def _load_changelog_script():
+    import importlib.util
+    from pathlib import Path
+
+    script_path = (
+        Path(__file__).resolve().parent.parent
+        / "scripts"
+        / "check_golden_changelog.py"
+    )
+    spec = importlib.util.spec_from_file_location(
+        "check_golden_changelog", script_path
+    )
+    mod = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_collect_changes_rename_out_of_dataset_emits_deletion_advisory(monkeypatch):
+    """Renaming a case out of gbench/golden_dataset/ must be treated as a deletion."""
+    mod = _load_changelog_script()
+    old_path = path_for("retired.json")
+    new_path = "archive/retired.json"
+    old_body = case(version="1.0", changelog=[entry("1.0")])
+
+    monkeypatch.setattr(mod, "_git", lambda *args: f"R100\0{old_path}\0{new_path}\0")
+    monkeypatch.setattr(mod, "_show", lambda ref, p: old_body if p == old_path else None)
+    monkeypatch.setattr(mod, "_read_head", lambda *_a: pytest.fail("should not read moved-out target"))
+
+    changes = mod.collect_changes("main", "HEAD")
+    assert len(changes) == 1
+    assert changes[0].path == old_path
+    assert changes[0].status is ChangeStatus.DELETED
+    assert changes[0].before == old_body
+    assert changes[0].after is None
+
+    report = check_changes(changes)
+    assert report.ok
+    assert len(report.advisories) == 1
+    assert "deleted" in report.advisories[0].detail
+
+
+def test_collect_changes_rename_into_dataset_from_outside_is_checked_as_added(monkeypatch):
+    """Renaming a non-JSON file into gbench/golden_dataset/ must run _check_added, not _check_modified."""
+    mod = _load_changelog_script()
+    old_path = "notes/draft.txt"
+    new_path = path_for("promoted.json")
+    # Missing changelog entry -> must fail _check_added (not silently pass due to non-JSON old_path).
+    new_body = case(version="1.0")
+
+    monkeypatch.setattr(mod, "_git", lambda *args: f"R060\0{old_path}\0{new_path}\0")
+    monkeypatch.setattr(mod, "_show", lambda *_a: pytest.fail("should not read outside source as JSON"))
+    monkeypatch.setattr(mod, "_read_head", lambda head, p: new_body if p == new_path else None)
+
+    changes = mod.collect_changes("main", "HEAD")
+    assert len(changes) == 1
+    assert changes[0].path == new_path
+    assert changes[0].status is ChangeStatus.ADDED
+    assert changes[0].before is None
+    assert changes[0].after == new_body
+
+    report = check_changes(changes)
+    assert not report.ok
+    assert rules(report) == [Rule.MISSING_CHANGELOG_ENTRY]
+
+
+def test_collect_changes_rename_within_dataset_remains_renamed(monkeypatch):
+    """Renaming a case within gbench/golden_dataset/ stays RENAMED with both sides loaded."""
+    mod = _load_changelog_script()
+    old_path = path_for("old_name.json")
+    new_path = path_for("new_name.json")
+    before_body = case(version="1.0", changelog=[entry("1.0")])
+    after_body = case(version="1.0", changelog=[entry("1.0")], prompt="changed")
+
+    monkeypatch.setattr(mod, "_git", lambda *args: f"R090\0{old_path}\0{new_path}\0")
+    monkeypatch.setattr(mod, "_show", lambda ref, p: before_body if p == old_path else None)
+    monkeypatch.setattr(mod, "_read_head", lambda head, p: after_body if p == new_path else None)
+
+    changes = mod.collect_changes("main", "HEAD")
+    assert len(changes) == 1
+    assert changes[0].path == new_path
+    assert changes[0].status is ChangeStatus.RENAMED
+    assert changes[0].before == before_body
+    assert changes[0].after == after_body
+    assert rules(check_changes(changes)) == [Rule.MISSING_BUMP]
+
+
+def test_collect_changes_rename_asset_out_of_dataset_catches_unbumped_consumer(monkeypatch):
+    """Renaming a binary asset out of assets/ emits DELETED without UTF-8 reads."""
+    mod = _load_changelog_script()
+    old_asset = f"{DATASET_ROOT}/assets/chart.png"
+    new_asset = "docs/images/chart.png"
+
+    monkeypatch.setattr(mod, "_git", lambda *args: f"R100\0{old_asset}\0{new_asset}\0")
+    monkeypatch.setattr(mod, "_show", lambda *_a: pytest.fail("binary asset must not be read"))
+    monkeypatch.setattr(mod, "_read_head", lambda *_a: pytest.fail("binary asset must not be read"))
+
+    changes = mod.collect_changes("main", "HEAD")
+    assert len(changes) == 1
+    assert changes[0].path == old_asset
+    assert changes[0].status is ChangeStatus.DELETED
+    assert changes[0].before is None
+    assert changes[0].after is None
+
+    dataset = {"vision_chart.json": case(prompt="Describe assets/chart.png")}
+    assert rules(check_changes(changes, dataset)) == [Rule.UNBUMPED_ASSET_CONSUMER]
+
+
+def test_collect_changes_rename_non_case_inside_dataset_to_case_is_checked_as_added(monkeypatch):
+    """Renaming a non-case file inside gbench/golden_dataset/ (e.g. README.md) to a case JSON
+    must emit ADDED so _check_added runs instead of bypassing on non-JSON `before`."""
+    mod = _load_changelog_script()
+    old_path = f"{DATASET_ROOT}/README.md"
+    new_path = path_for("new.json")
+    new_body = case(version="1.0")
+
+    monkeypatch.setattr(mod, "_git", lambda *args: f"R050\0{old_path}\0{new_path}\0")
+    monkeypatch.setattr(mod, "_show", lambda *_a: pytest.fail("should not read non-case source"))
+    monkeypatch.setattr(mod, "_read_head", lambda head, p: new_body if p == new_path else None)
+
+    changes = mod.collect_changes("main", "HEAD")
+    assert len(changes) == 1
+    assert changes[0].path == new_path
+    assert changes[0].status is ChangeStatus.ADDED
+    assert changes[0].before is None
+    assert changes[0].after == new_body
+
+    report = check_changes(changes)
+    assert not report.ok
+    assert rules(report) == [Rule.MISSING_CHANGELOG_ENTRY]
+
+
+def test_collect_changes_rename_case_into_dataset_subdir_emits_deletion_advisory(monkeypatch):
+    """Moving a top-level case into a subdirectory under gbench/golden_dataset/ removes it from
+    the active dataset and must emit a DELETED advisory."""
+    mod = _load_changelog_script()
+    old_path = path_for("retired.json")
+    new_path = f"{DATASET_ROOT}/archive/retired.json"
+    old_body = case(version="1.0", changelog=[entry("1.0")])
+
+    monkeypatch.setattr(mod, "_git", lambda *args: f"R100\0{old_path}\0{new_path}\0")
+    monkeypatch.setattr(mod, "_show", lambda ref, p: old_body if p == old_path else None)
+    monkeypatch.setattr(mod, "_read_head", lambda *_a: pytest.fail("should not read subdir target"))
+
+    changes = mod.collect_changes("main", "HEAD")
+    assert len(changes) == 1
+    assert changes[0].path == old_path
+    assert changes[0].status is ChangeStatus.DELETED
+    assert changes[0].before == old_body
+    assert changes[0].after is None
+
+    report = check_changes(changes)
+    assert report.ok
+    assert len(report.advisories) == 1
+    assert "deleted" in report.advisories[0].detail
+
