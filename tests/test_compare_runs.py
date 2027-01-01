@@ -331,6 +331,16 @@ def test_a_missing_sample_counts_as_0_or_is_another_question_set(run):
     assert "global_idx 30" in row["reason"]
 
 
+def test_repeated_instance_ids_do_not_count_as_lost_samples(run):
+    # SWE-bench-Live Verified counts rows but saves one trace per distinct id.
+    a, b = run("a"), run("b")
+    for directory in (a, b):
+        _edit(directory, lambda r: r.update(total_questions=N + 1, total_instance_ids=N))
+    row = _only(compare_runs(a, b))
+    assert row["comparable"] and row["questions"] == N
+    assert row["missing_a"] == row["missing_b"] == 0
+
+
 def test_shared_missing_question_cannot_create_a_winner(run):
     # Six wins for B and one for A. Losing both traces of A's win
     # must not turn a 6-1 comparison into a significant 6-0 result.

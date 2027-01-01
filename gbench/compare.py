@@ -523,10 +523,13 @@ def _label(question: Question) -> str:
 
 
 def _lost(result: Result) -> int:
-    """Samples the run counts in total_questions but saved no trace for."""
-    total = result.get("total_questions")
-    count = len(result["sample_traces"])
-    return max(0, total - count) if isinstance(total, int) else 0
+    """Samples the run counted but saved no trace for."""
+    # SWE-bench-Live can count repeated rows while saving one trace per id.
+    for field in ("total_instance_ids", "total_questions"):
+        total = result.get(field)
+        if isinstance(total, int) and not isinstance(total, bool):
+            return max(0, total - len(result["sample_traces"]))
+    return 0
 
 
 def compare_results(a: Entry, b: Entry) -> Dict[str, Any]:
