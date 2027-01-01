@@ -466,9 +466,12 @@ def _failure_detail(rec: Dict[str, Any]) -> Dict[str, Any]:
 
 def _suite_key(rec: Dict[str, Any]) -> Tuple[str, str, str, bool]:
     btype = str(rec.get("benchmark_type") or "")
+    eval_name = str(rec.get("eval_name") or "")
+    if not btype and eval_name:
+        btype = "eval"
     return (
         btype,
-        str(rec.get("eval_name") or ""),
+        eval_name,
         str(rec.get("campaign") or ""),
         _is_mm(rec, btype),
     )
@@ -479,6 +482,8 @@ def _completed_in_run(
     detail: Dict[str, Any],
     sample: Dict[str, Any],
     failed_ids: set[int],
+    *,
+    fallback_subj: Tuple[str, str] = ("", ""),
 ) -> bool:
     """Return True if *detail* completed a matching suite for a crash."""
     btype = str(sample.get("benchmark_type") or "")
@@ -499,6 +504,8 @@ def _completed_in_run(
 
     target = _suite_key(sample)
     subj = _subject_identity(sample)
+    if fallback_subj != ("", ""):
+        subj = (subj[0] or fallback_subj[0], subj[1] or fallback_subj[1])
     models = (detail.get("summary") or {}).get("models") or []
     hits = [
         r
@@ -526,6 +533,63 @@ def _completed_in_run(
     return True
 
 
+def _resolve_subject_from_records(
+    model: str,
+    fmt: str,
+    peers: List[Dict[str, Any]],
+) -> Tuple[str, str]:
+    """Backfill missing (model, format) from peer records only when unambiguous."""
+    if not model:
+        if fmt:
+            models = {
+                _subject_identity(r)[0]
+                for r in peers
+                if _subject_identity(r)[0]
+                and _subject_identity(r)[1] == fmt
+            }
+        else:
+            models = set()
+        if not models:
+            models = {
+                _subject_identity(r)[0]
+                for r in peers
+                if _subject_identity(r)[0]
+            }
+        if len(models) == 1:
+            model = next(iter(models))
+    if not fmt:
+        fmts = {
+            _subject_identity(r)[1]
+            for r in peers
+            if _subject_identity(r)[1]
+            and (not model or _subject_identity(r)[0] in ("", model))
+        }
+        if len(fmts) == 1:
+            fmt = next(iter(fmts))
+    return model, fmt
+
+
+def _resolve_group_subject(
+    sample: Dict[str, Any],
+    recs_by_run: List[Optional[Dict[str, Any]]],
+) -> Tuple[str, str]:
+    """Resolve (model, format) from the paired group without looking across groups."""
+    model, fmt = _subject_identity(sample)
+    peers = [r for r in recs_by_run if r is not None]
+    return _resolve_subject_from_records(model, fmt, peers)
+
+
+def _resolve_field_from_records(
+    val: str,
+    peers: List[Dict[str, Any]],
+    field: str,
+) -> str:
+    if val:
+        return val
+    vals = {str(r.get(field) or "") for r in peers if r.get(field)}
+    return next(iter(vals)) if len(vals) == 1 else ""
+
+
 def _failure_diff_entry(
     sample: Dict[str, Any],
     loaded_ids: List[str],
@@ -533,7 +597,32 @@ def _failure_diff_entry(
     failed_ids: set[int],
     details: List[Dict[str, Any]],
 ) -> Dict[str, Any]:
-    subj = _subject_identity(sample)
+    subj = _resolve_group_subject(sample, recs_by_run)
+    group_peers = [r for r in recs_by_run if r is not None]
+    btype = _resolve_field_from_records(
+        str(sample.get("benchmark_type") or ""), group_peers, "benchmark_type"
+    )
+    eval_name = (
+        _resolve_field_from_records(
+            str(sample.get("eval_name") or ""), group_peers, "eval_name"
+        )
+        or None
+    )
+    if (not subj[0] or not subj[1] or not btype) and eval_name:
+        suite_peers = [
+            rec
+            for detail in details
+            for field_name in ("models", "failures")
+            for rec in (detail.get("summary") or {}).get(field_name) or []
+            if isinstance(rec, dict) and rec.get("eval_name") == eval_name
+        ]
+        if suite_peers:
+            if not btype:
+                btype = _resolve_field_from_records(
+                    btype, suite_peers, "benchmark_type"
+                )
+            if not subj[0] or not subj[1]:
+                subj = _resolve_subject_from_records(subj[0], subj[1], suite_peers)
     statuses: Dict[str, str] = {}
     failures: Dict[str, Dict[str, Any]] = {}
     for idx, (rid, rec) in enumerate(zip(loaded_ids, recs_by_run)):
@@ -541,7 +630,13 @@ def _failure_diff_entry(
             # The first record may be a completion with a full run shape.
             # Only crashes can justify matching a less specific record.
             done = idx < len(details) and any(
-                _completed_in_run(origin, details[idx], failure, failed_ids)
+                _completed_in_run(
+                    origin,
+                    details[idx],
+                    failure,
+                    failed_ids,
+                    fallback_subj=subj,
+                )
                 for origin, failure in zip(details, recs_by_run)
                 if failure is not None
                 and _is_failed_record(failure, failed_ids)
@@ -553,8 +648,8 @@ def _failure_diff_entry(
         else:
             statuses[rid] = "completed"
     return {
-        "benchmark_type": str(sample.get("benchmark_type") or ""),
-        "eval_name": sample.get("eval_name"),
+        "benchmark_type": btype,
+        "eval_name": eval_name,
         "model": subj[0] or None,
         "format": subj[1] or None,
         "statuses": statuses,
