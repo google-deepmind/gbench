@@ -518,10 +518,34 @@ def test_repo_root_prefs_markdown_and_spec_from_run(tmp_path: Path) -> None:
     )
     from gbench.tui.preflight import default_repo_root
 
-    # cwd with docker/ is preferred over package path
+    # Unrelated cwd with only docker/ (or pyproject.toml + docker/ without
+    # gbench/) is not treated as a gbench checkout
+    unrelated_docker = tmp_path / "unrelated"
+    (unrelated_docker / "docker").mkdir(parents=True)
+    assert default_repo_root(cwd=unrelated_docker) != unrelated_docker.resolve()
+
+    unrelated_py = tmp_path / "other-py-proj"
+    (unrelated_py / "docker").mkdir(parents=True)
+    (unrelated_py / "pyproject.toml").write_text("[project]\nname='other'\n")
+    assert default_repo_root(cwd=unrelated_py) != unrelated_py.resolve()
+
+    # Valid gbench checkout (pyproject.toml + gbench/ + docker/ or gbench/docker/)
     checkout = tmp_path / "checkout"
     (checkout / "docker").mkdir(parents=True)
+    (checkout / "gbench").mkdir(parents=True)
+    (checkout / "pyproject.toml").write_text("[project]\nname='gbench'\n")
     assert default_repo_root(cwd=checkout) == checkout.resolve()
+
+    checkout_pkg_docker = tmp_path / "checkout-pkg-docker"
+    (checkout_pkg_docker / "gbench" / "docker").mkdir(parents=True)
+    (checkout_pkg_docker / "pyproject.toml").write_text(
+        "[project]\nname='gbench'\n"
+    )
+    assert (
+        default_repo_root(cwd=checkout_pkg_docker)
+        == checkout_pkg_docker.resolve()
+    )
+
     empty = tmp_path / "empty"
     empty.mkdir()
     assert default_repo_root(cwd=empty) != empty.resolve()

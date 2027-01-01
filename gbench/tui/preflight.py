@@ -107,15 +107,28 @@ class PreflightSummary:
     bridge_only_non_docker: bool = False
 
 
+def _is_gbench_checkout(root: Path) -> bool:
+    """Return True when `root` looks like a gbench repository checkout."""
+    return (
+        (root / "pyproject.toml").is_file()
+        and (root / "gbench").is_dir()
+        and (
+            (root / "gbench" / "docker").is_dir()
+            or (root / "docker").is_dir()
+        )
+    )
+
+
 def default_repo_root(cwd: Optional[Path] = None) -> Path:
     """Return the gbench checkout root containing `docker/` or `gbench/docker`.
 
-    Prefers `cwd` (or its immediate checkout) so wheel installs launched inside
-    a gbench checkout still locate local Dockerfiles cleanly; otherwise falls
-    back to the package source root.
+    Prefers `cwd` only when it carries gbench checkout markers
+    (`pyproject.toml`, `gbench/`, and `docker/` or `gbench/docker/`) so an
+    unrelated project directory with its own `docker/` folder is not treated
+    as a gbench checkout; otherwise falls back to the package source root.
     """
     base = (cwd if cwd is not None else Path.cwd()).resolve()
-    if (base / "gbench" / "docker").is_dir() or (base / "docker").is_dir():
+    if _is_gbench_checkout(base):
         return base
     return Path(__file__).resolve().parents[2]
 
