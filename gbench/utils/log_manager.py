@@ -110,15 +110,15 @@ def _lock_holder_text(path: Path) -> str:
     return text or "a run that did not record itself"
 
 
-def lock_run_dir(run_dir: Path) -> Tuple[Optional[_RunLock], str]:
-    """Take a run's exclusive lock on `run_dir` (its RUN_LOCK_NAME file, created when missing),
-    without waiting. Returns (lock, "") when taken, (None, "in use by <holder>") when another
-    run holds it (another LogManager, of this process or any other), and (None, "cannot lock:
-    <why>") when the filesystem cannot lock files (no one can then tell whether a run is still
-    writing there)."""
+def lock_file(path: Path) -> Tuple[Optional[_RunLock], str]:
+    """Take a non-blocking exclusive lock on `path` (created when missing).
+
+    Returns (lock, "") when taken, (None, "in use by <holder>") when another
+    handle (in this process or another) holds it, and (None, "cannot lock:
+    <why>") when the filesystem or platform cannot lock files.
+    """
     if fcntl is None and msvcrt is None:
         return None, "cannot lock: this platform has no file locking backend"
-    path = run_dir / RUN_LOCK_NAME
     try:
         fd = os.open(str(path), os.O_RDWR | os.O_CREAT, 0o644)
     except OSError as e:
@@ -141,7 +141,7 @@ def lock_run_dir(run_dir: Path) -> Tuple[Optional[_RunLock], str]:
         except OSError:
             os.close(fd)
             return None, f"in use by {_lock_holder_text(path)}"
-    lock = _RunLock(run_dir, fd, win_locked=win_locked)
+    lock = _RunLock(path.parent, fd, win_locked=win_locked)
     try:
         os.lseek(fd, 0, os.SEEK_SET)
         # the short host name only (the node, not its domain)
@@ -158,6 +158,15 @@ def lock_run_dir(run_dir: Path) -> Tuple[Optional[_RunLock], str]:
     except OSError:
         pass                            # the lock holds; only the holder's note is missing
     return lock, ""
+
+
+def lock_run_dir(run_dir: Path) -> Tuple[Optional[_RunLock], str]:
+    """Take a run's exclusive lock on `run_dir` (its RUN_LOCK_NAME file, created when missing),
+    without waiting. Returns (lock, "") when taken, (None, "in use by <holder>") when another
+    run holds it (another LogManager, of this process or any other), and (None, "cannot lock:
+    <why>") when the filesystem cannot lock files (no one can then tell whether a run is still
+    writing there)."""
+    return lock_file(run_dir / RUN_LOCK_NAME)
 
 
 def run_dir_in_use(run_dir: Path) -> str:

@@ -91,6 +91,8 @@ class QueuePane(Widget):
         self._palette: PaletteSpec = PALETTE_SPECS[0]
         self._table_sig: tuple[tuple[str, str, str, str], ...] | None = None
         self._palette_key: str | None = None
+        self._read_only: bool = False
+        self._read_only_reason: str = ""
 
     def compose(self) -> ComposeResult:
         with Horizontal(classes="split-horizontal"):
@@ -158,6 +160,17 @@ class QueuePane(Widget):
     def set_palette(self, palette: PaletteSpec) -> None:
         self._palette = palette
         if self.is_mounted:
+            self.refresh_queue()
+
+    def set_read_only(self, read_only: bool, reason: str = "") -> None:
+        """Disable queue mutations when another process owns the scheduler."""
+        self._read_only = read_only
+        self._read_only_reason = reason
+        if self.is_mounted:
+            self.query_one("#btn-q-pause", Button).disabled = read_only
+            self.query_one("#btn-q-clone", Button).disabled = read_only
+            if read_only:
+                self.query_one("#btn-q-cancel", Button).disabled = True
             self.refresh_queue()
 
     def counts(self) -> tuple[int, int]:
@@ -241,7 +254,12 @@ class QueuePane(Widget):
         if self._jobs and self._selected_id is None:
             self._selected_id = str(self._jobs[0]["id"])
         active, queued = self.counts()
-        state = "PAUSED" if self._paused else "ACTIVE"
+        if self._read_only:
+            state = "READ-ONLY"
+            self.query_one("#btn-q-pause", Button).disabled = True
+            self.query_one("#btn-q-clone", Button).disabled = True
+        else:
+            state = "PAUSED" if self._paused else "ACTIVE"
         self.query_one("#q-queue-panel", Vertical).border_subtitle = (
             f"{state} · {active} running · {queued} queued"
         )
@@ -280,7 +298,16 @@ class QueuePane(Widget):
             cancel_btn.disabled = True
             edit_btn.disabled = True
             results_btn.disabled = True
-            meta.update("No job selected. Submit a run from Tab 2.")
+            if self._read_only:
+                notice = (
+                    "Read-only inspect mode: another instance owns this queue "
+                    "(enqueue, pause, and cancel are disabled)."
+                )
+                if self._read_only_reason:
+                    notice += f"\n{self._read_only_reason}"
+                meta.update(notice)
+            else:
+                meta.update("No job selected. Submit a run from Tab 2.")
             pbar.update(progress=0)
             if self._rendered_log_job is not None:
                 log_view.clear()
@@ -289,7 +316,10 @@ class QueuePane(Widget):
             return
 
         status = str(job.get("status") or "unknown")
-        cancel_btn.disabled = status not in ("running", "queued")
+        cancel_btn.disabled = self._read_only or status not in (
+            "running",
+            "queued",
+        )
         edit_btn.disabled = not isinstance(job.get("spec"), dict)
         results_btn.disabled = not bool(job.get("run_id"))
 
@@ -309,6 +339,12 @@ class QueuePane(Widget):
             f"Status:  {job.get('status')}  (exit: {job.get('exit_code')})",
             f"Phase:   {phase} ({pct:.0f}%)",
         ]
+        if self._read_only:
+            lines.insert(
+                0,
+                "Mode:    READ-ONLY (another instance owns this queue; "
+                "queue controls disabled)",
+            )
         if err:
             lines.append(f"Error:   {err}")
         run_id = job.get("run_id")
@@ -359,6 +395,14 @@ class QueuePane(Widget):
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         bid = event.button.id
+        if bid in ("btn-q-pause", "btn-q-cancel", "btn-q-clone") and (
+            self._read_only
+        ):
+            self.app.notify(
+                "Read-only inspect mode: another instance owns this queue.",
+                severity="warning",
+            )
+            return
         if bid == "btn-q-pause":
             self._toggle_pause_worker(event.button)
         elif bid == "btn-q-cancel" and self._selected_id:
@@ -404,6 +448,8 @@ class QueuePane(Widget):
 
     @work(exclusive=True)
     async def _toggle_pause_worker(self, button: Button) -> None:
+        if self._read_only:
+            return
         if self._paused:
             await self._qm.resume_queue()
             self._paused = False
@@ -421,6 +467,8 @@ class QueuePane(Widget):
 
     @work(exclusive=False)
     async def _cancel_worker(self, job_id: str) -> None:
+        if self._read_only:
+            return
         try:
             updated = await self._qm.cancel_job(job_id)
             if updated.get("status") == "cancelled":
@@ -437,6 +485,8 @@ class QueuePane(Widget):
 
     @work(exclusive=False)
     async def _clone_worker(self, job_id: str) -> None:
+        if self._read_only:
+            return
         try:
             cloned = await self._qm.clone_job(job_id, enqueue=True)
             self.select_job(str(cloned["id"]))

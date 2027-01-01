@@ -173,6 +173,8 @@ class RunBuilderPane(Widget):
         self._syncing_configs: bool = False
         self._passthrough_fields: Dict[str, Any] = {}
         self._last_summary_key: Optional[Tuple[str, ...]] = None
+        self._read_only: bool = False
+        self._read_only_reason: str = ""
 
     def compose(self) -> ComposeResult:
         pillar_opts = [("All Pillars", "__all__")]
@@ -478,6 +480,18 @@ class RunBuilderPane(Widget):
         if self.is_mounted:
             self.query_one("#rb-probe-card", ProbePanel).set_palette(palette)
             self._rebuild_suite_list()
+            self.refresh_preview()
+
+    def set_read_only(self, read_only: bool, reason: str = "") -> None:
+        """Disable queue submission when another process owns the queue."""
+        self._read_only = read_only
+        self._read_only_reason = reason
+        if self.is_mounted:
+            submit_btn = self.query_one("#btn-rb-submit", Button)
+            submit_btn.disabled = read_only
+            submit_btn.label = (
+                "Queue Run (Read-Only)" if read_only else "Queue Run"
+            )
             self.refresh_preview()
 
     def selected_evals(self) -> List[str]:
@@ -1120,6 +1134,13 @@ class RunBuilderPane(Widget):
             if not val_box.has_class("badge-err"):
                 val_box.set_classes("badge-err")
             val_box.update("✗ " + "\n✗ ".join(errors[:5]))
+        elif self._read_only:
+            if not val_box.has_class("badge-warn"):
+                val_box.set_classes("badge-warn")
+            val_box.update(
+                "! Read-only inspect mode: another instance owns this queue "
+                "(Queue Run disabled; Preflight/Dry Run/Copy CLI still work)"
+            )
         else:
             if not val_box.has_class("badge-ok"):
                 val_box.set_classes("badge-ok")
@@ -1333,6 +1354,12 @@ class RunBuilderPane(Widget):
 
         if bid not in ("btn-rb-submit", "btn-rb-preflight", "btn-rb-dryrun"):
             return
+        if bid == "btn-rb-submit" and self._read_only:
+            self.app.notify(
+                "Read-only inspect mode: another instance owns this queue.",
+                severity="warning",
+            )
+            return
         spec, errors = self.build_spec(resolve_dns=False)
         if spec is None or errors:
             self.app.notify(
@@ -1386,6 +1413,12 @@ class RunBuilderPane(Widget):
         if hasattr(self.app, "remember_draft"):
             self.app.remember_draft(draft)  # type: ignore[attr-defined]
         if bid == "btn-rb-submit":
+            if self._read_only:
+                self.app.notify(
+                    "Read-only inspect mode: another instance owns this queue.",
+                    severity="warning",
+                )
+                return
             if self._on_submit is not None:
                 self._on_submit(spec)
         elif bid == "btn-rb-preflight":

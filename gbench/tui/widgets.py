@@ -86,11 +86,13 @@ class TopBar(Widget):
         hardware_text: str,
         results_label: str,
         palette: PaletteSpec,
+        read_only: bool = False,
     ) -> None:
         super().__init__()
         self._hardware_text = hardware_text
         self._results_label = results_label
         self._palette = palette
+        self._read_only = read_only
 
     def compose(self) -> ComposeResult:
         with Horizontal(id="topbar-row"):
@@ -136,6 +138,15 @@ class TopBar(Widget):
         self.query_one("#topbar-meta", Static).update(meta)
 
         right = Text()
+        if self._read_only:
+            right.append(
+                "READ-ONLY",
+                style=Style(
+                    color=p.theme.warning or "#D29922",
+                    bold=True,
+                ),
+            )
+            right.append(" │ ", style=Style(color=p.rule_dim))
         right.append(
             self._results_label,
             style=Style(color=p.theme.secondary or p.theme.primary),
@@ -153,6 +164,7 @@ class TopBar(Widget):
         hardware_text: str | None = None,
         results_label: str | None = None,
         palette: PaletteSpec | None = None,
+        read_only: bool | None = None,
     ) -> None:
         if hardware_text is not None:
             self._hardware_text = hardware_text
@@ -160,6 +172,8 @@ class TopBar(Widget):
             self._results_label = results_label
         if palette is not None:
             self._palette = palette
+        if read_only is not None:
+            self._read_only = read_only
         if self.is_mounted:
             self._render_all()
 

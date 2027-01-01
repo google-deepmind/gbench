@@ -36,6 +36,7 @@ from gbench.core.config import (
     port_is_free,
 )
 from gbench.utils.calibrate import _docker_networks
+from gbench.utils.log_manager import lock_file
 from gbench.utils.proc_compat import (
     get_process_group,
     new_process_group_kwargs,
@@ -64,6 +65,11 @@ _LOG_DIR_NAME = ".gbench_web_logs"
 _LOG_POLL_INTERVAL = 0.05
 _LOG_CHUNK_BYTES = 65536
 _RESULTS_DIR_RE = re.compile(r"Results directory:\s*(.+?)\s*$")
+SCHEDULER_LOCK_NAME = ".gbench_web.scheduler.lock"
+
+
+class SchedulerLockError(RuntimeError):
+    """Raised when another scheduler process already owns the queue lock."""
 
 
 def _parse_proc_stat(
@@ -247,6 +253,35 @@ class QueueManager:
             str, List[asyncio.Queue[Optional[tuple[int, str]]]]
         ] = {}
         self._lease_lock = asyncio.Lock()
+        self._scheduler_lock_path = self.results_dir / SCHEDULER_LOCK_NAME
+        self._scheduler_lock: Any = None
+
+    @property
+    def scheduler_lock_path(self) -> Path:
+        """Path to the cross-process lockfile guarding queue scheduling."""
+        return self._scheduler_lock_path
+
+    @property
+    def holds_scheduler_lock(self) -> bool:
+        """Whether this QueueManager currently holds the scheduler lock."""
+        return self._scheduler_lock is not None
+
+    def acquire_scheduler_lock(self) -> tuple[bool, str]:
+        """Acquire the non-blocking cross-process scheduler lockfile."""
+        if self._scheduler_lock is not None:
+            return True, ""
+        self.results_dir.mkdir(parents=True, exist_ok=True)
+        lock, reason = lock_file(self._scheduler_lock_path)
+        if lock is None:
+            return False, reason
+        self._scheduler_lock = lock
+        return True, ""
+
+    def release_scheduler_lock(self) -> None:
+        """Release the cross-process scheduler lockfile if held."""
+        if self._scheduler_lock is not None:
+            lock, self._scheduler_lock = self._scheduler_lock, None
+            lock.release()
 
     def _job_log_path(
         self, job_id: str, *, create_dir: bool = False
@@ -635,25 +670,38 @@ class QueueManager:
     async def start(self) -> None:
         if self._started:
             return
-        await self.recover_on_startup()
-        self._stop_event.clear()
-        self._started = True
-        self._scheduler_task = asyncio.create_task(self._scheduler_loop())
-        self._wake_event.set()
+        acquired, reason = self.acquire_scheduler_lock()
+        if not acquired:
+            raise SchedulerLockError(
+                f"Cannot start queue scheduler for {self.results_dir}: "
+                f"{self._scheduler_lock_path.name} is {reason}."
+            )
+        try:
+            await self.recover_on_startup()
+            self._stop_event.clear()
+            self._started = True
+            self._scheduler_task = asyncio.create_task(self._scheduler_loop())
+            self._wake_event.set()
+        except BaseException:
+            self.release_scheduler_lock()
+            raise
 
     async def stop(self) -> None:
-        self._stop_event.set()
-        self._wake_event.set()
-        if self._scheduler_task is not None:
-            await self._scheduler_task
-            self._scheduler_task = None
-        for job_id in list(self._procs):
-            await self.cancel_job(job_id)
-        if self._active_tasks:
-            await asyncio.gather(
-                *self._active_tasks.values(), return_exceptions=True
-            )
-        self._started = False
+        try:
+            self._stop_event.set()
+            self._wake_event.set()
+            if self._scheduler_task is not None:
+                await self._scheduler_task
+                self._scheduler_task = None
+            for job_id in list(self._procs):
+                await self.cancel_job(job_id)
+            if self._active_tasks:
+                await asyncio.gather(
+                    *self._active_tasks.values(), return_exceptions=True
+                )
+            self._started = False
+        finally:
+            self.release_scheduler_lock()
 
     async def pause_queue(self) -> None:
         self.paused = True

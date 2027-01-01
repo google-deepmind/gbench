@@ -150,3 +150,138 @@ async def test_submit_job_runs_in_queue_and_streams_logs(
             assert len(db.list_jobs()) == 2
     finally:
         db.close()
+
+
+@pytest.mark.asyncio
+async def test_second_instance_read_only_while_scheduler_lock_held(
+    tmp_path, fake_catalog, fake_hardware
+):
+    from textual.widgets import Button, Static
+
+    from gbench.tui.widgets import ConfirmModal
+    from gbench.web.schemas import JobSpec
+
+    results_dir = tmp_path / "results"
+    results_dir.mkdir(parents=True)
+    db_path = results_dir / ".gbench_web.sqlite3"
+
+    # Primary instance (e.g. gbench-web) owns the scheduler lock and has
+    # one live running job (with a lease) and one queued job.
+    db1 = JobDatabase(db_path)
+    qm1 = QueueManager(db=db1, results_dir=results_dir)
+    acquired, reason = qm1.acquire_scheduler_lock()
+    assert acquired is True and reason == ""
+
+    spec = JobSpec(
+        mode="evals",
+        models=["google/gemma-3-27b-it"],
+        evals=["gsm8k"],
+        remote_endpoint="http://127.0.0.1:8000/v1",
+        tokenizer="google/gemma-3-27b-it",
+    )
+    running_job = db1.create_job(
+        spec=spec,
+        argv=["--evals", "gsm8k"],
+        results_dir=str(results_dir),
+    )
+    db1.acquire_lease(
+        running_job["id"],
+        gpu_uuids=["GPU-0"],
+        server_port=8000,
+        docker_subnets=0,
+    )
+    # Use a PID that does not exist in /proc so recover_on_startup() would
+    # mark it interrupted and drop its lease if it were ever invoked.
+    db1.mark_running(running_job["id"], pid=99999999, pgid=99999999)
+
+    queued_job = db1.create_job(
+        spec=spec,
+        argv=["--evals", "gsm8k"],
+        results_dir=str(results_dir),
+    )
+
+    recover_called = False
+    fake_runner = tmp_path / "should_not_run.py"
+    fake_runner.write_text(
+        "raise SystemExit('must not dispatch while lock is held')\n",
+        encoding="utf-8",
+    )
+
+    db2 = JobDatabase(db_path)
+    qm2 = QueueManager(
+        db=db2,
+        results_dir=results_dir,
+        process_cmd_prefix=[sys.executable, str(fake_runner)],
+    )
+
+    orig_recover = qm2.recover_on_startup
+
+    async def _spy_recover():
+        nonlocal recover_called
+        recover_called = True
+        return await orig_recover()
+
+    qm2.recover_on_startup = _spy_recover  # type: ignore[method-assign]
+
+    app2 = GbenchTuiApp(
+        results_dir=results_dir,
+        config_dir=tmp_path / "cfg2",
+        catalog=fake_catalog,
+        hardware=fake_hardware,
+        db=db2,
+        queue_manager=qm2,
+    )
+    try:
+        async with app2.run_test(size=(130, 40)) as pilot:
+            await pilot.pause(0.25)
+
+            assert app2.read_only is True
+            assert qm2._started is False
+            assert qm2.holds_scheduler_lock is False
+            assert recover_called is False
+
+            # Primary instance's running job, lease, and queued job are intact
+            live = db1.get_job(running_job["id"])
+            assert live is not None and live["status"] == "running"
+            leases = db1.list_leases()
+            assert len(leases) == 1
+            assert leases[0]["job_id"] == running_job["id"]
+            pending = db1.get_job(queued_job["id"])
+            assert pending is not None and pending["status"] == "queued"
+
+            # UI indicates read-only mode and disables queue mutations
+            topbar_right = str(
+                app2.query_one("#topbar-right", Static).render()
+            )
+            assert "READ-ONLY" in topbar_right
+            assert app2.query_one("#btn-rb-submit", Button).disabled is True
+            assert app2.query_one("#btn-q-pause", Button).disabled is True
+            assert app2.query_one("#btn-q-cancel", Button).disabled is True
+            assert app2.query_one("#btn-q-clone", Button).disabled is True
+
+            # Attempting to submit programmatically does not enqueue
+            app2._on_submit_job(spec)
+            await pilot.pause(0.1)
+            assert len(db1.list_jobs()) == 2
+
+            # Quitting read-only TUI does not warn about cancelling jobs
+            await pilot.press("q")
+            await pilot.pause()
+            assert not isinstance(app2.screen, ConfirmModal)
+    finally:
+        db2.close()
+        qm1.release_scheduler_lock()
+        db1.close()
+
+    # Once the first holder releases the lock, a new TUI acquires it cleanly
+    app3 = GbenchTuiApp(
+        results_dir=results_dir,
+        config_dir=tmp_path / "cfg3",
+        catalog=fake_catalog,
+        hardware=fake_hardware,
+    )
+    async with app3.run_test(size=(130, 40)) as pilot:
+        await pilot.pause(0.15)
+        assert app3.read_only is False
+        assert app3.queue_manager.holds_scheduler_lock is True
+        assert app3.query_one("#btn-rb-submit", Button).disabled is False

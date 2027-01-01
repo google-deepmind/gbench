@@ -59,7 +59,7 @@ from gbench.tui.widgets import (
     format_results_label,
 )
 from gbench.web.db import JobDatabase
-from gbench.web.queue_manager import QueueManager
+from gbench.web.queue_manager import QueueManager, SchedulerLockError
 from gbench.web.schemas import JobSpec
 
 
@@ -132,6 +132,8 @@ class GbenchTuiApp(App[int]):
         self.runs: List[RunRecord] = []
         self._last_terminal_sig: Optional[tuple[tuple[str, str], ...]] = None
         self._zoomed_tab: Optional[str] = None
+        self.read_only: bool = False
+        self.read_only_reason: str = ""
 
     def compose(self) -> ComposeResult:
         yield TopBar(
@@ -171,8 +173,14 @@ class GbenchTuiApp(App[int]):
         for theme in ALL_THEMES:
             self.register_theme(theme)
         self.theme = self._initial_theme
-        await self.queue_manager.start()
+        try:
+            await self.queue_manager.start()
+        except SchedulerLockError as exc:
+            self.read_only = True
+            self.read_only_reason = str(exc)
         self._apply_palette_to_views()
+        if self.read_only:
+            self._apply_read_only_mode()
         self.action_refresh()
         last_draft = self.prefs_store.get_last_draft()
         if last_draft:
@@ -183,12 +191,29 @@ class GbenchTuiApp(App[int]):
         if self._owns_hardware:
             self._hw_timer = self.set_interval(8.0, self._refresh_hardware)
 
+    def _apply_read_only_mode(self) -> None:
+        """Disable queue mutations and show a clear notice in read-only mode."""
+        self.query_one(TopBar).update_status(read_only=True)
+        self.query_one("#run-builder-pane", RunBuilderPane).set_read_only(
+            True, self.read_only_reason
+        )
+        self.query_one("#queue-pane", QueuePane).set_read_only(
+            True, self.read_only_reason
+        )
+        self.notify(
+            "Read-only inspect mode: another gbench-web or gbt instance "
+            "owns this results-dir queue. Enqueue and cancel are disabled.",
+            severity="warning",
+            timeout=8.0,
+        )
+
     async def on_unmount(self) -> None:
         for attr in ("_poll_timer", "_hw_timer"):
             timer = getattr(self, attr, None)
             if timer is not None:
                 timer.stop()
-        await self.queue_manager.stop()
+        if not self.read_only:
+            await self.queue_manager.stop()
         if self._owns_db:
             self.db.close()
 
@@ -644,10 +669,18 @@ class GbenchTuiApp(App[int]):
         )
 
     def _on_submit_job(self, spec: JobSpec) -> None:
+        if self.read_only:
+            self.notify(
+                "Read-only inspect mode: another instance owns this queue.",
+                severity="warning",
+            )
+            return
         self._enqueue_worker(spec)
 
     @work(exclusive=False)
     async def _enqueue_worker(self, spec: JobSpec) -> None:
+        if self.read_only:
+            return
         job = await self.queue_manager.enqueue(spec)
         qpane = self.query_one("#queue-pane", QueuePane)
         qpane.refresh_queue()
@@ -662,6 +695,9 @@ class GbenchTuiApp(App[int]):
         self.push_screen(HelpModal())
 
     def action_quit_app(self) -> None:
+        if self.read_only:
+            self.exit(0)
+            return
         active = 0
         try:
             active, _ = self.query_one("#queue-pane", QueuePane).counts()

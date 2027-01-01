@@ -1162,3 +1162,91 @@ def test_recovered_job_infers_status_from_summary_and_syncs_gcs(
             db.close()
 
     asyncio.run(_run())
+
+
+def test_scheduler_lock_prevents_concurrent_queue_managers(tmp_path):
+    from gbench.web.queue_manager import (
+        SCHEDULER_LOCK_NAME,
+        SchedulerLockError,
+    )
+
+    async def _run():
+        res_dir = tmp_path / "results"
+        res_dir.mkdir()
+        db_path = res_dir / ".gbench_web.sqlite3"
+        db1 = JobDatabase(db_path)
+        db2 = JobDatabase(db_path)
+        qm1 = QueueManager(
+            db=db1,
+            results_dir=res_dir,
+            gpu_provider=lambda: [],
+            port_checker=lambda p: True,
+        )
+        qm2 = QueueManager(
+            db=db2,
+            results_dir=res_dir,
+            gpu_provider=lambda: [],
+            port_checker=lambda p: True,
+        )
+        recover_called = False
+        orig_recover = qm2.recover_on_startup
+
+        async def _spy_recover():
+            nonlocal recover_called
+            recover_called = True
+            return await orig_recover()
+
+        qm2.recover_on_startup = _spy_recover
+
+        await qm1.start()
+        try:
+            assert qm1.holds_scheduler_lock is True
+            assert (res_dir / SCHEDULER_LOCK_NAME).is_file()
+
+            # Pause qm1 and seed a running job with lease + a queued job
+            await qm1.pause_queue()
+            spec = JobSpec(
+                mode="evals",
+                models=["google/gemma-3-27b-it"],
+                evals=["gsm8k"],
+                remote_endpoint="http://127.0.0.1:8000/v1",
+                tokenizer="google/gemma-3-27b-it",
+            )
+            j_run = db1.create_job(
+                spec=spec, argv=["--evals", "gsm8k"], results_dir=str(res_dir)
+            )
+            db1.acquire_lease(
+                j_run["id"],
+                gpu_uuids=["GPU-0"],
+                server_port=8000,
+                docker_subnets=0,
+            )
+            db1.mark_running(j_run["id"], pid=99999999, pgid=99999999)
+            j_queued = db1.create_job(
+                spec=spec, argv=["--evals", "gsm8k"], results_dir=str(res_dir)
+            )
+
+            with pytest.raises(SchedulerLockError):
+                await qm2.start()
+
+            assert recover_called is False
+            assert qm2.holds_scheduler_lock is False
+            assert db1.get_job(j_run["id"])["status"] == "running"
+            assert len(db1.list_leases()) == 1
+            assert db1.get_job(j_queued["id"])["status"] == "queued"
+        finally:
+            await qm1.stop()
+
+        assert qm1.holds_scheduler_lock is False
+        # After qm1 stops and releases the lock, qm2 can start cleanly
+        await qm2.pause_queue()
+        await qm2.start()
+        try:
+            assert qm2.holds_scheduler_lock is True
+            assert recover_called is True
+        finally:
+            await qm2.stop()
+            db1.close()
+            db2.close()
+
+    asyncio.run(_run())

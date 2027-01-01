@@ -4,7 +4,10 @@
 configuring, running, and inspecting canonical `gbench` runs without leaving the shell. It reuses
 the same `JobSpec` validation, `QueueManager`, and `<results-dir>/.gbench_web.sqlite3` queue
 database as [`gbench-web`](web-ui.md), and reads canonical run directories (`summary.json`,
-`metadata.json`, `eval_summary.csv`, `eval_*.json`).
+`metadata.json`, `eval_summary.csv`, `eval_*.json`). Queue scheduling is coordinated across
+processes via `<results-dir>/.gbench_web.scheduler.lock`; if another `gbench-web` or `gbt`
+instance already owns that lock, `gbt` opens in read-only inspect mode with queue mutations
+disabled.
 
 [Back to the README](../README.md)
 
