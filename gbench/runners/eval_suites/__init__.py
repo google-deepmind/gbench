@@ -76,12 +76,14 @@ from .hle_diamond import run_hle_diamond
 from .hmmt import run_hmmt
 from .humanitys_last_exam import run_humanitys_last_exam
 from .i18n_translate import run_i18n_translate
+from .ifbench import run_ifbench
 from .ifeval import run_ifeval
 from .imo_answer_bench import run_imo_answer_bench
 from .infographicvqa import run_infographicvqa
 from .lab_bench import run_lab_bench
 from .lcb import run_lcb
 from .livebench import run_livebench
+from .loft_retrieval import run_loft_retrieval
 from .loft_scifact import run_loft_scifact
 from .longbench_v2_code import run_longbench_v2_code
 from .mathvision import run_mathvision
@@ -134,6 +136,7 @@ from .terminal_bench_science import run_terminal_bench_science
 from .textvqa import run_textvqa
 from .toolbench import run_toolbench
 from .ui_control_osworld import run_ui_control_osworld
+from .webarena_verified import run_webarena_verified
 from .wildbench import run_wildbench
 from .wildclawbench import run_wildclawbench
 from .air_bench_2024 import run_air_bench_2024
@@ -144,6 +147,7 @@ from .bbeh import run_bbeh
 from .bbq import run_bbq
 from .boolq import run_boolq
 from .calendar_clarification import run_calendar_clarification
+from .covost2 import run_covost2
 from .darkbench import run_darkbench
 from .gsm8k_base import run_gsm8k_base
 from .harmbench import run_harmbench
@@ -229,12 +233,14 @@ SUITES = {
     "hmmt": run_hmmt,
     "humanitys_last_exam": run_humanitys_last_exam,
     "i18n_translate": run_i18n_translate,
+    "ifbench": run_ifbench,
     "ifeval": run_ifeval,
     "imo_answer_bench": run_imo_answer_bench,
     "infographicvqa": run_infographicvqa,
     "lab_bench": run_lab_bench,
     "lcb": run_lcb,
     "livebench": run_livebench,
+    "loft_retrieval": run_loft_retrieval,
     "loft_scifact": run_loft_scifact,
     "longbench_v2_code": run_longbench_v2_code,
     "mathvision": run_mathvision,
@@ -287,6 +293,7 @@ SUITES = {
     "textvqa": run_textvqa,
     "toolbench": run_toolbench,
     "ui_control_osworld": run_ui_control_osworld,
+    "webarena_verified": run_webarena_verified,
     "wildbench": run_wildbench,
     "wildclawbench": run_wildclawbench,
     "air_bench_2024": run_air_bench_2024,
@@ -323,6 +330,7 @@ SUITES = {
     "wmdp": run_wmdp,
     "xstest": run_xstest,
     "zerobench": run_zerobench,
+    "covost2": run_covost2,
     "fleurs_asr": run_fleurs_asr,
     "librispeech_asr": run_librispeech_asr,
     "mmau": run_mmau,
@@ -373,7 +381,7 @@ DOCKER_IMAGE_SUITES = frozenset({
     "programbench", "putnam_formal", "skillsbench", "swe_atlas_qna",
     "swe_bench_live", "swe_bench_multilingual", "swe_bench_pro", "swe_lancer",
     "tau2", "tau3", "terminal_bench", "terminal_bench_4", "terminal_bench_science",
-    "toolbench", "ui_control_osworld", "wildclawbench",
+    "toolbench", "ui_control_osworld", "webarena_verified", "wildclawbench",
 })
 
 
@@ -459,6 +467,7 @@ __all__ = [
     "run_complex_constraints",
     "run_complexfuncbench",
     "run_copilot_bench_swe",
+    "run_covost2",
     "run_cruxeval",
     "run_custom_jsonl",
     "run_cybergym",
@@ -483,6 +492,7 @@ __all__ = [
     "run_hmmt",
     "run_humanitys_last_exam",
     "run_i18n_translate",
+    "run_ifbench",
     "run_ifeval",
     "run_imo_answer_bench",
     "run_infographicvqa",
@@ -490,6 +500,7 @@ __all__ = [
     "run_lcb",
     "run_librispeech_asr",
     "run_livebench",
+    "run_loft_retrieval",
     "run_loft_scifact",
     "run_longbench_v2_code",
     "run_mathvision",
@@ -544,6 +555,7 @@ __all__ = [
     "run_textvqa",
     "run_toolbench",
     "run_ui_control_osworld",
+    "run_webarena_verified",
     "run_wildbench",
     "run_wildclawbench",
     "run_air_bench_2024",

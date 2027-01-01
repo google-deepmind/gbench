@@ -125,7 +125,7 @@ jobs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
       with:
         path: ~/nltk_data
-        key: nltk-data-punkt-v1
+        key: nltk-data-v2
 
     - name: Cache SHA-256-verified seed files for unit tests
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
@@ -154,9 +154,10 @@ jobs:
           --extra dev --extra evals --extra omnidocbench --extra web \
           | grep -Ev '^(nvidia-|cuda-|triton([=<>!~; ]|$))' > "$RUNNER_TEMP/uv-constraints.txt"
         uv pip install -e ".[dev,evals,omnidocbench,web]" transformers --system --torch-backend=cpu --constraint "$RUNNER_TEMP/uv-constraints.txt"
-        # ifeval and causalbench tokenize with nltk's punkt data (docs/evals/ifeval.md).
-        if [ ! -d "$HOME/nltk_data/tokenizers/punkt_tab" ]; then
-          python -m nltk.downloader -q punkt punkt_tab
+        # ifeval and causalbench tokenize with nltk's punkt data (docs/evals/ifeval.md); ifbench
+        # also reads its stop words and its part-of-speech tagger (docs/evals/ifbench.md).
+        if [ ! -d "$HOME/nltk_data/taggers/averaged_perceptron_tagger_eng" ]; then
+          python -m nltk.downloader -q punkt punkt_tab stopwords averaged_perceptron_tagger_eng
         fi
 
     # One resolve holds every declared extra: a requirement pip had to leave unmet would mean
