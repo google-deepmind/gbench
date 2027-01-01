@@ -12,9 +12,9 @@ interface TraceInspectorProps {
 
 const PAGE_SIZE = 20;
 
-// These suites score the whole corpus (WER/CER, chrF, T-Eval). Their per-sample is_correct is
+// These suites score the whole corpus (WER/CER, BLEU, chrF, T-Eval). Their per-sample is_correct is
 // an exact match with the reference, or always false, so it says nothing about a sample.
-const CORPUS_SCORED_SUITES = new Set(['fleurs_asr', 'librispeech_asr', 'mtob', 't_eval']);
+const CORPUS_SCORED_SUITES = new Set(['covost2', 'fleurs_asr', 'librispeech_asr', 'mtob', 't_eval']);
 
 const VERDICT_STYLES = {
   PASS: 'bg-[var(--emerald-soft)] text-[var(--emerald)]',

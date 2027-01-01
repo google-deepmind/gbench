@@ -60,7 +60,7 @@ describe('TraceInspector verdict badge', () => {
     expect(await badges([{ is_correct: false, status: 'FAILED' }], 'lcb')).toEqual(['FAIL']);
   });
 
-  it.each(['fleurs_asr', 'librispeech_asr', 'mtob', 't_eval'])(
+  it.each(['covost2', 'fleurs_asr', 'librispeech_asr', 'mtob', 't_eval'])(
     'gives no verdict for %s, which scores the whole corpus',
     async (suite) => {
       expect(await badges([
