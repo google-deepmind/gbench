@@ -427,6 +427,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'changes')},
     'biomysterybench': {"code_fp": '8c9f51f75a010bdb',
         "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
+    'calendar_clarification': {"code_fp": 'bb6246e67c234233',
+        "reason": ('extract _finish and add merge_shards (merge.merge_and_finish) '
+                   'so gbench --merge recomputes category and paired accuracies over '
+                   'the union of shard traces; single-run prompts, tools, sampling, '
+                   'and scoring are unchanged')},
     'cimemories': {"code_fp": '1b343b04f2c0ea62',
         "reason": ('transport retry only: the retry of the pinned release '
                    'files is base.download now; SHA-256 verification, '
@@ -1433,7 +1438,7 @@ CODE_FP: Dict[str, str] = {
     "boolq": "ce59c0733ec94c01",
     "browsecomp": "6670ddb28b657e0a",
     "bundled_detection": "c61091b0019e48dc",
-    "calendar_clarification": "e5e923cc8f1f7c5b",
+    "calendar_clarification": "bb6246e67c234233",
     "causalbench": "da86ff9f14bdfd65",
     "chartography": "25d46ec9eb5a9646",
     "chartqa": "5700085d18db27c2",
