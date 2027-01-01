@@ -4263,6 +4263,25 @@ def endpoint_harness_error(status: Optional[str], error: Any) -> Optional[Dict[s
     return {"kind": kind, "detail": redact_text(str(error or "no reply"))[:300]}
 
 
+def reply_harness_error(reply: Reply) -> Optional[Tuple[str, Dict[str, str]]]:
+    """The status and the harness error of a sample's later request that brought no reply, as
+    run_eval_suite has them for the first one, or None."""
+    if reply.text is None:
+        error = str(reply.error or "no reply")
+        if error.startswith(OVER_CONTEXT_ERROR):
+            status = "OVER_CONTEXT"
+        elif classify_reply(reply) == "request_timeout":
+            status = "TIMEOUT"
+        else:
+            status = "FAILED"
+        return status, endpoint_harness_error(status, error) or {}
+    if reply.parser_event == SERVER_PARSER_TEXT_LOST:
+        detail = SERVER_PARSER_TEXT_LOST_DETAIL.format(n=int(reply.completion_tokens or 0))
+        return "SERVER_PARSER_TEXT_LOST", {"kind": SERVER_PARSER_TEXT_LOST,
+                                           "detail": detail[:300]}
+    return None
+
+
 def is_scored(trace: Dict[str, Any]) -> bool:
     """Whether a trace counts in the score: not a judge outage and not left out of it
     (`scoring_excluded`: an endpoint failure, a grader failure, a sample the suite cannot
