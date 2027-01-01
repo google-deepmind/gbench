@@ -746,7 +746,16 @@ def compare_runs(dir_a: Path, dir_b: Path) -> Dict[str, Any]:
     for directory, entries in zip((dir_a, dir_b), found):
         if not entries:
             raise CompareError(f"no eval result files under {directory}")
-    rows = _compare_suites(found[0], found[1])
+    return {
+        "run_a": str(dir_a),
+        "run_b": str(dir_b),
+        **compare_entries(found[0], found[1]),
+    }
+
+
+def compare_entries(a: List[Entry], b: List[Entry]) -> Dict[str, Any]:
+    """Compare two complete sets of loaded eval results as one test family."""
+    rows = _compare_suites(a, b)
     tested = [r for r in rows if r["comparable"]]
     adjusted = holm([r["p_value"] for r in tested])
     # Leaving out unscored questions can change the Holm rank of even a
@@ -776,8 +785,6 @@ def compare_runs(dir_a: Path, dir_b: Path) -> Dict[str, Any]:
             )
         row["verdict"] = NO_DIFFERENCE
     return {
-        "run_a": str(dir_a),
-        "run_b": str(dir_b),
         "alpha": ALPHA,
         "p_adjustment": f"Holm over {len(tested)} suite(s)",
         "suites": sorted(rows, key=lambda r: str(r["suite"])),

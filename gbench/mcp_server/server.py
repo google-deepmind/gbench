@@ -13,7 +13,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""The gbench-mcp server: four read-only tools over stdio."""
+"""The gbench-mcp server: read-only tools over stdio."""
 
 from __future__ import annotations
 
@@ -41,8 +41,13 @@ in one local directory. Nothing here starts a run.
 - A metric whose value is null was withheld; withheld_reason says why. It is
   never a score of 0, and a record with failed true is a harness problem, not
   a verdict on the model.
-- Rank results only when compare_runs says comparable is true. Otherwise name
-  the divergences.
+- Use compare_runs for whole-run provenance and side-by-side metrics.
+  Rank results only when comparable is true. Otherwise name the divergences.
+- Use compare_eval_runs for paired question-level tests on two eval runs.
+  Differences are B - A in points. Report each suite's adjusted verdict.
+  Even when score_is_headline is true, score_a and score_b count missing
+  and unscored samples as zero. Check missing_*, unscored_* and headline_*
+  before describing a change in the saved headline.
 - leaderboard_comparable false means the number cannot be put next to a
   published one; its reason says why.
 """
@@ -254,5 +259,17 @@ def build_server(results_dir: Path | str) -> MCPServer:
             benchmark_type=benchmark_type,
             name=name,
         )
+
+    @server.tool(annotations=_READ_ONLY)
+    def compare_eval_runs(
+        run_a: Annotated[str, Field(description="First ID from list_runs.")],
+        run_b: Annotated[str, Field(description="Second ID from list_runs.")],
+    ) -> Dict[str, Any]:
+        """Compare two eval runs by question, with Holm-adjusted verdicts.
+
+        Differences are B - A in points. Each suite reports paired statistics
+        or the reason it cannot be compared.
+        """
+        return _answer(results.compare_eval_runs, run_a=run_a, run_b=run_b)
 
     return server

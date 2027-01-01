@@ -32,6 +32,13 @@ _ALIAS_PREFIX = "mcp-id-"
 KEY_PATTERN = re.compile(r"(?:\b|(?<=_))sk-[a-z0-9_-]{10,}", re.IGNORECASE)
 
 
+def public_run_id(name: str) -> str:
+    """Reserve the alias prefix so a later run cannot take a saved ID."""
+    if name.startswith(_ALIAS_PREFIX) or KEY_PATTERN.search(name):
+        return _ALIAS_PREFIX + hashlib.sha256(name.encode()).hexdigest()
+    return name
+
+
 def _records(entry: Dict[str, Any]) -> List[Tuple[Dict[str, Any], bool]]:
     """Every record of a run's summary.json, with whether it failed."""
     summary = entry.get("summary") or {}
@@ -148,17 +155,10 @@ class Results:
                 "start gbench-mcp with --results-dir set to the directory "
                 "gbench writes its runs to"
             )
-        entries = self._index.list_runs()
-        # Reserve the alias prefix so a later run cannot take a saved ID.
-        public = []
-        for entry in entries:
-            name = entry["run_id"]
-            if name.startswith(_ALIAS_PREFIX) or KEY_PATTERN.search(name):
-                digest = hashlib.sha256(name.encode()).hexdigest()
-                alias = _ALIAS_PREFIX + digest
-                entry = {**entry, "run_id": alias}
-            public.append(entry)
-        return public
+        return [
+            {**entry, "run_id": public_run_id(entry["run_id"])}
+            for entry in self._index.list_runs()
+        ]
 
     def _entry_in(
         self, entries: List[Dict[str, Any]], run_id: str
@@ -220,6 +220,12 @@ class Results:
             "conditions": _conditions(meta),
             "records": _summaries(entry, benchmark_type, name),
         }
+
+    def compare_eval_runs(self, run_a: str, run_b: str) -> Dict[str, Any]:
+        """Compare saved evals using the same paired tests as the CLI."""
+        from gbench.mcp_server.paired import compare_eval_runs
+
+        return compare_eval_runs(self.results_dir, run_a, run_b)
 
     def compare_runs(
         self,

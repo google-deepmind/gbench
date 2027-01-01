@@ -66,11 +66,55 @@ async def test_every_tool_is_read_only_and_described(tmp_path):
         "list_runs",
         "get_run_summary",
         "compare_runs",
+        "compare_eval_runs",
+    }
+    schema = tools["compare_eval_runs"].input_schema
+    assert set(schema["properties"]) == set(schema["required"]) == {
+        "run_a", "run_b",
     }
     for tool in tools.values():
         assert tool.description, tool.name
         assert tool.annotations.read_only_hint is True, tool.name
         assert tool.annotations.destructive_hint is False, tool.name
+        assert tool.annotations.idempotent_hint is True, tool.name
+        assert tool.annotations.open_world_hint is False, tool.name
+
+
+async def test_paired_eval_tool(tmp_path):
+    from gbench.mcp_server import paired
+
+    secret = "sk-saved-credential-123456"
+    for side, correct in [(secret, False), ("b", True)]:
+        _run(tmp_path, side, float(correct) * 100)
+        record = {
+            "eval_name": "gsm8k", "status": "success",
+            "model_name": "org/" + secret, "scaffold_id": "same",
+            "run_shape": {}, "accuracy": 100 * int(correct),
+            "sample_traces": [
+                {"sample_key": f"private-{i}", "is_correct": correct}
+                for i in range(10)
+            ],
+        }
+        (tmp_path / side / "eval_gsm8k_m_hf.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
+    runs = _answer(await _call(tmp_path, "list_runs"))["runs"]
+    alias = next(r["run_id"] for r in runs if r["run_id"] != "b")
+    reply = await _call(tmp_path, "compare_eval_runs", run_a=alias, run_b="b")
+    if not paired._supported():
+        assert reply.is_error
+        assert "descriptor-relative" in reply.content[0].text
+        return
+    report = _answer(reply)
+    assert report["run_a"] == alias
+    assert report["suites"][0]["verdict"] == "B higher"
+    assert report["suites"][0]["model_a"] == "[REDACTED:1]"
+    for text in (secret, "private-", str(tmp_path), "sample_traces", "file_a"):
+        assert text not in reply.model_dump_json()
+    error = await _call(
+        tmp_path, "compare_eval_runs", run_a=alias, run_b=alias
+    )
+    assert error.is_error and "different runs" in error.content[0].text
 
 
 async def test_the_tools_answer_with_json(tmp_path):
@@ -95,6 +139,7 @@ async def test_the_tools_answer_with_json(tmp_path):
     [
         ("get_run_summary", {"run_id": "nope"}, "list_runs gives the run ids"),
         ("compare_runs", {"run_ids": ["a"]}, "run_ids"),
+        ("compare_eval_runs", {"run_a": "a"}, "run_b"),
         ("list_runs", {"limit": 0}, "limit"),
         ("list_benchmarks", {"names": ["gsm8"]}, "similar names: gsm8k"),
     ],
@@ -106,8 +151,19 @@ async def test_a_bad_argument_is_a_tool_error(tmp_path, tool, arguments, says):
 
 
 async def test_reading_writes_nothing(tmp_path):
+    from gbench.mcp_server import paired
+
     _run(tmp_path, "a", 71.0)
     _run(tmp_path, "b", 74.0)
+    for side in ("a", "b"):
+        record = {
+            "eval_name": "gsm8k", "status": "success",
+            "scaffold_id": "same", "run_shape": {},
+            "sample_traces": [{"sample_key": "q", "is_correct": True}],
+        }
+        (tmp_path / side / "eval_gsm8k_m_hf.json").write_text(
+            json.dumps(record), encoding="utf-8"
+        )
     before_paths = sorted(tmp_path.rglob("*"))
     before_contents = {
         path.relative_to(tmp_path): path.read_bytes()
@@ -116,6 +172,11 @@ async def test_reading_writes_nothing(tmp_path):
     }
     await _call(tmp_path, "list_runs")
     await _call(tmp_path, "compare_runs", run_ids=["a", "b"])
+    reply = await _call(tmp_path, "compare_eval_runs", run_a="a", run_b="b")
+    if paired._supported():
+        assert _answer(reply)["suites"][0]["comparable"]
+    else:
+        assert reply.is_error
     after_paths = sorted(tmp_path.rglob("*"))
     after_contents = {
         path.relative_to(tmp_path): path.read_bytes()

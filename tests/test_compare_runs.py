@@ -271,6 +271,14 @@ def _only(report):
     return row
 
 
+def test_compare_entries_preserves_the_directory_report(run):
+    a, b = run("a", wrong=range(6)), run("b")
+    report = compare.compare_entries(
+        compare.load_shard_results([a]), compare.load_shard_results([b])
+    )
+    assert compare_runs(a, b) == {"run_a": str(a), "run_b": str(b), **report}
+
+
 def test_two_runs_are_paired_by_question(run):
     # A misses 0-9, B misses 8-10: 0-7 are B's wins, 10 its loss.
     a, b = run("a", wrong=range(10)), run("b", wrong=range(8, 11))

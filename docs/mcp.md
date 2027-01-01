@@ -52,6 +52,7 @@ absolute path that `which gbench-mcp` prints. `python -m gbench.mcp_server` is t
 | `list_runs` | `model`, `suite`, `limit` (1 to 100, default 20), `offset` | The runs, newest first: models, suites with a result, failed suites, records by status, gBench commit. |
 | `get_run_summary` | `run_id`, `benchmark_type`, `name` | One run's records, failures included, and its `conditions`: the `scaffold_id` and `subject_id` of each pillar, model and format. |
 | `compare_runs` | `run_ids` (2 to 10), `benchmark_type`, `name` | `comparable` and `divergences` as `gbench-web` decides them, and `rows`: one per configuration, with a cell for each result. |
+| `compare_eval_runs` | `run_a`, `run_b` | Paired question-level tests for two distinct eval runs. Each suite has a verdict or a reason the pair cannot be compared. |
 
 `requires` lists what gBench's registries declare: `docker_image`, `docker_network_per_task`,
 `gated_dataset_access`, `gemini_api_key`, `completions_logprobs` and `tool_calling`. It is not
@@ -76,9 +77,34 @@ with the reserved `mcp-id-` prefix. It masks
 known secrets, credential assignments, bearer tokens and recognizable `sk-` keys in tool responses.
 Other sensitive text may still appear in saved errors. Only share trusted results directories.
 
-The server ignores malformed JSON and malformed record collections.
-It reads metadata and summaries only inside the configured results directory.
-It skips symlinked metadata and summary files.
+The summary tools ignore malformed JSON and malformed record collections.
+They read metadata and summaries only inside the configured results directory
+and skip symlinked metadata and summary files.
+
+## Paired eval comparison
+
+For "Did B score higher on the same questions?", call `compare_eval_runs`
+with the two IDs from `list_runs`. The tool applies the same [paired tests
+as the CLI](results.md) to the full set of saved evals. Differences are B - A
+in points. Use the final `verdict`, which includes both the Holm correction
+and the check on fully scored pairs. Even when `score_is_headline` is true,
+`score_a` and `score_b` count missing and unscored samples as zero. The
+saved headlines can exclude those samples. Check `missing_*`, `unscored_*`
+and `headline_*` alongside `score_is_headline` before reporting a change.
+The response omits question IDs, traces and file paths. Distinct private
+model labels get separate opaque names within each comparison.
+
+The tool needs a platform with descriptor-relative, no-follow reads.
+Use completed runs with regular eval JSON files. A run at the configured
+root contributes only its own top-level files. For pools below it, the
+tool reads regular nested results listed in `pool.json` and supports
+hardlinks. It ignores independent nested runs. This first version rejects
+symbolic links, including the standard POSIX `--parallel-suites` pool layout.
+Unreadable or invalid artifacts and summary-only runs produce tool errors.
+Each call allows 64 MiB per file, 128 MiB in total, 512 eval files,
+8192 directory entries and 16 levels of nesting across the two runs.
+An incompatible pair or an unidentifiable lost sample gives a suite
+with `comparable: false`.
 
 ## Records
 
