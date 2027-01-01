@@ -67,6 +67,7 @@ describe('SubmitView SpecDec', () => {
     expect(control('--specdec-concurrency')?.value).toBe('1');
     expect(control('--specdec-max-output-tokens')?.value).toBe('1024');
     expect(control('--specdec-warmup')?.value).toBe('2');
+    expect(control('--specdec-warmup')?.max).toBe('50');
   });
 
   it('keeps edits across renders and submits them as a SpecDec job', () => {

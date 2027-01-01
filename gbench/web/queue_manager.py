@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import re
 import signal
@@ -48,15 +49,18 @@ from gbench.web.cli_contract import (
     planned_per_task_network_suites,
 )
 from gbench.web.db import JobDatabase
-from gbench.web.progress import ProgressTracker
+from gbench.web.progress import _UNIT_BY_MODE, ProgressTracker
 from gbench.web.protocols import LogEvent
-from gbench.web.schemas import JobSpec
+from gbench.web.schemas import JobProgress, JobSpec
 from gbench.web.security import (
     PathSecurityError,
     redact_log_line,
     safe_resolve_under,
+    validate_remote_endpoint,
     validate_run_id,
 )
+
+logger = logging.getLogger(__name__)
 
 _MAX_LOG_LINES = 5000
 _SUBPROCESS_LINE_LIMIT = 4 * 1024 * 1024
@@ -64,6 +68,7 @@ _MAX_SUBSCRIBER_QUEUE = 1000
 _LOG_DIR_NAME = ".gbench_web_logs"
 _LOG_POLL_INTERVAL = 0.05
 _LOG_CHUNK_BYTES = 65536
+_DNS_VERIFY_TIMEOUT_S = 10.0
 _RESULTS_DIR_RE = re.compile(r"Results directory:\s*(.+?)\s*$")
 SCHEDULER_LOCK_NAME = ".gbench_web.scheduler.lock"
 
@@ -328,11 +333,19 @@ class QueueManager:
     ) -> tuple[int, Optional[Path], Optional[str]]:
         """Replay existing log lines into _logs and ProgressTracker."""
         job_id = job["id"]
-        spec = JobSpec.model_validate(job["spec"])
         run_dir = self._resolve_reported_run_dir(job.get("run_id"))
         reported_dir_raw: Optional[str] = None
-        tracker = ProgressTracker(spec, results_dir=run_dir)
-        self._progress[job_id] = tracker
+        tracker: Optional[ProgressTracker] = None
+        try:
+            spec = JobSpec.model_validate_persisted(job.get("spec"))
+            tracker = ProgressTracker(spec, results_dir=run_dir)
+            self._progress[job_id] = tracker
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "Skipping progress tracker for job %s with invalid spec: %s",
+                job_id,
+                redact_log_line(str(exc)),
+            )
 
         try:
             log_path = self._job_log_path(job_id, create_dir=False)
@@ -611,7 +624,17 @@ class QueueManager:
                 if run_dir is None and current.get("run_id"):
                     run_dir = self._resolve_reported_run_dir(current["run_id"])
                 run_id = run_dir.name if run_dir is not None else None
-                spec = JobSpec.model_validate(current["spec"])
+                spec: Optional[JobSpec] = None
+                try:
+                    spec = JobSpec.model_validate_persisted(
+                        current.get("spec")
+                    )
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning(
+                        "Invalid persisted spec on recovered job %s: %s",
+                        job_id,
+                        redact_log_line(str(exc)),
+                    )
                 if job_id in self._cancelled_ids:
                     status = "cancelled"
                     self.db.mark_finished(
@@ -634,9 +657,10 @@ class QueueManager:
                         error=inferred_err,
                         run_id=run_id,
                     )
-                await self._finalize_gcs_sync(
-                    job_id, status, spec, run_dir, run_id
-                )
+                if spec is not None:
+                    await self._finalize_gcs_sync(
+                        job_id, status, spec, run_dir, run_id
+                    )
             self.db.release_lease(job_id)
         finally:
             if rf is not None:
@@ -750,7 +774,19 @@ class QueueManager:
         job_id = job["id"]
         tracker = self._progress.get(job_id)
         if tracker is None:
-            spec = JobSpec.model_validate(job["spec"])
+            try:
+                spec = JobSpec.model_validate_persisted(job.get("spec"))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "Falling back to empty progress for job %s with invalid "
+                    "spec: %s",
+                    job_id,
+                    redact_log_line(str(exc)),
+                )
+                unit = _UNIT_BY_MODE.get(str(job.get("mode") or ""), "steps")
+                return JobProgress(
+                    completed=0, total=None, phase=None, unit=unit
+                ).model_dump()
             run_dir = self._resolve_reported_run_dir(job.get("run_id"))
             tracker = ProgressTracker(spec, results_dir=run_dir)
             if job.get("status") == "succeeded":
@@ -794,9 +830,15 @@ class QueueManager:
         existing = self.db.get_job(job_id)
         if existing is None:
             raise KeyError(job_id)
-        spec = JobSpec.model_validate(existing["spec"])
+        spec = JobSpec.model_validate_persisted(existing["spec"])
         if not enqueue:
             return {"spec": spec.model_dump(), "job": None}
+        if spec.remote_endpoint:
+            await asyncio.to_thread(
+                validate_remote_endpoint,
+                spec.remote_endpoint,
+                resolve_dns=True,
+            )
         cloned = await self.enqueue(spec, priority=existing["priority"])
         return cloned
 
@@ -810,6 +852,7 @@ class QueueManager:
         if job is None:
             raise KeyError(job_id)
         if job["status"] == "queued":
+            self._cancelled_ids.add(job_id)
             self.db.mark_finished(
                 job_id,
                 status="cancelled",
@@ -1038,10 +1081,60 @@ class QueueManager:
                 return port
         return None
 
+    def _is_job_still_queued(self, job_id: str) -> bool:
+        """Return True iff the scheduler is running and job is still queued."""
+        if self._stop_event.is_set() or job_id in self._cancelled_ids:
+            return False
+        fresh = self.db.get_job(job_id)
+        return fresh is not None and fresh["status"] == "queued"
+
+    async def _verify_remote_endpoint_dns(self, endpoint: str) -> bool:
+        """Re-verify live DNS off the event loop with bounded timeout.
+
+        Returns False if shutdown interrupted the check; raises ValueError on
+        SSRF, DNS resolution failure, or timeout.
+        """
+        dns_fut = asyncio.ensure_future(
+            asyncio.to_thread(
+                validate_remote_endpoint,
+                endpoint,
+                resolve_dns=True,
+            )
+        )
+        stop_task = asyncio.create_task(self._stop_event.wait())
+        try:
+            done, _ = await asyncio.wait(
+                {dns_fut, stop_task},
+                timeout=_DNS_VERIFY_TIMEOUT_S,
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+            if stop_task in done or self._stop_event.is_set():
+                dns_fut.add_done_callback(
+                    lambda f: f.exception() if not f.cancelled() else None
+                )
+                return False
+            if dns_fut not in done:
+                dns_fut.add_done_callback(
+                    lambda f: f.exception() if not f.cancelled() else None
+                )
+                raise ValueError(
+                    "remote_endpoint DNS verification timed out after "
+                    f"{_DNS_VERIFY_TIMEOUT_S:g}s"
+                )
+            dns_fut.result()
+            return True
+        finally:
+            if not stop_task.done():
+                stop_task.cancel()
+                try:
+                    await stop_task
+                except asyncio.CancelledError:
+                    pass
+
     async def _try_acquire_resources(
         self, job: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
-        spec = JobSpec.model_validate(job["spec"])
+        spec = JobSpec.model_validate_persisted(job["spec"])
         leases = self.db.list_leases()
         used_gpus = {u for lease in leases for u in lease["gpu_uuids"]}
         used_ports = {
@@ -1059,6 +1152,16 @@ class QueueManager:
                     return None
 
         if spec.remote_endpoint:
+            # Re-verify live DNS resolution off the event loop before checking
+            # endpoint locks or leasing, so DNS rebinding fails immediately
+            # with a bounded timeout and never blocks shutdown.
+            if not await self._verify_remote_endpoint_dns(
+                spec.remote_endpoint
+            ):
+                return None
+            if not self._is_job_still_queued(job["id"]):
+                return None
+
             # Mirror gbench's endpoint_lock: performance and specdec jobs need
             # exclusive access to a remote endpoint so concurrent jobs do not
             # collide with EndpointBusy (rc=2) or skew latency measurements.
@@ -1086,6 +1189,8 @@ class QueueManager:
                 other_mode = str(other["spec"].get("mode") or "")
                 if target_excl or other_mode in exclusive_modes:
                     return None
+            if not self._is_job_still_queued(job["id"]):
+                return None
             return self.db.acquire_lease(
                 job["id"],
                 gpu_uuids=[],
@@ -1094,6 +1199,8 @@ class QueueManager:
             )
 
         if spec.preflight and spec.num_gpus is None:
+            if not self._is_job_still_queued(job["id"]):
+                return None
             return self.db.acquire_lease(
                 job["id"],
                 gpu_uuids=[],
@@ -1149,6 +1256,8 @@ class QueueManager:
         if port is None:
             return None
 
+        if not self._is_job_still_queued(job["id"]):
+            return None
         return self.db.acquire_lease(
             job["id"],
             gpu_uuids=chosen_uuids,
@@ -1166,14 +1275,47 @@ class QueueManager:
                             break
                         if job["id"] in self._active_tasks:
                             continue
-                        lease = await self._try_acquire_resources(job)
-                        if lease is None:
-                            continue
-                        self.db.mark_running(job["id"], pid=None, pgid=None)
-                        task = asyncio.create_task(
-                            self._run_job(job, lease)
-                        )
-                        self._active_tasks[job["id"]] = task
+                        lease: Optional[Dict[str, Any]] = None
+                        try:
+                            lease = await self._try_acquire_resources(job)
+                            if lease is None:
+                                if job["id"] in self._cancelled_ids:
+                                    self._cancelled_ids.discard(job["id"])
+                                continue
+                            if not self._is_job_still_queued(job["id"]):
+                                self.db.release_lease(job["id"])
+                                self._cancelled_ids.discard(job["id"])
+                                continue
+                            self.db.mark_running(
+                                job["id"], pid=None, pgid=None
+                            )
+                            task = asyncio.create_task(
+                                self._run_job(job, lease)
+                            )
+                            self._active_tasks[job["id"]] = task
+                        except Exception as exc:  # noqa: BLE001
+                            self.db.release_lease(job["id"])
+                            fresh = self.db.get_job(job["id"])
+                            if job["id"] in self._cancelled_ids or (
+                                fresh is not None
+                                and fresh["status"] == "cancelled"
+                            ):
+                                self._cancelled_ids.discard(job["id"])
+                                continue
+                            err_msg = redact_log_line(str(exc))
+                            logger.warning(
+                                "Failed to schedule job %s: %s",
+                                job["id"],
+                                err_msg,
+                            )
+                            self.db.mark_finished(
+                                job["id"],
+                                status="failed",
+                                exit_code=None,
+                                error=err_msg,
+                            )
+                            self._settle_gcs_status(job["id"])
+                            self._notify_log_eof(job["id"])
             try:
                 await asyncio.wait_for(self._wake_event.wait(), timeout=0.5)
             except asyncio.TimeoutError:
@@ -1234,7 +1376,6 @@ class QueueManager:
         self, job: Dict[str, Any], lease: Dict[str, Any]
     ) -> None:
         job_id = job["id"]
-        spec = JobSpec.model_validate(job["spec"])
         job_results_dir = Path(job["results_dir"])
         before_dirs = (
             {p.name for p in job_results_dir.iterdir() if p.is_dir()}
@@ -1255,14 +1396,15 @@ class QueueManager:
         cmd = [*self._cmd_prefix, *job["argv"]]
         run_id: Optional[str] = None
         run_dir: Optional[Path] = None
-        tracker = self._progress.get(job_id)
-        if tracker is None:
-            tracker = ProgressTracker(spec)
-            self._progress[job_id] = tracker
         proc: Optional[asyncio.subprocess.Process] = None
         pgid: Optional[int] = None
         reported_dir_raw: Optional[str] = None
         try:
+            spec = JobSpec.model_validate_persisted(job["spec"])
+            tracker = self._progress.get(job_id)
+            if tracker is None:
+                tracker = ProgressTracker(spec)
+                self._progress[job_id] = tracker
             if job_id in self._cancelled_ids:
                 self.db.mark_finished(
                     job_id,

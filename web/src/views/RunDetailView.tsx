@@ -717,6 +717,8 @@ export function RunDetailView({
   const allRecords: SummaryRecord[] =
     summaryRecords.length > 0 ? summaryRecords : detail.results;
   const failureRecords = detail.summary?.failures ?? [];
+  const canDownloadArtifacts =
+    detail.artifacts_downloadable ?? Boolean(detail.local_path);
 
   const evalSeen = new Set<string>();
   const evalRecords: SummaryRecord[] = [];
@@ -2507,7 +2509,7 @@ export function RunDetailView({
                   <span className="truncate min-w-0" title={relPath}>
                     {relPath}
                   </span>
-                  {detail.local_path ? (
+                  {canDownloadArtifacts ? (
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"

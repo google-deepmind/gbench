@@ -60,13 +60,33 @@ describe('TraceInspector verdict badge', () => {
     expect(await badges([{ is_correct: false, status: 'FAILED' }], 'lcb')).toEqual(['FAIL']);
   });
 
-  it.each(['covost2', 'fleurs_asr', 'librispeech_asr', 'mtob', 't_eval'])(
-    'gives no verdict for %s, which scores the whole corpus',
+  it.each([
+    'covost2',
+    'fleurs_asr',
+    'i18n_translate',
+    'librispeech_asr',
+    'mrcr',
+    'mtob',
+    'omnidocbench',
+    'spoken_squad',
+    't_eval',
+  ])(
+    'gives no verdict for %s, which uses corpus or continuous scoring',
     async (suite) => {
       expect(await badges([
         { is_correct: false, status: 'OK' },
         { is_correct: false, status: 'FAILED', scoring_excluded: true },
       ], suite)).toEqual([null, 'NOT SCORED']);
+    },
+  );
+
+  it.each(['SPOKEN_SQUAD', 'LibriSpeech_ASR', 'CoVoST2', 'MRCR', 'OmniDocBench', 'I18N_TRANSLATE'])(
+    'matches non-binary suite names case-insensitively (%s)',
+    async (suite) => {
+      expect(await badges([
+        { is_correct: true, status: 'OK' },
+        { is_correct: false, status: 'OK' },
+      ], suite)).toEqual([null, null]);
     },
   );
 

@@ -473,6 +473,24 @@ function sleepWithAbort(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+function normalizeSseChunk(
+  raw: string,
+  skipLeadingLf: boolean,
+): { text: string; skipLeadingLf: boolean } {
+  if (raw.length === 0) {
+    return { text: '', skipLeadingLf };
+  }
+  let text = raw;
+  // Previous chunk ended with '\r' (already eagerly emitted as '\n'). If this
+  // chunk starts with '\n', drop it so the split CRLF produces a single '\n'.
+  if (skipLeadingLf && text.startsWith('\n')) {
+    text = text.slice(1);
+  }
+  const nextSkipLeadingLf = text.endsWith('\r');
+  text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  return { text, skipLeadingLf: nextSkipLeadingLf };
+}
+
 export async function streamJobLogs(
   jobId: string,
   handlers: {
@@ -512,13 +530,16 @@ export async function streamJobLogs(
       const reader = resp.body.getReader();
       const decoder = new TextDecoder('utf-8');
       let buffer = '';
+      let skipLeadingLf = false;
 
       while (true) {
         const { value, done } = await reader.read();
-        if (done) {
-          break;
-        }
-        buffer += decoder.decode(value, { stream: true });
+        const rawChunk = done
+          ? decoder.decode()
+          : decoder.decode(value, { stream: true });
+        const normalized = normalizeSseChunk(rawChunk, skipLeadingLf);
+        buffer += normalized.text;
+        skipLeadingLf = normalized.skipLeadingLf;
         const blocks = buffer.split('\n\n');
         buffer = blocks.pop() ?? '';
         for (const block of blocks) {
@@ -565,6 +586,9 @@ export async function streamJobLogs(
             retries = 0;
             handlers.onLine(dataLines.join('\n'));
           }
+        }
+        if (done) {
+          break;
         }
       }
 

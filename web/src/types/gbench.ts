@@ -655,6 +655,7 @@ export interface StressSweepPoint {
 export interface RunDetail extends RunIndexEntry {
   files: string[];
   results: SummaryRecord[];
+  artifacts_downloadable?: boolean;
 }
 
 export interface TracesResponse {

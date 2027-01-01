@@ -239,6 +239,7 @@ scratch/
 # Web UI dependencies and runtime state
 web/node_modules/
 web/.vite/
+web/*.tsbuildinfo
 **/.gbench_web.sqlite3*
 **/.gbench_web_logs/
 

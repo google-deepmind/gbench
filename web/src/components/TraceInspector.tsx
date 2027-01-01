@@ -12,9 +12,21 @@ interface TraceInspectorProps {
 
 const PAGE_SIZE = 20;
 
-// These suites score the whole corpus (WER/CER, BLEU, chrF, T-Eval). Their per-sample is_correct is
-// an exact match with the reference, or always false, so it says nothing about a sample.
-const CORPUS_SCORED_SUITES = new Set(['covost2', 'fleurs_asr', 'librispeech_asr', 'mtob', 't_eval']);
+// These suites score the whole corpus (WER/CER, BLEU, chrF, T-Eval, i18n_translate) or report a
+// continuous/composite metric where per-sample is_correct does not reflect the headline score
+// (spoken_squad strict exact-match vs token F1, mrcr verbatim EM vs SequenceMatcher grade,
+// omnidocbench interim edit-distance vs Docker evaluator composite).
+const CORPUS_SCORED_SUITES = new Set([
+  'covost2',
+  'fleurs_asr',
+  'i18n_translate',
+  'librispeech_asr',
+  'mrcr',
+  'mtob',
+  'omnidocbench',
+  'spoken_squad',
+  't_eval',
+]);
 
 const VERDICT_STYLES = {
   PASS: 'bg-[var(--emerald-soft)] text-[var(--emerald)]',
@@ -29,7 +41,7 @@ function traceVerdict(
   // Same rule as is_scored in eval_suites/base.py: these samples are left out of the accuracy,
   // and their is_correct is a placeholder false.
   if (trace.scoring_excluded || trace.judge_grade === 'JUDGE_OUTAGE') return 'NOT SCORED';
-  if (CORPUS_SCORED_SUITES.has(suite)) return null;
+  if (CORPUS_SCORED_SUITES.has(suite.trim().toLowerCase())) return null;
   const ok = trace.is_correct ?? trace.ok ?? trace.correct ?? trace.passed;
   if (typeof ok !== 'boolean') return null;
   return ok ? 'PASS' : 'FAIL';

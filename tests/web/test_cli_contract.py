@@ -796,3 +796,185 @@ def test_job_spec_num_servers_validation_and_not_in_argv():
                 num_gpus=1,
                 num_servers=invalid,
             )
+
+
+def test_job_spec_persisted_rehydration_skips_dns_drops_unknown_keeps_ssrf(
+    monkeypatch,
+):
+    import socket
+
+    dns_calls = []
+
+    def _boom_getaddrinfo(*args, **kwargs):
+        dns_calls.append(args)
+        raise socket.gaierror("DNS should not be called")
+
+    monkeypatch.setattr(socket, "getaddrinfo", _boom_getaddrinfo)
+
+    # Live submission still requires DNS and forbids extra keys.
+    with pytest.raises(ValidationError):
+        JobSpec(
+            mode="performance",
+            models=["m"],
+            remote_endpoint="https://ephemeral-host.invalid/v1",
+            tokenizer="google/gemma-4-E4B-it",
+        )
+    assert len(dns_calls) == 1
+
+    with pytest.raises(ValidationError):
+        JobSpec(
+            mode="performance",
+            models=["m"],
+            num_gpus=1,
+            legacy_removed_field="abc",
+        )
+
+    # Persisted rehydration drops unknown keys and skips DNS.
+    dns_calls.clear()
+    rehydrated = JobSpec.model_validate_persisted(
+        {
+            "mode": "performance",
+            "models": ["m"],
+            "remote_endpoint": "https://ephemeral-host.invalid/v1",
+            "tokenizer": "google/gemma-4-E4B-it",
+            "legacy_removed_field": "old-value",
+        }
+    )
+    assert dns_calls == []
+    assert rehydrated.remote_endpoint == "https://ephemeral-host.invalid/v1"
+    assert not hasattr(rehydrated, "legacy_removed_field")
+    assert JobSpec.model_validate_persisted(rehydrated) is rehydrated
+
+    # Persisted rehydration still blocks IP-literal SSRF, metadata hosts,
+    # credentials, bad schemes, control chars, and dash-prefixed tokens.
+    for bad_spec in (
+        {
+            "mode": "performance",
+            "models": ["m"],
+            "remote_endpoint": "http://169.254.169.254/latest/meta-data/",
+            "tokenizer": "google/gemma-4-E4B-it",
+        },
+        {
+            "mode": "performance",
+            "models": ["m"],
+            "remote_endpoint": "http://metadata.google.internal/v1",
+            "tokenizer": "google/gemma-4-E4B-it",
+        },
+        {
+            "mode": "performance",
+            "models": ["m"],
+            "remote_endpoint": "http://user:pass@example.com/v1",
+            "tokenizer": "google/gemma-4-E4B-it",
+        },
+        {
+            "mode": "performance",
+            "models": ["m"],
+            "remote_endpoint": "file:///etc/passwd",
+            "tokenizer": "google/gemma-4-E4B-it",
+        },
+        {
+            "mode": "performance",
+            "models": ["--evil"],
+            "num_gpus": 1,
+        },
+    ):
+        with pytest.raises(ValidationError):
+            JobSpec.model_validate_persisted(bad_spec)
+    assert dns_calls == []
+
+
+def test_specdec_draft_length_concurrency_and_tp_size_parity():
+    # Positive int and non-empty positive list accepted.
+    ok_spec = JobSpec(
+        mode="specdec",
+        models=["org/m"],
+        num_gpus=4,
+        specdec_algorithm="mtp",
+        draft_length=[2, 4],
+        specdec_concurrency=[1, 8],
+        tp_size=4,
+    )
+    assert validate_job_spec(ok_spec) == []
+
+    # Reject <= 0, empty lists, and booleans (scalar and list elements) for
+    # draft_length and specdec_concurrency across both Python and JSON inputs.
+    import json as _json
+
+    for field in ("draft_length", "specdec_concurrency"):
+        for bad_val in (0, -1, [], [1, 0], [2, -3], True, False, [True], [1, True]):
+            with pytest.raises(ValidationError):
+                JobSpec(
+                    mode="specdec",
+                    models=["org/m"],
+                    num_gpus=1,
+                    **{field: bad_val},
+                )
+            raw_json = _json.dumps(
+                {
+                    "mode": "specdec",
+                    "models": ["org/m"],
+                    "num_gpus": 1,
+                    field: bad_val,
+                }
+            )
+            with pytest.raises(ValidationError):
+                JobSpec.model_validate_json(raw_json)
+
+    # Defensive guard in build_argv: empty specdec_concurrency never emits
+    # a bare --specdec-concurrency flag even on an unvalidated spec.
+    unvalidated = JobSpec.model_construct(
+        mode="specdec",
+        models=["org/m"],
+        num_gpus=1,
+        specdec_concurrency=[],
+    )
+    assert "--specdec-concurrency" not in build_argv(unvalidated)
+
+    # tp_size > num_gpus fails validation locally, matching gbench/cli.py.
+    bad_tp = JobSpec(
+        mode="specdec",
+        models=["org/m"],
+        num_gpus=2,
+        tp_size=4,
+    )
+    errs = validate_job_spec(bad_tp)
+    assert any("--tp-size (4) cannot exceed --num-gpus (2)" in e for e in errs)
+
+    # Remote specdec does not enforce local num_gpus against tp_size.
+    remote_tp = JobSpec(
+        mode="specdec",
+        models=["org/m"],
+        remote_endpoint="http://127.0.0.1:8000/v1",
+        tokenizer="org/m",
+        tp_size=4,
+    )
+    assert not any("--tp-size" in e for e in validate_job_spec(remote_tp))
+
+
+def test_schema_resolves_suite_aliases_for_logprob_exemption(monkeypatch):
+    from gbench.runners.eval_suites import base as eval_base
+
+    monkeypatch.setitem(eval_base.RENAMED_SUITES, "legacy_wmdp_alias", "wmdp")
+    monkeypatch.setitem(
+        eval_base.RENAMED_SUITES, "legacy_gsm8k_alias", "gsm8k"
+    )
+
+    # Renamed logprob suite stays exempt from default max_output_tokens check.
+    spec = JobSpec(
+        mode="evals",
+        models=["org/m"],
+        num_gpus=1,
+        evals=["legacy_wmdp_alias"],
+        max_model_len=4096,
+    )
+    assert spec.max_output_tokens is None
+
+    # Renamed generative suite is still rejected when window is too small.
+    with pytest.raises(ValidationError, match="max_output_tokens"):
+        JobSpec(
+            mode="evals",
+            models=["org/m"],
+            num_gpus=1,
+            evals=["legacy_gsm8k_alias"],
+            max_model_len=4096,
+        )

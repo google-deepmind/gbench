@@ -799,6 +799,11 @@ export function clientSideSpecWarnings(
         '--tool-call-parser is required locally when --specdec-verify-golden is enabled.',
       );
     }
+    if (!isRemote && spec.tp_size != null && spec.tp_size > (spec.num_gpus || 1)) {
+      issues.push(
+        `--tp-size (${spec.tp_size}) cannot exceed --num-gpus (${spec.num_gpus || 1}).`,
+      );
+    }
   }
 
   return issues;

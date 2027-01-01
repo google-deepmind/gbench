@@ -152,7 +152,7 @@ class _FakeExecutor:
     ) -> Dict[str, Any]:
         if job_id not in self.jobs:
             raise KeyError(job_id)
-        spec = JobSpec.model_validate(self.jobs[job_id]["spec"])
+        spec = JobSpec.model_validate_persisted(self.jobs[job_id]["spec"])
         if not enqueue:
             return {"spec": spec.model_dump(), "job": None}
         return await self.enqueue(spec)
@@ -641,7 +641,16 @@ def test_plugin_bundle_end_to_end_cloud_run_behaviors(tmp_path):
         assert "id: c3\ndata: line three\n\n" in body
         assert "event: end\ndata: eof\n\n" in body
 
-        # ArtifactStore streaming download (bytes & chunked)
+        # ArtifactStore detail advertises artifacts_downloadable=True even
+        # without local_path, and streaming download works (bytes & chunked).
+        det = client.get(
+            "/api/runs/run-ext-1",
+            headers={"x-test-user": "alice"},
+        )
+        assert det.status_code == 200
+        assert det.json().get("local_path") is None
+        assert det.json()["artifacts_downloadable"] is True
+
         dl1 = client.get(
             "/api/runs/run-ext-1/download/summary.json",
             headers={"x-test-user": "alice"},
@@ -1590,3 +1599,86 @@ def test_external_csrf_allows_https_origin_behind_tls_proxy(tmp_path):
             json={"spec": valid_spec},
         )
         assert downgrade.status_code == 403
+
+
+def test_clone_enqueue_blocks_dns_rebinding_before_policy_and_ext_executor(
+    tmp_path, monkeypatch
+):
+    import socket
+
+    _app, client, ex, st, pol = _make_external_app(tmp_path)
+    hdrs = {
+        "x-test-user": "alice",
+        "X-Requested-With": "XMLHttpRequest",
+    }
+
+    # Seed a persisted job in external state store pointing at a hostname.
+    ex.jobs["ext-rebind"] = {
+        "id": "ext-rebind",
+        "status": "succeeded",
+        "priority": 0,
+        "position": 1,
+        "mode": "performance",
+        "spec": {
+            "mode": "performance",
+            "models": ["google/gemma-4-E4B-it"],
+            "remote_endpoint": "https://ext-rebind.invalid/v1",
+            "tokenizer": "google/gemma-4-E4B-it",
+        },
+        "argv": [],
+        "results_dir": "/managed",
+        "owner": "alice",
+    }
+
+    dns_calls: List[Any] = []
+
+    def _rebind_to_metadata(host, port, *args, **kwargs):
+        dns_calls.append((host, port))
+        return [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                6,
+                "",
+                ("169.254.169.254", port),
+            )
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _rebind_to_metadata)
+
+    with client:
+        # enqueue=False preview succeeds without DNS or policy/executor calls.
+        preview = client.post(
+            "/api/jobs/ext-rebind/clone",
+            headers=hdrs,
+            json={"enqueue": False},
+        )
+        assert preview.status_code == 201
+        assert dns_calls == []
+        assert len(pol.calls) == 0
+        assert len(ex.jobs) == 1
+
+        # enqueue=True must return 422 before policy.evaluate or ext_executor.enqueue.
+        res = client.post(
+            "/api/jobs/ext-rebind/clone",
+            headers=hdrs,
+            json={"enqueue": True},
+        )
+        assert res.status_code == 422
+        assert ("ext-rebind.invalid", 443) in dns_calls
+        assert len(pol.calls) == 0
+        assert len(ex.jobs) == 1
+
+        # Unresolvable DNS also returns 422 before policy/executor.
+        def _nxdomain(*args, **kwargs):
+            raise socket.gaierror("NXDOMAIN")
+
+        monkeypatch.setattr(socket, "getaddrinfo", _nxdomain)
+        res_nx = client.post(
+            "/api/jobs/ext-rebind/clone",
+            headers=hdrs,
+            json={"enqueue": True},
+        )
+        assert res_nx.status_code == 422
+        assert len(pol.calls) == 0
+        assert len(ex.jobs) == 1

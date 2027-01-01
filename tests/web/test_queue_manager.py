@@ -1379,3 +1379,394 @@ def test_scheduler_lock_prevents_concurrent_queue_managers(tmp_path):
             db2.close()
 
     asyncio.run(_run())
+
+
+def test_persisted_remote_job_skips_dns_on_read_and_rechecks_dns_at_launch(
+    tmp_path, monkeypatch
+):
+    import socket
+
+    db = JobDatabase(tmp_path / "rebind.db")
+    res_dir = tmp_path / "results"
+    script = "import sys; print('ok', flush=True); sys.exit(0)"
+    qm = QueueManager(
+        db=db,
+        results_dir=res_dir,
+        gpu_provider=lambda: [],
+        port_checker=lambda p: True,
+        process_cmd_prefix=[sys.executable, "-c", script],
+    )
+
+    # Seed a persisted remote job whose hostname does not exist in DNS, plus
+    # an unknown legacy key in spec_json.
+    persisted_spec = {
+        "mode": "performance",
+        "models": ["m"],
+        "remote_endpoint": "https://rebind-target.invalid/v1",
+        "tokenizer": "google/gemma-4-E4B-it",
+        "legacy_removed_key": 123,
+        "gcs_sync": True,
+    }
+    valid_seed = JobSpec(
+        mode="performance",
+        models=["m"],
+        remote_endpoint="http://127.0.0.1:18000/v1",
+        tokenizer="google/gemma-4-E4B-it",
+        gcs_sync=True,
+    )
+    bad_job = db.create_job(valid_seed, ["--models", "m"], str(res_dir))
+    with db._lock:
+        db._conn.execute(
+            "UPDATE jobs SET spec_json = ? WHERE id = ?",
+            (json.dumps(persisted_spec), bad_job["id"]),
+        )
+
+    dns_calls = []
+
+    def _dns_rebind_to_metadata(host, port, *args, **kwargs):
+        dns_calls.append((host, port))
+        return [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                6,
+                "",
+                ("169.254.169.254", port),
+            )
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _dns_rebind_to_metadata)
+
+    # Read/rehydration paths must NOT trigger DNS resolution.
+    refetched = db.get_job(bad_job["id"])
+    assert refetched is not None
+    prog = qm.job_progress(refetched)
+    assert prog["unit"] == "configs"
+    qm._replay_log_file(refetched, flush_tail=True)
+    cloned_preview = asyncio.run(qm.clone_job(bad_job["id"], enqueue=False))
+    assert cloned_preview["spec"]["remote_endpoint"] == (
+        "https://rebind-target.invalid/v1"
+    )
+    assert dns_calls == []
+
+    # Enqueue a second healthy job after the rebinding job and run scheduler.
+    healthy_spec = JobSpec(
+        mode="performance",
+        models=["m"],
+        remote_endpoint="http://127.0.0.1:18001/v1",
+        tokenizer="google/gemma-4-E4B-it",
+    )
+    good_job = db.create_job(healthy_spec, ["--models", "m"], str(res_dir))
+
+    async def _run():
+        await qm.start()
+        try:
+            ok = await _wait_until(
+                lambda: (
+                    db.get_job(bad_job["id"])["status"] == "failed"
+                    and db.get_job(good_job["id"])["status"] == "succeeded"
+                ),
+                timeout=5.0,
+            )
+            assert ok, (
+                db.get_job(bad_job["id"]),
+                db.get_job(good_job["id"]),
+            )
+            failed_rec = db.get_job(bad_job["id"])
+            assert failed_rec is not None
+            assert failed_rec["status"] == "failed"
+            assert "169.254.169.254" in (failed_rec["error"] or "")
+            assert failed_rec["gcs_status"] == "skipped"
+            assert db.list_leases() == []
+            assert ("rebind-target.invalid", 443) in dns_calls
+        finally:
+            await qm.stop()
+            db.close()
+
+    asyncio.run(_run())
+
+
+def test_corrupted_persisted_spec_never_crashes_progress_replay_or_scheduler(
+    tmp_path,
+):
+    db = JobDatabase(tmp_path / "corrupt.db")
+    res_dir = tmp_path / "results"
+    script = "import sys; print('healthy', flush=True); sys.exit(0)"
+    qm = QueueManager(
+        db=db,
+        results_dir=res_dir,
+        gpu_provider=lambda: [],
+        port_checker=lambda p: True,
+        process_cmd_prefix=[sys.executable, "-c", script],
+    )
+
+    valid_seed = JobSpec(
+        mode="evals",
+        models=["m"],
+        remote_endpoint="http://127.0.0.1:18002/v1",
+        tokenizer="google/gemma-4-E4B-it",
+        evals=["mmlu"],
+    )
+    corrupt_job = db.create_job(valid_seed, ["--evals", "mmlu"], str(res_dir))
+    with db._lock:
+        # Invalid spec: local run missing models and num_gpus, plus bad mode.
+        db._conn.execute(
+            "UPDATE jobs SET spec_json = ? WHERE id = ?",
+            (json.dumps({"mode": "not-a-real-mode", "models": []}), corrupt_job["id"]),
+        )
+
+    # Write a log file for the corrupt job to verify _replay_log_file still
+    # replays log lines without raising.
+    log_path = qm._job_log_path(corrupt_job["id"], create_dir=True)
+    log_path.write_text("replayed line 1\n", encoding="utf-8")
+
+    rec = db.get_job(corrupt_job["id"])
+    assert rec is not None
+    prog = qm.job_progress(rec)
+    assert prog == {
+        "completed": 0,
+        "total": None,
+        "phase": None,
+        "unit": "suites",
+    }
+    offset, _rdir, _raw = qm._replay_log_file(rec, flush_tail=True)
+    assert offset > 0
+    assert qm.get_logs(corrupt_job["id"]) == ["replayed line 1"]
+
+    # Enqueue a healthy job behind the corrupt queued job; scheduler must fail
+    # only the corrupt job and still execute the healthy job.
+    good_job = db.create_job(valid_seed, ["--evals", "mmlu"], str(res_dir))
+
+    async def _run():
+        await qm.start()
+        try:
+            ok = await _wait_until(
+                lambda: (
+                    db.get_job(corrupt_job["id"])["status"] == "failed"
+                    and db.get_job(good_job["id"])["status"] == "succeeded"
+                ),
+                timeout=5.0,
+            )
+            assert ok, (
+                db.get_job(corrupt_job["id"]),
+                db.get_job(good_job["id"]),
+            )
+            assert db.get_job(corrupt_job["id"])["error"]
+            assert db.list_leases() == []
+        finally:
+            await qm.stop()
+            db.close()
+
+    asyncio.run(_run())
+
+
+def test_cancel_during_dns_never_resurrects_or_overwrites_cancelled_status(
+    tmp_path, monkeypatch
+):
+    import socket
+    import threading
+
+    for dns_outcome in ("succeed", "fail"):
+        sub = tmp_path / dns_outcome
+        db = JobDatabase(sub / "cancel_dns.db")
+        res_dir = sub / "results"
+        script = "import sys; print('ran', flush=True); sys.exit(0)"
+        qm = QueueManager(
+            db=db,
+            results_dir=res_dir,
+            gpu_provider=lambda: [],
+            port_checker=lambda p: True,
+            process_cmd_prefix=[sys.executable, "-c", script],
+        )
+
+        seed = JobSpec(
+            mode="performance",
+            models=["m"],
+            remote_endpoint="http://127.0.0.1:18000/v1",
+            tokenizer="google/gemma-4-E4B-it",
+        )
+        job = db.create_job(seed, ["--models", "m"], str(res_dir))
+        persisted = dict(job["spec"])
+        persisted["remote_endpoint"] = "https://slow-dns.invalid/v1"
+        with db._lock:
+            db._conn.execute(
+                "UPDATE jobs SET spec_json = ? WHERE id = ?",
+                (json.dumps(persisted), job["id"]),
+            )
+
+        dns_entered = threading.Event()
+        dns_release = threading.Event()
+
+        def _blocking_dns(host, port, *args, **kwargs):
+            if host == "slow-dns.invalid":
+                dns_entered.set()
+                dns_release.wait(timeout=5.0)
+                if dns_outcome == "fail":
+                    raise socket.gaierror("DNS failed")
+                return [
+                    (
+                        socket.AF_INET,
+                        socket.SOCK_STREAM,
+                        6,
+                        "",
+                        ("127.0.0.1", port),
+                    )
+                ]
+            return [
+                (
+                    socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    6,
+                    "",
+                    ("127.0.0.1", port),
+                )
+            ]
+
+        monkeypatch.setattr(socket, "getaddrinfo", _blocking_dns)
+
+        async def _run():
+            await qm.start()
+            try:
+                entered = await _wait_until(
+                    lambda: dns_entered.is_set(), timeout=3.0
+                )
+                assert entered
+                # Cancel while scheduler is awaiting DNS in-flight.
+                cancelled = await qm.cancel_job(job["id"])
+                assert cancelled["status"] == "cancelled"
+                dns_release.set()
+                # Allow scheduler loop to finish handling the DNS result.
+                await asyncio.sleep(0.15)
+                final = db.get_job(job["id"])
+                assert final is not None
+                assert final["status"] == "cancelled"
+                assert final["pid"] is None
+                assert db.list_leases() == []
+            finally:
+                dns_release.set()
+                await qm.stop()
+                db.close()
+
+        asyncio.run(_run())
+
+
+def test_shutdown_during_dns_exits_promptly_and_dns_timeout_fails_job(
+    tmp_path, monkeypatch
+):
+    import socket
+    import threading
+
+    import gbench.web.queue_manager as qm_mod
+
+    # Part 1: shutdown while DNS is hung exits promptly without launching job.
+    db1 = JobDatabase(tmp_path / "shutdown.db")
+    res1 = tmp_path / "res1"
+    qm1 = QueueManager(
+        db=db1,
+        results_dir=res1,
+        gpu_provider=lambda: [],
+        port_checker=lambda p: True,
+        process_cmd_prefix=[sys.executable, "-c", "import sys; sys.exit(0)"],
+    )
+    seed = JobSpec(
+        mode="performance",
+        models=["m"],
+        remote_endpoint="http://127.0.0.1:18000/v1",
+        tokenizer="google/gemma-4-E4B-it",
+    )
+    j_shut = db1.create_job(seed, ["--models", "m"], str(res1))
+    persisted = dict(j_shut["spec"])
+    persisted["remote_endpoint"] = "https://hung-shutdown.invalid/v1"
+    with db1._lock:
+        db1._conn.execute(
+            "UPDATE jobs SET spec_json = ? WHERE id = ?",
+            (json.dumps(persisted), j_shut["id"]),
+        )
+
+    dns_entered = threading.Event()
+    dns_unblock = threading.Event()
+
+    def _hung_dns(host, port, *args, **kwargs):
+        if host in ("hung-shutdown.invalid", "hung-timeout.invalid"):
+            dns_entered.set()
+            dns_unblock.wait(timeout=5.0)
+            return [
+                (
+                    socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    6,
+                    "",
+                    ("127.0.0.1", port),
+                )
+            ]
+        return [
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _hung_dns)
+
+    async def _run_shutdown():
+        await qm1.start()
+        try:
+            assert await _wait_until(lambda: dns_entered.is_set(), timeout=3.0)
+            t0 = time.monotonic()
+            await qm1.stop()
+            elapsed = time.monotonic() - t0
+            assert elapsed < 2.0
+            rec = db1.get_job(j_shut["id"])
+            assert rec is not None
+            assert rec["status"] == "queued"
+            assert db1.list_leases() == []
+        finally:
+            dns_unblock.set()
+            db1.close()
+
+    asyncio.run(_run_shutdown())
+
+    # Part 2: DNS verification timeout fails only the timed-out job and
+    # continues scheduling a healthy job queued behind it.
+    dns_entered.clear()
+    dns_unblock.clear()
+    monkeypatch.setattr(qm_mod, "_DNS_VERIFY_TIMEOUT_S", 0.08)
+
+    db2 = JobDatabase(tmp_path / "timeout.db")
+    res2 = tmp_path / "res2"
+    qm2 = QueueManager(
+        db=db2,
+        results_dir=res2,
+        gpu_provider=lambda: [],
+        port_checker=lambda p: True,
+        process_cmd_prefix=[sys.executable, "-c", "import sys; sys.exit(0)"],
+    )
+    j_timeout = db2.create_job(seed, ["--models", "m"], str(res2))
+    persisted_to = dict(j_timeout["spec"])
+    persisted_to["remote_endpoint"] = "https://hung-timeout.invalid/v1"
+    with db2._lock:
+        db2._conn.execute(
+            "UPDATE jobs SET spec_json = ? WHERE id = ?",
+            (json.dumps(persisted_to), j_timeout["id"]),
+        )
+    j_good = db2.create_job(seed, ["--models", "m"], str(res2))
+
+    async def _run_timeout():
+        await qm2.start()
+        try:
+            ok = await _wait_until(
+                lambda: (
+                    db2.get_job(j_timeout["id"])["status"] == "failed"
+                    and db2.get_job(j_good["id"])["status"] == "succeeded"
+                ),
+                timeout=5.0,
+            )
+            assert ok, (
+                db2.get_job(j_timeout["id"]),
+                db2.get_job(j_good["id"]),
+            )
+            assert "timed out" in (db2.get_job(j_timeout["id"])["error"] or "")
+            assert db2.list_leases() == []
+        finally:
+            dns_unblock.set()
+            await qm2.stop()
+            db2.close()
+
+    asyncio.run(_run_timeout())

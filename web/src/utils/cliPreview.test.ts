@@ -157,6 +157,15 @@ describe('cliPreview SpecDec', () => {
     };
     expect(clientSideSpecWarnings(remote, null)).toEqual([]);
   });
+
+  it('warns when local SpecDec tp_size exceeds num_gpus', () => {
+    const bad = specdec({ num_gpus: 2, tp_size: 4 });
+    expect(clientSideSpecWarnings(bad, null).join(' ')).toContain(
+      '--tp-size (4) cannot exceed --num-gpus (2)',
+    );
+    const ok = specdec({ num_gpus: 4, tp_size: 4 });
+    expect(clientSideSpecWarnings(ok, null)).toEqual([]);
+  });
 });
 
 describe('cliPreview num_servers', () => {

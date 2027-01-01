@@ -2282,7 +2282,7 @@ export function SubmitView({
                     <input
                       type="number"
                       min={0}
-                      max={64}
+                      max={50}
                       value={spec.specdec_warmup ?? 2}
                       onChange={(e) =>
                         onChange({

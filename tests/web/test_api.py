@@ -719,3 +719,193 @@ def test_compare_rejects_duplicate_run_ids(tmp_path):
         )
         assert response.status_code == 400
         assert "distinct" in response.json()["detail"]
+
+
+def test_clone_legacy_job_and_run_detail_artifacts_downloadable_and_listen_url(
+    tmp_path,
+):
+    from gbench.web.app import _format_listen_url
+
+    assert _format_listen_url("127.0.0.1", 8765) == "http://127.0.0.1:8765"
+    assert (
+        _format_listen_url("127.0.0.1", 8765, tls_enabled=True)
+        == "https://127.0.0.1:8765"
+    )
+    assert _format_listen_url("::1", 8765) == "http://[::1]:8765"
+    assert (
+        _format_listen_url("::1", 8765, tls_enabled=True)
+        == "https://[::1]:8765"
+    )
+    assert _format_listen_url("[::1]", 8765) == "http://[::1]:8765"
+
+    app, client, results_dir = _build_test_client(tmp_path)
+    _seed_run(results_dir, "04-12-130000", acc=88.0)
+    headers = {"Authorization": "Bearer bootstrap-secret-token-1234567890"}
+
+    # Seed a legacy persisted job containing an extra unknown key.
+    job = app.state.db.create_job(
+        spec=JobSpec(
+            mode="performance",
+            models=["m"],
+            remote_endpoint="http://127.0.0.1:18000/v1",
+            tokenizer="google/gemma-4-E4B-it",
+        ),
+        argv=[],
+        results_dir=str(results_dir),
+    )
+    raw_spec = dict(job["spec"])
+    raw_spec["legacy_removed_field"] = "drop-me"
+    with app.state.db._lock:
+        app.state.db._conn.execute(
+            "UPDATE jobs SET spec_json = ? WHERE id = ?",
+            (json.dumps(raw_spec), job["id"]),
+        )
+
+    with client:
+        assert client.post("/api/queue/pause", headers=headers).status_code == 200
+        cloned = client.post(
+            f"/api/jobs/{job['id']}/clone",
+            headers=headers,
+            json={"enqueue": True},
+        )
+        assert cloned.status_code == 201
+        assert "legacy_removed_field" not in cloned.json()["spec"]
+
+        # Local run exposes artifacts_downloadable=True
+        local_detail = client.get("/api/runs/04-12-130000", headers=headers)
+        assert local_detail.status_code == 200
+        assert local_detail.json()["artifacts_downloadable"] is True
+
+        # GCS-only run (no local_path, no external ArtifactStore) exposes False
+        orig_detail = app.state.gcs_sync.get_run_detail
+
+        def _fake_gcs_only(run_id: str):
+            if run_id == "04-12-140000":
+                return {
+                    "run_id": "04-12-140000",
+                    "source": "gcs",
+                    "local_path": None,
+                    "gcs_prefix": "gbench-runs/04-12-140000",
+                    "files": ["summary.json"],
+                    "results": [],
+                }
+            return orig_detail(run_id)
+
+        app.state.gcs_sync.get_run_detail = _fake_gcs_only
+        gcs_detail = client.get("/api/runs/04-12-140000", headers=headers)
+        assert gcs_detail.status_code == 200
+        assert gcs_detail.json()["artifacts_downloadable"] is False
+
+
+def test_clone_enqueue_rechecks_dns_and_preview_skips_dns_or_returns_422_on_corrupt(
+    tmp_path, monkeypatch
+):
+    import asyncio
+    import socket
+
+    app, client, results_dir = _build_test_client(tmp_path)
+    headers = {"Authorization": "Bearer bootstrap-secret-token-1234567890"}
+
+    seed = app.state.db.create_job(
+        spec=JobSpec(
+            mode="performance",
+            models=["m"],
+            remote_endpoint="http://127.0.0.1:18000/v1",
+            tokenizer="google/gemma-4-E4B-it",
+        ),
+        argv=[],
+        results_dir=str(results_dir),
+    )
+    persisted_spec = dict(seed["spec"])
+    persisted_spec["remote_endpoint"] = "https://rebound.invalid/v1"
+    with app.state.db._lock:
+        app.state.db._conn.execute(
+            "UPDATE jobs SET status = 'succeeded', spec_json = ? WHERE id = ?",
+            (json.dumps(persisted_spec), seed["id"]),
+        )
+
+    corrupt = app.state.db.create_job(
+        spec=JobSpec(
+            mode="performance",
+            models=["m"],
+            remote_endpoint="http://127.0.0.1:18000/v1",
+            tokenizer="google/gemma-4-E4B-it",
+        ),
+        argv=[],
+        results_dir=str(results_dir),
+    )
+    with app.state.db._lock:
+        app.state.db._conn.execute(
+            "UPDATE jobs SET status = 'succeeded', spec_json = ? WHERE id = ?",
+            (json.dumps({"mode": "bad-mode"}), corrupt["id"]),
+        )
+
+    dns_calls = []
+
+    def _rebind_dns(host, port, *args, **kwargs):
+        dns_calls.append((host, port))
+        return [
+            (
+                socket.AF_INET,
+                socket.SOCK_STREAM,
+                6,
+                "",
+                ("169.254.169.254", port),
+            )
+        ]
+
+    monkeypatch.setattr(socket, "getaddrinfo", _rebind_dns)
+
+    with client:
+        assert client.post("/api/queue/pause", headers=headers).status_code == 200
+        before_count = len(app.state.db.list_jobs())
+
+        # enqueue=False preview must succeed with 0 DNS calls.
+        preview = client.post(
+            f"/api/jobs/{seed['id']}/clone",
+            headers=headers,
+            json={"enqueue": False},
+        )
+        assert preview.status_code == 201
+        assert preview.json()["spec"]["remote_endpoint"] == (
+            "https://rebound.invalid/v1"
+        )
+        assert dns_calls == []
+
+        # enqueue=False on corrupt persisted spec returns 422 (not 500).
+        bad_preview = client.post(
+            f"/api/jobs/{corrupt['id']}/clone",
+            headers=headers,
+            json={"enqueue": False},
+        )
+        assert bad_preview.status_code == 422
+
+        # enqueue=True re-verifies DNS and blocks SSRF rebinding with 422.
+        rebound = client.post(
+            f"/api/jobs/{seed['id']}/clone",
+            headers=headers,
+            json={"enqueue": True},
+        )
+        assert rebound.status_code == 422
+        assert len(dns_calls) == 1
+        assert len(app.state.db.list_jobs()) == before_count
+
+        # Direct QueueManager.clone_job(enqueue=True) also blocks rebound DNS.
+        with pytest.raises(ValueError, match="169.254.169.254"):
+            asyncio.run(
+                app.state.queue_manager.clone_job(seed["id"], enqueue=True)
+            )
+        assert len(app.state.db.list_jobs()) == before_count
+
+        # socket.gaierror also returns 422 on enqueue=True with no DB insert.
+        def _gaierror(*args, **kwargs):
+            raise socket.gaierror("NXDOMAIN")
+
+        monkeypatch.setattr(socket, "getaddrinfo", _gaierror)
+        nx = client.post(
+            f"/api/jobs/{seed['id']}/clone",
+            headers=headers,
+            json={"enqueue": True},
+        )
+        assert nx.status_code == 422
+        assert len(app.state.db.list_jobs()) == before_count

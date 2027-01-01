@@ -44,6 +44,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from gbench.utils.redaction import register_secret
@@ -89,6 +90,7 @@ from gbench.web.security import (
     validate_allowed_origins,
     validate_artifact_rel_path,
     validate_hosted_auth_token,
+    validate_remote_endpoint,
     validate_run_id,
 )
 
@@ -1111,6 +1113,8 @@ def create_app(
                 return await eff_executor.clone_job(job_id, enqueue=False)
             except KeyError:
                 raise HTTPException(status_code=404, detail="Job not found")
+            except (ValidationError, ValueError) as exc:
+                raise HTTPException(status_code=422, detail=[str(exc)])
 
         existing = eff_state.get_job(job_id) if eff_state is not None else None
         priority = 0
@@ -1122,9 +1126,17 @@ def create_app(
                 preview = await eff_executor.clone_job(job_id, enqueue=False)
             except KeyError:
                 raise HTTPException(status_code=404, detail="Job not found")
+            except (ValidationError, ValueError) as exc:
+                raise HTTPException(status_code=422, detail=[str(exc)])
             raw_spec = preview["spec"]
         try:
-            spec = JobSpec.model_validate(raw_spec)
+            spec = JobSpec.model_validate_persisted(raw_spec)
+            if spec.remote_endpoint:
+                await asyncio.to_thread(
+                    validate_remote_endpoint,
+                    spec.remote_endpoint,
+                    resolve_dns=True,
+                )
         except Exception as exc:
             raise HTTPException(status_code=422, detail=[str(exc)])
         return await _enqueue_with_policy(
@@ -1249,6 +1261,13 @@ def create_app(
         )
         if detail is None:
             raise HTTPException(status_code=404, detail="Run not found")
+        if "artifacts_downloadable" not in detail:
+            detail = {
+                **detail,
+                "artifacts_downloadable": bool(
+                    ext_artifacts is not None or detail.get("local_path")
+                ),
+            }
         return detail
 
     @app.get("/api/runs/{run_id}/traces/{suite}")
@@ -1364,6 +1383,19 @@ def create_app(
         )
 
     return app
+
+
+def _format_listen_url(
+    host: str, port: int, *, tls_enabled: bool = False
+) -> str:
+    """Format the listen URL with scheme and IPv6 host brackets."""
+    scheme = "https" if tls_enabled else "http"
+    clean = (host or "").strip()
+    if ":" in clean and not (clean.startswith("[") and clean.endswith("]")):
+        host_part = f"[{clean}]"
+    else:
+        host_part = clean
+    return f"{scheme}://{host_part}:{port}"
 
 
 def _default_port() -> int:
@@ -1556,7 +1588,7 @@ def cli_main(argv: Optional[List[str]] = None) -> int:
         providers=providers,
         remote_only=args.remote_only,
     )
-    url = f"http://{host}:{args.port}"
+    url = _format_listen_url(host, args.port, tls_enabled=args.tls_enabled)
     print(f"\ngbench-web listening on {url}")
     if auth_provider is None or auth_provider.mode == "local_token":
         if configured_token is not None:

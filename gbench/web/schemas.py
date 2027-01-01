@@ -24,6 +24,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -240,6 +241,36 @@ class JobSpec(BaseModel):
             raise ValueError(f"{info.field_name} values must be >= 1")
         return value
 
+    @field_validator("draft_length", "specdec_concurrency", mode="before")
+    @classmethod
+    def _reject_bool_int_or_list(cls, value: Any, info: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError(f"{info.field_name} must be an integer >= 1")
+        if isinstance(value, (list, tuple)) and any(
+            isinstance(v, bool) for v in value
+        ):
+            raise ValueError(
+                f"{info.field_name} values must be integers >= 1"
+            )
+        return value
+
+    @field_validator("draft_length", "specdec_concurrency")
+    @classmethod
+    def _validate_positive_int_or_list(
+        cls, value: Optional[Union[int, List[int]]], info: Any
+    ) -> Optional[Union[int, List[int]]]:
+        if value is None:
+            return None
+        if isinstance(value, int):
+            if value < 1:
+                raise ValueError(f"{info.field_name} must be >= 1")
+            return value
+        if not value:
+            raise ValueError(f"{info.field_name} must not be empty")
+        if any(v < 1 for v in value):
+            raise ValueError(f"{info.field_name} values must be >= 1")
+        return value
+
     @field_validator("max_model_len")
     @classmethod
     def _validate_max_model_len(cls, value: Optional[int]) -> Optional[int]:
@@ -305,10 +336,34 @@ class JobSpec(BaseModel):
 
     @field_validator("remote_endpoint")
     @classmethod
-    def _validate_endpoint(cls, value: Optional[str]) -> Optional[str]:
+    def _validate_endpoint(
+        cls, value: Optional[str], info: ValidationInfo
+    ) -> Optional[str]:
         if value is None or not value.strip():
             return None
-        return validate_remote_endpoint(value.strip())
+        ctx = info.context if isinstance(info.context, dict) else None
+        resolve_dns = True if not ctx else bool(ctx.get("resolve_dns", True))
+        return validate_remote_endpoint(
+            value.strip(), resolve_dns=resolve_dns
+        )
+
+    @classmethod
+    def model_validate_persisted(cls, data: Any) -> "JobSpec":
+        """Rehydrate a persisted JobSpec without blocking DNS resolution.
+
+        Drops unknown top-level keys from legacy SQLite rows so field removals
+        do not fail ``extra="forbid"``, while preserving all syntax, scheme,
+        credential, IP-literal SSRF, token, and cross-field security checks.
+        """
+        if isinstance(data, cls):
+            return data
+        if isinstance(data, dict):
+            known = cls.model_fields
+            filtered = {k: v for k, v in data.items() if k in known}
+            return cls.model_validate(
+                filtered, context={"resolve_dns": False}
+            )
+        return cls.model_validate(data, context={"resolve_dns": False})
 
     @field_validator("tokenizer_trust_remote_code")
     @classmethod
@@ -451,14 +506,21 @@ class JobSpec(BaseModel):
                 and self.max_model_len > 0
                 and self.evals
             ):
+                from gbench.runners.eval_suites import resolve_suite_name
                 from gbench.smoke import COMPLETION_LOGPROB_SUITES
 
-                tokens = [
+                raw_tokens = [
                     sub.strip().lower()
                     for item in self.evals
                     for sub in str(item).split(",")
                     if sub.strip()
                 ]
+                tokens: List[str] = []
+                for tok in raw_tokens:
+                    try:
+                        tokens.append(resolve_suite_name(tok))
+                    except ValueError:
+                        tokens.append(tok)
                 logprob_only_default = bool(tokens) and all(
                     t in COMPLETION_LOGPROB_SUITES for t in tokens
                 )

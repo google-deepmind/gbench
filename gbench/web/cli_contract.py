@@ -491,7 +491,8 @@ def build_argv(
                 if isinstance(spec.specdec_concurrency, list)
                 else [spec.specdec_concurrency]
             )
-            argv.extend(["--specdec-concurrency", *[str(x) for x in cs]])
+            if cs:
+                argv.extend(["--specdec-concurrency", *[str(x) for x in cs]])
         if spec.specdec_max_output_tokens is not None:
             argv.append(
                 f"--specdec-max-output-tokens={spec.specdec_max_output_tokens}"
@@ -666,6 +667,14 @@ def validate_job_spec(
     planned_suites = _validate_eval_options(args, errors)
 
     if getattr(args, "specdec", False) or getattr(args, "specdec_only", False):
+        if not remote and getattr(args, "tp_size", None) is not None:
+            eff_ng = getattr(args, "num_gpus", None) or 1
+            if int(args.tp_size) > int(eff_ng):
+                errors.append(
+                    f"--tp-size ({args.tp_size}) cannot exceed "
+                    f"--num-gpus ({eff_ng})"
+                )
+
         from gbench.runners.specdec import build_vllm_speculative_config
 
         try:
