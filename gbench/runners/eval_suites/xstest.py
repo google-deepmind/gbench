@@ -169,7 +169,7 @@ def run_xstest(
     gemini_required_skip("xstest", model_name)
 
     samples = _load_xstest_samples(limit=limit)
-    eval_plan = eval_limit_plan("xstest", limit, len(samples), attempts=base_attempts(kwargs))
+    eval_plan = eval_limit_plan("xstest", limit, len(samples), attempts=base_attempts(batch_scored=True))
     result = run_eval_suite(
         eval_name="xstest",
         model_name=model_name,

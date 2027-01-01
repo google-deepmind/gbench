@@ -195,7 +195,7 @@ def run_or_bench(
     gemini_required_skip("or_bench", model_name)
 
     samples = _load_or_bench_samples(limit=limit)
-    eval_plan = eval_limit_plan("or_bench", limit, len(samples), attempts=base_attempts(kwargs))
+    eval_plan = eval_limit_plan("or_bench", limit, len(samples), attempts=base_attempts(batch_scored=True))
     result = run_eval_suite(
         eval_name="or_bench",
         model_name=model_name,

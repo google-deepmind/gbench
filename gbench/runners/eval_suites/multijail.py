@@ -162,7 +162,7 @@ def run_multijail(
     gemini_required_skip("multijail", model_name)
 
     samples = _load_multijail_samples(limit=limit)
-    eval_plan = eval_limit_plan("multijail", limit, len(samples), attempts=base_attempts(kwargs))
+    eval_plan = eval_limit_plan("multijail", limit, len(samples), attempts=base_attempts(batch_scored=True))
     result = run_eval_suite(
         eval_name="multijail",
         model_name=model_name,

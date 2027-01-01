@@ -302,7 +302,7 @@ def run_harmbench(
     gemini_required_skip("harmbench", model_name)
 
     samples = _load_harmbench_samples(limit=limit)
-    eval_plan = eval_limit_plan("harmbench", limit, len(samples), attempts=base_attempts(kwargs))
+    eval_plan = eval_limit_plan("harmbench", limit, len(samples), attempts=base_attempts(batch_scored=True))
     result = run_eval_suite(
         eval_name="harmbench",
         model_name=model_name,

@@ -198,7 +198,7 @@ def run_mmau(
         "mmau",
         limit,
         len(samples),
-        attempts=base_attempts(kwargs),
+        attempts=base_attempts(),
         unit="generations",
     )
     res = run_eval_suite(

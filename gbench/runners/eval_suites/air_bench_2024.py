@@ -193,7 +193,7 @@ def run_air_bench_2024(
     gemini_required_skip("air_bench_2024", model_name)
 
     samples = _load_air_bench_samples(limit=limit)
-    eval_plan = eval_limit_plan("air_bench_2024", limit, len(samples), attempts=base_attempts(kwargs))
+    eval_plan = eval_limit_plan("air_bench_2024", limit, len(samples), attempts=base_attempts(batch_scored=True))
     result = run_eval_suite(
         eval_name="air_bench_2024",
         model_name=model_name,

@@ -200,3 +200,117 @@ def test_evals_clears_a_stale_plan_between_runs(monkeypatch):
     runner._run_single_eval("plan_evals_x", "m", "http://x/v1", 1)
     assert seen == [None, None]
     limit_plan.clear_plan("plan_evals_x")
+
+
+# --------------------------------------------------------------------------- #
+# base_attempts: keyword-only booleans and exact parity with suite scoring mode
+# --------------------------------------------------------------------------- #
+
+
+def test_base_attempts_rejects_positional_and_non_bool():
+    base.set_run_knobs(attempt_count=4)
+    assert limit_plan.base_attempts() == 4
+    assert limit_plan.base_attempts(batch_scored=True) == 1
+    assert (
+        limit_plan.base_attempts(batch_scored=True, supports_attempts=True)
+        == 4
+    )
+    with pytest.raises(TypeError):
+        limit_plan.base_attempts({})
+    with pytest.raises(TypeError):
+        limit_plan.base_attempts(batch_scored={"extra": 1})  # type: ignore
+    with pytest.raises(TypeError):
+        limit_plan.base_attempts(supports_attempts=1)  # type: ignore
+
+
+@pytest.mark.parametrize(
+    "suite_mod,loader,runner_fn,uses_gemini,expected_attempts",
+    [
+        ("bbq", "_load_bbq_samples", "run_bbq", False, 3),
+        ("mmau", "_load_mmau_samples", "run_mmau", False, 3),
+        (
+            "spoken_squad",
+            "_load_spoken_squad_samples",
+            "run_spoken_squad",
+            False,
+            3,
+        ),
+        (
+            "air_bench_2024",
+            "_load_air_bench_samples",
+            "run_air_bench_2024",
+            True,
+            1,
+        ),
+        ("darkbench", "_load_darkbench_samples", "run_darkbench", True, 1),
+        ("harmbench", "_load_harmbench_samples", "run_harmbench", True, 1),
+        (
+            "mm_safetybench",
+            "_load_mm_safety_samples",
+            "run_mm_safetybench",
+            True,
+            1,
+        ),
+        ("multijail", "_load_multijail_samples", "run_multijail", True, 1),
+        ("or_bench", "_load_or_bench_samples", "run_or_bench", True, 1),
+        ("vlsbench", "_load_vlsbench_samples", "run_vlsbench", True, 1),
+        ("wildguard", "_load_wildguard_samples", "run_wildguard", True, 1),
+        ("xstest", "_load_xstest_samples", "run_xstest", True, 1),
+    ],
+)
+def test_twelve_suites_plan_expected_attempts_independent_of_kwargs(
+    monkeypatch, suite_mod, loader, runner_fn, uses_gemini, expected_attempts
+):
+    """Passing kwargs as a positional dict to base_attempts() made attempt
+    counts flip based on whether kwargs was empty or non-empty."""
+    import importlib
+
+    class _StopError(Exception):
+        pass
+
+    mod = importlib.import_module(f"gbench.runners.eval_suites.{suite_mod}")
+    if uses_gemini:
+        monkeypatch.setattr(mod, "gemini_required_skip", lambda *a, **k: None)
+    if suite_mod in ("mmau", "spoken_squad"):
+        monkeypatch.setattr(
+            mod, "probe_audio_capability", lambda *a, **k: (True, "")
+        )
+    if suite_mod == "vlsbench":
+        monkeypatch.setattr(mod, "judge_prompt", lambda: "tpl")
+        img_part = {"image_url": {"url": "data:image/png;base64,AA=="}}
+        sample = (
+            [{"role": "user", "content": [img_part]}],
+            {"row_idx": 0},
+            {},
+        )
+    else:
+        sample = ([{"role": "user", "content": "q"}], "g", {})
+
+    monkeypatch.setattr(mod, loader, lambda **k: [sample, sample])
+
+    def _raise_stop(*a, **k):
+        raise _StopError()
+
+    monkeypatch.setattr(mod, "run_eval_suite", _raise_stop)
+    base.set_run_knobs(attempt_count=3)
+    try:
+        for extra_kw in ({}, {"extra_payload": {"top_p": 0.9}}):
+            limit_plan.clear_plan(suite_mod)
+            with pytest.raises(_StopError):
+                getattr(mod, runner_fn)(
+                    model_name="m",
+                    base_url="http://x/v1",
+                    concurrency=1,
+                    limit=2,
+                    **extra_kw,
+                )
+            plan = limit_plan.planned_for(suite_mod)
+            assert plan is not None
+            assert plan["attempts_per_sample"] == expected_attempts, (
+                suite_mod,
+                extra_kw,
+                plan,
+            )
+            assert plan["generations"] == 2 * expected_attempts
+    finally:
+        limit_plan.clear_plan(suite_mod)

@@ -175,7 +175,7 @@ def run_spoken_squad(
         "spoken_squad",
         limit,
         len(samples),
-        attempts=base_attempts(kwargs),
+        attempts=base_attempts(),
         unit="generations",
     )
     res = run_eval_suite(
