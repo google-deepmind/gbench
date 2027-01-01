@@ -764,6 +764,11 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    "(merge_shards); a run that is not sharded is scored as "
                    "before; the reason of a shard is the shared one "
                    "(finalize_shard_fields)")},
+    'base': {"code_fp": '76d5b4ed86523c53',
+        "reason": ('transport retry only: a chat request waits before it is '
+                   'tried again after HTTP 408, 425, 429 or 5xx, and is not '
+                   'repeated after another 4xx; no request body, reply, or '
+                   'scoring changes')},
 }
 
 
@@ -1423,7 +1428,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "0033ab6ede5aba0f",
     "babyvision": "1cac62bd81373b8b",
-    "base": "6fbe92d299bcf459",
+    "base": "76d5b4ed86523c53",
     "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",
