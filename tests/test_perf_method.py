@@ -150,6 +150,13 @@ def test_methodology_record_shape():
     assert "itl_metric4" in rec["methodology_version"]
 
 
+@pytest.mark.parametrize("pillar", ["serving", "stress", "specdec"])
+def test_streaming_pillars_pin_sse_framing(pillar):
+    rec = methodology_record(pillar)
+    version = rec["methodology_components"]["sse_framing"]
+    assert f"sse_framing{version}" in rec["methodology_version"]
+
+
 def test_synthetic_stall_the_v1_sum_hid():
     """Synthetic histogram shaped like rep 1 of multimodal at 0.63 req/s (client saw a
     1157 ms P99 gap, the server value read 25 ms): 60% <= 10 ms, 70% <= 25 ms, the

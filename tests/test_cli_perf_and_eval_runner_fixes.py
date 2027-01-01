@@ -56,20 +56,17 @@ def test_specdec_stream_counts_delta_reasoning_without_polluting_reply(
     monkeypatch,
 ):
     lines = [
-        b'data: {"choices":[{"delta":{"reasoning":"step 1 "}}]}\n',
-        b'data: {"choices":[{"delta":{"reasoning":"step 2"}}]}\n',
-        b'data: {"choices":[{"delta":{"content":"final"}}]}\n',
+        b'data: {"choices":[{"delta":{"reasoning":"step 1 "}}]}\n\n',
+        b'data: {"choices":[{"delta":{"reasoning":"step 2"}}]}\n\n',
+        b'data: {"choices":[{"delta":{"content":"final"}}]}\n\n',
         b'data: {"choices":[],"usage":{"prompt_tokens":10,'
-        b'"completion_tokens":3}}\n',
-        b"data: [DONE]\n",
+        b'"completion_tokens":3}}\n\n',
+        b"data: [DONE]\n\n",
     ]
     clock = iter([1.0, 1.05, 1.25])  # t_start, t_first (reasoning!), t_end
 
     class _FakeContent:
-        def __aiter__(self):
-            return self._gen()
-
-        async def _gen(self):
+        async def iter_any(self):
             for ln in lines:
                 yield ln
 

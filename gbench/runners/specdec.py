@@ -403,12 +403,8 @@ async def _run_streaming_turn(
             body = await resp.text()
             raise RuntimeError(f"HTTP {resp.status} from {endpoint_url}: {body[:300]}")
 
-        async for raw_line in resp.content:
-            line = raw_line.decode("utf-8", errors="replace").strip()
-            if not line or not line.startswith("data:"):
-                continue
-            data_str = line[5:].strip()
-            if data_str == "[DONE]":
+        async for data_str in sse.iter_payloads(resp.content.iter_any()):
+            if sse.is_done(data_str):
                 break
             try:
                 obj = json.loads(data_str)

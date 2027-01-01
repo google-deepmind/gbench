@@ -1426,15 +1426,16 @@ def test_a_served_reply_without_visible_text_is_measured_not_lost(monkeypatch):
     import asyncio, json as _json
     from gbench.runners import stress as S
 
+    class _Content:
+        async def iter_any(self):
+            for obj in ({"choices": [{"text": ""}]}, {"choices": [{"text": "", "finish_reason": "length"}]},
+                        {"choices": [], "usage": {"prompt_tokens": 5, "completion_tokens": 8}}):
+                yield ("data: " + _json.dumps(obj) + "\n\n").encode()
+            yield b"data: [DONE]\n\n"
+
     class _Resp:
         status = 200
-        def __init__(self):
-            async def gen():
-                for obj in ({"choices": [{"text": ""}]}, {"choices": [{"text": "", "finish_reason": "length"}]},
-                            {"choices": [], "usage": {"prompt_tokens": 5, "completion_tokens": 8}}):
-                    yield ("data: " + _json.dumps(obj) + "\n").encode()
-                yield b"data: [DONE]\n"
-            self.content = gen()
+        content = _Content()
         async def __aenter__(self): return self
         async def __aexit__(self, *a): return False
 
