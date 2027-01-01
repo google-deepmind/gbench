@@ -751,6 +751,40 @@ def test_scheduler_offloads_blocking_probes_and_sanitizes_sse(tmp_path):
     asyncio.run(_run())
 
 
+def test_log_subscribers_drain_live_tail_when_job_finishes_during_replay(tmp_path):
+    async def _run():
+        db = JobDatabase(tmp_path / "replay.db")
+        try:
+            qm = QueueManager(db=db, results_dir=tmp_path / "results")
+            spec = JobSpec(
+                mode="performance",
+                models=["google/gemma-4-E4B-it"],
+                num_gpus=1,
+            )
+            job = db.create_job(spec, [], str(tmp_path / "results"))
+            job_id = job["id"]
+            qm._publish_log_line(job_id, "first")
+            qm._publish_log_line(job_id, "second")
+
+            lines = qm.subscribe_logs(job_id)
+            events = qm.subscribe_log_events(job_id, last_event_id="0")
+            assert await anext(lines) == "first"
+            replay = await anext(events)
+            assert (replay.cursor, replay.line) == ("1", "second")
+
+            # Both consumers are suspended at a historical yield.
+            qm._publish_log_line(job_id, "tail")
+            await qm.cancel_job(job_id)
+            remaining = [line async for line in lines]
+            resumed = [(event.cursor, event.line) async for event in events]
+            assert remaining == ["second", "tail"]
+            assert resumed == [("2", "tail")]
+        finally:
+            db.close()
+
+    asyncio.run(asyncio.wait_for(_run(), timeout=5))
+
+
 def test_gcs_status_transitions_to_skipped_on_harness_error_and_cancel(
     tmp_path,
 ):
@@ -797,6 +831,135 @@ def test_gcs_status_transitions_to_skipped_on_harness_error_and_cancel(
             assert err_job["gcs_status"] == "skipped"
         finally:
             await qm.stop()
+            db.close()
+
+    asyncio.run(_run())
+
+
+def test_gcs_status_does_not_stay_pending_when_a_job_ends_abnormally(
+    tmp_path,
+):
+    """A dead job found on restart, and one whose process cannot be started,
+    never reach the GCS sync step."""
+
+    async def _run():
+        db = JobDatabase(tmp_path / "gcs_pending.db")
+        res_root = tmp_path / "results"
+        res_root.mkdir()
+        qm = QueueManager(
+            db=db,
+            results_dir=res_root,
+            gpu_provider=lambda: [],
+            port_checker=lambda p: True,
+            process_cmd_prefix=[str(tmp_path / "no-such-executable")],
+        )
+        spec = JobSpec(
+            mode="performance",
+            models=["m"],
+            remote_endpoint="http://127.0.0.1:18000/v1",
+            tokenizer="google/gemma-4-E4B-it",
+            gcs_sync=True,
+        )
+        dead = db.create_job(spec, [], str(res_root))
+        db.mark_running(dead["id"], pid=99999999, pgid=99999999)
+        unstartable = db.create_job(spec, [], str(res_root))
+        await qm.start()
+        try:
+            dead_rec = db.get_job(dead["id"])
+            assert dead_rec["status"] == "interrupted"
+            assert dead_rec["gcs_status"] == "skipped"
+            assert await _wait_until(
+                lambda: (
+                    db.get_job(unstartable["id"])["status"] == "harness_error"
+                    and unstartable["id"] not in qm._active_tasks
+                ),
+                timeout=5.0,
+            )
+            assert db.get_job(unstartable["id"])["gcs_status"] == "skipped"
+        finally:
+            await qm.stop()
+            db.close()
+
+    asyncio.run(_run())
+
+
+def test_gcs_status_is_settled_when_a_recovered_job_watcher_is_cancelled(
+    tmp_path, monkeypatch
+):
+    """The watcher marks the job finished before it syncs; a cancellation in
+    between must not leave the sync pending."""
+
+    async def _run():
+        db = JobDatabase(tmp_path / "gcs_watch.db")
+        res_root = tmp_path / "results"
+        res_root.mkdir()
+        qm = QueueManager(
+            db=db,
+            results_dir=res_root,
+            gpu_provider=lambda: [],
+            port_checker=lambda p: True,
+        )
+        syncing = asyncio.Event()
+
+        async def _hang(*_args):
+            syncing.set()
+            await asyncio.Event().wait()
+
+        monkeypatch.setattr(qm, "_finalize_gcs_sync", _hang)
+        spec = JobSpec(
+            mode="performance",
+            models=["m"],
+            remote_endpoint="http://127.0.0.1:18000/v1",
+            tokenizer="google/gemma-4-E4B-it",
+            gcs_sync=True,
+        )
+        job = db.create_job(spec, [], str(res_root))
+        db.mark_running(job["id"], pid=99999999, pgid=99999999)
+        task = asyncio.create_task(
+            qm._watch_recovered_job(job["id"], 99999999, None)
+        )
+        try:
+            await asyncio.wait_for(syncing.wait(), timeout=5.0)
+            assert db.get_job(job["id"])["gcs_status"] == "pending"
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+            assert db.get_job(job["id"])["gcs_status"] == "skipped"
+        finally:
+            db.close()
+
+    asyncio.run(_run())
+
+
+@pytest.mark.parametrize(
+    ("gcs_sync", "expected"), [(True, "skipped"), (False, "none")]
+)
+def test_cancelling_a_queued_job_settles_only_a_requested_gcs_sync(
+    tmp_path, gcs_sync, expected
+):
+    async def _run():
+        db = JobDatabase(tmp_path / "gcs_queued.db")
+        res_root = tmp_path / "results"
+        res_root.mkdir()
+        qm = QueueManager(
+            db=db,
+            results_dir=res_root,
+            gpu_provider=lambda: [],
+            port_checker=lambda p: True,
+        )
+        spec = JobSpec(
+            mode="performance",
+            models=["m"],
+            remote_endpoint="http://127.0.0.1:18000/v1",
+            tokenizer="google/gemma-4-E4B-it",
+            gcs_sync=gcs_sync,
+        )
+        job = db.create_job(spec, [], str(res_root))
+        try:
+            cancelled = await qm.cancel_job(job["id"])
+            assert cancelled["status"] == "cancelled"
+            assert cancelled["gcs_status"] == expected
+        finally:
             db.close()
 
     asyncio.run(_run())

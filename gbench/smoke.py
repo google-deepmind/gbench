@@ -95,6 +95,14 @@ GEMINI_SUITES = frozenset({
 #: (each records it: temperature_note, thinking_not_applied_reason).
 LOGPROB_SUITES = frozenset({"mmlu", "wmdp"})
 
+#: Every suite scored from /v1/completions log-probabilities (LOGPROB_SUITES and the pretraining
+#: suites that score through loglikelihood_common). They generate no answer, so the default
+#: --max-output-tokens need not fit --max-model-len. web/src/utils/cliPreview.ts has a copy.
+COMPLETION_LOGPROB_SUITES = LOGPROB_SUITES | {
+    "arc_challenge", "arc_easy", "boolq", "hellaswag", "lambada_openai", "long_context_ppl",
+    "paloma", "piqa", "truthfulqa_mc", "wikitext", "winogrande",
+}
+
 #: Agent suites: their first reply asks for an action, so the request after it (the action's
 #: result going back to the model) is the evidence that the action ran.
 AGENT_SUITES = frozenset({
@@ -104,7 +112,7 @@ AGENT_SUITES = frozenset({
     "terminal_bench_science", "swe_atlas_qna", "chartography", "complex_constraints",
     "skillsbench", "wildclawbench", "gaia2", "tau2", "tau3",
     "mcp_bench", "mcp_atlas", "mobilegym", "mobilegym_pp", "toolbench", "agent_dojo", "swe_lancer",
-    "ui_control_osworld"})
+    "ui_control_osworld", "webarena_verified"})
 
 #: Suites a smoke run runs at once. 2026-10-11 smoke run (smoke-10-11-031629, 84 suites, 8 at a
 #: time): 42.4 min against the 45-min deadline. Replaying its per-suite durations through the
@@ -390,13 +398,13 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
 
     reg: Dict[str, Callable[[Optional[str]], Any]] = {}
     for s in ("agents_last_exam", "bigcodebench", "biomysterybench", "chartography",
-              "complex_constraints", "cybergym", "deepswe", "multipl_e",
-              "officeqa_pro", "ojbench", "perception_test", "programbench", "spider2",
+              "complex_constraints", "cybergym", "deepswe", "mathvision",
+              "multipl_e", "officeqa_pro", "ojbench", "perception_test", "programbench", "spider2",
               "coco_caption", "complexfuncbench", "gaia", "gaia2", "mobilegym",
               "mobilegym_pp", "skillsbench", "swe_atlas_qna",
               "terminal_bench", "terminal_bench_4", "terminal_bench_science", "toolbench",
               "wildclawbench", "putnam", "putnam_formal",
-              "swe_lancer", "ui_control_osworld"):
+              "swe_lancer", "ui_control_osworld", "webarena_verified"):
         reg[s] = own(s)
     reg.update({
         "aime": lambda _u: _call_tuple(_mod("matharena_common").check_prerequisites),
@@ -449,6 +457,8 @@ def _registry() -> Dict[str, Callable[[Optional[str]], Any]]:
             _mod("harmbench_copyright").require_packages
         ),
         "i18n_translate": lambda _u: _i18n_translate(),
+        "mtob": lambda _u: _call_raises(_mod("mtob")._require_sacrebleu),
+        "covost2": lambda _u: _call_raises(_mod("covost2")._require_sacrebleu),
         "librispeech_asr": lambda _u: _call_tuple(
             _mod("librispeech_asr").check_normalizer
         ),

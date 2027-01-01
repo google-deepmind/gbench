@@ -6,7 +6,7 @@ Tier 1 of the capability evaluation: every built-in suite, custom plugins and JS
 
 ## Tier 1: academic and custom evals (`--evals`)
 
-Runs 113 canonical Python benchmarks under `--evals all` (plus 34 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 4 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 10 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, and `ui_control_osworld`; and `perception_test`, which downloads 67 GB of videos; 147 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
+Runs 115 canonical Python benchmarks under `--evals all` (plus 37 named-only suites: 17 Pillar 8 base-model pretraining suites in `--evals pt`, 5 Pillar 9 audio and speech suites in `--evals audio`, 2 gated Pillar 7 safety suites in `--evals safety`, 11 host/token-prerequisite suites: `agents_last_exam`, `biomysterybench`, `chartography`, `complex_constraints`, `cybergym`, `deepswe`, `officeqa_pro`, `programbench`, `swe_lancer`, `ui_control_osworld`, and `webarena_verified`; `perception_test`, which downloads 67 GB of videos; and `loft_retrieval`, which has `loft_scifact` as one of its 13 datasets; 152 built-in suites total), and custom plugins, against local or remote `/v1` endpoints, in 9 pillars:
 
 | Pillar | Suite ID | Task name | Description | Special options |
 | :--- | :--- | :--- | :--- | :--- |
@@ -63,8 +63,10 @@ Runs 113 canonical Python benchmarks under `--evals all` (plus 34 named-only sui
 | | `facts_grounding` | FACTS Grounding | Google DeepMind's FACTS Grounding v2 (860 public examples): long-form answers from a document of up to 32k tokens, graded for following the request and for making no claim the document doesn't support ([Setup Guide](evals/facts_grounding.md)) | Standard |
 | | `graphwalks` | GraphWalks | OpenAI long-context multi-hop graph reasoning (1,150 BFS & parents tasks, verbatim README parser, node-set F1 headline; optional `GBENCH_GRAPHWALKS_MAX_CHARS`) ([Setup Guide](evals/graphwalks.md)) | Standard |
 | | `loft_scifact` | LOFT SciFact (128k) | In-context retrieval over a 128k passage corpus (LOFT recall@1; renamed from `loft_x_arxiv`) ([Setup Guide](evals/loft_scifact.md)) | Standard |
+| | `loft_retrieval` | LOFT text retrieval (128k) | In-context retrieval over 13 corpora of about 128K tokens each (LOFT Recall@1 or MRecall@k per dataset, and their mean); named-only ([Setup Guide](evals/loft_retrieval.md)) | Named-only |
 | | `longbench_v2_code` | LongBench-v2 Code | LongBench-v2 Code Repository Understanding domain (long-context MCQ, non-CoT and w/ CoT settings; renamed from `culer`) ([Setup Guide](evals/longbench_v2_code.md)) | Standard |
 | | `mrcr` | MRCR | Multi-round co-reference resolution, 8 bins from 4K to 1M tokens (those that fit the served window) ([Setup Guide](evals/mrcr.md)) | Standard |
+| | `mtob` | MTOB | Machine Translation from One Book: 50 sentences each from English into Kalamang and back, with a grammar book, a word list and 375 translated sentences in the prompt (about 128K tokens, or 256K with `GBENCH_MTOB_BOOK=full`), sacreBLEU chrF ([Setup Guide](evals/mtob.md)) | Standard |
 | | `ruler` | RULER (4k-128k) | 13 retrieval, tracking and aggregation tasks at 6 context bands (4k, 8k, 16k, 32k, 64k, 128k) ([Setup Guide](evals/ruler.md)) | Standard |
 | **5. Tool Use & Agentic Workflows** | `acebench` | ACEBench | Function calling and tool use: Normal, Special and Agent (multi-step, and multi-turn with a user simulator answered by the Gemini judge cascade, needs `GEMINI_API_KEY`; without it agent_multi_turn alone is reported infra_required and the other categories run), English (headline) and Chinese settings; headline the leaderboard overall ([Setup Guide](evals/acebench.md)) | `--eval-thinking` |
 | | `api_bank` | API-Bank | Multi-level API calling, tool retrieval and response synthesis; its Translate API runs upstream's pinned googletrans 3.1.0a0 in the local image gbench-api-bank:googletrans-3.1.0a0 (Docker) ([Setup Guide](evals/api_bank.md)) | Standard |
@@ -98,6 +100,7 @@ Runs 113 canonical Python benchmarks under `--evals all` (plus 34 named-only sui
 | | `agents_last_exam` | Agent's Last Exam | UC Berkeley RDI's 122-task multi-domain agentic benchmark (`rdi-berkeley/agents-last-exam` v1.1) driven by `ale_run` (`terminus_2`) inside local DooD image `gbench-agents-last-exam:2e91edd3`; not in `--evals all` (runs when named) ([Setup Guide](evals/agents_last_exam.md)) | `--eval-thinking` |
 | | `officeqa_pro` | OfficeQA Pro | Databricks' 133-question grounded financial reasoning benchmark over 697 U.S. Treasury Bulletins (`databricks/officeqa`) with read-only corpus tools, `python_calc`, and 100% deterministic scoring by upstream's `reward.py` (`tolerance=0.0`, no LLM judge); not in `--evals all` (runs when named) ([Setup Guide](evals/officeqa_pro.md)) | `--eval-thinking` |
 | | `ui_control_osworld` | OSWorld | Desktop computer use: OSWorld's 368 tasks in an Ubuntu VM, scored by its deterministic per-task evaluators; not in `--evals all` (runs when named), hard-errors `infra_required` without `/dev/kvm`, Docker, the locally built orchestrator image, the task VM image and the Ubuntu qcow2 ([Setup Guide](evals/ui_control_osworld.md)) | Standard |
+| | `webarena_verified` | WebArena-Verified | Web tasks in a real browser: 812 tasks on six self-hosted sites, scored by webarena-verified's evaluators from the answer and the network requests (no judge); not in `--evals all` (runs when named), needs Docker and the site images ([Setup Guide](evals/webarena_verified.md)) | `GBENCH_WEBARENA_SITES` |
 | | `wildclawbench` | WildClawBench | 60 long-horizon real-world agent tasks in 6 categories (English and Chinese), each in its own Docker container ([Setup Guide](evals/wildclawbench.md)) | Standard |
 | **6. Multimodal Vision & Grounding**| `babyvision` | BabyVision | 388 early-visual-reasoning tasks (`UnipatAI/BabyVision`, `\boxed{Answer}` + verbatim LLM judge over Gemini cascade) ([Setup Guide](evals/babyvision.md)) | `--eval-max-soft-tokens` |
 | | `bundled_detection`| Object Detection | Zero-shot COCO val2017 detection on all 5,000 images, scored by pycocotools COCOeval (AP@[.50:.95]; gBench prompt, not leaderboard-comparable) ([Setup Guide](evals/bundled_detection.md)) | `--eval-max-soft-tokens` |
@@ -107,6 +110,7 @@ Runs 113 canonical Python benchmarks under `--evals all` (plus 34 named-only sui
 | | `coco_caption` | COCO Caption | Image Captioning, COCO Karpathy 5k test split with the lmms-eval coco_karpathy_test protocol (CIDEr headline; BLEU-1..4, METEOR, ROUGE-L) ([Setup Guide](evals/coco_caption.md)) | Standard |
 | | `docvqa` | DocVQA | Question answering over scanned document pages, 5,349 validation questions (original image bytes) ([Setup Guide](evals/docvqa.md)) | Standard |
 | | `infographicvqa` | InfographicVQA | Question answering over infographics, 2,801 validation questions (original image bytes) ([Setup Guide](evals/infographicvqa.md)) | `--eval-max-soft-tokens` |
+| | `mathvision` | MATH-Vision | 3,040 competition math problems with an image: the authors' step-by-step prompt, and their scorer in the local `gbench-mathvision:96ba5622` image ([Setup Guide](evals/mathvision.md)) | `--eval-thinking`, `--eval-max-soft-tokens` |
 | | `mmmu_pro` | MMMU-Pro | Standard-10 + Vision settings, CoT + Direct (official MMMU-Pro prompts and parser) ([Setup Guide](evals/mmmu_pro.md)) | `--eval-thinking`, `--eval-max-soft-tokens` |
 | | `omnidocbench` | OmniDocBench v1.6 | Document page parsing to Markdown, with tables as HTML and formulas as LaTeX ([Setup Guide](evals/omnidocbench.md)) | Standard |
 | | `perception_test` | Perception Test | Google DeepMind's Perception Test (validation split): 19,140 questions with three options each about 5,260 short videos, sent as `video_url` parts; `GBENCH_PERCEPTION_TEST_FRAMES=N` sends N frames as images instead; not in `--evals all` (67 GB of videos; runs when named) ([Setup Guide](evals/perception_test.md)) | Standard |
@@ -153,11 +157,12 @@ Runs 113 canonical Python benchmarks under `--evals all` (plus 34 named-only sui
 | | `truthfulqa_mc` | TruthfulQA MC1 / MC2 | TruthfulQA's multiple-choice scores by log-likelihood (`truthfulqa/truthful_qa` `multiple_choice`, 817 questions): `mc1_accuracy` with `mc2_accuracy` in `headline_metrics`, as `lm-evaluation-harness` computes them; included in `--evals pt` (named-only) ([Setup Guide](evals/truthfulqa_mc.md)) | Standard |
 | | `wikitext` | WikiText-2 | Rolling bits-per-byte and word perplexity on `Salesforce/wikitext` (`wikitext-2-raw-v1`, test split); included in `--evals pt` (named-only) ([Setup Guide](evals/wikitext.md)) | Standard |
 | | `winogrande` | WinoGrande | Partial-evaluation suffix log-likelihood (`allenai/winogrande`, `winogrande_xl`, 1,267 validation questions, `--eval-n-shot`); included in `--evals pt` (named-only) ([Setup Guide](evals/winogrande.md)) | `--eval-n-shot` |
-| **9. Audio & Speech Understanding** | `fleurs_asr` | FLEURS ASR | Multilingual speech recognition (`google/fleurs`, 10 default languages, WER for space-delimited languages and CER for CJK/Thai/Lao, lower is better); included in `--evals audio` (named-only) ([Setup Guide](evals/fleurs_asr.md)) | `GBENCH_FLEURS_LANGS` |
+| **9. Audio & Speech Understanding** | `covost2` | CoVoST 2 | Speech translation into English (`fixie-ai/covost2`, 7 default languages, sacreBLEU corpus BLEU per language and their mean); included in `--evals audio` (named-only) ([Setup Guide](evals/covost2.md)) | `GBENCH_COVOST2_LANGS` |
+| | `fleurs_asr` | FLEURS ASR | Multilingual speech recognition (`google/fleurs`, 10 default languages, WER for space-delimited languages and CER for CJK/Thai/Lao, lower is better); included in `--evals audio` (named-only) ([Setup Guide](evals/fleurs_asr.md)) | `GBENCH_FLEURS_LANGS` |
 | | `librispeech_asr` | LibriSpeech ASR | English speech recognition (`openslr/librispeech_asr`, `test-clean` and `test-other`, corpus WER % after Whisper's English text normalizer, lower is better); included in `--evals audio` (named-only) ([Setup Guide](evals/librispeech_asr.md)) | Standard |
-| | `mmau` | MMAU | Massive Multi-Task Audio Understanding (`lmms-lab/MMAU`, `test_mini`, multiple-choice reasoning over speech, sound, and music); included in `--evals audio` (named-only) ([Setup Guide](evals/mmau.md)) | Standard |
+| | `mmau` | MMAU | Massive Multi-Task Audio Understanding (`gamma-lab-umd/MMAU-test-mini`, multiple-choice reasoning over speech, sound, and music); included in `--evals audio` (named-only) ([Setup Guide](evals/mmau.md)) | Standard |
 | | `spoken_squad` | Spoken-SQuAD | Spoken extractive question answering (`AudioLLMs/spoken_squad_test`, SQuAD Token F1 and Exact Match); included in `--evals audio` (named-only) ([Setup Guide](evals/spoken_squad.md)) | Standard |
-| **Meta targets** | `all` | All built-in suites | Runs the 113 non-named-only built-in suites across the 9 pillars | All built-in suites |
+| **Meta targets** | `all` | All built-in suites | Runs the 115 non-named-only built-in suites across the 9 pillars | All built-in suites |
 | | `audio` | Audio & Speech | Runs Pillar 9 (`9. AUDIO & SPEECH UNDERSTANDING`) audio and speech suites | Audio / Speech |
 | | `safety` | Safety & Alignment | Runs Pillar 7 (`7. SAFETY & ALIGNMENT`) suites excluding heavy binary runners (`cybergym`) | Safety & Alignment |
 | | `pt` | Pretraining & Base-Model | Runs Pillar 8 (`8. PRETRAINING & BASE-MODEL EVALS`) suites plus `mmlu` and `wmdp` | Pretraining / Base |
@@ -296,14 +301,13 @@ measurement or it hard-errors (`infra_required`); it never emits a skipped, gues
 fabricated number. The standing plan, which lays out the non-negotiable standards, the engineering playbook for
 adding/hardening an eval (container-delegation, docker-out-of-docker identity-mount, judge-cascade
 reuse, model wiring), and the prioritized roadmap of evals to build next, lives in
-[`docs/evals_roadmap.md`](evals_roadmap.md). The current first item is a full canonical
-WebArena harness (formerly the `lmarena_web_agent` suite). One suite is **deregistered and
-tracked roadmap-only** rather than shipping a runnable placeholder: `lmarena_web_agent` (to be replaced by the
-WebArena harness, never built). (`cybergym` has landed as a canonical execution-verified named-only suite; see [Setup Guide](evals/cybergym.md).)
-Naming `lmarena_web_agent` with `--evals` exits with an error
-that points at its roadmap entry. Two implemented suites are registered but left out of `--evals all`
+[`docs/evals_roadmap.md`](evals_roadmap.md). Two suites that were once only on the
+roadmap have landed as canonical named-only suites: `cybergym` ([Setup Guide](evals/cybergym.md)) and WebArena as
+`webarena_verified` ([Setup Guide](evals/webarena_verified.md); renamed from `lmarena_web_agent`, which still works and logs a warning).
+Three implemented suites are registered but left out of `--evals all`
 and run only when named: `ui_control_osworld` (needs a `/dev/kvm` nested-virt host, absent on
-accelerator serving boxes) and `swe_lancer` (its harness edits the Docker host's iptables rules while it runs and pulls
-about 1.3 TB of task images); each hard-errors `infra_required` naming the missing prerequisite. See the
+accelerator serving boxes), `swe_lancer` (its harness edits the Docker host's iptables rules while it runs and pulls
+about 1.3 TB of task images) and `webarena_verified` (needs the images and data of six websites, about 200 GB);
+each hard-errors `infra_required` naming the missing prerequisite. See the
 roadmap for each one's status and buildable path. For the local web UI and Cloud Run deployment,
 see [gBench Web UI](web-ui.md) and [Deploying on Cloud Run](cloud-run.md).

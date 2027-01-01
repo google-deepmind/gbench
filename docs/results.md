@@ -44,7 +44,8 @@ Every eval result carries, besides its scores and `sample_traces`: `served_model
 it was measured under: temperature, `--max-output-tokens`, thinking, `--eval-limit`, shard,
 `--eval-n-shot`, soft tokens, `--attempt-count`, routed categories, the served id and window, the
 judge and search cascades, the serve settings, the suite's run-shaping env knobs), `scaffold_id`,
-`subject_id`, `gbench` (the commit), `finished_at`, `eval_limit`, `canonical_sync`, and
+`subject_id`, `gbench` (the commit), `finished_at`, `eval_limit`, `canonical_sync`,
+`served_max_model_len_source` when `--max-model-len`, not the endpoint, gave the window, and
 `reused_from` when `--skip-existing` reused it. A run-level flag a suite did not apply is said on
 the result: `max_output_tokens_note`, `attempts.not_applied`, `temperature_applied` /
 `temperature_note`, `thinking_applied` / `thinking_note`, and `shard_applied` /
@@ -121,14 +122,29 @@ difference B-A with a 95% interval, the questions B wins, loses and ties, a p-va
 - **Pairing.** A sample is its `sample_key` at its `global_idx`, as in `--merge`. The attempts of
   one question (`--attempt-count`) are averaged first and count as one observation. GPQA and GPQA
   Diamond ask each question in several option orders, each a sample of its own: those copies pair
-  by source question, repeat and option order, and are averaged the same way.
-- **Test.** When every question scores 0 or 1: the exact two-sided McNemar test with the
-  Bonett-Price interval. Otherwise: a finite-sample bounded-mean betting test with an inverted
-  95% interval. This assumes independent question-level differences in [-1,1] with a common
-  conditional mean, not symmetric differences. A fixed interior stake of 0.9 avoids
-  zero-valued endpoint factors; the test can be conservative. p-values are
+  by source question, repeat and option order, and are averaged the same way. So are the languages
+  one question is asked in, for `multijail`, `multipl_e` and a full `multilingual_mmlu` run. There N
+  counts questions, and a question asked in more languages weighs more, so both scores stay the
+  mean over samples. An `--eval-limit` draw that asks its questions in fewer than two languages on
+  average keeps its samples as questions, as does any limited `multilingual_mmlu` draw, whose traces
+  do not tie the languages together.
+- **Test.** When every question scores 0 or 1 and weighs the same: the exact two-sided McNemar test
+  with the Bonett-Price interval. Otherwise: a finite-sample bounded-mean betting test with an
+  inverted 95% interval. This assumes independent question-level differences in [-1,1] with a common
+  conditional mean, not symmetric differences. The test averages bets at fixed stakes from
+  0.9 down to 0.01, so that small differences can be found when there are many questions; it can
+  still be conservative. p-values are
   Holm-adjusted over the suites compared (`p Holm`); intervals are not adjusted. A verdict of
   `higher` needs an adjusted p below 0.05, and an interval, where there is one, without 0.
+  gBench repeats this check over the same suites using only questions both runs fully scored.
+  A suite with no such questions enters the second Holm adjustment with p = 1. If this check
+  changes the verdict for a fully scored suite, its note gives the second adjusted p-value.
+- **Perception Test.** Several questions about one video can succeed or fail together. When
+  `perception_test` questions share a video, the test and interval assume independence between
+  videos for the fixed set of questions. The scores, N and win counts still count questions.
+  For the bounded test, divide each video's total paired difference by the largest question
+  count on any video. Scale the interval back to the mean per question. The report includes
+  the number of videos. With one question per video the usual test applies.
 - **Unscored and lost samples** count as 0 and are counted (`unscored_*`, `missing_*`). A saved
   headline leaves unscored samples out, so the two numbers can differ; a note then gives both. A
   difference that disappears when those samples are left out is reported as `no clear difference`.
@@ -157,6 +173,7 @@ When eval suites run, `eval_summary.csv` writes an `OVERALL` row plus per-catego
 `Pillar`, `Model`, `Format`, `Eval Suite`, `Subcategory`, `Thinking`, `Questions`, `Attempts`, `Effective N`, `Correct`, `Accuracy (%)`, `Metric`, `Headline Metrics`, `Status`, `Reason`, `Duration (s)`, `CI95 Low (%)`, `CI95 High (%)`.
 
 - **`Status` values**: `success` (clean scored run), `completed_with_errors` (scored run with partial harness/endpoint errors or `infra_required` sub-tabs; also tallied separately in `summary.json` as `completed_with_errors_configurations`), `infra_required` (missing prerequisite / gated access / unreachable external service), `error` (unhandled suite/harness failure), or `timeout` (`--suite-timeout` exceeded).
+- **Retried requests**: a chat request that gets HTTP 408, 425, 429 or 5xx is sent up to three times. gBench waits 1 s, then 2 s, or as long as the server's `Retry-After` asks (at most 30 s), plus up to 1 s of jitter. Only a request that still fails is an endpoint error. Any other 4xx is not repeated, except to drop a field the server refuses or to fit the context window.
 - **`Metric` polarity**: suites whose primary metric is lower-is-better (for example ASR WER/CER or pretraining BPB) label the `Metric` column with `(lower=better)`, while accuracy/score metrics report `accuracy_pct (higher=better)` or their named metric.
 - **95% interval of a score**: 16 right of 20 is 80%, and so is 1,600 of 2,000; the first allows 58.40-91.93%, the second 78.19-81.69%. The summary prints this Wilson interval under the suite's row and the CSV has it on the suite's row (`-` where there is none). It is computed over the questions that were scored, when the summary is written; scores and `eval_*.json` do not change.
   - **Suites with an interval**: `arc_challenge`, `arc_easy`, `browsecomp`, `custom_jsonl`, `frames`, `gsm8k`, `gsm8k_base`, `humaneval_base`, `mbpp_base`, `nq_open`, `simpleqa` and `simpleqa_verified`: their headline is right / scored questions and each question stands alone. For `custom_jsonl` that is an assumption about your file: with several rows about one document the interval is too narrow.

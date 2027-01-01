@@ -96,6 +96,8 @@ _PLUGIN_FILES = {"swe_bench_pro_agentic.py", "jetski_agent.py", "slashbin_agent.
 #: Directories whose code does not run in gbench's own interpreter.
 _NOT_HOST = {
     "gbench/docker": "each helper runs inside its suite's local image",
+    "gbench/third_party/eval_suites/_mathvision_vendor": (
+        "MATH-Vision's scorer runs inside the suite's local image"),
     "gbench/third_party/eval_suites/_swelancer_adapter": (
         "SWE-Lancer's harness adapter; gbench does not import it (swe_lancer is not registered)"),
 }
@@ -134,6 +136,8 @@ EXPLAINED = {
     "tool_manager": "a module of the API-Bank checkout (GBENCH_APIBANK_DIR)",
     "rouge": "upstream API-Bank's evaluator.py response ROUGE-L dependency; api_bank checks for it at run time",
     "matharena": "the vendored MathArena package itself (matharena_src)",
+    "packaging": ("a dependency of datasets; --doctor compares versions with it and falls back to "
+                  "a presence check without it"),
     "axle": ("MathArena's Lean client: the gbench-matharena:b89f2f0a image installs it; the final-answer "
              "grader never calls it, and host-side unit tests stub it"),
     "lean_explore": "MathArena's Lean search tool, imported lazily and never called by the grader",
@@ -221,6 +225,16 @@ def test_every_host_side_import_is_declared_or_explained():
         missing[module] = where[:3]
     assert not missing, ("imported by host-side code but declared nowhere in pyproject.toml "
                          f"(declare it, or explain it in EXPLAINED): {missing}")
+
+
+def test_the_analysis_code_imports_only_base_dependencies():
+    base = _declared()
+    missing = {}
+    for module, where in _third_party_imports().items():
+        used = [w for w in where if w.startswith("gbench/analysis/")]
+        if used and _norm(_IMPORT_TO_DIST.get(module, module)) not in base:
+            missing[module] = used
+    assert not missing, f"gbench/analysis/ must work without any extra: {missing}"
 
 
 def test_the_explained_list_has_no_stale_entry():

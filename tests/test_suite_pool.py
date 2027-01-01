@@ -61,8 +61,8 @@ def test_family_caps_block_a_second_member_and_allow_two_swe():
 
 
 def test_every_family_member_is_a_builtin_suite():
-    from gbench.runners.evals import builtin_all_suites
-    known = set(builtin_all_suites())
+    from gbench.runners.evals import BUILTIN_PILLARS
+    known = {suite for _, suites in BUILTIN_PILLARS for suite in suites}
     for name, members, cap in pool.FAMILIES:
         assert members <= known, (name, members - known)
         assert cap >= 1
@@ -381,6 +381,16 @@ def test_merge_joins_unsharded_runs_of_different_suites(tmp_path):
     assert meta["gbench"] == {"commit": "abc"} and set(meta["suites"]) == {"gsm8k", "ifeval"}
     # the files are unchanged copies
     assert json.loads((out / "eval_ifeval_m_remote-endpoint.json").read_text())["accuracy"] == 80
+
+
+def test_merge_joins_runs_with_known_and_unknown_commits(tmp_path):
+    a, b, out = tmp_path / "a", tmp_path / "b", tmp_path / "out"
+    _result(a, "gsm8k")
+    _result(b, "ifeval")
+    (b / "metadata.json").write_text(json.dumps({"gbench": {"commit": None, "dirty": None}}))
+    merge.merge_runs([a, b], out)
+    meta = json.loads((out / "metadata.json").read_text())
+    assert meta["gbench_commits"] == ["abc", None]
 
 
 def test_merge_refuses_a_suite_found_twice_and_a_mix_of_shards(tmp_path):

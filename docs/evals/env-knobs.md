@@ -49,21 +49,24 @@ at its start and records it in its result as `eval_limit_plan`.
     budget with it.
   - fortress: max_tokens 8192 without `--thinking` (Table 9 of the paper), the run's budget with
     it.
+  - webarena_verified: max_tokens 4096 without `--thinking` (AgentLab's GPT-4o agent), the run's
+    budget with it.
   - bbeh: max_tokens 8192 without `--thinking` (the paper's first author in
     google-deepmind/bbeh issue 9), the run's budget with it.
   - `vlsbench`: max_tokens 128 without `--thinking` (VLSBench models/load_*.py), the run's budget
     with it.
-  - Audio & speech understanding suites (`fleurs_asr`, `librispeech_asr`, `mmau`, `spoken_squad`):
-    send no fixed upstream temperature or `max_tokens`; follow gBench's mode defaults
-    (`--thinking` / `--no-thinking`).
-  - gsm8k: seed 1234. wildbench, loft_scifact and coco_caption: top_p 1.0. ruler: top_p 1.0, seed
-    0. acebench: top_p 0.9. complexfuncbench: max_tokens 2048 without `--thinking`
+  - Audio & speech understanding suites (`covost2`, `fleurs_asr`, `librispeech_asr`, `mmau`,
+    `spoken_squad`): send no fixed upstream temperature or `max_tokens`; follow gBench's mode
+    defaults (`--thinking` / `--no-thinking`).
+  - gsm8k: seed 1234. wildbench, loft_scifact, loft_retrieval and coco_caption: top_p 1.0. ruler: top_p
+    1.0, seed 0. acebench: top_p 0.9. complexfuncbench: max_tokens 2048 without `--thinking`
     (ComplexFuncBench models/qwen.py), the run's budget with it. bigcodebench: without
     `--thinking` top_p 1.0 and upstream's stop sequences on the prefilled path; with `--thinking`
     make_request's served-model request (top_p 0.95, the run's token budget). The lmms-eval suites
     (chartqa, textvqa, docvqa, infographicvqa, coco_caption) keep the task's other
     generation_kwargs with `--thinking` (lmms-eval's chat client runs a thinking model with
     enable_thinking_kwarg, which keeps them).
+  - mathvision: max_tokens 4096 without `--thinking` (models/Gemini.py), the run's budget with it.
   - charxiv: top_p 1.0 and seed 42 (gpt.py; o1.py is keyed on OpenAI o1 model names, not a
     reasoning-model setting for a served model).
   - medxpertqa: seed 0 and the system turn (api_agent.py's chat branch, the one a served model
@@ -111,14 +114,14 @@ at its start and records it in its result as `eval_limit_plan`.
     --max-output-tokens is recorded as not applied in `max_output_tokens_note`): mcp_atlas,
     graphwalks, zerobench, babyvision, screenspot_pro, strongreject, hle_diamond,
     cyberseceval (PurpleLlama's OpenAI adapter sends max_completion_tokens only for its
-    proprietary reasoning-model list), mrcr (the openai/mrcr card reference loop),
+    proprietary reasoning-model list), mrcr (the openai/mrcr card reference loop), mtob,
     cimemories, deepsearch_qa and facts_grounding (their starter notebooks' model calls set none),
     gdpval (the paper sets none), scicode (SciCode sends none for litellm/* models),
     humanitys_last_exam, bfcl, bfcl_live,
     seal_tools and api_bank (their chat wrappers send only the model and messages),
     nexusraven_api_eval (LangChain 0.0.294 OpenAIChat), gorilla_apibench (get_llm_responses.py),
-    lab_bench (LAB-Bench's openai_utils sends only model and messages), loft_scifact, beam_128k,
-    screenspot, screenspot_pointing, and ojbench without `--thinking` (the paper gives
+    lab_bench (LAB-Bench's openai_utils sends only model and messages), loft_scifact,
+    loft_retrieval, beam_128k, screenspot, screenspot_pointing, and ojbench without `--thinking` (the paper gives
     non-reasoning models their default context length); with `--thinking` also bigcodebench and
     aa_lcr.
   - Upstream sends no max_tokens, gBench sends the run's `--max-output-tokens` on every agent
@@ -166,7 +169,8 @@ at its start and records it in its result as `eval_limit_plan`.
   empty text that vLLM returns for it), nestful 1000,
   t_eval 512, ruler its per-task caps, chartqa 16, docvqa 32, infographicvqa 32, textvqa 1024 and
   coco_caption 64 (lmms-eval declares no reasoning-model cap, so with `--thinking` these are not
-  applied), charxiv 1000, mmmu_pro 4096, wildbench 4096, omnidocbench 32000, medxpertqa 2048
+  applied), charxiv 1000, mathvision 4096, mmmu_pro 4096, wildbench 4096, omnidocbench 32000,
+  medxpertqa 2048
   (MedXpertQA api_agent.py, the chat branch a served model takes; with `--thinking` the 2048 is
   not applied and `--max-output-tokens` is sent: the 8192 is keyed on o1/o3/qwq/qvq/reasoner model
   names), gaia 4096 (run_gaia.py model_params), gaia2 16000 per agent turn (the ARE paper, applied
@@ -232,9 +236,9 @@ at its start and records it in its result as `eval_limit_plan`.
   named in the reason, and makes the status `completed_with_errors`. gaia names final replies cut by
   a budget other than its 4096 (with `--thinking` the run's budget: run_gaia.py's reasoning_effort
   "high" and 8192 are keyed on its o1 model_id, so none is sent). In either mode, chartqa,
-  docvqa, infographicvqa, textvqa, coco_caption, charxiv, mmmu_pro, medxpertqa (both turns),
-  wildbench, omnidocbench, simpleqa, browsecomp, healthbench, humanitys_last_exam, frames,
-  imo_answer_bench, aa_lcr, beam_128k, loft_scifact,
+  docvqa, infographicvqa, textvqa, coco_caption, charxiv, mathvision, mmmu_pro,
+  medxpertqa (both turns), wildbench, omnidocbench, simpleqa, browsecomp, healthbench,
+  humanitys_last_exam, frames, imo_answer_bench, aa_lcr, beam_128k, loft_scifact, loft_retrieval,
   screenspot, screenspot_pointing, ruler, i18n_translate, bundled_detection, facts_grounding,
   perception_test and putnam_formal count
   every reply cut off by the run's token budget rather than at an official cap
@@ -683,7 +687,7 @@ at its start and records it in its result as `eval_limit_plan`.
   it; toolbench caches the published SoWR reference answers it converted under
   `toolbench_baselines/<revision>/converted/<reference>/<group>.json`; putnam and putnam_formal cache the pinned PutnamBench release under
   `putnambench/<commit>/` and putnam_formal its compiled references under `putnam_formal_ref/`;
-  loft_scifact keeps the LOFT bundle under `loft/`, ruler its generated data under `ruler/`, and
+  loft_scifact and loft_retrieval keep LOFT's bundles under `loft/`, ruler its generated data under `ruler/`, and
   multi_swe_bench its repository clones under `multi_swe_bench/repos/` (unless
   `GBENCH_MULTI_SWE_REPO_DIR` is set). cimemories caches its raw labeler replies under
   `cimemories_labels/<labeler key>/<prompt sha256>.json` (up to ~120 MB), keyed by the judge
@@ -1149,15 +1153,18 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   `GBENCH_RULER_NUM_SAMPLES` (the NVIDIA RULER checkout, tokenizer, context bands, and per band count;
   default 500).
 - mrcr: `GBENCH_MRCR_WINDOW` (tokens; overrides the served context window used to skip rows that do
-  not fit; required when the server does not report max_model_len via GET /v1/models).
+  not fit; required when the server does not report max_model_len via GET /v1/models and
+  `--max-model-len` is not given).
+- mtob: `GBENCH_MTOB_BOOK` (`half` by default: the authors' version of the grammar book of about
+  100,000 tokens; `full`: all of it).
 - beam_128k: `GBENCH_BEAM_128K_WINDOW` (tokens; overrides the served context window used to tail-prune
-  BEAM conversations; required when the server does not report max_model_len via GET /v1/models;
-  mirrors `GBENCH_MRCR_WINDOW`).
+  BEAM conversations; required when the server does not report max_model_len via GET /v1/models and
+  `--max-model-len` is not given; mirrors `GBENCH_MRCR_WINDOW`).
 - longbench_v2_code: `GBENCH_LONGBENCH_V2_CODE_ALL_DOMAINS` (legacy aliases
   `GBENCH_CULER_ALL_DOMAINS`, `CULER_ALL_DOMAINS`; score all domains vs the default code subset),
   `GBENCH_LONGBENCH_V2_CODE_WINDOW` (legacy alias `GBENCH_CULER_WINDOW`; served context window in
   tokens; overrides the window read from GET /v1/models and is required when the server does not
-  report one; LongBench-v2 prompts are middle-truncated to pred.py's max_len for the served
+  report one and `--max-model-len` is not given; LongBench-v2 prompts are middle-truncated to pred.py's max_len for the served
   window (120,000 up to a 131,072-token window, else the window - the setting's official cap - 64),
   or to window - the query's output budget - 64 when that is smaller).
 
@@ -1454,6 +1461,9 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
   to `VLLM_API_KEY`, else `OPENAI_API_KEY`). The orchestrator, which holds the docker socket, always
   reaches the endpoint through gBench's relay on 127.0.0.1, which adds that key when there is one;
   the orchestrator holds only the placeholder `dummy`.
+- webarena_verified (not in `--evals all`; runs when named): `GBENCH_WEBARENA_SITES`
+  (comma-separated site names: only the tasks that need no other site run; default all six),
+  `GBENCH_WEBARENA_WIKIPEDIA_DIR` (the folder with `wikipedia_en_all_maxi_2022-05.zim`).
 - mobilegym and mobilegym_pp: `GBENCH_MOBILEGYM_IMAGE` (default `gbench-mobilegym:5fbd3f34`, built
   locally, never pulled; shared by both `mobilegym` and `mobilegym_pp`), `GBENCH_MOBILEGYM_WORKERS`
   (parallel Playwright Chromium workers inside the container; default `min(sandboxes, 32)` when
@@ -1483,12 +1493,16 @@ exists it is noted. Full provisioning (checkouts, images, keys) is in each `docs
 ### Pillar 9: audio and speech understanding
 - Shared audio knob (`audio_common`): `GBENCH_AUDIO_MAX_DURATION_S` (unset by default: clips are
   sent whole): cuts every clip to this many seconds, for a model that rejects longer audio. The
-  result is then marked not leaderboard-comparable.
+  result is then marked not leaderboard-comparable. covost2 sends its clips, all shorter than 25
+  seconds, as they are.
+- covost2: `GBENCH_COVOST2_LANGS` (default `de,es,fr,it,ja,ru,zh-CN`): comma-separated codes of
+  the source languages to run.
 - fleurs_asr: `GBENCH_FLEURS_LANGS` (default `en_us,es_419,fr_fr,de_de,pt_br,cmn_hans_cn,ja_jp,ko_kr,hi_in,ar_eg`):
   comma-separated `google/fleurs` language config names to run.
-- Per-suite temperature overrides: `GBENCH_FLEURS_ASR_TEMPERATURE`, `GBENCH_LIBRISPEECH_ASR_TEMPERATURE`,
-  `GBENCH_MMAU_TEMPERATURE`, and `GBENCH_SPOKEN_SQUAD_TEMPERATURE` (all default to 0.0 without
-  `--thinking` and 1.0 with `--thinking`).
+- Per-suite temperature overrides: `GBENCH_COVOST2_TEMPERATURE`, `GBENCH_FLEURS_ASR_TEMPERATURE`,
+  `GBENCH_LIBRISPEECH_ASR_TEMPERATURE`, `GBENCH_MMAU_TEMPERATURE`, and
+  `GBENCH_SPOKEN_SQUAD_TEMPERATURE` (all default to 0.0 without `--thinking` and 1.0 with
+  `--thinking`).
 
 ### Cross pillar
 - gaia2: `GBENCH_GAIA2_IMAGE` (default `gbench-gaia2:are-1.2.0`, built locally, never pulled),
