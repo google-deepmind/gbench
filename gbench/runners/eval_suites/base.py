@@ -2051,6 +2051,7 @@ RUN_SHAPING_SUITE_ENV: Dict[str, Dict[str, str]] = {
     "ruler": {"GBENCH_RULER_NUM_SAMPLES": "dataset", "GBENCH_RULER_LENGTHS": "dataset",
               "GBENCH_RULER_TOKENIZER": "dataset"},
     "mrcr": {"GBENCH_MRCR_WINDOW": "prompt"},
+    "mtob": {"GBENCH_MTOB_BOOK": "prompt"},
     "beam_128k": {"GBENCH_BEAM_128K_WINDOW": "prompt"},
     "agent_dojo": {"GBENCH_AGENTDOJO_VERSION": "dataset", "GBENCH_AGENTDOJO_ATTACK": "prompt",
                    "GBENCH_AGENTDOJO_MODEL": "prompt", "GBENCH_AGENTDOJO_MODEL_LABEL": "prompt"},
@@ -4826,6 +4827,20 @@ async def _run_suite_async(
                                   "content": ((reply.text or "") if rendered_history
                                               else reply_content(reply)),
                                   "tool_calls": reply.tool_calls})
+                    # OpenAI Chat Completions requires every tool_call_id on an
+                    # assistant message to be answered by a matching tool message
+                    # before the following user message in _forced_final_answer().
+                    for call in reply.tool_calls:
+                        fn = call.get("function") or {}
+                        convo.append({
+                            "role": "tool",
+                            "tool_call_id": call.get("id", ""),
+                            "name": fn.get("name", ""),
+                            "content": (
+                                "Error: tool call not executed because the "
+                                "maximum number of tool rounds was reached."
+                            ),
+                        })
                     forced = await _forced_final_answer()
                     if forced is not None:
                         reply = forced

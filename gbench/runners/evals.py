@@ -190,6 +190,7 @@ BUILTIN_PILLARS = [
             "loft_scifact",
             "longbench_v2_code",
             "mrcr",
+            "mtob",
             "ruler",
         ],
     ),

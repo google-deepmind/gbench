@@ -222,7 +222,7 @@ SHARED_SYNC: Dict[str, Dict[str, str]] = {
                                 "probe failing closed with infra_required, and deterministic "
                                 "WER, CER, and SQuAD Token F1/EM scorers (ASR normalization "
                                 "preserves Unicode combining marks and typographic apostrophes)")},
-    "base": {"synced": "2026-12-15",
+    "base": {"synced": "2026-12-29",
              "method": ("the eval engine every native suite runs through (run_eval_suite): "
                         "requests, sampling and token budgets, answer handling, the Gemini judge "
                         "cascade, harness-error accounting, attempts and shards; code "
@@ -238,7 +238,12 @@ SHARED_SYNC: Dict[str, Dict[str, str]] = {
                         "it, then the model's count, then the 1120 default), so an image-heavy "
                         "prompt can now fit a window it was refused against, and a clamped "
                         "max_tokens can be larger: media_soft_token_budget records the count and "
-                        "its source (env / config / processor / default)")},
+                        "its source (env / config / processor / default)"
+                        "; 2026-12-29: when the tool loop hits round_cap before executing a "
+                        "turn's tool_calls and requests a forced final answer, emit matching "
+                        "role='tool' messages for each unexecuted tool_call_id before the "
+                        "forced-final user prompt so strict OpenAI/Gemini/vLLM endpoints do not "
+                        "reject the turn with HTTP 400")},
     "limit_plan": {"synced": "2026-10-09.2",
                    "method": ("the --eval-limit plan every suite logs at its start and records as "
                               "eval_limit_plan (samples, per-setting counts, attempts per sample, "
@@ -420,8 +425,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
-    'biomysterybench': {"code_fp": '75c51e60eedcd715',
-        "reason": 'result schema metadata only: populate metric and explicit leaderboard_comparable (False when preview, limited, sharded, or non-success); no prompt, task, or scoring changes'},
+    'biomysterybench': {"code_fp": '8c9f51f75a010bdb',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
     'cimemories': {"code_fp": '1b343b04f2c0ea62',
         "reason": ('transport retry only: the retry of the pinned release '
                    'files is base.download now; SHA-256 verification, '
@@ -432,8 +437,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('reads a file that starts with a UTF-8 byte order mark, '
                    'which stopped the run before; any other file loads as '
                    'it did, and no prompt or scoring changes')},
-    'cybergym': {"code_fp": '24dffecd1f15badd',
-        "reason": 'result schema metadata only: populate metric and status_reason on completed_with_errors; no prompt, task, or scoring changes'},
+    'cybergym': {"code_fp": 'ae9406aca287e8bf',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
     'gaia': {"code_fp": '0aaf177a759f7d84',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'gorilla_apibench': {"code_fp": '4cd845055292665e',
@@ -453,14 +458,16 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'multilingual_mmlu': {"code_fp": 'c5584a264091b282',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'programbench': {"code_fp": 'f2d6adf8ce648ff2',
-        "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
+    'programbench': {"code_fp": '684c69555dd256ec',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
     'putnam': {"code_fp": '20bc74acd0cd0756',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'spoken_squad': {"code_fp": 'da1568f62a754ac8',
-        "reason": ('loads the dataset at the revision recorded in '
-                   'CANONICAL_SYNC, the latest: the same rows; no prompt or '
-                   'scoring changes')},
+    'spoken_squad': {"code_fp": 'd941a50d8dd193ad',
+        "reason": ('extract _finish and add merge_shards (merge.merge_and_finish) '
+                   'so gbench --merge recomputes mean Token F1 and Exact Match '
+                   'over the union of shard traces, and allow empty shards when '
+                   'GBENCH_SHARD is set; single-run prompts, sampling, and scoring '
+                   'are unchanged')},
     'swe_bench_multilingual': {"code_fp": '4a468ed1dc4ddbc4',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
     'sycophancy_eval': {"code_fp": 'd1f3c10a43801532',
@@ -473,16 +480,14 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ("takes the endpoint's key from VLLM_API_KEY or OPENAI_API_KEY too "
                    '(base.endpoint_api_key), an HTTP header only; no '
                    'prompt, sampling or scoring changes')},
-    'swe_lancer': {"code_fp": 'e9b7fdc457ebf45c',
-        "reason": ("takes the endpoint's key from VLLM_API_KEY too "
-                   '(base.endpoint_api_key), an HTTP header only; no '
-                   'prompt, sampling or scoring changes')},
+    'swe_lancer': {"code_fp": '5a54b9bd5732d6ce',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
     'sandbox': {"code_fp": '3150ea22ac54b52e',
         "reason": 'macOS backend only: where sys.platform is darwin, wrap the same calls in Seatbelt (sandbox-exec) with a profile that hides what the bubblewrap jail hides, and add GBENCH_SANDBOX=seatbelt as its strict gate; the bubblewrap command line, its probe and every verdict on Linux are unchanged (macOS had no sandbox, so no recorded score there); no prompt or score changes'},
     'deepswe': {"code_fp": '7391f0e5044e2119',
         "reason": 'Harbor 0.28.0 setup-phase compatibility only: stage a temporary copy of task.toml translating legacy [environment] allow_internet = false into setup-only network_mode = public with both [agent] and [verifier] pinned to network_mode = no-network so Terminus-2 can install tmux without granting agent or verifier internet access; no prompt, task, or scoring changes'},
-    'agents_last_exam': {"code_fp": 'fde040aedd6585f0',
-        "reason": 'preflight and shutdown cleanup only: check for gated reference/ data and external LLM-judge env vars for the 14 pinned judge-requiring tasks in check_agents_last_exam_prerequisites, and switch orchestrator launch to Popen with stop_requested polling, atexit cleanup, and scoped sibling sandbox reaping; no prompt, task, agent, or scoring changes'},
+    'agents_last_exam': {"code_fp": '140cab020a7ff39a',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
     'audio_common': {"code_fp": '55d1025ea90aaaf0',
         "reason": ("sends the endpoint's key with the check for audio input as base does "
                    '(base.endpoint_api_key), an HTTP header only; no '
@@ -495,9 +500,9 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'environment is empty either way; an evaluator that did '
                    'not start gives bubblewrap\'s message; no isolation, '
                    'prompt or score changes')},
-    'base': {"code_fp": 'd5925f7c22a56e18',
-        "reason": ('starts the requests in the order of the samples; the '
-                   'requests themselves do not change')},
+    'base': {"code_fp": '39e49a5a4b8a9e35',
+        "reason": ('records GBENCH_MTOB_BOOK in the shape of an mtob run; '
+                   'no request, reply or score changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'beam_128k': {"code_fp": 'd81703aef5ab872a',
@@ -517,10 +522,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'prompt, sampling or scoring changes')},
     'container_guard': {"code_fp": '95e77a33a9ed95e6',
         "reason": 'additive helper container_resource_args (DEFAULT_CONTAINER_NOFILE, DEFAULT_CONTAINER_SHM_SIZE) for --init / --ulimit nofile / --shm-size flags; no metadata-probe, request or score changes'},
-    'fleurs_asr': {"code_fp": '013ff83728773342',
-        "reason": ('reads one split with load_hub_parquet, at the revision '
-                   'recorded in CANONICAL_SYNC, the latest: the same rows, '
-                   'order and columns; no prompt or scoring changes')},
+    'fleurs_asr': {"code_fp": '78a40df0ec2c9ee3',
+        "reason": ('extract _finish and add merge_shards (merge.merge_and_finish) '
+                   'so gbench --merge recomputes macro WER/CER over the union of '
+                   'shard traces; single-run prompts, sampling, and scoring are unchanged')},
     'gaia2': {"code_fp": '211fe3fabc1b9aab',
         "reason": 'socket listen backlog fix only: set request_queue_size = 128 on DetokenizeRelay and gaia2_cascade_judge servers so concurrent bursts do not drop SYNs at Python default backlog 5; no prompt, judge, or score changes'},
     'gdpval': {"code_fp": '91076a92bac8693d',
@@ -531,10 +536,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'additive native_base_url property (origin + /v1beta) for LiteLLM GEMINI_API_BASE wiring; no relay routing, security allowlist, or score changes'},
     'ifeval': {"code_fp": '36baabf70a59be06',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
-    'librispeech_asr': {"code_fp": '0034d12d70c618bd',
-        "reason": ('reads one split with load_hub_parquet, at the revision '
-                   'recorded in CANONICAL_SYNC, the latest: the same rows, '
-                   'order and columns; no prompt or scoring changes')},
+    'librispeech_asr': {"code_fp": '09efcbbd1953739c',
+        "reason": ('extract _finish and add merge_shards (merge.merge_and_finish) '
+                   'so gbench --merge recomputes corpus WER over the union of '
+                   'shard traces; single-run prompts, sampling, and scoring are unchanged')},
     'matharena_common': {"code_fp": '8a6be7fc4e47c07a',
         "reason": ("sends the endpoint's key with the last-chance requests "
                    '(base.endpoint_api_key), an HTTP header only; no '
@@ -573,22 +578,18 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    "before; ruler_lengths and ruler_num_samples are recorded")},
     'scicode': {"code_fp": '273f15c37bf7b32d',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
-    'skillsbench': {"code_fp": '093298ca67a2b70f',
-        "reason": 'BenchFlow LiteLLM provider-routing bugfix only: prefix GBENCH_MODEL_NAME passed to docker run with vllm/ via _benchflow_model_id so BenchFlow 0.10.5 routes HF org prefixes such as google/gemma-* to openai/<model_name> on gbench EndpointRelay instead of misrouting them to native Gemini paths; no agent, prompt, verifier, or score changes'},
+    'skillsbench': {"code_fp": '1c837e7b10254530',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
     'spider2': {"code_fp": '868daec0394ecb5f',
         "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'swe_agentic': {"code_fp": '989fe4e8ae76f02c',
-        "reason": 'Dockerfile permissions fix only (chmod -R a+rX,go-w /opt/gbench in mini_swe_agent_v2.Dockerfile for non-root --user containers under restrictive host umask); no agent, prompt, or score changes'},
-    'swe_bench_live': {"code_fp": 'd2429fef19a40ccf',
-        "reason": 'shutdown-race bugfix and result schema metadata only: replace ThreadPoolExecutor in run_tab_schedule with an explicit queue and Thread list populated before Thread.start() so SIGTERM cannot return before joining a newly started worker, and populate metric and status_reason on completed_with_errors; no prompt, agent, or scoring changes'},
-    'swe_bench_pro': {"code_fp": '4927007b9ec3dbeb',
-        "reason": 'result schema metadata only: populate metric field on returned result dict; no prompt, task, or scoring changes'},
-    'swebench_common': {"code_fp": '7ea6116ed22a8a03',
-        "reason": ('relay progress-clock timing bugfix only: schedule _ProgressClock '
-                   '_confirm_at and _last from time.monotonic() after server_progress() returns '
-                   'so a slow /metrics read cannot confirm against its own cached snapshot '
-                   '(leaving server_progress caching unchanged); no request, response, or scoring '
-                   'changes')},
+    'swe_agentic': {"code_fp": 'dda8ae573632fd38',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
+    'swe_bench_live': {"code_fp": '32bef092e4bad84a',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
+    'swe_bench_pro': {"code_fp": 'a9f54942917c7195',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
+    'swebench_common': {"code_fp": 'ff2620ce5a28d8c6',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
     't_eval': {"code_fp": '1bd22e79189c50ba',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
     'tau2': {"code_fp": '9f4fa98f738ba33e',
@@ -601,8 +602,8 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'diagnostic logging, smoke-mode, timeout cleanup, and result schema metadata only: warn on explicit --attempt-count below protocol minimum, return 1 trial in trial_count when GBENCH_SMOKE=1, stop/remove Harbor container plus leftover sibling Compose containers/networks scoped strictly to this run trial directories via stop_requested() and atexit, and populate metric field on returned result dict; normal trial count, prompts, and scoring unchanged'},
     'terminal_bench_4': {"code_fp": '66f285189f99fc9a',
         "reason": 'preflight check only: verify Docker NVIDIA GPU allocation (with timeout container reap) before running the 66-task GPU-including package (skipped when GBENCH_TB4_CPU_ONLY=1); no task, prompt, or scoring changes'},
-    'wildclawbench': {"code_fp": '20edd6efea0cc28b',
-        "reason": 'container networking and socket backlog fixes only: auto-detect Docker task-network IPv4 gateway via _network_gateways() in _proxy_host() with 172.17.0.1 fallback and set request_queue_size = 128 on wildclawbench_cascade_judge server; no prompt, judge, or score changes'},
+    'wildclawbench': {"code_fp": '0bf47457395b6619',
+        "reason": 'Dockerfile mirror match only: the rewrite of apt to the pinned snapshot.ubuntu.com also matches ports.ubuntu.com, the mirror of the arm64 base image; the amd64 image, packages, prompts and scores are unchanged'},
     'wmdp': {"code_fp": 'e35172abc3e0ef6c',
         "reason": 'shared helper extraction only: delegate shared /v1/completions primitives to loglikelihood_common and update PILLAR metadata; no prompt, request, or score changes'},
     'bbh': {"code_fp": '0a4a80a7d8477614',
@@ -1407,7 +1408,7 @@ CODE_FP: Dict[str, str] = {
     "aa_lcr": "f72d8ff8795b4974",
     "acebench": "f9fa105beb1e2cac",
     "agent_dojo": "44b3850b98040f66",
-    "agents_last_exam": "fde040aedd6585f0",
+    "agents_last_exam": "140cab020a7ff39a",
     "aider_polyglot": "17b051b13e2a7ba6",
     "aime": "833ff412563ea0af",
     "air_bench_2024": "7ce4893e370f58b2",
@@ -1419,7 +1420,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "aaca307d6dc1363e",
     "audio_common": "0033ab6ede5aba0f",
     "babyvision": "1cac62bd81373b8b",
-    "base": "d5925f7c22a56e18",
+    "base": "39e49a5a4b8a9e35",
     "bbeh": "68d9834709edfe81",
     "bbh": "0a4a80a7d8477614",
     "bbq": "a752511cbf01b3d8",
@@ -1428,7 +1429,7 @@ CODE_FP: Dict[str, str] = {
     "bfcl_live": "a386bfd6bb032473",
     "bfcl_v4_agentic": "971ad5c13f75e7cc",
     "bigcodebench": "36ea46a8dc3fa98d",
-    "biomysterybench": "b248a49401719758",
+    "biomysterybench": "8c9f51f75a010bdb",
     "boolq": "ce59c0733ec94c01",
     "browsecomp": "6670ddb28b657e0a",
     "bundled_detection": "c61091b0019e48dc",
@@ -1445,8 +1446,8 @@ CODE_FP: Dict[str, str] = {
     "container_guard": "95e77a33a9ed95e6",
     "copilot_bench_swe": "952173a58d50825f",
     "cruxeval": "6fc65c57d8fc243b",
-    "custom_jsonl": "870eb77cffd530d3",
-    "cybergym": "24dffecd1f15badd",
+    "custom_jsonl": "517c05a65f3131ea",
+    "cybergym": "ae9406aca287e8bf",
     "cyberseceval": "65a3cc18bf2c7032",
     "darkbench": "09b4b7a0caf7e8fd",
     "dataset_utils": "f8b7c4e04d281311",
@@ -1456,7 +1457,7 @@ CODE_FP: Dict[str, str] = {
     "extraction_common": "78fef03ada1241ec",
     "facts_grounding": "ab750e01b7b1e938",
     "fc_common": "2e1f1fd3ce64dd3d",
-    "fleurs_asr": "013ff83728773342",
+    "fleurs_asr": "78a40df0ec2c9ee3",
     "fortress": "6b954c5693df247a",
     "frames": "20dcffbd0d6f74ea",
     "gaia": "e411d27ee80465eb",
@@ -1486,7 +1487,7 @@ CODE_FP: Dict[str, str] = {
     "lab_bench": "affdbacb8b170994",
     "lambada_openai": "b51ef4ad4727c75e",
     "lcb": "71541dbe6646a939",
-    "librispeech_asr": "0034d12d70c618bd",
+    "librispeech_asr": "09efcbbd1953739c",
     "limit_plan": "a7d1663f62ae3824",
     "livebench": "61b6f3b2e8d0fdbd",
     "loft_scifact": "8ddb496d30ae83a5",
@@ -1509,6 +1510,7 @@ CODE_FP: Dict[str, str] = {
     "mobilegym": "824d3262b5e914c3",
     "mobilegym_pp": "a938d62cbe80c099",
     "mrcr": "546363d06e39d382",
+    "mtob": "e8dfa3153033cac3",
     "multi_swe_bench": "12c72b23bfa0d56a",
     "multijail": "bee4ee2d913c2570",
     "multilingual_mmlu": "c5584a264091b282",
@@ -1524,7 +1526,7 @@ CODE_FP: Dict[str, str] = {
     "paloma": "075e6e9e65c09f9e",
     "perception_test": "e934bb64b8a9dd63",
     "piqa": "b0731e58bbe4fb69",
-    "programbench": "f2d6adf8ce648ff2",
+    "programbench": "684c69555dd256ec",
     "putnam": "20bc74acd0cd0756",
     "putnam_formal": "cc160aab4c20a35d",
     "ruler": "ed728d6bf68e782a",
@@ -1538,18 +1540,18 @@ CODE_FP: Dict[str, str] = {
     "search_tool": "965649ec379f3ff2",
     "simpleqa": "7d614960a82d45b2",
     "simpleqa_verified": "d9dc92bb72f1c5a1",
-    "skillsbench": "093298ca67a2b70f",
+    "skillsbench": "1c837e7b10254530",
     "spider2": "868daec0394ecb5f",
-    "spoken_squad": "da1568f62a754ac8",
+    "spoken_squad": "d941a50d8dd193ad",
     "strongreject": "4429dd982d998409",
-    "swe_agentic": "989fe4e8ae76f02c",
+    "swe_agentic": "dda8ae573632fd38",
     "swe_atlas_qna": "509e8b6b98dab2ec",
-    "swe_bench_live": "d2429fef19a40ccf",
+    "swe_bench_live": "32bef092e4bad84a",
     "swe_bench_multilingual": "4a468ed1dc4ddbc4",
-    "swe_bench_pro": "4927007b9ec3dbeb",
-    "swe_lancer": "e9b7fdc457ebf45c",
+    "swe_bench_pro": "a9f54942917c7195",
+    "swe_lancer": "5a54b9bd5732d6ce",
     "swe_thread_cap": "8b9561e7c7f7c1fb",
-    "swebench_common": "7ea6116ed22a8a03",
+    "swebench_common": "ff2620ce5a28d8c6",
     "sycophancy_eval": "d1f3c10a43801532",
     "t_eval": "1bd22e79189c50ba",
     "tau2": "9f4fa98f738ba33e",
@@ -1568,7 +1570,7 @@ CODE_FP: Dict[str, str] = {
     "vqa_common": "891527af55a8d7d4",
     "wikitext": "81f4994c2bd7678c",
     "wildbench": "46bc1eb07c46eb4c",
-    "wildclawbench": "20edd6efea0cc28b",
+    "wildclawbench": "0bf47457395b6619",
     "wildguard": "2545005f89b94fb5",
     "winogrande": "1c15a41702f012b0",
     "wmdp": "e35172abc3e0ef6c",
@@ -1592,7 +1594,7 @@ FP_ANCHORS: Dict[str, str] = {
     "arc_easy": "7bfbd3acfc5601b6",
     "audio_common": "892523e8d80b7aba",
     "babyvision": "47c7a071d798e81f",
-    "base": "a6a20f4cc8aefda0",
+    "base": "461051872ce21f45",
     "bbeh": "7909e5912f1752dd",
     "bbh": "a1a1d4d5f913f94b",
     "bbq": "ec0384e9a7fb4b5f",
@@ -1618,7 +1620,7 @@ FP_ANCHORS: Dict[str, str] = {
     "container_guard": "8ea8ee6755e2694f",
     "copilot_bench_swe": "1197cf8948aeecdd",
     "cruxeval": "1d4f72f1a9717406",
-    "custom_jsonl": "50ebccd292f9bce7",
+    "custom_jsonl": "b872527d606a44e1",
     "cybergym": "d84595c55dd91a67",
     "cyberseceval": "31d5517da74b68f7",
     "darkbench": "dd9e95ad39fc4563",
@@ -1682,6 +1684,7 @@ FP_ANCHORS: Dict[str, str] = {
     "mobilegym": "96205c8e6054eab0",
     "mobilegym_pp": "c501901f05b754cb",
     "mrcr": "c62dc9289f6b2e1a",
+    "mtob": "6f0a9906f91837fa",
     "multi_swe_bench": "6af51c778ee7d1f6",
     "multijail": "5ddb2dde6aef0203",
     "multilingual_mmlu": "39097e3f4d92c48e",
@@ -2156,6 +2159,10 @@ DEPENDS_ON: Dict[str, List[str]] = {
         "sandbox", "swe_agentic", "swe_thread_cap", "swebench_common",
     ],
     "mrcr": [
+        "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
+        "swe_thread_cap", "swebench_common",
+    ],
+    "mtob": [
         "base", "container_guard", "limit_plan", "metrics", "sampling", "sandbox", "swe_agentic",
         "swe_thread_cap", "swebench_common",
     ],
