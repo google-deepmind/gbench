@@ -41,6 +41,7 @@ from .loglikelihood_common import (
     DEFAULT_ECHO_CONCURRENCY,
     DEFAULT_REQUEST_TIMEOUT_S,
     TokenEncoder,
+    empty_shard_result,
     load_tokenizer,
     score_multiple_choice,
     shard_label,
@@ -179,6 +180,8 @@ def run_hellaswag(
     enc = TokenEncoder(load_tokenizer(tok_name, "hellaswag", DOCS_URL))
     samples = _load_hellaswag_samples(limit=limit, n_shot=n_shot)
     eval_plan = eval_limit_plan("hellaswag", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("hellaswag", model_name, eval_plan)
 
     thinking_note = None
     if enable_thinking:

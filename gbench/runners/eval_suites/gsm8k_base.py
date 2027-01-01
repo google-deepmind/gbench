@@ -38,6 +38,7 @@ from .base import (
 from .limit_plan import eval_limit_plan
 from .loglikelihood_common import (
     completion_timeout_s,
+    empty_shard_result,
     generate_raw_completion,
     shard_label,
 )
@@ -186,6 +187,8 @@ def run_gsm8k_base(
 
     samples = _load_gsm8k_base_samples(limit=limit, n_shot=n_shot)
     eval_plan = eval_limit_plan("gsm8k_base", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("gsm8k_base", model_name, eval_plan)
 
     thinking_note = None
     if enable_thinking:

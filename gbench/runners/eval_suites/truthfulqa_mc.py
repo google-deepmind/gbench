@@ -51,6 +51,7 @@ from .loglikelihood_common import (
     DEFAULT_ECHO_CONCURRENCY,
     DEFAULT_REQUEST_TIMEOUT_S,
     TokenEncoder,
+    empty_shard_result,
     load_tokenizer,
     merge_own_loop_shards,
     score_multiple_choice,
@@ -213,6 +214,8 @@ def run_truthfulqa_mc(
     enc = TokenEncoder(load_tokenizer(tok_name, "truthfulqa_mc", DOCS_URL))
     samples = _load_truthfulqa_mc_samples(limit=limit)
     eval_plan = eval_limit_plan("truthfulqa_mc", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("truthfulqa_mc", model_name, eval_plan)
 
     thinking_note = None
     if enable_thinking:

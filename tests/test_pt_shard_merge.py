@@ -239,17 +239,54 @@ def test_nothing_scored_merges_to_a_withheld_score(run, suite):
 @pytest.mark.parametrize("suite", SUITES)
 def test_an_empty_shard_changes_nothing(run, suite):
     full = run(suite)
-    # the documented row of an empty shard (base._run_suite_async)
-    reason = ("empty shard 2/2: no items on this node (the suite selected its own shard; the "
-              "full set's size was not passed to base)")
-    empty = {"eval_name": suite, "total_questions": 0, "correct_answers": 0,
-             "failed_requests": 0, "scoring_excluded": 0, "accuracy": None,
-             "accuracy_withheld_reason": reason, "category_accuracy": {}, "sample_traces": [],
-             "status": "success", "status_reason": reason, "empty_shard": True, "shard": "2/2",
-             "leaderboard_comparable": False, "leaderboard_comparable_reason": reason,
-             "eval_limit_plan": dict(full["eval_limit_plan"], samples=0, generations=0)}
+    empty = run(suite, "99/99", limit=3)
+    assert empty["empty_shard"] is True and empty["sample_traces"] == []
+    empty.update(shard="2/2", shard_index=2, shard_count=2, eval_limit=None,
+                 eval_limit_plan=dict(empty["eval_limit_plan"], limit=None))
     for shards in ([dict(full, shard="1/2"), empty], [empty, dict(full, shard="1/2")]):
         _assert_same(_comparable(full), _comparable(merge_suite(suite, shards)))
+
+
+#: Every suite with its own /v1/completions loop: name -> its loader.
+LOADERS = {
+    "arc_challenge": "_load_arc_samples", "arc_easy": "_load_arc_samples",
+    "bbh": "_load_bbh_samples", "boolq": "_load_boolq_samples",
+    "gsm8k_base": "_load_gsm8k_base_samples", "hellaswag": "_load_hellaswag_samples",
+    "humaneval_base": "_load_humaneval_samples", "lambada_openai": "_load_lambada_samples",
+    "long_context_ppl": "_load_pg19_samples", "mbpp_base": "_load_mbpp_samples",
+    "mmlu": "_load_mmlu_items", "nq_open": "_load_nq_samples", "paloma": "_load_paloma_samples",
+    "piqa": "_load_piqa_samples", "triviaqa": "_load_triviaqa_samples",
+    "truthfulqa_mc": "_load_truthfulqa_mc_samples", "wikitext": "_load_wikitext_samples",
+    "winogrande": "_load_winogrande_samples", "wmdp": "_load_wmdp_samples",
+}
+
+
+@pytest.mark.parametrize("suite", LOADERS)
+def test_an_empty_shard_gives_the_row_of_the_shared_engine(monkeypatch, suite):
+    from gbench.runners.eval_suites import base
+    module = importlib.import_module(f"gbench.runners.eval_suites.{suite}")
+    monkeypatch.setattr(module, LOADERS[suite], lambda *a, **k: [])
+    for name in ("load_tokenizer", "_load_tokenizer"):
+        if hasattr(module, name):
+            monkeypatch.setattr(module, name, lambda *a, **k: _Tokenizer())
+    for name in ("sandbox_skip_reason", "code_sandbox_skip_reason"):
+        if hasattr(module, name):
+            monkeypatch.setattr(module, name, lambda *a, **k: None)
+    url = "http://127.0.0.1:9/v1"                  # nothing may be sent
+    monkeypatch.setenv("GBENCH_SHARD", "9/9")
+    res = getattr(module, f"run_{suite}")(model_name="m", base_url=url, concurrency=1)
+    engine = base.run_eval_suite(eval_name=suite, model_name="m", base_url=url, concurrency=1,
+                                 samples=[], max_output_tokens=8, eval_fn=lambda *a: False)
+    assert set(res) <= set(engine)
+    for field in ("status", "accuracy", "empty_shard", "shard", "shard_index", "shard_count",
+                  "shard_applied", "total_questions", "sample_traces", "leaderboard_comparable"):
+        assert res[field] == engine[field], field
+    assert res["status"] == "success" and res["accuracy"] is None
+    assert res["accuracy_withheld_reason"] == "empty shard 9/9: no items on this node"
+
+    monkeypatch.delenv("GBENCH_SHARD")             # an empty set without a shard is an error
+    with pytest.raises((IndexError, RuntimeError)):
+        getattr(module, f"run_{suite}")(model_name="m", base_url=url, concurrency=1)
 
 
 @pytest.mark.parametrize("suite", SUITES)

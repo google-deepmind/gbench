@@ -36,7 +36,12 @@ from .base import (
     sample_key,
 )
 from .limit_plan import eval_limit_plan
-from .loglikelihood_common import TokenEncoder, load_tokenizer, shard_label
+from .loglikelihood_common import (
+    TokenEncoder,
+    empty_shard_result,
+    load_tokenizer,
+    shard_label,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +72,8 @@ def run_arc_easy(
     enc = TokenEncoder(load_tokenizer(tok_name, "arc_easy", DOCS_URL))
     samples = _load_arc_samples(DATASET_CONFIG, "arc_easy", limit=limit, n_shot=n_shot)
     eval_plan = eval_limit_plan("arc_easy", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("arc_easy", model_name, eval_plan)
 
     thinking_note = None
     if enable_thinking:

@@ -43,6 +43,7 @@ from .loglikelihood_common import (
     DEFAULT_REQUEST_TIMEOUT_S,
     TokenEncoder,
     compute_ppl_metrics,
+    empty_shard_result,
     load_tokenizer,
     merge_ppl_shards,
     score_rolling_loglikelihood,
@@ -198,6 +199,8 @@ def run_wikitext(
     enc = TokenEncoder(load_tokenizer(tok_name, "wikitext", DOCS_URL))
     samples = _load_wikitext_samples(limit=limit)
     eval_plan = eval_limit_plan("wikitext", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("wikitext", model_name, eval_plan)
 
     window = DEFAULT_PPL_WINDOW
     max_len = get_run_knob("max_model_len")

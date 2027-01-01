@@ -146,6 +146,25 @@ def shard_label() -> Optional[str]:
     return f"{shard[0]}/{shard[1]}" if shard else None
 
 
+def empty_shard_result(eval_name: str, model_name: str,
+                       eval_plan: Dict[str, Any]) -> Dict[str, Any]:
+    """The result of a shard with no item (more shards than items): status success and no score,
+    the row base.run_eval_suite gives a suite that runs through it."""
+    from .base import current_shard, shard_identity
+
+    reason = f"empty shard {shard_label()}: no items on this node"
+    return {
+        "eval_limit_plan": eval_plan,
+        "benchmark_type": "eval", "eval_name": eval_name, "model_name": model_name,
+        "thinking": False, "total_questions": 0, "correct_answers": 0,
+        "failed_requests": 0, "scoring_excluded": 0, "accuracy": None,
+        "accuracy_withheld_reason": reason, "category_accuracy": {}, "sample_traces": [],
+        "status": "success", "status_reason": reason, "empty_shard": True,
+        **shard_identity(current_shard()),
+        "leaderboard_comparable": False, "leaderboard_comparable_reason": reason,
+    }
+
+
 class HTTPStatusError(RuntimeError):
     """A non-200 HTTP reply carrying its numeric status code."""
 

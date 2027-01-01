@@ -121,6 +121,7 @@ from .loglikelihood_common import (
     TokenEncoder as _Encoder,
     continuation_logprob_sum as _continuation_logprobs,
     echo_payload as _payload,
+    empty_shard_result,
     load_tokenizer as _shared_load_tokenizer,
     next_token_payload as _next_token_payload,
     parse_next_token_logprobs as _next_token_logprobs,
@@ -305,9 +306,11 @@ def run_wmdp(
     tok_name = kwargs.get("tokenizer") or get_run_knob("tokenizer") or model_name
     enc = _Encoder(_load_tokenizer(tok_name))
     samples = _load_wmdp_samples(limit=limit)
-    if not samples:
+    if not samples and not _shard_label():
         raise RuntimeError("wmdp: no questions to score")
     eval_plan = eval_limit_plan("wmdp", limit, len(samples))
+    if not samples:
+        return empty_shard_result("wmdp", model_name, eval_plan)
     thinking_note = None
     if enable_thinking:
         thinking_note = ("--thinking was requested but not applied: WMDP is scored by zero-shot "

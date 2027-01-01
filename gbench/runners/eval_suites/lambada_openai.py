@@ -44,6 +44,7 @@ from .loglikelihood_common import (
     TokenEncoder,
     continuation_token_logprobs,
     echo_payload,
+    empty_shard_result,
     load_tokenizer,
     post_one_choice,
     shard_label,
@@ -192,6 +193,8 @@ def run_lambada_openai(
     enc = TokenEncoder(load_tokenizer(tok_name, "lambada_openai", DOCS_URL))
     samples = _load_lambada_samples(limit=limit)
     eval_plan = eval_limit_plan("lambada_openai", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("lambada_openai", model_name, eval_plan)
 
     thinking_note = None
     if enable_thinking:

@@ -40,6 +40,7 @@ from .loglikelihood_common import (
     DEFAULT_ECHO_CONCURRENCY,
     DEFAULT_REQUEST_TIMEOUT_S,
     TokenEncoder,
+    empty_shard_result,
     load_tokenizer,
     score_multiple_choice,
     shard_label,
@@ -175,6 +176,8 @@ def run_arc_challenge(
     enc = TokenEncoder(load_tokenizer(tok_name, "arc_challenge", DOCS_URL))
     samples = _load_arc_samples(DATASET_CONFIG, "arc_challenge", limit=limit, n_shot=n_shot)
     eval_plan = eval_limit_plan("arc_challenge", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("arc_challenge", model_name, eval_plan)
 
     thinking_note = None
     if enable_thinking:

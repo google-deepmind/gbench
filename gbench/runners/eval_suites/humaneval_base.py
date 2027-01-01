@@ -43,6 +43,7 @@ from .base import (
 from .limit_plan import eval_limit_plan
 from .loglikelihood_common import (
     completion_timeout_s,
+    empty_shard_result,
     generate_raw_completion,
     shard_label,
 )
@@ -247,6 +248,8 @@ def run_humaneval_base(
     max_tokens = int(kwargs.get("max_output_tokens") or DEFAULT_MAX_TOKENS)
     samples = _load_humaneval_samples(limit=limit)
     eval_plan = eval_limit_plan("humaneval_base", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("humaneval_base", model_name, eval_plan)
 
     thinking_note = None
     if enable_thinking:

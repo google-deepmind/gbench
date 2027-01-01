@@ -37,6 +37,7 @@ from .base import (
 from .limit_plan import eval_limit_plan
 from .loglikelihood_common import (
     completion_timeout_s,
+    empty_shard_result,
     generate_raw_completion,
     shard_label,
 )
@@ -155,6 +156,8 @@ def run_nq_open(
 
     samples = _load_nq_samples(limit=limit, n_shot=n_shot)
     eval_plan = eval_limit_plan("nq_open", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("nq_open", model_name, eval_plan)
 
     thinking_note = None
     if enable_thinking:

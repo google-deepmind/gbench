@@ -41,6 +41,7 @@ from .loglikelihood_common import (
     DEFAULT_REQUEST_TIMEOUT_S,
     RequestFailed,
     TokenEncoder,
+    empty_shard_result,
     load_tokenizer,
     score_continuation_echo,
     shard_label,
@@ -194,6 +195,8 @@ def run_winogrande(
     enc = TokenEncoder(load_tokenizer(tok_name, "winogrande", DOCS_URL))
     samples = _load_winogrande_samples(limit=limit, n_shot=n_shot)
     eval_plan = eval_limit_plan("winogrande", limit, len(samples))
+    if not samples and shard_label():
+        return empty_shard_result("winogrande", model_name, eval_plan)
 
     thinking_note = None
     if enable_thinking:

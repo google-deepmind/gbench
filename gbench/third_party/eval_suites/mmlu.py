@@ -95,6 +95,7 @@ from .sampling import limit_dataset
 from .swebench_common import infra_required
 from .loglikelihood_common import (
     TokenEncoder as _Encoder,
+    empty_shard_result,
     load_tokenizer as _shared_load_tokenizer,
     post_json as _post,
     shard_label as _shard_label,
@@ -482,9 +483,11 @@ def run_mmlu(
     tok_name = kwargs.get("tokenizer") or get_run_knob("tokenizer") or model_name
     enc = _Encoder(_load_tokenizer(tok_name))
     items = _load_mmlu_items(limit=limit, n_shot=n_shot)
-    if not items:
+    if not items and not _shard_label():
         raise RuntimeError("mmlu: no questions to score")
     eval_plan = eval_limit_plan("mmlu", limit, len(items))
+    if not items:
+        return empty_shard_result("mmlu", model_name, eval_plan)
     window = get_run_knob("max_model_len")
     samples, shots_used = [], []
     for it in items:
