@@ -235,6 +235,41 @@ def test_a_suite_that_turns_thinking_off_in_its_payload_gets_the_no_think_rule()
     assert reply.parser_event == base.SERVER_PARSER_MOVED_TEXT and reply.text == "movedx"
 
 
+@pytest.mark.parametrize("content, answer", [
+    ("\n\nB", "B"), ("\r\n\r\nB", "B"), (" \n\t\nB\n", "B\n"), ("B\n\nC", "B\n\nC"),
+    # the indent of the answer's first line is the answer's
+    ("\n\n    return 1", "    return 1"), ("  B", "  B"), ("\n\n", ""),
+])
+def test_the_blank_lines_after_the_reasoning_are_not_the_answers(content, answer):
+    reply, _ = _send(_body(content, reasoning="A? No, B."), thinking=True)
+    assert (reply.reasoning, reply.text) == ("A? No, B.", answer)
+    assert reply.parser_event is None
+
+
+def test_blank_lines_the_model_wrote_are_kept():
+    # no reasoning: nothing separates it from the answer
+    reply, _ = _send(_body("\n\nB"), thinking=True)
+    assert reply.text == "\n\nB"
+    # thinking off: both fields are the model's output
+    reply, _ = _send(_body("\n\nB", reasoning="moved"))
+    assert reply.text == "moved\n\nB"
+
+
+def test_a_reply_that_loops_on_newlines_after_its_reasoning_is_still_looping():
+    run = "\n" * base.DEGENERATE_MIN_CHARS
+    reply, _ = _send(_body(run, reasoning="A? No, B.", finish="length"), thinking=True)
+    assert reply.text == run and base.classify_reply(reply) == "looping"
+    # one line fewer is a separator
+    assert base.drop_reasoning_separator(run[1:] + "B") == "B"
+
+
+def test_an_exact_mrcr_answer_after_reasoning_gets_full_marks():
+    from gbench.runners.eval_suites.mrcr import _eval_mrcr, grade_mrcr
+    gold = {"canary": "d2IIf9Jnm9", "answer": "d2IIf9Jnm9I come in pairs.\nWhat am I?"}
+    reply, _ = _send(_body("\n\n" + gold["answer"], reasoning="The 2nd riddle."), thinking=True)
+    assert grade_mrcr(reply.text, gold) == 1.0 and _eval_mrcr(reply.text, gold)
+
+
 def test_a_deleted_tool_call_is_recovered_from_token_ids(monkeypatch):
     vocab = {48: "<|tool_call>", 49: "call:X{}", 51: "<tool_call|>", 50: "<|tool_response>"}
     monkeypatch.setattr(base, "decode_generated_token_ids",
@@ -440,6 +475,7 @@ def _flat(text):
 def test_the_server_parser_policy_is_documented():
     knobs = _flat(_read("docs/evals/env-knobs.md"))
     for name in (*base.SERVER_PARSER_EVENTS, "base.recover_server_parser_text",
+                 "base.drop_reasoning_separator",
                  "`return_token_ids`", "`/detokenize`", "`server_parser_events`",
                  "`server_parser_samples`", "`server_parser_note`", "reasoning_then_content",
                  "--reasoning-parser gemma4 --enable-auto-tool-choice --tool-call-parser gemma4"):

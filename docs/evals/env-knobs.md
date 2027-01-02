@@ -337,7 +337,9 @@ at its start and records it in its result as `eval_limit_plan`.
   own (`server_parser`: event and `recovered_from`, token_ids or reasoning_then_content; the
   trace's `reasoning` keeps the server's field). A reply the server bound tool calls for, and a
   --thinking reply with reasoning (the reasoning channel is the model's reasoning there), are left
-  as they are; a forced final answer whose tool call was deleted is asked again as before. A
+  as they are, except that the blank lines between the reasoning and the answer, which vLLM's
+  parsers leave at the start of the content, are dropped (`base.drop_reasoning_separator`); a
+  forced final answer whose tool call was deleted is asked again as before. A
   tool-call parser can also delete a native call from a reply that keeps content or reasoning (a
   reply sent with thinking off whose content is the text before the call, or a --thinking reply
   whose reasoning holds the thought and whose answer was the call): for every reply to a request

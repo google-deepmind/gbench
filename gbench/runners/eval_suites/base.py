@@ -490,7 +490,8 @@ def answer_in_thinking_fields(count: int, of: int) -> Dict[str, Any]:
 #   * every event is counted and named per run (`server_parser_events`), and each trace records
 #     its event and source (`server_parser`).
 # A reply the server bound tool calls for is left as it is, and so is a --thinking reply with
-# reasoning (the reasoning channel is the model's reasoning there). The token ids are decoded
+# reasoning (the reasoning channel is the model's reasoning there), except for the blank lines
+# between its reasoning and its answer (drop_reasoning_separator). The token ids are decoded
 # with special tokens kept (the server's /detokenize, else the run's tokenizer), which is the text
 # vLLM builds before any parser runs; the stop token vLLM leaves out of the text is left out,
 # and a matched stop string cuts the text as the server cuts it.
@@ -648,6 +649,21 @@ def server_parser_residue(*, content: Optional[str], reasoning: Optional[str], t
     if thinking and r:
         return ParserRecovery(SERVER_PARSER_DROPPED_TEXT, gen[reasoning_end:], "token_ids")
     return ParserRecovery(SERVER_PARSER_DROPPED_TEXT, gen, "token_ids")
+
+
+_LEADING_BLANK_LINES_RE = re.compile(r"(?:[ \t]*\r?\n)+")
+
+
+def drop_reasoning_separator(content: str) -> str:
+    """The content without the blank lines at its start, for a reply whose reasoning came apart.
+
+    A reasoning model ends its reasoning with a template separator ("</think>\\n\\n", DeepSeek-R1,
+    Qwen3). vLLM's parsers cut at the tag and leave the separator at the start of the content, where
+    a scorer that reads how the answer starts takes it for the answer (mrcr gives 0). The indent of
+    the first line with text is kept, and so is a run of DEGENERATE_MIN_CHARS or more: that is a
+    reply looping on newlines, which classify_reply reports. Pure (no I/O)."""
+    blank = _LEADING_BLANK_LINES_RE.match(content)
+    return content[blank.end():] if blank and blank.end() < DEGENERATE_MIN_CHARS else content
 
 
 #: The detail a SERVER_PARSER_TEXT_LOST harness error carries.
@@ -4109,6 +4125,8 @@ async def _send_single_request(
                                 parser_event = recovery.event
                                 recovered_from = recovery.recovered_from
                                 content = recovery.text
+                        if reasoning and parser_event is None:
+                            content = drop_reasoning_separator(str(content))
                         if tool_calls:
                             call_strs = []
                             for tc in tool_calls:
