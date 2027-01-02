@@ -431,6 +431,8 @@ _SAFE_GIT = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
 #: How long a suite that has printed its summary line may take to exit before gbench stops its
 #: container (a suite whose isolated worker failed can leave servers open and never exit).
 SUITE_EXIT_GRACE_S = 120.0
+#: Maximum wall-clock time the gemmaclaw suite container may run before gbench kills it.
+SUITE_TIMEOUT_S = 3600.0
 #: The line the suite prints once its summary is written (extensions/qa-lab/src/cli.runtime.ts).
 _SUITE_SUMMARY_LINE = "QA suite summary:"
 #: The step the suite reports for a scenario whose isolated worker failed before or around its
@@ -2158,10 +2160,14 @@ class QualityBenchmarkRunner(ServingBenchmarkRunner):
                 except (OSError, ValueError):
                     pass                         # docker exited early; its status says why
                 summary_at: Optional[float] = None
+                deadline = time.monotonic() + SUITE_TIMEOUT_S
                 try:
                     # Read from log_file and write to sys.stdout in a deadlock-free way
                     with open(log_file, "r") as log_read:
                         while process.poll() is None:
+                            remaining = deadline - time.monotonic()
+                            if remaining <= 0:
+                                raise subprocess.TimeoutExpired(argv, SUITE_TIMEOUT_S)
                             line = log_read.readline()
                             if line:
                                 if _SUITE_SUMMARY_LINE in line and summary_at is None:
@@ -2177,16 +2183,19 @@ class QualityBenchmarkRunner(ServingBenchmarkRunner):
                                                capture_output=True, env=self._docker_env())
                                 stopped_after_summary = True
                             else:
-                                time.sleep(0.1)
+                                time.sleep(min(0.1, remaining))
 
                         # Read remaining lines
                         for line in log_read:
                             sys.stdout.write(redact_text(line))
                             sys.stdout.flush()
 
-                    process.wait(timeout=3600)
+                    process.wait(timeout=max(0.0, deadline - time.monotonic()))
                 except subprocess.TimeoutExpired:
-                    logger.error("gemmaclaw suite timed out after 3600 seconds. Killing process...")
+                    logger.error(
+                        f"gemmaclaw suite timed out after {SUITE_TIMEOUT_S:.0f} seconds. "
+                        "Killing process..."
+                    )
                     subprocess.run(["docker", "kill", container], capture_output=True,
                                    env=self._docker_env())
                     process.kill()

@@ -15,6 +15,7 @@
 
 """Unit tests for QualityBenchmarkRunner."""
 
+import itertools
 import json
 import os
 import subprocess
@@ -319,6 +320,92 @@ def test_run_timeout_kills_process(base_config, mock_model, monkeypatch):
     assert mock_process.wait.call_count == 2
     name = seen["argv"][seen["argv"].index("--name") + 1]
     assert ["docker", "kill", name] in docker_calls      # the container is stopped too
+    runner._remove_container.assert_called_once_with(name)
+    runner._cleanup_server.assert_called_once()
+
+
+@mock.patch.dict("os.environ", GEMINI_ENV)
+def test_run_timeout_kills_hung_container_while_polling(base_config, mock_model, monkeypatch):
+    """A container that stays running (poll() is None) must hit SUITE_TIMEOUT_S inside the
+    log-polling loop rather than hanging forever before reaching process.wait()."""
+    runner = QualityBenchmarkRunner(base_config)
+
+    runner._preflight_check = mock.MagicMock(return_value=True)
+    runner._setup_gemmaclaw_repo = mock.MagicMock(return_value="mocked-commit")
+    runner._start_server = mock.MagicMock(return_value=True)
+    runner._cleanup_server = mock.MagicMock()
+    _stub_container(runner)
+    seen = {}
+
+    def hung_docker(argv, stdin=None, stdout=None, stderr=None, env=None, **kw):
+        seen["argv"] = list(argv)
+        proc = mock.MagicMock()
+        proc.poll.return_value = None
+        proc.wait.return_value = -9
+
+        def kill():
+            proc.poll.return_value = -9
+            proc.returncode = -9
+
+        proc.kill.side_effect = kill
+        seen["proc"] = proc
+        return proc
+
+    monkeypatch.setattr(Q.subprocess, "Popen", hung_docker)
+    monkeypatch.setattr(Q, "SUITE_TIMEOUT_S", 0.05)
+    docker_calls = []
+    monkeypatch.setattr(Q.subprocess, "run", lambda cmd, **kw: docker_calls.append(cmd))
+
+    with pytest.raises(RuntimeError, match="gemmaclaw suite timed out"):
+        runner.run(mock_model, ModelFormat.HF)
+
+    proc = seen["proc"]
+    assert proc.poll.call_count >= 1
+    proc.kill.assert_called_once()
+    proc.wait.assert_called_once_with()
+    name = seen["argv"][seen["argv"].index("--name") + 1]
+    assert ["docker", "kill", name] in docker_calls
+    runner._remove_container.assert_called_once_with(name)
+    runner._cleanup_server.assert_called_once()
+
+
+@mock.patch.dict("os.environ", GEMINI_ENV)
+def test_run_timeout_kills_hung_container_streaming_logs(base_config, mock_model, monkeypatch):
+    """A hung container that keeps writing log output must still trip SUITE_TIMEOUT_S."""
+    runner = QualityBenchmarkRunner(base_config)
+
+    runner._preflight_check = mock.MagicMock(return_value=True)
+    runner._setup_gemmaclaw_repo = mock.MagicMock(return_value="mocked-commit")
+    runner._start_server = mock.MagicMock(return_value=True)
+    runner._cleanup_server = mock.MagicMock()
+    _stub_container(runner)
+    seen = {}
+
+    def noisy_hung_docker(argv, stdin=None, stdout=None, stderr=None, env=None, **kw):
+        seen["argv"] = list(argv)
+        if stdout is not None:
+            stdout.write("line 1\nline 2\nline 3\n")
+            stdout.flush()
+        proc = mock.MagicMock()
+        proc.poll.return_value = None
+        proc.wait.return_value = -9
+        seen["proc"] = proc
+        return proc
+
+    clock = itertools.count(0.0, 1800.5)
+    monkeypatch.setattr(Q.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(Q.subprocess, "Popen", noisy_hung_docker)
+    docker_calls = []
+    monkeypatch.setattr(Q.subprocess, "run", lambda cmd, **kw: docker_calls.append(cmd))
+
+    with pytest.raises(RuntimeError, match="gemmaclaw suite timed out"):
+        runner.run(mock_model, ModelFormat.HF)
+
+    proc = seen["proc"]
+    proc.kill.assert_called_once()
+    proc.wait.assert_called_once_with()
+    name = seen["argv"][seen["argv"].index("--name") + 1]
+    assert ["docker", "kill", name] in docker_calls
     runner._remove_container.assert_called_once_with(name)
     runner._cleanup_server.assert_called_once()
 
