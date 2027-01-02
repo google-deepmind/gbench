@@ -328,6 +328,37 @@ def _contains_match(resp: str, gold_str: str) -> bool:
                      re.IGNORECASE) is not None
 
 
+#: A hyphen is a minus, and a dot a decimal point, at the start or after one of
+#: these: a space, an opening bracket or an operator ...
+_OPEN = r"\s(\[{=:,^|"
+#: ... or markup, a quote or a currency symbol that does not close a word.
+_MARK = rf"*\"'`{_CURRENCY[1:-1]}"
+#: Any other hyphen or dot joins: GPT-4, 9 a.m.-5 p.m., +/-5, **10**-20, No.5.
+_JOIN_RE = re.compile(
+    rf"(?:(?<=[^{_OPEN}{_MARK}])|(?<=[^{_OPEN}{_MARK}][{_MARK}])"
+    rf"|(?<=[^{_OPEN}{_MARK}][{_MARK}]{{2}})"
+    rf"|(?<=[^{_OPEN}{_MARK}][{_MARK}]{{3}})|(?<=\d\s{_CURRENCY})|(?<=\d ))"
+    rf"(?:(?<!\d[eE]){_MINUS}|(?<![\d\u2212-])\.)")
+#: Three or more numbers joined by dots: a date or a version, not a decimal.
+#: The lookbehind is for speed on a long run of digits.
+_DOTTED_RE = re.compile(r"(?<!\d)\d+(?:\.\d+){2,}")
+
+
+def _reads_as(resp: str, gold_str: str) -> bool:
+    """Whether a gold found as text also reads as that number: 5 is in -5, 3.5
+    and 5.50 too. A gold that is not one number, or is too large to compare as
+    a float, needs no check."""
+    number = _numeric_gold(gold_str)[0]
+    if (_NUMERIC_GOLD_RE.fullmatch(gold_str) is None or number is None
+            or math.isinf(number)):
+        return True
+    text = resp.replace(gold_str, re.sub(r"\s", "", gold_str))
+    text = _DOTTED_RE.sub(
+        lambda m: f" {gold_str}" if _contains_match(m[0], gold_str) else m[0],
+        _JOIN_RE.sub(" ", text))
+    return _numeric_match(text, gold_str)
+
+
 #: The letter of a `multiple_choice` gold, bare or wrapped: B, (B), [B], B., B), **B**.
 _MC_GOLD_RE = re.compile(r"\*{0,2}[(\[]?([A-Ja-j])[)\]]?[.:]?\*{0,2}")
 
@@ -380,7 +411,8 @@ def _eval_custom_jsonl(response_text: str, gold_answer: Any) -> bool:
         return letter is not None and _mc_match(resp, letter)
 
     # Default `contains`: exact, then the gold as a whole token, then the type-appropriate check.
-    if resp.lower() == gold_str.lower() or _contains_match(resp, gold_str):
+    if resp.lower() == gold_str.lower() or (
+            _contains_match(resp, gold_str) and _reads_as(resp, gold_str)):
         return True
     if _mc_match(resp, gold_str):
         return True
