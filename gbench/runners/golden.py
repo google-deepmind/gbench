@@ -103,7 +103,9 @@ BACKOFF_CAP_S = 60.0
 #    the last assertion is seen: code that exits first (sys.exit(0),
 #    os._exit(0), a unittest.main() block) no longer passes without running
 #    them, and the model's own __main__ block no longer decides the verdict.
-SCORING_VERSION = 8
+# 9: _match_json_exact compares decoded JSON values recursively via _json_equal
+#    without conflating JSON booleans (true/false) with numbers (1/0).
+SCORING_VERSION = 9
 
 # The functions whose code decides a verdict or what counts as a harness
 # error (normalisation, comparison, tool-call matching, status assignment,
@@ -112,7 +114,7 @@ SCORING_VERSION = 8
 _SCORING_CODE: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("golden.py", (
         "_normalize", "_fold_markers", "_extract_answer",
-        "_extract_json_value", "_validate_json_schema", "_parse_tool_calls",
+        "_extract_json_value", "_json_equal", "_validate_json_schema", "_parse_tool_calls",
         "_argument_equal", "_tool_call_matches", "_split_response",
         "_find_forbidden_hits", "_verdict",
         "_group_breakdown", "_compute_twin_diagnostics", "_resolve_mock_tool",
@@ -215,7 +217,7 @@ def scoring_fingerprint(root: Optional[Path] = None) -> str:
 # against. tests/test_serving_servers_and_golden_endpoint.py fails when scoring_fingerprint()
 # differs: bump SCORING_VERSION if verdicts can change, then set this to the
 # new value.
-GOLDEN_SCORING_FP = "e9e3b76073d06c85"
+GOLDEN_SCORING_FP = "725aacaa40a98ca4"
 
 # Sampling is pinned so a golden run is reproducible. A case may
 # override any of these through its own top-level "sampling" block, and
@@ -405,6 +407,21 @@ def _extract_json_value(text: str) -> Tuple[bool, Any]:
         found, value = True, decoded
         idx += end
     return found, value
+
+
+def _json_equal(got: Any, want: Any) -> bool:
+    """Compare two decoded JSON values without conflating booleans and numbers."""
+    if isinstance(got, bool) != isinstance(want, bool):
+        return False
+    if isinstance(got, dict) and isinstance(want, dict):
+        if got.keys() != want.keys():
+            return False
+        return all(_json_equal(got[k], want[k]) for k in want)
+    if isinstance(got, list) and isinstance(want, list):
+        if len(got) != len(want):
+            return False
+        return all(_json_equal(g, w) for g, w in zip(got, want))
+    return bool(got == want)
 
 
 def _validate_json_schema(
@@ -1096,7 +1113,7 @@ class GoldenBenchmarkRunner:
         found, got = _extract_json_value(text)
         if not found:
             return STATUS_FAILED, "Response contained no parseable JSON value"
-        if got == want:
+        if _json_equal(got, want):
             return STATUS_PASSED, f"JSON matches canonical: {canonical}"
         return STATUS_FAILED, (
             f"JSON mismatch. Got {json.dumps(got, sort_keys=True)}, "

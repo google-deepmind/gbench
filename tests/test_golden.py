@@ -2101,3 +2101,61 @@ def test_count_template_tokens_normalizes_string_tool_arguments():
     assert messages[1]["tool_calls"][0]["function"]["arguments"] == (
         '{"location": "Zurich"}'
     )
+
+
+def test_json_exact_distinguishes_booleans_from_numbers(mock_config):
+    """_match_json_exact must not treat JSON true/false as equal to 1/0."""
+    runner = GoldenBenchmarkRunner(mock_config)
+    nested_task = runner.load_tasks(["structured_json_nested"])[0]
+
+    # Passing case: exact match with boolean true and integer ports/replicas.
+    ok_resp = {
+        "service": "auth",
+        "healthy": True,
+        "ports": [80, 443],
+        "meta": {"env": "prod", "replicas": 3},
+    }
+    ok_res = runner.evaluate_task_response(
+        nested_task, {"content": json.dumps(ok_resp)}
+    )
+    assert ok_res["status"] == STATUS_PASSED
+
+    # Failing case: integer 1 in place of boolean true for "healthy".
+    int_for_bool = dict(ok_resp, healthy=1)
+    bad_res = runner.evaluate_task_response(
+        nested_task, {"content": json.dumps(int_for_bool)}
+    )
+    assert bad_res["status"] == STATUS_FAILED
+
+    # Failing case: integer 1 in place of boolean true for "code".
+    flat_task = runner.load_tasks(["structured_json"])[0]
+    flat_bad = runner.evaluate_task_response(
+        flat_task, {"content": '{"status": "success", "code": true}'}
+    )
+    assert flat_bad["status"] == STATUS_FAILED
+
+    # Failing case: booleans and integers swapped inside arrays.
+    list_task = {
+        "id": "bool_int_list",
+        "track": "capability",
+        "category": "structured_output",
+        "conversation": {"messages": [{"role": "user", "content": "Return JSON"}]},
+        "golden_truth": {
+            "match_type": "json_exact",
+            "canonical_answer": "[true, false, 0, 1]",
+        },
+    }
+    assert (
+        runner.evaluate_task_response(list_task, "[true, false, 0, 1]")["status"]
+        == STATUS_PASSED
+    )
+    assert (
+        runner.evaluate_task_response(list_task, "[1, 0, false, true]")["status"]
+        == STATUS_FAILED
+    )
+    # Equivalent numeric representation (1 vs 1.0) remains equal in JSON.
+    assert (
+        runner.evaluate_task_response(list_task, "[true, false, 0.0, 1.0]")["status"]
+        == STATUS_PASSED
+    )
+

@@ -169,7 +169,7 @@ Golden's scorer is code in `gbench/runners/golden.py`, not data, so it pins a
 declared integer `SCORING_VERSION` that a human bumps when grading changes.
 The alternative, hashing the source file, would break every series on an
 unrelated edit to that module, and an id that churns on changes touching
-nothing relevant stops carrying information. `SCORING_VERSION` is 8. Version 2 made
+nothing relevant stops carrying information. `SCORING_VERSION` is 9. Version 2 made
 a case whose modality the model lacks `not_applicable` (it leaves the
 denominator), `python_exec` without a code sandbox an error rather than a
 failure, the endpoint the run's own server or `--remote-endpoint` (never
@@ -203,7 +203,10 @@ that exits first (`sys.exit(0)`, `os._exit(0)`, a `unittest.main()` block)
 does not pass without running them. `golden.scoring_fingerprint()` /
 `GOLDEN_SCORING_FP` is a reminder gate, not the id: a unit test fails when
 the functions that decide a verdict change, until someone reconsiders
-`SCORING_VERSION` and refreshes the fingerprint. The id stays driven by the declared version.
+`SCORING_VERSION` and refreshes the fingerprint. The id stays driven by the
+declared version. Version 9: `_match_json_exact` compares decoded JSON values
+recursively via `_json_equal` so JSON booleans (`true`/`false`) do not match
+numbers (`1`/`0`) at top level or inside nested objects and arrays.
 
 Quality's scorer is GemmaClaw, a separate repository, so it pins the commit.
 `--gemmaclaw-commit` defaults to a sha rather than to a branch, because a
