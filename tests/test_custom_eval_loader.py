@@ -175,6 +175,63 @@ def test_contains_matches_the_gold_as_a_whole_token(gold, reply, ok):
     assert _CJ._eval_custom_jsonl(reply, _row(gold)) is ok
 
 
+@_pytest.mark.parametrize("gold, reply", [
+    # a minus before it
+    ("5", "The answer is -5."), (5, "x=-5"), ("5", "**-5**"), ("5", "\u22125"), ("5", "-$5"),
+    ("5", "-US$5"), ("5", "-USD 5"), ("$5", "It lost -$5."), ("12%", "It fell to -12%"),
+    ("12,000", "net is -$12,000."), ("5", "10^-5"), ("5", '"-5"'), ("5", "$-5"), ("5", "[3,-5]"),
+    ("5", "[-5]"), ("5", "(-5)"), ("5", "$10^{-5}$"), ("5", "`-5`"), ("5", "'-5'"), ("5", "|-5|"),
+    ("5", "Answer:-5"), ("5", "- -5"),
+    # a decimal point on either side
+    ("4", "The answer is 4.5."), ("5", "It is 3.5"), ("5", "It is .5"), ("5", ".5"), ("5", "-.5"),
+    ("5", "\u2212.5"), ("$5", "It costs $5.50"), ("5%", "It rose 4.5%."), ("0", "0.5"),
+    # part of a longer number, or an exponent
+    ("5", "50 apples"), ("5", "15 apples"), ("1,200", "1,200,000 people"),
+    ("200,000", "1,200,000 people"), ("3", "about 1e-3"), ("3", "1E+3"), ("3", "1E-3"),
+    ("1", "1.0e-5"), ("5", "5.0e3"), ("5", "5.05"),
+])
+def test_contains_does_not_find_a_number_inside_another_number(gold, reply):
+    assert _CJ._eval_custom_jsonl(reply, _row(gold)) is False
+
+
+@_pytest.mark.parametrize("gold, reply", [
+    ("5", "It is 5."), (5, "It is 5, not 6."), ("5", "(5)"), ("5", "**5**"), ("5", "x=5"),
+    ("5", "5/6"), ("30", "4:30"), ("5", r"\boxed{5}"), ("5", "5.0"), ("5", "+5"),
+    ("90", "85,90,100"), ("1200", "1,200"), ("$1,200", "$1,200.00"), ("-5", "It is -5"),
+    ("-5", "-5 is less than 5.5"), ("5", "-5 or 5"), ("85,90,100", "Scores: 85,90,100."),
+    # a dash or a list bullet, not a minus
+    ("5", "- 5"), ("$5", "- $5"), ("5", "10 - 5 = 5"), ("5", "The answer--5"),
+    # a hyphen that joins
+    ("4", "GPT-4"), ("4", "GPT-4 has 8 heads"), ("5", "3-5 days"), ("20", "10-20,30"),
+    ("20", "$10-$20"), ("20", "10\u20ac-20\u20ac"), ("20%", "10%-20%"),
+    ("15", "10\u00b0-15\u00b0"), ("5", "f(2)-5"), ("5", r"\frac{1}{2}-5"), ("12", "on 2025-12-23"),
+    ("2024", "05-12-2024"), ("5", "9 a.m.-5 p.m."), ("5%", "within +/-5%"),
+    ("12", "vom 10.-12. Mai"), ("15", '12"-15" wide'), ("20", "**10**-20"), ("20", "*10*-20"), ("20", "***10***-20"),
+    ("6", "5''-6''"), ("20", r"$10\%$-$20\%$"), ("20", "<b>10</b>-20"), ("20", r"10\$-20\$"),
+    ("20", "10 \u20ac-20 \u20ac"), ("2", "1\u00bd-2 cups"), ("76", "\u0418\u043b-76"),
+    ("7", "5 p.m.-7 p.m."), ("45", "30 min.-45 min."), ("5", "+/-5 mm"), ("6", "5'-6' tall"),
+    ("20", "10\u20bd-20\u20bd"), ("20", "pages 10 -20"), ("20%", "**10%**-20%"),
+    ("15", "10\u00b0\u221215\u00b0"),
+    # the number after it has zero decimals, a version tail or a comma
+    ("4", "pH 3.0-4.0"), ("5", "4.5-5.0"), ("5", "GPT-5.0 scored 80"),
+    ("3.5", "GPT-3.5.1 has 8 heads"), ("3.11", "python-3.11.4 on 2 CPUs"),
+    ("12.2024", "05.12.2024"), ("5", "v1.2.5 and 3"), ("12", "pages 1-12,100-120"),
+    ("100", "pages 1-12,100-120"), ("1,200", "1,000-1,200,1500"),
+    # a dot that is not a decimal point
+    ("12", "on 05.12.2024"), ("2024", "05.12.2024"), ("5", "The answer is...5"), ("5", "No.5"),
+    ("5", "(see above).5 apples"), ("5", "\u0433\u043b.5"), ("5", "50%.5 more"), ("10", "5..10"),
+    ("5", "...5"),
+    # a list, or a number with a unit, is looked up as text only
+    ("85,90,100", "70,85,90,100"), ("30 days", "-30 days"),
+    # a number too large for a float
+    ("1e400", "It is 1e400."),
+    # a gold written with a space
+    ("- 5", "It is - 5."), ("$ 5", "It is $ 5."),
+])
+def test_contains_still_finds_a_number_that_stands_on_its_own(gold, reply):
+    assert _CJ._eval_custom_jsonl(reply, _row(gold)) is True
+
+
 @_pytest.mark.parametrize("reply, gold, ok", [
     ("Scores 85,90,100", "90", True),
     ("(100,200)", "200", True),
