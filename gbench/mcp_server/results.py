@@ -24,7 +24,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from gbench.mcp_server.records import record_status, summarize_record
+from gbench.mcp_server.records import record_status, record_subject, summarize_record
 from gbench.web.gcs_sync import GcsSyncManager, _is_failed_record
 from gbench.web.security import validate_run_id
 
@@ -128,10 +128,17 @@ def _conditions(meta: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def _run_header(entry: Dict[str, Any]) -> Dict[str, Any]:
+    models = [str(m) for m in entry.get("models") or []]
+    if not models:
+        # A saved summary can outlive its metadata.json.
+        for rec, _ in _records(entry):
+            model = record_subject(rec).get("model")
+            if isinstance(model, str) and model and model not in models:
+                models.append(model)
     return {
         "run_id": entry["run_id"],
         "started_at": entry.get("started_at"),
-        "models": [str(m) for m in entry.get("models") or []],
+        "models": models,
         "benchmark_mode": entry.get("benchmark_mode"),
         "tags": entry.get("tags") or [],
         "gbench_commit": entry.get("gbench_commit"),

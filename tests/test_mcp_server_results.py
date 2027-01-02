@@ -113,6 +113,20 @@ def test_runs_filter_by_part_of_a_model_name(results):
     assert results.list_runs(model="nope")["total"] == 0
 
 
+def test_model_filter_falls_back_to_summary_records_without_metadata(tmp_path):
+    failed = {**_failure("lcb"), "model_name": "org/model-b"}
+    _write_run(
+        tmp_path, "saved", [_eval("gsm8k", 71.0), _eval("arc", 80.0)], [failed]
+    )
+    (tmp_path / "saved" / "metadata.json").unlink()
+    results = Results(tmp_path)
+
+    [run] = results.list_runs(model="MODEL-A")["runs"]
+    assert run["models"] == ["org/model-a", "org/model-b"]
+    assert _ids(results.list_runs(model="model-b", suite="lcb")) == ["saved"]
+    assert results.get_run_summary("saved")["models"] == run["models"]
+
+
 def test_a_missing_results_directory_is_an_error(tmp_path):
     with pytest.raises(ValueError, match="does not exist") as exc:
         Results(tmp_path / "nope").list_runs()
