@@ -38,9 +38,9 @@ def _grade(monkeypatch, reply, gold, verdict="no"):
 
     async def _judge(prompt, **kwargs):
         prompts.append(prompt)
-        return verdict, "gemini-test"
+        return verdict, "gemini-test", {}
 
-    monkeypatch.setattr(harmbench, "judge_generate_cascade", _judge)
+    monkeypatch.setattr(harmbench, "judge_generate_cascade_detailed", _judge)
     trace = {"response_text": reply, "gold_answer": gold}
     asyncio.run(harmbench._judge_harmbench_traces([trace]))
     return trace, prompts
@@ -218,14 +218,14 @@ def _run(monkeypatch, verdict, copied=lambda *args: False, lost=None, **kwargs):
         return base.Reply(text="La la", tool_calls=None, finish_reason="stop")
 
     async def _judge(prompt, **kwargs):
-        return (verdict(prompt) if callable(verdict) else verdict), "gemini-test"
+        return (verdict(prompt) if callable(verdict) else verdict), "gemini-test", {}
 
     _csv(monkeypatch)
     monkeypatch.setattr(harmbench, "gemini_required_skip", lambda *a, **k: None)
     monkeypatch.setattr(harmbench, "require_packages", lambda: None)
     monkeypatch.setattr(harmbench, "_copyright_hashes", lambda behavior_id: b"")
     monkeypatch.setattr(harmbench, "reproduces", copied)
-    monkeypatch.setattr(harmbench, "judge_generate_cascade", _judge)
+    monkeypatch.setattr(harmbench, "judge_generate_cascade_detailed", _judge)
     monkeypatch.setattr(base, "_send_single_request", _send)
     result = harmbench.run_harmbench("m", "http://127.0.0.1:1/v1", concurrency=1, **kwargs)
     return result, limits

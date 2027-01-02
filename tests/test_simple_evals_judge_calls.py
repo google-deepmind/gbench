@@ -507,7 +507,10 @@ def test_wildbench_refusal_is_not_an_outage_and_is_named():
     assert res["judge_refusals"]["wb_score"] == 1 and res["judge_refusals"]["wb_reward"] == 3
     assert res["judge_refusals"]["tasks"] == ["s1"]
     assert res["wb_reward_judge_refusals"] == {p: 1 for p in wildbench.REFERENCE_MODELS}
-    assert res["status"] == "completed_with_errors" and "judge_refusals" in res["status_reason"]
+    assert res["status"] == "completed_with_errors"
+    # stated once, with all three modes, not also as base's count of the WB-Score refusals
+    assert [c for c in res["status_reason"].split("; ") if "refusals" in c] == [
+        "judge_refusals 1 WB-Score, 3 WB-Reward, 0 WB-Elo pool (tasks s1)"]
     reason = res["leaderboard_comparable_reason"]
     assert "the Gemini judge refused the task" in reason and "PROHIBITED_CONTENT" in reason
     assert "tasks the Gemini judge refused: s1" in reason

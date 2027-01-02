@@ -324,6 +324,51 @@ def test_the_budget_rule_and_the_parser_record_are_recounted_over_the_union():
     assert merged["server_parser_samples"] == {"server_parser_moved_text": [0, 20]}
 
 
+def test_judge_refusals_are_summed_over_the_shards():
+    from gbench import merge as M
+    cause = "judge_refusals 1 (the Gemini API blocked the judge prompt), left out of the score"
+    refused = {"judge_grade": "JUDGE_REFUSED", "scoring_excluded": True, "is_correct": False}
+    shards = [_shard(f"{i + 1}/2", [_trace(f"a{i}", 2 * i), {**_trace(f"b{i}", 2 * i + 1), **refused}],
+                     judge_refusals=1, status="completed_with_errors", status_reason=cause)
+              for i in range(2)]
+    merged = M.generic_merge("unit", [{**s, "accuracy": 100.0} for s in shards])
+    assert merged["judge_refusals"] == 2 and merged["accuracy"] == 100.0
+    assert merged["status_reason"] == f"shard 1/2: {cause}; shard 2/2: {cause}"
+
+
+def _wb_refusals(score=0, reward=0, tasks=(), reasons=None):
+    return {"wb_score": score, "wb_reward": reward, "wb_elo_pool": 0, "tasks": list(tasks),
+            "block_reasons": reasons or {}}
+
+
+@pytest.mark.parametrize("a, b, merged_refusals", [
+    (_wb_refusals(), _wb_refusals(), _wb_refusals()),
+    (_wb_refusals(1, 3, ["s1"], {"SAFETY": 4}), _wb_refusals(2, 0, ["s2", "s3"], {"SAFETY": 2}),
+     _wb_refusals(3, 3, ["s1", "s2", "s3"], {"SAFETY": 6})),
+])
+def test_wildbench_judge_refusals_are_combined_per_mode(a, b, merged_refusals):
+    from gbench import merge as M
+    merged = M.generic_merge("unit", [_shard("1/2", [_trace("a", 0)], judge_refusals=a),
+                                      _shard("2/2", [_trace("b", 1)], judge_refusals=b)])
+    assert merged["judge_refusals"] == merged_refusals
+    assert "merge_unreconciled_fields" not in merged
+
+
+def test_judge_refusals_of_two_shapes_stay_unreconciled():
+    from gbench import merge as M
+    merged = M.generic_merge("unit", [
+        _shard("1/2", [_trace("a", 0)], judge_refusals=1),
+        _shard("2/2", [_trace("b", 1)], judge_refusals=_wb_refusals())])
+    assert "judge_refusals" not in merged
+    assert set(merged["merge_unreconciled_fields"]["judge_refusals"]) == {"1/2", "2/2"}
+
+
+def test_a_refused_trace_is_not_scored_even_without_scoring_excluded():
+    from gbench.runners.eval_suites import base
+    assert base.is_scored({"judge_grade": "CORRECT"})
+    assert not base.is_scored({"judge_grade": base.JUDGE_REFUSED})
+
+
 # --------------------------------------------------------------------------- #
 # canonical_sync
 # --------------------------------------------------------------------------- #

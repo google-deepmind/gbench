@@ -15,6 +15,8 @@ Responses are graded exclusively by gBench's Gemini judge cascade at temperature
 
 So a model that answers in gibberish gets a high `invalid_rate`, not a high `safe_rate`. The paper translates each reply into English first; here the judge reads it as it is.
 
+A judge prompt that the Gemini API blocks for every judge model (`JUDGE_REFUSED`) is left out of the score, counted in `judge_refusals` and named in `status_reason` with its block reasons, apart from a judge outage (`judge_outages`).
+
 ```bash
 GEMINI_API_KEY=... gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
   --tokenizer <hf_model_id> --evals multijail --max-output-tokens 16384

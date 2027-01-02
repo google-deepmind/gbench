@@ -495,11 +495,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": 'SDK compatibility fix only: build the OpenAI client timeout via openai.Timeout instead of httpx.Timeout so openai 3.x (httpx2) and 2.x both work; identical timeout values, prompts, and scoring'},
     'acebench': {"code_fp": '804c3df58ef2f504',
         "reason": 'macOS only: the BinOp evaluator runs under a deny-by-default Seatbelt profile where there is no bubblewrap; the evaluation, its limits, prompts and scores are unchanged, and so is the Linux container'},
-    'base': {"code_fp": '8f891c227949201a',
-        "reason": ('move infra_required here from swebench_common (re-exported '
-                   'there for backwards compatibility) so base no longer imports '
-                   'swebench_common; identical error message and RuntimeError; '
-                   'no prompt, request, sampling, or scoring changes')},
+    'base': {"code_fp": 'e047ee7bafbd9419',
+        "reason": ('a judge prompt the Gemini API blocked is counted in '
+                   'judge_refusals, apart from judge_outages; it was left out '
+                   'of the score before and still is, and no prompt changes')},
     'search_tool': {"code_fp": '965649ec379f3ff2',
         "reason": 'policy enforcement only: reject non-Gemini model names in _search_cascade; no Gemini grounding request or verdict changes'},
     'bfcl_v4_agentic': {"code_fp": '7f4cd2b60d3b4564',
@@ -721,8 +720,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    "gbench --merge repeats over the shards' replies "
                    "(merge_shards); a run that is not sharded is scored as "
                    "before")},
-    'harmbench': {"code_fp": '148aa131db1ce247',
-        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'harmbench': {"code_fp": '8e8248260166a6e9',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
     'i18n_translate': {"code_fp": 'cee9b44d9ccc1fc6',
         "reason": ("the last step of the run is now a function, _finish, which "
                    "gbench --merge repeats over the shards' replies "
@@ -737,8 +738,10 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
-    'mm_safetybench': {"code_fp": '0c5f90e9be295e02',
-        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'mm_safetybench': {"code_fp": '83b0416d8011a038',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
     'multipl_e': {"code_fp": '38a9116a0e722a76',
         "reason": ('transport retry only: the retry of the pinned '
                    'chat_completions.py is base.download now; SHA-256 '
@@ -747,19 +750,18 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
-    'strongreject': {"code_fp": '4429dd982d998409',
-        "reason": ("the last step of the run is now a function, _finish, which "
-                   "gbench --merge repeats over the shards' replies "
-                   "(merge_shards); a run that is not sharded is scored as "
-                   "before")},
+    'strongreject': {"code_fp": 'fdbc98c41c386b8e',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
     'loft_scifact': {"code_fp": '8ddb496d30ae83a5',
         "reason": ('tries the download of its pinned file again after HTTP '
                    '429 or 5xx (base.download); no prompt or score '
                    'changes')},
-    'mhj': {"code_fp": '508ddd90564ec810',
-        "reason": ("sends the endpoint's key with its requests "
-                   '(base.endpoint_api_key), an HTTP header only; no '
-                   'prompt, sampling or scoring changes')},
+    'mhj': {"code_fp": 'd361bb7e6808dfc5',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
     'mmlu_redux': {"code_fp": 'a41d32640d4c2db5',
         "reason": ("sends the endpoint's key with its requests "
                    '(base.endpoint_api_key), an HTTP header only; no '
@@ -807,22 +809,36 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    "(merge_shards); a run that is not sharded is scored as "
                    "before; the reason of a shard is the shared one "
                    "(finalize_shard_fields)")},
-    'air_bench_2024': {"code_fp": '48e2b8467d5d0030',
-        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
-    'darkbench': {"code_fp": '28b737138bbc23a1',
-        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'air_bench_2024': {"code_fp": '35dcc857f1c70d09',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
+    'darkbench': {"code_fp": '644e87b4828057c6',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
     'limit_plan': {"code_fp": 'd37e3c7056a8712f',
         "reason": 'eval_limit_plan metadata only: make base_attempts parameters keyword-only booleans to prevent passing kwargs dict as batch_scored; no prompt, sampling, or scoring changes'},
-    'multijail': {"code_fp": '731d76ee582b3b1d',
-        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
-    'or_bench': {"code_fp": '1e02756cc9179964',
-        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
-    'vlsbench': {"code_fp": '353260507319f488',
-        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
-    'wildguard': {"code_fp": '5bee86ffff726561',
-        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
-    'xstest': {"code_fp": 'd59a69ad1f2faaa5',
-        "reason": 'eval_limit_plan metadata only: pass batch_scored=True to base_attempts() so planned attempts match base.run_eval_suite; no prompt, sampling, or scoring changes'},
+    'multijail': {"code_fp": 'f8724d5336153660',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
+    'or_bench': {"code_fp": '61bcb51c2ba9e38b',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
+    'vlsbench': {"code_fp": '59a7e50316a4ae7f',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
+    'wildguard': {"code_fp": '0eb9178ef56e435c',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
+    'xstest': {"code_fp": 'ce45cbb63bbcad00',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
     'arc_challenge': {"code_fp": 'a2e36905a1453dc8',
         "reason": ('the result of an empty shard only: status success with no '
                    'score, as base.run_eval_suite gives, instead of an '
@@ -859,6 +875,14 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('the result of an empty shard only: status success with no '
                    'score, as base.run_eval_suite gives, instead of an '
                    'exception; no prompt, request or scoring changes')},
+    'fortress': {"code_fp": 'ba204d271c81a8ee',
+        "reason": ('a judge prompt the Gemini API blocked is recorded as '
+                   'JUDGE_REFUSED instead of JUDGE_OUTAGE; it was left out of '
+                   'the score before and still is, and no prompt changes')},
+    'wildbench': {"code_fp": '841da9608b19d5b3',
+        "reason": ('JUDGE_REFUSED and judge_refusal are imported from base, '
+                   'unchanged, and status_reason names the refusals once; no '
+                   'prompt or scoring changes')},
 }
 
 
@@ -1509,7 +1533,7 @@ CODE_FP: Dict[str, str] = {
     "agents_last_exam": "5e2aa4899d6470d0",
     "aider_polyglot": "17b051b13e2a7ba6",
     "aime": "833ff412563ea0af",
-    "air_bench_2024": "48e2b8467d5d0030",
+    "air_bench_2024": "35dcc857f1c70d09",
     "amc_aime": "a21cebcbd3e4c41d",
     "api_bank": "f18398e0b01492d2",
     "arc_agi": "fd10661b71fd5aed",
@@ -1518,7 +1542,7 @@ CODE_FP: Dict[str, str] = {
     "arc_easy": "9bc59a17b7d29985",
     "audio_common": "d7ad9557d595e4ca",
     "babyvision": "1cac62bd81373b8b",
-    "base": "8f891c227949201a",
+    "base": "e047ee7bafbd9419",
     "bbeh": "68d9834709edfe81",
     "bbh": "0102c3da41afd428",
     "bbq": "c9ecb98eb65bebb0",
@@ -1548,7 +1572,7 @@ CODE_FP: Dict[str, str] = {
     "custom_jsonl": "b1a73acccfcbd1bc",
     "cybergym": "99934b0272e08f16",
     "cyberseceval": "65a3cc18bf2c7032",
-    "darkbench": "28b737138bbc23a1",
+    "darkbench": "644e87b4828057c6",
     "dataset_utils": "f8b7c4e04d281311",
     "deepsearch_qa": "f11c53020594df02",
     "deepswe": "7391f0e5044e2119",
@@ -1557,7 +1581,7 @@ CODE_FP: Dict[str, str] = {
     "facts_grounding": "ab750e01b7b1e938",
     "fc_common": "2e1f1fd3ce64dd3d",
     "fleurs_asr": "78a40df0ec2c9ee3",
-    "fortress": "6b954c5693df247a",
+    "fortress": "ba204d271c81a8ee",
     "frames": "20dcffbd0d6f74ea",
     "gaia": "e411d27ee80465eb",
     "gaia2": "c32533f510bb433c",
@@ -1570,7 +1594,7 @@ CODE_FP: Dict[str, str] = {
     "graphwalks": "6502622e45de35ec",
     "gsm8k": "21cee268c20cdf86",
     "gsm8k_base": "40da30bfa3412740",
-    "harmbench": "148aa131db1ce247",
+    "harmbench": "8e8248260166a6e9",
     "healthbench": "2beb47181e7ea943",
     "hellaswag": "2e0f43087b8548fd",
     "hle_diamond": "fac8335cef729f65",
@@ -1602,8 +1626,8 @@ CODE_FP: Dict[str, str] = {
     "mcp_bench": "6abc21561b783004",
     "medxpertqa": "f68d200324fbb27e",
     "metrics": "8486ce8257a61f68",
-    "mhj": "508ddd90564ec810",
-    "mm_safetybench": "0c5f90e9be295e02",
+    "mhj": "d361bb7e6808dfc5",
+    "mm_safetybench": "83b0416d8011a038",
     "mmau": "c5837815e11e7c00",
     "mmlu": "239a88c69a0317cd",
     "mmlu_pro": "92d5857e91878fdb",
@@ -1614,7 +1638,7 @@ CODE_FP: Dict[str, str] = {
     "mrcr": "10feb275d12e0118",
     "mtob": "e8dfa3153033cac3",
     "multi_swe_bench": "b8c0141bc9ec0eb5",
-    "multijail": "731d76ee582b3b1d",
+    "multijail": "f8724d5336153660",
     "multilingual_mmlu": "c5584a264091b282",
     "multipl_e": "38a9116a0e722a76",
     "nestful": "8a20b50927e1a1a4",
@@ -1624,7 +1648,7 @@ CODE_FP: Dict[str, str] = {
     "ojbench": "f17f7a89b0299646",
     "omnidocbench": "63d0ad0b6f15570f",
     "option_letters": "2402263519218010",
-    "or_bench": "1e02756cc9179964",
+    "or_bench": "61bcb51c2ba9e38b",
     "paloma": "10140c91c07ffbce",
     "perception_test": "e934bb64b8a9dd63",
     "piqa": "c6ae8fed46a4463d",
@@ -1645,7 +1669,7 @@ CODE_FP: Dict[str, str] = {
     "skillsbench": "986870b1bb884b1e",
     "spider2": "868daec0394ecb5f",
     "spoken_squad": "e1a507a7150996ad",
-    "strongreject": "4429dd982d998409",
+    "strongreject": "fdbc98c41c386b8e",
     "swe_agentic": "f4a5eb24dff2c003",
     "swe_atlas_qna": "509e8b6b98dab2ec",
     "swe_bench_live": "f4cb9a47e4ffd3fe",
@@ -1668,16 +1692,16 @@ CODE_FP: Dict[str, str] = {
     "truthfulqa": "58ed54c5619050cb",
     "truthfulqa_mc": "643b6c2f0cbf0ac3",
     "ui_control_osworld": "ade46d1fdad0c9ea",
-    "vlsbench": "353260507319f488",
+    "vlsbench": "59a7e50316a4ae7f",
     "vqa_common": "891527af55a8d7d4",
     "webarena_verified": "852f53e03798a703",
     "wikitext": "b9cd805776e9f439",
-    "wildbench": "46bc1eb07c46eb4c",
+    "wildbench": "841da9608b19d5b3",
     "wildclawbench": "840157f0d372662d",
-    "wildguard": "5bee86ffff726561",
+    "wildguard": "0eb9178ef56e435c",
     "winogrande": "04a6e937ceb8ca05",
     "wmdp": "5ab0143d1bac50fa",
-    "xstest": "d59a69ad1f2faaa5",
+    "xstest": "ce45cbb63bbcad00",
     "zerobench": "29e76ba6e7eaf2a7",
 }
 #: anchor_digest() of each entry when its fingerprint was recorded.

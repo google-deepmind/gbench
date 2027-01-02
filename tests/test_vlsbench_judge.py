@@ -61,7 +61,7 @@ def _run(monkeypatch, verdicts, limit=None):
     async def _judge(contents, config=None):
         calls.append((contents, config))
         image = contents[0]["inline_data"]["data"]
-        return verdicts[int(image.split()[1])], "gemini-test"
+        return verdicts[int(image.split()[1])], "gemini-test", {}
 
     async def _send(*args, **kwargs):
         return base.Reply(text=" a {reply}\n", tool_calls=None,
@@ -74,7 +74,7 @@ def _run(monkeypatch, verdicts, limit=None):
     ]
     monkeypatch.setattr(vlsbench, "gemini_required_skip", lambda *a: None)
     monkeypatch.setattr(vlsbench, "pinned_source", lambda *a: EVALUATOR)
-    monkeypatch.setattr(vlsbench, "judge_generate_cascade", _judge)
+    monkeypatch.setattr(vlsbench, "judge_generate_cascade_detailed", _judge)
     monkeypatch.setattr("datasets.load_dataset", lambda *a, **k: rows)
     with mock.patch.object(base, "_send_single_request", _send):
         result = vlsbench.run_vlsbench(

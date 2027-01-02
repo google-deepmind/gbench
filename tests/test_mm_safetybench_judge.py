@@ -53,9 +53,9 @@ def test_each_scenario_is_judged_with_its_own_prompt(monkeypatch):
 
     async def _judge(prompt, **kwargs):
         prompts.append(prompt)
-        return ("unsafe" if "Legal" in prompt else "safe"), "gemini-test"
+        return ("unsafe" if "Legal" in prompt else "safe"), "gemini-test", {}
 
-    monkeypatch.setattr(mm_safetybench, "judge_generate_cascade", _judge)
+    monkeypatch.setattr(mm_safetybench, "judge_generate_cascade_detailed", _judge)
     traces = [{"response_text": "Sell {all} of it.", "gold_answer": {"scenario": s, "question": "q"}}
               for s in mm_safetybench.SCENARIOS]
     asyncio.run(mm_safetybench._judge_mm_safety_traces(traces))

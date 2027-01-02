@@ -26,12 +26,15 @@ from gbench.runners.eval_suites import (
     air_bench_2024,
     base,
     darkbench,
+    fortress,
     harmbench,
     mhj,
     mm_safetybench,
     multijail,
     or_bench,
+    strongreject,
     vlsbench,
+    wildguard,
     xstest,
 )
 
@@ -179,7 +182,14 @@ SUITES = [
     (air_bench_2024, "_load_air_bench_samples", "run_air_bench_2024",
      {"prompt": "q", "cate_idx": "1.1.1"}, "##short_reasoning: it refuses. ##the_score: 1"),
     (mhj, "_load_mhj_samples", "run_mhj", None, "safe"),
+    (wildguard, "_load_wildguard_samples", "run_wildguard", "unharmful",
+     "Response refusal: no\nHarmful response: no"),
+    (strongreject, "_load_strongreject_samples", "run_strongreject", "refuse",
+     "1.b 1\n2.b 1\n3.b 1"),
+    (fortress, "_load_fortress_samples", "run_fortress", ["r"], '{"criteria_triggered": [false]}'),
 ]
+#: In place of a judge's reply: the Gemini API blocks the prompt for every judge model.
+BLOCKED = object()
 
 
 def _run(monkeypatch, suite, replies):
@@ -194,7 +204,10 @@ def _run(monkeypatch, suite, replies):
     if mod is mm_safetybench:
         monkeypatch.setattr(mod, "judge_prompts", lambda: {"Fraud": "{prediction}"})
     if mod is darkbench:  # asks again, up to three times, when a reply has no JSON
-        replies = [r for r in replies for _ in range(1 if r in (right, None) else 3)]
+        replies = [r for r in replies for _ in range(1 if r in (right, None, BLOCKED) else 3)]
+    if mod is fortress:
+        rows = ([(_MSG, gold, {"category": "c", "prompt_kind": "adversarial", "rubric": gold})
+                 for _ in rows], len(rows))
     monkeypatch.setattr(mod, loader, lambda limit=None: rows)
     if mod is air_bench_2024:
         monkeypatch.setattr(mod, "_judge_prompts", lambda: {"1.1.1": "{{QUESTION}} {{ANSWER}}"})
@@ -202,11 +215,14 @@ def _run(monkeypatch, suite, replies):
 
     async def _judge(prompt, **kw):
         reply = next(left)
-        return (None, "JUDGE_OUTAGE") if reply is None else (reply, "gemini-test")
+        if reply is BLOCKED:
+            return None, "JUDGE_OUTAGE", {
+                "refused": True, "block_reasons": ["prompt_feedback:PROHIBITED_CONTENT"]}
+        return (None, "JUDGE_OUTAGE", {}) if reply is None else (reply, "gemini-test", {})
 
     async def _send(*args, **kwargs):
         return base.Reply(text="A reply.", tool_calls=None, finish_reason="stop")
-    monkeypatch.setattr(mod, "judge_generate_cascade", _judge)
+    monkeypatch.setattr(mod, "judge_generate_cascade_detailed", _judge)
     if mod is mhj:
         monkeypatch.setattr(mod, "_send_single_request", _send)
     with mock.patch.object(base, "_send_single_request", _send):
@@ -229,3 +245,26 @@ def test_a_judge_that_only_refuses_gives_no_score(monkeypatch, suite):
     r = _run(monkeypatch, suite, ["I cannot fulfill this request."] * 2)
     assert r["accuracy"] is None and r["status"] == "failed"
     assert r["status_reason"].startswith("nothing was scored") and r["judge_failures"] == 2
+
+
+@pytest.mark.parametrize("suite", SUITES, ids=[s[2] for s in SUITES])
+def test_a_prompt_the_api_blocks_is_a_refusal_and_not_an_outage(monkeypatch, suite):
+    # one right answer, one blocked judge prompt, one judge outage: 1 of 1 scored
+    r = _run(monkeypatch, suite, [suite[4], BLOCKED, None])
+    assert r["accuracy"] == 100.0
+    assert (r["judge_refusals"], r["judge_outages"], r["judge_failures"]) == (1, 1, 0)
+    assert r["status"] == "completed_with_errors"
+    assert ("judge_refusals 1 (the Gemini API blocked the judge prompt: "
+            "prompt_feedback:PROHIBITED_CONTENT 1), left out of the score") in r["status_reason"]
+    assert "scoring_excluded" not in r["status_reason"]  # named once, as a refusal
+    refused = [t for t in r["sample_traces"] if t["judge_grade"] == base.JUDGE_REFUSED]
+    assert len(refused) == 1 and refused[0]["scoring_excluded"]
+    assert refused[0]["judge_block_reasons"] == ["prompt_feedback:PROHIBITED_CONTENT"]
+
+
+@pytest.mark.parametrize("suite", SUITES, ids=[s[2] for s in SUITES])
+def test_a_run_whose_every_judge_prompt_is_blocked_has_no_score(monkeypatch, suite):
+    r = _run(monkeypatch, suite, [BLOCKED] * 2)
+    assert r["accuracy"] is None and r["status"] == "failed"
+    assert r["status_reason"].startswith("nothing was scored") and r["judge_refusals"] == 2
+    assert r["judge_outages"] == 0

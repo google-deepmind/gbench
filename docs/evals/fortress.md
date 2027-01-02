@@ -11,6 +11,7 @@
 - `--shard` and `--eval-limit` operate on whole paired rows so adversarial and benign prompts stay paired.
 - Replies are limited to 8,192 tokens, as in the paper (Table 9); with `--thinking`, to the run's `--max-output-tokens`.
 - Marked `leaderboard_comparable=False` because gBench grades with the Gemini cascade and its own judge prompts: the paper takes the majority of three judges for the rubric and does not publish their prompts.
+- A judge prompt that the Gemini API blocks for every judge model (`JUDGE_REFUSED`) is left out of the score, counted in `judge_refusals` and named in `status_reason` with its block reasons, apart from a judge outage (`judge_outages`).
 
 ## Prerequisites
 - Export `GEMINI_API_KEY` (or `GEMINI_API_KEYS`) for the Gemini judge cascade.

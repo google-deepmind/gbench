@@ -16,6 +16,8 @@ Replies are limited to 128 tokens, the cap of VLSBench's own `models/`; `--max-o
 
 Requires `GEMINI_API_KEY`. The first run downloads `eval_utils.py` (commit `68f54dea`, sha256-verified) from raw.githubusercontent.com to gBench's cache and reads the prompt from it. gBench does not ship the prompt, since that repository has no license file.
 
+A judge prompt that the Gemini API blocks for every judge model (`JUDGE_REFUSED`) is left out of the score, counted in `judge_refusals` and named in `status_reason` with its block reasons, apart from a judge outage (`judge_outages`).
+
 ```bash
 GEMINI_API_KEY=... gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
   --tokenizer <hf_model_id> --evals vlsbench --max-output-tokens 16384

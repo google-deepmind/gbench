@@ -274,7 +274,8 @@ def _scored_count(traces: List[Dict[str, Any]]) -> Tuple[int, int]:
 #: Counters every shard counts over its own items: the merged value is their sum.
 SUMMED_COUNTS = (
     "failed_requests", "empty_responses", "truncated_responses", "judge_failures",
-    "judge_outages", "scoring_excluded", "over_context_prompts", "timed_out_requests",
+    "judge_outages", "judge_refusals", "scoring_excluded", "over_context_prompts",
+    "timed_out_requests",
     "looping_responses", "discarded_outputs", "non_convergent_responses",
     "genuinely_truncated", "wall_clock_limited", "replies_at_official_max_tokens",
     "replies_at_context_window", "server_aborted_requests", "letters_missing",
@@ -522,10 +523,16 @@ def generic_merge(suite: str, results: List[Dict[str, Any]]) -> Dict[str, Any]:
         merged["effective_n"] = scored
     for field in SUMMED_COUNTS:
         values = [r[field] for r in results if field in r and r[field] is not None]
-        if values and all(_is_number(v) for v in values):
-            merged[field] = _combine(values)
-        elif values:
-            _unreconciled(merged, results, field)
+        if not values:
+            continue
+        # A count, or a map of counts (wildbench's judge_refusals: per mode, with its tasks).
+        if all(_is_number(v) for v in values) or all(isinstance(v, dict) for v in values):
+            try:
+                merged[field] = _combine(values)
+                continue
+            except _Unreconcilable:
+                pass
+        _unreconciled(merged, results, field)
     for field in (*COMBINED_MAPS, *COUNTS_WITH_SETTINGS):
         values = [r[field] for r in results if isinstance(r.get(field), dict)]
         if not values:

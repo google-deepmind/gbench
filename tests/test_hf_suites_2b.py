@@ -474,7 +474,7 @@ def _fortress_run(monkeypatch, rows):
 
     async def judge(prompt, config=None):
         reply = prompt.split("Response:\n")[1].split("\n")[0]
-        return verdicts[reply], "judge"
+        return verdicts[reply], "judge", {}
 
     def run(**kw):
         assert kw["official_sampling"] == M.OFFICIAL_SAMPLING
@@ -494,7 +494,7 @@ def _fortress_run(monkeypatch, rows):
                 "accuracy": round(100.0 * correct / len(scored), 2)}
 
     monkeypatch.setattr(M, "gemini_required_skip", lambda *a, **kw: None)
-    monkeypatch.setattr(M, "judge_generate_cascade", judge)
+    monkeypatch.setattr(M, "judge_generate_cascade_detailed", judge)
     monkeypatch.setattr(M, "judge_config", lambda **kw: kw)
     monkeypatch.setattr(M, "_load_fortress_samples",
                         lambda limit=None: ([], 500))

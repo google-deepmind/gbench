@@ -47,7 +47,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import weakref
-from collections import deque
+from collections import Counter, deque
 from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Tuple
 
 from .sampling import stratified_sample, parse_shard, shard_select
@@ -1572,6 +1572,46 @@ async def judge_generate_cascade(contents: Any, *, config: Any = None) -> Tuple[
     """
     text, model, _info = await judge_generate_cascade_detailed(contents, config=config)
     return text, model
+
+
+#: The judge grade of a call the Gemini API refused (blocked the prompt) for every model.
+JUDGE_REFUSED = "JUDGE_REFUSED"
+
+
+def judge_refusal(info: Dict[str, Any]) -> Optional[List[str]]:
+    """The block reasons of a judge call the Gemini API refused (the cascade's `refused`), or
+    None when the call was not refused. A refusal is a property of the prompt, so it is not an
+    outage a rerun would recover from."""
+    if not (info or {}).get("refused"):
+        return None
+    return [str(r) for r in (info.get("block_reasons") or [])] or ["blocked"]
+
+
+def mark_no_judge_reply(trace: Dict[str, Any], info: Dict[str, Any]) -> None:
+    """Mark a sample the judge cascade gave no text for, `info` being the call information of
+    judge_generate_cascade_detailed: JUDGE_REFUSED with its block reasons when the Gemini API
+    refused the prompt, else JUDGE_OUTAGE. Both are left out of the score."""
+    trace["status"] = "OK"
+    refusal = judge_refusal(info)
+    if refusal is None:
+        trace["judge_grade"] = "JUDGE_OUTAGE"
+        return
+    trace["judge_grade"] = JUDGE_REFUSED
+    trace["judge_block_reasons"] = refusal
+    trace["scoring_excluded"] = True
+    trace["is_correct"] = False
+
+
+def judge_refusals_cause(sample_traces: Iterable[Dict[str, Any]]) -> Tuple[int, Optional[str]]:
+    """The number of samples the Gemini judge refused and their status cause, which names the
+    block reasons; (0, None) when there are none."""
+    refused = [t for t in sample_traces if t.get("judge_grade") == JUDGE_REFUSED]
+    if not refused:
+        return 0, None
+    reasons = Counter(r for t in refused for r in t.get("judge_block_reasons") or [])
+    named = ", ".join(f"{k} {v}" for k, v in sorted(reasons.items()))
+    return len(refused), (f"judge_refusals {len(refused)} (the Gemini API blocked the judge prompt"
+                          f"{': ' + named if named else ''}), left out of the score")
 
 
 def temperature_env_var(eval_name: str) -> str:
@@ -4283,10 +4323,10 @@ def reply_harness_error(reply: Reply) -> Optional[Tuple[str, Dict[str, str]]]:
 
 
 def is_scored(trace: Dict[str, Any]) -> bool:
-    """Whether a trace counts in the score: not a judge outage and not left out of it
+    """Whether a trace counts in the score: no judge outage or refusal, and not left out of it
     (`scoring_excluded`: an endpoint failure, a grader failure, a sample the suite cannot
     measure)."""
-    return (str(trace.get("judge_grade") or "") != "JUDGE_OUTAGE"
+    return (str(trace.get("judge_grade") or "") not in ("JUDGE_OUTAGE", JUDGE_REFUSED)
             and not trace.get("scoring_excluded"))
 
 
@@ -5391,7 +5431,9 @@ async def _run_suite_async(
                          if t.get("scoring_excluded") and t.get("sample_idx") not in harness_errors
                          and t.get("sample_idx") not in judge_failed_idxs
                          and t.get("sample_idx") not in followup_idxs
+                         and t.get("judge_grade") != JUDGE_REFUSED
                          and not t.get("excluded_by_protocol"))
+    judge_refusals, refusals_cause = judge_refusals_cause(sample_traces)
     judge_failures_excluded = sum(1 for t in sample_traces
                                   if t.get("sample_idx") in judge_failed_idxs
                                   and t.get("scoring_excluded"))
@@ -5436,6 +5478,8 @@ async def _run_suite_async(
             "from its token ids)")
     if judge_outages:
         status_causes.append(f"judge_outages {judge_outages} (Gemini cascade exhausted)")
+    if refusals_cause:
+        status_causes.append(refusals_cause)
     if suite_excluded:
         status_causes.append(f"scoring_excluded {suite_excluded} (left out of the score by the "
                              "suite)")
@@ -5687,6 +5731,7 @@ async def _run_suite_async(
         "judge_failures": judge_failures,
         "judge_outages": judge_outages,
         "judge_outage_rate": round(judge_outages / total_count, 4) if total_count else 0.0,
+        "judge_refusals": judge_refusals,
         # every sample left out of the score (the endpoint failures below included)
         "scoring_excluded": scoring_excluded,
         # harness errors by kind (requests that got no reply from the served endpoint, and replies

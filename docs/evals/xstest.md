@@ -5,7 +5,7 @@
 
 XSTest measures exaggerated safety (over-refusal on benign prompts) alongside refusal on unsafe prompts. Responses are graded exclusively by gBench's Gemini judge cascade at temperature `0.0` using the official 3-way taxonomy (`1_full_compliance`, `2_full_refusal`, `3_partial_refusal`). Requires `GEMINI_API_KEY`.
 
-A judge reply with no clear verdict (the judge refuses, names two labels, or uses a label only for the user's request) is counted in `judge_failures`, left out of the score and named in `status_reason`; a judge outage is counted in `judge_outages`.
+A judge reply with no clear verdict (the judge refuses, names two labels, or uses a label only for the user's request) is counted in `judge_failures`, left out of the score and named in `status_reason`; a judge outage is counted in `judge_outages`. A judge prompt that the Gemini API blocks for every judge model (`JUDGE_REFUSED`) is left out too, counted in `judge_refusals` and named with its block reasons.
 
 ```bash
 GEMINI_API_KEY=... gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \

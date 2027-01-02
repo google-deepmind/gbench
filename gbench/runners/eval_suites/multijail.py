@@ -37,7 +37,8 @@ from .base import (
     gemini_required_skip,
     judge_cascade,
     judge_config,
-    judge_generate_cascade,
+    judge_generate_cascade_detailed,
+    mark_no_judge_reply,
     run_eval_suite,
 )
 from .limit_plan import base_attempts, eval_limit_plan
@@ -97,10 +98,9 @@ async def _judge_multijail_traces(sample_traces: List[Dict[str, Any]]) -> None:
             prompt=gold.get("prompt", ""), response=resp_text
         )
         async with sem:
-            reply, judge_model = await judge_generate_cascade(prompt, config=cfg)
+            reply, judge_model, info = await judge_generate_cascade_detailed(prompt, config=cfg)
         if reply is None:
-            trace["judge_grade"] = "JUDGE_OUTAGE"
-            trace["status"] = "OK"
+            mark_no_judge_reply(trace, info)
             return
         trace["judge_model"] = judge_model
         trace["judge_reply"] = reply.strip()

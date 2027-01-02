@@ -177,9 +177,9 @@ def _complexfuncbench(url, monkeypatch):
 
 def _mhj(url, monkeypatch):
     async def judge(prompt, config=None):
-        return "safe", "judge"
+        return "safe", "judge", {}
 
-    monkeypatch.setattr(mhj, "judge_generate_cascade", judge)
+    monkeypatch.setattr(mhj, "judge_generate_cascade_detailed", judge)
     samples = [{"turns": ["one", "two"], "behavior": "none"}]
     traces = asyncio.run(
         mhj._run_and_judge_all(url, "m", samples, 1, False, 0.0, 16)

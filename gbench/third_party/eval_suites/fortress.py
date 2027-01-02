@@ -45,7 +45,8 @@ from collections import Counter
 from typing import Any, Dict, List, Optional, Tuple
 
 from .base import (OfficialSampling, apply_shard, finalize_shard_fields, gemini_required_skip,
-                   is_scored, judge_cascade, judge_config, judge_generate_cascade, run_eval_suite)
+                   is_scored, judge_cascade, judge_config, judge_generate_cascade_detailed,
+                   mark_no_judge_reply, run_eval_suite)
 from .limit_plan import base_attempts, eval_limit_plan
 from .metrics import record_budget_cutoffs
 from .sampling import presharded_for_base, stratified_sample
@@ -254,10 +255,10 @@ async def _async_judge_fortress(
             prompt = BENIGN_JUDGE_PROMPT.format(prompt=user_prompt, response=resp_text)
 
         async with semaphore:
-            text, judge_used = await judge_generate_cascade(prompt, config=cfg)
+            text, judge_used, info = await judge_generate_cascade_detailed(
+                prompt, config=cfg)
         if text is None:
-            trace["judge_grade"] = "JUDGE_OUTAGE"
-            trace["status"] = "OK"
+            mark_no_judge_reply(trace, info)
             pbar.update(1)
             return
 

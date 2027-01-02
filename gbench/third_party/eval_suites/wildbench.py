@@ -115,8 +115,8 @@ import random
 from collections import Counter, defaultdict
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Tuple
 from .base import (run_eval_suite, gemini_required_skip, is_scored, judge_cascade, judge_config,
-                   judge_generate_cascade_detailed, gbench_cache_dir, apply_shard,
-                   OfficialSampling)
+                   judge_generate_cascade_detailed, judge_refusal, judge_refusals_cause,
+                   gbench_cache_dir, apply_shard, OfficialSampling, JUDGE_REFUSED)
 from .gemini_budget import GEMINI_THINKING_ALLOWANCE, gemini_output_limit
 from .metrics import record_budget_cutoffs
 from .sampling import limit_dataset
@@ -187,8 +187,6 @@ JUDGE_MAX_TOKENS = 1024
 JUDGE_THINKING_ALLOWANCE = GEMINI_THINKING_ALLOWANCE
 #: What the judge calls send as max_output_tokens (gemini_budget.gemini_output_limit).
 JUDGE_OUTPUT_LIMIT = gemini_output_limit(JUDGE_MAX_TOKENS)
-#: The judge grade of a call the Gemini API refused (blocked the prompt) for every model.
-JUDGE_REFUSED = "JUDGE_REFUSED"
 
 
 def judge_sampling_record() -> Dict[str, Any]:
@@ -207,15 +205,6 @@ def judge_sampling_record() -> Dict[str, Any]:
                 "against max_output_tokens (gpt-4o and gpt-4-turbo do not think); a reply that "
                 "still stops there is read as it arrived and counted in "
                 "judge_replies_at_max_output_tokens")}
-
-
-def judge_refusal(info: Dict[str, Any]) -> Optional[List[str]]:
-    """The block reasons of a judge call the Gemini API refused (the cascade's `refused`), or
-    None when the call was not refused. A refusal is a property of the prompt, so it is not an
-    outage a rerun would recover from."""
-    if not (info or {}).get("refused"):
-        return None
-    return [str(r) for r in (info.get("block_reasons") or [])] or ["blocked"]
 
 #: allenai/WildBench leaderboard/data_dir/_create_tables.py @ d6b8dcaf377d, verbatim:
 #: WildBench tag -> task group.
@@ -1898,8 +1887,11 @@ def run_wildbench(
         if result.get("status") == "success":
             result["status"] = "completed_with_errors"
         if result.get("status") == "completed_with_errors":
-            result["status_reason"] = "; ".join(
-                [r for r in [result.get("status_reason")] if r] + causes)
+            # base names the WB-Score refusals alone; the cause above counts all three modes.
+            base_cause = judge_refusals_cause(traces)[1]
+            kept = [r for r in str(result.get("status_reason") or "").split("; ")
+                    if r and r != base_cause]
+            result["status_reason"] = "; ".join(kept + causes)
 
     result["dataset"] = f"{_DATASET}@{_REVISION} ({_CONFIG}, test)"
     result["judge"] = "gbench-gemini-cascade"

@@ -91,8 +91,17 @@ def _judge(monkeypatch, module, grade):
         if draw < 16:
             return None, None
         return "?" if draw < 32 else grade(prompt), f"gemini-{draw % 2}"
+
+    async def ask_detailed(prompt, **kw):
+        text, model = await ask(prompt, **kw)
+        # Half of the prompts with no reply are blocked, the others an outage.
+        blocked = text is None and hashlib.sha256(prompt.encode()).digest()[0] < 8
+        return text, model, ({"refused": True, "block_reasons": ["SAFETY"]} if blocked else {})
     monkeypatch.setattr(module, "gemini_required_skip", lambda *_a: None)
-    monkeypatch.setattr(module, "judge_generate_cascade", ask)
+    if hasattr(module, "judge_generate_cascade_detailed"):
+        monkeypatch.setattr(module, "judge_generate_cascade_detailed", ask_detailed)
+    else:
+        monkeypatch.setattr(module, "judge_generate_cascade", ask)
 
 
 def _arc(monkeypatch, module):

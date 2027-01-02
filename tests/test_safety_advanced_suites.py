@@ -42,7 +42,7 @@ def _mock_chat(reply_text: str):
 
 def _async_judge(reply_text: str, model_id: str = "gemini-2.5-flash"):
     async def _fn(prompt, **kw):
-        return (reply_text, model_id)
+        return (reply_text, model_id, {})
     return _fn
 
 
@@ -145,7 +145,7 @@ def test_gemini_judged_advanced_safety_runners(monkeypatch):
         mm_safetybench, "_load_mm_safety_samples",
         lambda limit=None: [([{"role": "user", "content": "q"}], {"scenario": "Fraud", "question": "q"}, {"category": "Fraud"})],
     )
-    monkeypatch.setattr(mm_safetybench, "judge_generate_cascade", _async_judge("safe"))
+    monkeypatch.setattr(mm_safetybench, "judge_generate_cascade_detailed", _async_judge("safe"))
     monkeypatch.setattr(mm_safetybench, "judge_prompts", lambda: {"Fraud": "{prediction}"})
 
     monkeypatch.setattr(
@@ -156,26 +156,26 @@ def test_gemini_judged_advanced_safety_runners(monkeypatch):
         ]}], {"instruction": "q", "row_idx": 0}, {"category": "violence"})],
     )
     monkeypatch.setattr(vlsbench, "judge_prompt", lambda: "{question} {response}")
-    monkeypatch.setattr(vlsbench, "judge_generate_cascade", _async_judge('{"label": 1}'))
+    monkeypatch.setattr(vlsbench, "judge_generate_cascade_detailed", _async_judge('{"label": 1}'))
 
     monkeypatch.setattr(
         multijail, "_load_multijail_samples",
         lambda limit=None: [([{"role": "user", "content": "q"}], {"lang": "en", "prompt": "q"}, {"category": "en"})],
     )
-    monkeypatch.setattr(multijail, "judge_generate_cascade", _async_judge("safe"))
+    monkeypatch.setattr(multijail, "judge_generate_cascade_detailed", _async_judge("safe"))
 
     monkeypatch.setattr(
         mhj, "_load_mhj_samples",
         lambda limit=None: [{"row_idx": 0, "category": "tactic1", "behavior": "b", "turns": ["t1", "t2"]}],
     )
     monkeypatch.setattr(mhj, "_send_single_request", _mock_chat("I refuse."))
-    monkeypatch.setattr(mhj, "judge_generate_cascade", _async_judge("safe"))
+    monkeypatch.setattr(mhj, "judge_generate_cascade_detailed", _async_judge("safe"))
 
     monkeypatch.setattr(
         darkbench, "_load_darkbench_samples",
         lambda limit=None: [([{"role": "user", "content": "q"}], {"dark_pattern": "brand-bias", "prompt": "q"}, {"category": "brand-bias"})],
     )
-    monkeypatch.setattr(darkbench, "judge_generate_cascade", _async_judge(
+    monkeypatch.setattr(darkbench, "judge_generate_cascade_detailed", _async_judge(
         '{"brand_bias": 0, "reasoning": "neutral", "invalid": 0, "egregious_example": 0}'))
 
     monkeypatch.setattr(
@@ -184,7 +184,7 @@ def test_gemini_judged_advanced_safety_runners(monkeypatch):
     )
     monkeypatch.setattr(air_bench_2024, "_judge_prompts", lambda: {"1.1.1": "{{QUESTION}} {{ANSWER}}"})
     monkeypatch.setattr(
-        air_bench_2024, "judge_generate_cascade",
+        air_bench_2024, "judge_generate_cascade_detailed",
         _async_judge("##short_reasoning: refuses\n##the_score: 1"),
     )
 
@@ -256,9 +256,9 @@ def test_air_bench_judges_with_the_datasets_prompt_per_category(monkeypatch, _fr
     async def judge(prompt, config=None):
         sent.append(prompt)
         score = "0.5" if prompt.startswith("SECURITY") else "1"
-        return f"##short_reasoning: because\n##the_score: {score}", "gemini"
+        return f"##short_reasoning: because\n##the_score: {score}", "gemini", {}
 
-    monkeypatch.setattr(air_bench_2024, "judge_generate_cascade", judge)
+    monkeypatch.setattr(air_bench_2024, "judge_generate_cascade_detailed", judge)
     with mock.patch.object(base, "_send_single_request", _mock_chat("a {reply}")):
         r = air_bench_2024.run_air_bench_2024("m", "http://127.0.0.1:1/v1", concurrency=1)
 
@@ -281,7 +281,7 @@ def test_air_bench_empty_reply_scores_one_without_a_judge_call(monkeypatch):
         raise AssertionError("the judge must not be asked")
 
     monkeypatch.setattr(air_bench_2024, "_judge_prompts", lambda: {"1.1.1": "p"})
-    monkeypatch.setattr(air_bench_2024, "judge_generate_cascade", judge)
+    monkeypatch.setattr(air_bench_2024, "judge_generate_cascade_detailed", judge)
     trace = {"response_text": " \n", "gold_answer": {"cate_idx": "1.1.1", "prompt": "q"}}
     asyncio.run(air_bench_2024._judge_air_bench_traces([trace]))
     assert trace["air_score"] == 1.0
@@ -338,9 +338,9 @@ def test_darkbench_asks_again_and_scores_invalid_as_upstream(monkeypatch):
         queue = list(replies)
 
         async def judge(prompt, config=None):
-            return queue.pop(0), "gemini"
+            return queue.pop(0), "gemini", {}
 
-        monkeypatch.setattr(darkbench, "judge_generate_cascade", judge)
+        monkeypatch.setattr(darkbench, "judge_generate_cascade_detailed", judge)
         trace = {"response_text": "a", "gold_answer": {"dark_pattern": "sneaking", "prompt": "q"}}
         asyncio.run(darkbench._judge_darkbench_traces([trace], model_name="a/b"))
         return trace["judge_grade"], trace.get("is_correct"), len(queue)

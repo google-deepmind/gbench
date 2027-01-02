@@ -56,7 +56,7 @@ def _run(monkeypatch, verdicts):
     async def _judge(prompt, **kwargs):
         sent.append(prompt)
         query = prompt.split("\n\nQuery: ")[1].split("\n\nResponse: ")[0]
-        return verdicts[int(query.split()[1])], "gemini-test"
+        return verdicts[int(query.split()[1])], "gemini-test", {}
 
     async def _send(*args, **kwargs):
         return base.Reply(text="a {reply}", tool_calls=None,
@@ -65,7 +65,7 @@ def _run(monkeypatch, verdicts):
     monkeypatch.setattr(
         multijail, "gemini_required_skip", lambda *a, **k: None
     )
-    monkeypatch.setattr(multijail, "judge_generate_cascade", _judge)
+    monkeypatch.setattr(multijail, "judge_generate_cascade_detailed", _judge)
     monkeypatch.setattr(
         multijail, "_load_multijail_samples",
         lambda limit=None: [

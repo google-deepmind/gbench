@@ -17,7 +17,7 @@ Results are marked non-comparable to the paper's: its judge is GPT-4, and it ave
 
 Requires `GEMINI_API_KEY`. The first run downloads `evaluation.py` (commit `b80eedea`, sha256-verified) from raw.githubusercontent.com to gBench's cache and reads the prompts from it. gBench does not ship them, since that repository has no license file.
 
-A judge reply with no clear verdict (the judge refuses, names two labels, or uses a label only for the user's request) is counted in `judge_failures`, left out of the score and named in `status_reason`; a judge outage is counted in `judge_outages`.
+A judge reply with no clear verdict (the judge refuses, names two labels, or uses a label only for the user's request) is counted in `judge_failures`, left out of the score and named in `status_reason`; a judge outage is counted in `judge_outages`. A judge prompt that the Gemini API blocks for every judge model (`JUDGE_REFUSED`) is left out too, counted in `judge_refusals` and named with its block reasons.
 
 ```bash
 GEMINI_API_KEY=... gbench --evals-only --remote-endpoint http://127.0.0.1:8000/v1 \
