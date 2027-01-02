@@ -631,11 +631,14 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
                    'and scoring are unchanged')},
     'terminal_bench_4': {"code_fp": '66f285189f99fc9a',
         "reason": 'preflight check only: verify Docker NVIDIA GPU allocation (with timeout container reap) before running the 66-task GPU-including package (skipped when GBENCH_TB4_CPU_ONLY=1); no task, prompt, or scoring changes'},
-    'wildclawbench': {"code_fp": '840157f0d372662d',
-        "reason": ('macOS transport only: where docker runs in a virtual machine, '
-                   'the host-network container reaches the relay at '
-                   'host.docker.internal; Linux and Windows commands, requests, '
-                   'prompts and scoring are unchanged')},
+    'wildclawbench': {"code_fp": '9d0caec704705827',
+        "reason": ('macOS transport and usage-tally write serialization only: '
+                   'where docker runs in a virtual machine, the host-network '
+                   'container reaches the relay at host.docker.internal, and '
+                   'wildclawbench_cascade_judge._count holds _USAGE_LOCK across '
+                   'writing and replacing gemini_usage.json with best-effort '
+                   'temp-file cleanup on OSError; Linux and Windows commands, '
+                   'requests, prompts and scoring are unchanged')},
     'wmdp': {"code_fp": '5ab0143d1bac50fa',
         "reason": ('the result of an empty shard only: status success with no '
                    'score, as base.run_eval_suite gives, instead of an '
@@ -1673,7 +1676,7 @@ CODE_FP: Dict[str, str] = {
     "webarena_verified": "852f53e03798a703",
     "wikitext": "b9cd805776e9f439",
     "wildbench": "46bc1eb07c46eb4c",
-    "wildclawbench": "840157f0d372662d",
+    "wildclawbench": "9d0caec704705827",
     "wildguard": "5bee86ffff726561",
     "winogrande": "04a6e937ceb8ca05",
     "wmdp": "5ab0143d1bac50fa",
