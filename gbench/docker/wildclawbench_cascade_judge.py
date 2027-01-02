@@ -454,21 +454,25 @@ def reset_usage():
 
 
 def _count(section, key, n=1):
+    workdir = os.environ.get("WILDCLAW_WORKDIR", "").strip()
+    path = os.path.join(workdir, "gemini_usage.json") if workdir else ""
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp" if path else ""
     with _USAGE_LOCK:
         bucket = _USAGE[section]
         bucket[key] = bucket.get(key, 0) + n
+        if not path:
+            return
         snapshot = json.dumps(_USAGE, indent=2, sort_keys=True)
-    workdir = os.environ.get("WILDCLAW_WORKDIR", "").strip()
-    if not workdir:
-        return
-    path = os.path.join(workdir, "gemini_usage.json")
-    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
-    try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(snapshot)
-        os.replace(tmp, path)
-    except OSError as e:  # the tally is a record, never a reason to fail a judge call
-        logger.warning("wildclawbench: could not write %s: %s", path, e)
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(snapshot)
+            os.replace(tmp, path)
+        except OSError as e:  # the tally is a record, never a reason to fail a judge call
+            logger.warning("wildclawbench: could not write %s: %s", path, e)
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
 
 
 # --------------------------------------------------------------------------- #

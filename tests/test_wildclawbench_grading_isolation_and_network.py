@@ -32,6 +32,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 import types
 
@@ -788,3 +789,65 @@ def test_container_addresses_keep_only_addresses():
     def run(cmd, *a, **k):
         return subprocess.CompletedProcess(cmd, 0, "172.17.0.8 invalid IP <no value> fd00::5 \n", "")
     assert RUN.container_ips("t1", run) == ["172.17.0.8", "fd00::5"]
+
+
+def test_usage_count_serializes_disk_writes_under_concurrency(monkeypatch, tmp_path):
+    monkeypatch.setenv("WILDCLAW_WORKDIR", str(tmp_path))
+    J.reset_usage()
+    real_replace = J.os.replace
+    first_in_replace = threading.Event()
+    second_done = threading.Event()
+    call_lock = threading.Lock()
+    replace_calls = []
+
+    def hooked_replace(src, dst):
+        with call_lock:
+            call_idx = len(replace_calls)
+            replace_calls.append((src, dst))
+        if call_idx == 0:
+            first_in_replace.set()
+            # If os.replace ran outside _USAGE_LOCK, thread 2 would finish here
+            # and this thread would then overwrite the newer snapshot with count 1.
+            second_done.wait(timeout=0.15)
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(J.os, "replace", hooked_replace)
+
+    def run_first():
+        J._count("judge", "gemini-3.8-flash")
+
+    def run_second():
+        assert first_in_replace.wait(timeout=2.0)
+        J._count("judge", "gemini-3.8-flash")
+        second_done.set()
+
+    try:
+        t1 = threading.Thread(target=run_first)
+        t2 = threading.Thread(target=run_second)
+        t1.start()
+        t2.start()
+        t1.join(timeout=5.0)
+        t2.join(timeout=5.0)
+        assert not t1.is_alive() and not t2.is_alive()
+        assert len(replace_calls) == 2
+        disk = json.loads((tmp_path / "gemini_usage.json").read_text(encoding="utf-8"))
+        assert disk["judge"]["gemini-3.8-flash"] == 2
+        assert list(tmp_path.glob("*.tmp")) == []
+    finally:
+        J.reset_usage()
+
+
+def test_usage_count_cleans_up_temp_file_on_replace_error(monkeypatch, tmp_path):
+    monkeypatch.setenv("WILDCLAW_WORKDIR", str(tmp_path))
+    J.reset_usage()
+
+    def failing_replace(src, dst):
+        raise OSError("simulated replace failure")
+
+    monkeypatch.setattr(J.os, "replace", failing_replace)
+    try:
+        J._count("judge", "gemini-3.8-flash")
+        assert J.usage_snapshot()["judge"]["gemini-3.8-flash"] == 1
+        assert list(tmp_path.iterdir()) == []
+    finally:
+        J.reset_usage()
