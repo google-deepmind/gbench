@@ -90,7 +90,8 @@ class Reply(NamedTuple):
     decode_tok_s: Optional[float] = None
     #: The server-parser policy's event for this reply (see recover_server_parser_text): None,
     #: SERVER_PARSER_MOVED_TEXT or SERVER_PARSER_DROPPED_TEXT (the text was recovered and is the
-    #: model's output), or SERVER_PARSER_TEXT_LOST (not recoverable: a harness error).
+    #: model's output), SERVER_PARSER_TEXT_LOST (not recoverable: a harness error), or
+    #: SERVER_PARSER_INLINE_REASONING (the reasoning was taken out of the content).
     parser_event: Optional[str] = None
     #: Where a recovered text came from: "token_ids" (the generation decoded from the reply's
     #: token ids) or "reasoning_then_content" (the reasoning field followed by the content).
@@ -489,6 +490,11 @@ def answer_in_thinking_fields(count: int, of: int) -> Dict[str, Any]:
 #     (SERVER_PARSER_TEXT_LOST), left out of the score, counted and named;
 #   * every event is counted and named per run (`server_parser_events`), and each trace records
 #     its event and source (`server_parser`).
+#   * inline reasoning: the server ran no reasoning parser, or none that knows the model, and the
+#     content holds the reasoning in <think> tags before the answer. A reply with no reasoning
+#     field and no event above is split as the parser would split it (split_inline_reasoning): the
+#     reasoning goes to `reasoning`, and the answer alone is the content every scorer, judge and
+#     tool-loop turn reads.
 # A reply the server bound tool calls for is left as it is, and so is a --thinking reply with
 # reasoning (the reasoning channel is the model's reasoning there). The token ids are decoded
 # with special tokens kept (the server's /detokenize, else the run's tokenizer), which is the text
@@ -497,6 +503,8 @@ def answer_in_thinking_fields(count: int, of: int) -> Dict[str, Any]:
 SERVER_PARSER_MOVED_TEXT = "server_parser_moved_text"
 SERVER_PARSER_DROPPED_TEXT = "server_parser_dropped_text"
 SERVER_PARSER_TEXT_LOST = "server_parser_text_lost"
+#: Counted with them, but not one of recover_server_parser_text's: see split_inline_reasoning.
+SERVER_PARSER_INLINE_REASONING = "server_parser_inline_reasoning"
 SERVER_PARSER_EVENTS = (SERVER_PARSER_MOVED_TEXT, SERVER_PARSER_DROPPED_TEXT,
                         SERVER_PARSER_TEXT_LOST)
 
@@ -650,6 +658,34 @@ def server_parser_residue(*, content: Optional[str], reasoning: Optional[str], t
     return ParserRecovery(SERVER_PARSER_DROPPED_TEXT, gen, "token_ids")
 
 
+_THINK_OPEN_RE = re.compile(r"<(think|thinking)>", re.IGNORECASE)
+_THINK_CLOSE_RE = {name: re.compile(f"</{name}>", re.IGNORECASE) for name in ("think", "thinking")}
+#: A closing tag nothing opened ends the reasoning only where a line or the reply ends with it, and
+#: not after an opening tag or inside a code fence, so an answer that shows the tags is left alone.
+_THINK_BARE_CLOSE_RE = re.compile(r"</think(?:ing)?>[ \t]*(?=\n|$)", re.IGNORECASE)
+_CODE_FENCE_RE = re.compile(r"^[ \t]*(?:```|~~~)", re.MULTILINE)
+
+
+def split_inline_reasoning(content: str) -> Optional[Tuple[str, str]]:
+    """(reasoning, answer) of a reply whose content opens with its reasoning, or None.
+
+    Three shapes: "<think>R</think>A"; "R</think>\\nA", when the chat template ends the prompt with
+    <think> (DeepSeek-R1, QwQ); and "<think>R" cut off before the closing tag, which has no answer.
+    Pure (no I/O)."""
+    opened = _THINK_OPEN_RE.search(content)
+    if opened and not content[:opened.start()].strip():
+        closed = _THINK_CLOSE_RE[opened.group(1).lower()].search(content, opened.end())
+        if closed is None:
+            return content[opened.end():], ""
+        return content[opened.end():closed.start()], content[closed.end():]
+    closed = _THINK_BARE_CLOSE_RE.search(content)
+    if closed is None or (opened and opened.start() < closed.start()):
+        return None
+    if len(_CODE_FENCE_RE.findall(content[:closed.start()])) % 2:
+        return None
+    return content[:closed.start()], content[closed.end():]
+
+
 #: The detail a SERVER_PARSER_TEXT_LOST harness error carries.
 SERVER_PARSER_TEXT_LOST_DETAIL = (
     "the server generated {n} token(s) and returned no content, no reasoning and no tool call "
@@ -718,6 +754,7 @@ def server_parser_note(counts: Dict[str, int], sources: Optional[Dict[str, int]]
     moved = counts.get(SERVER_PARSER_MOVED_TEXT, 0)
     dropped = counts.get(SERVER_PARSER_DROPPED_TEXT, 0)
     lost = counts.get(SERVER_PARSER_TEXT_LOST, 0)
+    inline = counts.get(SERVER_PARSER_INLINE_REASONING, 0)
     if moved:
         parts.append(f"{SERVER_PARSER_MOVED_TEXT} {moved} (the server's reasoning parser put text "
                      "of a reply sent with thinking off in its reasoning field; recovered and "
@@ -729,6 +766,10 @@ def server_parser_note(counts: Dict[str, int], sources: Optional[Dict[str, int]]
     if lost:
         parts.append(f"{SERVER_PARSER_TEXT_LOST} {lost} (deleted by the server's tool-call parser "
                      "and not recoverable: harness errors, left out of the score)")
+    if inline:
+        parts.append(f"{SERVER_PARSER_INLINE_REASONING} {inline} (the content opened with the "
+                     "reasoning in <think> tags; split as a reasoning parser splits it, and the "
+                     "answer after it scored)")
     note = "server-parser events: " + "; ".join(parts)
     if sources:
         note += " [recovered from: " + ", ".join(
@@ -4109,6 +4150,13 @@ async def _send_single_request(
                                 parser_event = recovery.event
                                 recovered_from = recovery.recovered_from
                                 content = recovery.text
+                        # Reasoning the server left in the content. Not when it returned the
+                        # reasoning apart, nor on a reply recovered above: both are the policy's.
+                        inline = (split_inline_reasoning(str(content))
+                                  if parser_event is None and not reasoning else None)
+                        if inline is not None:
+                            reasoning, content = inline
+                            parser_event = SERVER_PARSER_INLINE_REASONING
                         if tool_calls:
                             call_strs = []
                             for tc in tool_calls:
@@ -4132,7 +4180,7 @@ async def _send_single_request(
                         if tool_calls:
                             return Reply("\n".join(call_strs) + "\n" + str(content),
                                          tool_calls, finish, reasoning, None,
-                                         usage_tokens, stop_reason, rate,
+                                         usage_tokens, stop_reason, rate, parser_event,
                                          max_tokens_sent=sent_max,
                                          system_fingerprint=fingerprint)
                         return Reply(str(content), None, finish, reasoning, None,

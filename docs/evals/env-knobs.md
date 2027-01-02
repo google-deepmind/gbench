@@ -346,7 +346,14 @@ at its start and records it in its result as `eval_limit_plan`.
   holds a letter or digit outside tag markup (`<...>`), the reply is `server_parser_dropped_text`
   (`base.server_parser_residue`): the model's output is the generation after the reasoning on a
   --thinking reply, else the whole generation (without token ids nothing can be located, and the
-  reply is left as it is). Server
+  reply is left as it is). A server
+  that runs no reasoning parser, or none that knows the model, returns the reasoning inside the
+  content: `<think>...</think>` before the answer, or only the closing tag when the chat template
+  ends the prompt with `<think>` (DeepSeek-R1, QwQ). `base.split_inline_reasoning` splits it as the
+  parser would (`server_parser_inline_reasoning`), in both thinking modes: the reasoning goes to the
+  trace's `reasoning`, and the scorers, the judges and the next tool-loop turn read the answer
+  alone. A reply cut off before the closing tag has no answer. A reply whose reasoning the server
+  returned apart, or that one of the rules above recovered, is not split. Server
   requirement: the served endpoint returns `token_ids` for `return_token_ids` (vLLM does; other
   servers ignore the field and the recovery falls back as above) and serves `/detokenize` next to
   `/tokenize`, or `--tokenizer` names the served model's tokenizer. An endpoint that refuses the
