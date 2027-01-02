@@ -17,6 +17,7 @@
 result carries (served id, run shape, shard, provenance, unapplied flags), and --skip-existing's
 reuse rules. No live server: a stub HTTP server on port 0 plays /v1/models, suites are stubs."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -702,6 +703,36 @@ def test_a_suites_version_follows_its_canonical_sync_entry(monkeypatch):
     assert before["synced"] == CANONICAL_SYNC["gpqa"].get("synced")
     monkeypatch.setitem(CANONICAL_SYNC, "gpqa", {**CANONICAL_SYNC["gpqa"], "synced": "2099-01-01"})
     assert E.suite_scoring_version("gpqa") != before
+
+
+def test_custom_jsonl_content_stamps_do_not_read_the_entire_file_at_once(tmp_path, monkeypatch):
+    from gbench.core.scaffold import build_evals_scaffold
+
+    path = tmp_path / "dataset.jsonl"
+    data = b'{"prompt": "question", "answer": "yes"}\r\n' * 30000
+    path.write_bytes(data)
+    config = _cfg(tmp_path, evals=["custom_jsonl"], eval_custom_jsonl=str(path),
+                  eval_limit=1, dry_run=True)
+    runner = E.EvalsBenchmarkRunner(config)
+
+    read_bytes = Path.read_bytes
+
+    def no_whole_dataset(self):
+        assert self != path, "materialized the full dataset for provenance"
+        return read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", no_whole_dataset)
+    for content in (data, data + b'{"prompt": "new", "answer": "no"}\n', b""):
+        path.write_bytes(content)
+        expected = hashlib.sha256(content).hexdigest()
+        scaffold = build_evals_scaffold(config)
+        assert scaffold.pinned["dataset_snapshot"]["custom_jsonl_sha256"] == expected
+        assert E.suite_scoring_version("custom_jsonl", config)["data_sha256"] == expected
+        assert runner._run_shape("custom_jsonl", None, None, None)["custom_jsonl_sha256"] == expected
+
+    path.unlink()
+    assert E.suite_scoring_version("custom_jsonl", config)["data_sha256"] is None
+    assert runner._run_shape("custom_jsonl", None, None, None)["custom_jsonl_sha256"] is None
 
 
 def test_a_plugins_version_is_the_hash_of_its_module_and_custom_jsonl_adds_its_file(tmp_path):

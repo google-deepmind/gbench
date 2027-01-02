@@ -1607,14 +1607,17 @@ def _container_concurrency(config: ConfigLike, suites: Sequence[str]) -> Optiona
     return max(1, int(sandboxes))
 
 
-def _file_sha256(path: Optional[str]) -> Optional[str]:
-    """sha256 of a file's bytes, or None when there is no path or it cannot be read."""
+def _file_sha256(path: Optional[str], *, warn: bool = True) -> Optional[str]:
+    """Hash the complete file in bounded memory, or return None for missing/unreadable paths."""
     if not path:
         return None
     try:
-        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+        # Even a limited custom JSONL run pins the entire dataset, including its exact line endings.
+        with Path(path).open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
     except OSError as err:
-        logger.warning(f"Could not hash {path} for the evals scaffold: {err}")
+        if warn:
+            logger.warning(f"Could not hash {path} for the evals scaffold: {err}")
         return None
 
 

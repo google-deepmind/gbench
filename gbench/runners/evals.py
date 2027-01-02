@@ -454,7 +454,7 @@ def suite_scoring_version(name: str, config: Any = None) -> Dict[str, Any]:
     (core.scaffold._plugin_version); for custom_jsonl, also "data_sha256" of the
     --eval-custom-jsonl file. A reconciled suite, a moved shared-module or dataset anchor, an
     edited plugin or another JSONL file therefore moves it."""
-    from ..core.scaffold import _plugin_version
+    from ..core.scaffold import _file_sha256, _plugin_version
     from .eval_suites.canonical_sync import CANONICAL_SYNC, canonical_sync_for, scoring_signal
     if name in CANONICAL_SYNC:
         cs = canonical_sync_for(name)
@@ -466,7 +466,7 @@ def suite_scoring_version(name: str, config: Any = None) -> Dict[str, Any]:
         digest = _plugin_version(name)
         out = {"synced": None, "version": f"sha256:{digest}" if digest else "unverified"}
     if name == "custom_jsonl":
-        out["data_sha256"] = _file_sha256(getattr(config, "eval_custom_jsonl", None))
+        out["data_sha256"] = _file_sha256(getattr(config, "eval_custom_jsonl", None), warn=False)
     return out
 
 
@@ -853,16 +853,6 @@ def _context_window(base_url: str, config: Any) -> Optional[int]:
     return None
 
 
-def _file_sha256(path: Optional[str]) -> Optional[str]:
-    """sha256 of a file's bytes, or None when it cannot be read."""
-    if not path:
-        return None
-    try:
-        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
-    except OSError:
-        return None
-
-
 def _jsonable(obj: Any) -> Any:
     """`obj` as it reads back from a result file (tuples as lists, keys as strings)."""
     return json.loads(json.dumps(obj, sort_keys=True, default=str))
@@ -986,7 +976,8 @@ class EvalsBenchmarkRunner:
             "env": run_shaping_env([eval_name]),
         }
         if eval_name == "custom_jsonl":
-            shape["custom_jsonl_sha256"] = _file_sha256(getattr(cfg, "eval_custom_jsonl", None))
+            from ..core.scaffold import _file_sha256
+            shape["custom_jsonl_sha256"] = _file_sha256(getattr(cfg, "eval_custom_jsonl", None), warn=False)
         return _jsonable(shape)
 
     def _stamp_central(self, res: Dict[str, Any], served_id: Optional[str]) -> None:
