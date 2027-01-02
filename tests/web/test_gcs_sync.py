@@ -34,8 +34,10 @@ class _FakeBlob:
     def upload_from_filename(self, filename: str) -> None:
         self._store[self.name] = Path(filename).read_bytes()
 
-    def download_as_bytes(self) -> bytes:
-        return self._store[self.name]
+    def download_as_bytes(
+        self, *, start: int, end: int, raw_download: bool = False
+    ) -> bytes:
+        return self._store[self.name][start : end + 1]
 
     def download_as_text(self, encoding: str = "utf-8") -> str:
         return self._store[self.name].decode(encoding)
@@ -48,6 +50,9 @@ class _FakeBucket:
     def blob(self, name: str) -> _FakeBlob:
         return _FakeBlob(name, self._store)
 
+    def get_blob(self, name: str) -> _FakeBlob | None:
+        return self.blob(name) if name in self._store else None
+
 
 class _FakeClient:
     def __init__(self, store: dict[str, bytes]) -> None:
@@ -56,11 +61,12 @@ class _FakeClient:
     def bucket(self, name: str) -> _FakeBucket:
         return _FakeBucket(self._store)
 
-    def list_blobs(self, bucket_name: str, prefix: str = ""):
+    def list_blobs(self, bucket_name: str, prefix: str = "", delimiter=None):
         return [
             _FakeBlob(k, self._store)
             for k in sorted(self._store)
             if k.startswith(prefix)
+            and (not delimiter or delimiter not in k[len(prefix) :])
         ]
 
 
@@ -468,9 +474,9 @@ def test_gcs_trace_size_checked_before_download_and_compare_provenance(
             self.size = size
             self.downloaded = False
 
-        def download_as_bytes(self):
+        def download_as_bytes(self, **kwargs):
             self.downloaded = True
-            return super().download_as_bytes()
+            return super().download_as_bytes(**kwargs)
 
     oversized_blob = _SizedBlob(
         "team-runs/04-11-100000/eval_mmlu_gemma_hf.json",
@@ -479,10 +485,12 @@ def test_gcs_trace_size_checked_before_download_and_compare_provenance(
     )
 
     class _SizedClient(_FakeClient):
-        def list_blobs(self, bucket_name, prefix=""):
+        def list_blobs(self, bucket_name, prefix="", delimiter=None):
             if "eval_mmlu_" in prefix:
                 return [oversized_blob]
-            return super().list_blobs(bucket_name, prefix=prefix)
+            return super().list_blobs(
+                bucket_name, prefix=prefix, delimiter=delimiter
+            )
 
     store: dict[str, bytes] = {
         "team-runs/04-11-100000/metadata.json": json.dumps(

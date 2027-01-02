@@ -20,13 +20,16 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from itertools import zip_longest
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from gbench.core.models import _qualifier
 from gbench.core.scaffold import SCAFFOLD_FIELDS
 from gbench.utils import log_manager as gbench_log_manager
 from gbench.utils import redaction as gbench_redaction
+from gbench.web import trace_sources
 from gbench.web.db import JobDatabase
 from gbench.web.security import (
     PathSecurityError,
@@ -125,6 +128,27 @@ def _is_sibling_run_dir(dpath: Path) -> bool:
     )
 
 
+def _trace_filename_matches(filename: str, suite: str, model: str) -> bool:
+    """Recognize eval_result_filename and legacy names without a format."""
+    filename = filename.lower()
+    prefix = f"eval_{suite}_"
+    if not filename.startswith(prefix) or not filename.endswith(".json"):
+        return False
+    stem = re.sub(r"\.shard-\d+of\d+$", "", filename[len(prefix) : -5])
+    # Current format names have no underscores.
+    names = (stem, stem.rpartition("_")[0])
+    short = model.strip().rstrip("/").lower().rsplit("/", 1)[-1]
+    if not short:
+        return False
+    qualifier = _qualifier(model.strip()).lower()
+    if short in names:
+        return True
+    if not qualifier:
+        return False
+    qualified = re.escape(f"{qualifier}--{short}")
+    return any(re.fullmatch(qualified + r"(?:-\d+)?", name) for name in names)
+
+
 def _matches_eval_payload(
     data: Dict[str, Any],
     filename: str,
@@ -138,27 +162,117 @@ def _matches_eval_payload(
     if model:
         target = model.strip().lower()
         target_short = target.split("/")[-1]
+        if not target_short:
+            return False
         candidates = [
             str(data.get(k) or "").strip().lower()
             for k in ("model_name", "model", "model_short", "served_model_id")
             if data.get(k)
         ]
         if candidates:
-            if not any(
-                c == target
-                or c == target_short
-                or c.split("/")[-1] == target_short
-                for c in candidates
-            ):
+            # A short alias must not override an explicit organization.
+            qualified = [c for c in candidates if "/" in c]
+            if "/" in target and qualified:
+                return any(c == target for c in qualified)
+            if not any(c.split("/")[-1] == target_short for c in candidates):
                 return False
         else:
-            fname_low = filename.lower()
-            if (
-                f"eval_{clean_suite}_{target_short}_" not in fname_low
-                and f"eval_{clean_suite}_{target_short}." not in fname_low
-            ):
+            if not _trace_filename_matches(filename, clean_suite, model):
                 return False
     return True
+
+
+def _trace_payload(
+    suite: str,
+    model: Optional[str],
+    flat: List[str],
+    read: Callable[[str, int], Optional[trace_sources.TraceArtifact]],
+    max_bytes: int,
+    seen: Optional[trace_sources.LocalTraces] = None,
+) -> Optional[Dict[str, Any]]:
+    """Take the first flat match, but check all pooled candidates for ties."""
+    manifest_error = None
+    try:
+        manifest = read("pool.json", trace_sources.MAX_MANIFEST_BYTES)
+        paths = trace_sources.pool_paths(
+            manifest.data if manifest else None, suite
+        )
+    except trace_sources.TraceTooLargeError as exc:
+        manifest_error = str(exc)
+        paths = []
+
+    candidates = [*paths, *flat]
+
+    def likely_match(path: str) -> bool:
+        return bool(
+            model
+            and _trace_filename_matches(path.rsplit("/", 1)[-1], suite, model)
+        )
+
+    if model:
+        candidates.sort(key=lambda path: not likely_match(path))
+
+    selected = None
+    selected_artifact = None
+    selected_child = False
+    oversized_files = []
+    for path in candidates:
+        name = path.rsplit("/", 1)[-1]
+        try:
+            artifact = read(path, max_bytes)
+        except trace_sources.TraceTooLargeError as exc:
+            oversized_files.append((name, str(exc)))
+            continue
+        if artifact is None:
+            continue
+        # Reuse the selected payload, but still check each path's role.
+        data = (
+            selected
+            if artifact is selected_artifact
+            else trace_sources.json_object(artifact.data)
+        )
+        if data is None or not _matches_eval_payload(data, name, suite, model):
+            if seen is not None and artifact.inode is not None:
+                seen.setdefault(artifact.inode, None)
+            continue
+        if not paths:
+            return data
+        if seen is not None and artifact.inode is not None:
+            # Even a legacy result without eval_name may match at the root.
+            seen[artifact.inode] = artifact
+        child = "/" in path
+        if child and not data.get("eval_name"):
+            continue
+        if selected_artifact is not None:
+            if child == selected_child or not artifact.same_content(
+                selected_artifact
+            ):
+                raise trace_sources.AmbiguousTracesError(
+                    "multiple pooled results match this suite and model"
+                )
+            if not child:
+                continue  # Keep the child when a root file is its twin.
+        selected = data
+        selected_artifact = artifact
+        selected_child = child
+
+    identity = model
+    if not identity and selected is not None:
+        identity = selected.get("model_name") or selected.get("model_short")
+        if not isinstance(identity, str):
+            identity = None
+    for name, error in oversized_files:
+        if identity and not _trace_filename_matches(name, suite, identity):
+            continue
+        if selected is None:
+            raise trace_sources.TraceTooLargeError(error)
+        if paths and identity:
+            raise trace_sources.AmbiguousTracesError(
+                "a possible matching trace file exceeds its size limit"
+            )
+    if selected is None and manifest_error:
+        raise trace_sources.TraceTooLargeError(manifest_error)
+    return selected
 
 
 _SCAFFOLD_DIFF_FIELDS: Tuple[str, ...] = tuple(
@@ -881,15 +995,21 @@ class GcsSyncManager:
             "redacted_files": len((report or {}).get("redacted") or []),
         }
 
-    def _discover_local_run_dirs(self) -> List[Path]:
+    def _discover_local_run_dirs(
+        self, only_run: Optional[str] = None
+    ) -> List[Path]:
         if not self.results_dir.is_dir():
             return []
         found: List[Path] = []
 
         def _is_run_dir(p: Path) -> bool:
+            if only_run is not None and p.name != only_run:
+                return False
+            manifest = p / "pool.json"
             return (
                 (p / "metadata.json").is_file()
                 or (p / "summary.json").is_file()
+                or (not manifest.is_symlink() and manifest.is_file())
                 or any(p.glob("eval_*.json"))
             )
 
@@ -897,17 +1017,19 @@ class GcsSyncManager:
             found.append(self.results_dir)
         for child in sorted(self.results_dir.iterdir()):
             if (
-                child.is_dir()
-                and not child.is_symlink()
+                not child.is_symlink()
+                and child.is_dir()
                 and not _is_hidden_name(child.name)
             ):
                 if _is_run_dir(child):
                     found.append(child)
         return found
 
-    def _scan_local_runs(self) -> List[Dict[str, Any]]:
+    def _scan_local_runs(
+        self, only_run: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
         entries: List[Dict[str, Any]] = []
-        for run_dir in self._discover_local_run_dirs():
+        for run_dir in self._discover_local_run_dirs(only_run):
             run_id = run_dir.name
             def read_run_json(name: str) -> Optional[Dict[str, Any]]:
                 path = run_dir / name
@@ -941,7 +1063,9 @@ class GcsSyncManager:
             )
         return entries
 
-    def _scan_gcs_runs(self) -> List[Dict[str, Any]]:
+    def _scan_gcs_runs(
+        self, only_run: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
         if not self.bucket or not self._gcs_available():
             return []
         client = self._get_client()
@@ -949,7 +1073,17 @@ class GcsSyncManager:
             return []
         prefix = f"{self.prefix}/"
         try:
-            blobs = list(client.list_blobs(self.bucket, prefix=prefix))
+            if only_run is None:
+                blobs = list(client.list_blobs(self.bucket, prefix=prefix))
+            else:
+                # A single lookup needs only this run's top-level index files.
+                blobs = list(
+                    client.list_blobs(
+                        self.bucket,
+                        prefix=f"{prefix}{only_run}/",
+                        delimiter="/",
+                    )
+                )
         except Exception:  # noqa: BLE001
             return []
 
@@ -1039,8 +1173,11 @@ class GcsSyncManager:
 
     def list_runs(self) -> List[Dict[str, Any]]:
         """Return deduplicated local + GCS run records."""
-        local_entries = self._scan_local_runs()
-        gcs_entries = self._scan_gcs_runs()
+        return self._list_runs(None)
+
+    def _list_runs(self, only_run: Optional[str]) -> List[Dict[str, Any]]:
+        local_entries = self._scan_local_runs(only_run)
+        gcs_entries = self._scan_gcs_runs(only_run)
 
         merged: Dict[str, Dict[str, Any]] = {}
         by_run_id: Dict[str, List[str]] = {}
@@ -1093,9 +1230,12 @@ class GcsSyncManager:
                 self.db.upsert_run_index(item)
         return result
 
-    def _find_run_entry(self, run_id: str) -> Optional[Dict[str, Any]]:
+    def _find_run_entry(
+        self, run_id: str, *, root_only: bool = False
+    ) -> Optional[Dict[str, Any]]:
         clean_id = validate_run_id(run_id)
-        for item in self.list_runs():
+        entries = self._list_runs(clean_id) if root_only else self.list_runs()
+        for item in entries:
             if item["run_id"] == clean_id:
                 return item
         return None
@@ -1171,38 +1311,51 @@ class GcsSyncManager:
     ) -> Dict[str, Any]:
         """Lazy-load paginated sample_traces for a suite with size guard.
 
-        The file names only narrow the search: eval_mmlu_* also matches
-        mmlu_pro and every model of the run. An oversized candidate is never
-        read, so it raises ValueError only when no other candidate matches.
+        Filenames only narrow the search. Check suite and model in the JSON
+        and refuse ambiguous pool results. Defer size errors until both
+        stores have been checked.
         """
         clean_id = validate_run_id(run_id)
         clean_suite = validate_run_id(suite).lower()
-        entry = self._find_run_entry(clean_id)
+        model = (model or "").strip() or None
+        entry = self._find_run_entry(clean_id, root_only=True)
         if entry is None:
             raise FileNotFoundError(f"run {clean_id!r} not found")
 
-        payload: Optional[Dict[str, Any]] = None
-        oversized: Optional[str] = None
+        payload = None
+        oversized = None
+        budget = trace_sources.TraceReadBudget()
         local_path = entry.get("local_path")
-        if local_path and Path(local_path).is_dir():
-            rdir = Path(local_path)
-            matches = sorted(rdir.glob(f"eval_{clean_suite}_*.json"))
-            for target in matches:
-                if target.is_symlink() or not target.is_file():
-                    continue
-                if target.stat().st_size > max_bytes:
-                    oversized = oversized or (
-                        f"trace file {target.name} exceeds {max_bytes} bytes"
-                    )
-                    continue
-                data = _read_json_safe(target)
-                if data is None:
-                    continue
-                if _matches_eval_payload(
-                    data, target.name, clean_suite, model
+        if local_path:
+            root = Path(local_path)
+            matches = root.glob(f"eval_{clean_suite}_*.json")
+            seen: trace_sources.LocalTraces = {}
+
+            def read_local(
+                path: str, limit: int
+            ) -> Optional[trace_sources.TraceArtifact]:
+                first, nested, _ = path.partition("/")
+                if (
+                    nested
+                    and root == self.results_dir
+                    and _is_sibling_run_dir(root / first)
                 ):
-                    payload = data
-                    break
+                    return None
+                return trace_sources.read_local(
+                    root, path, limit, budget, seen
+                )
+
+            try:
+                payload = _trace_payload(
+                    clean_suite,
+                    model,
+                    sorted(p.name for p in matches),
+                    read_local,
+                    max_bytes,
+                    seen,
+                )
+            except trace_sources.TraceTooLargeError as exc:
+                oversized = exc
 
         if (
             payload is None
@@ -1212,47 +1365,44 @@ class GcsSyncManager:
         ):
             client = self._get_client()
             if client is not None:
-                prefix = f"{entry['gcs_prefix']}/eval_{clean_suite}_"
-                blobs = sorted(
-                    client.list_blobs(self.bucket, prefix=prefix),
-                    key=lambda b: b.name,
-                )
-                for blob in blobs:
-                    if not blob.name.endswith(".json"):
-                        continue
-                    blob_size = getattr(blob, "size", None)
-                    if (
-                        isinstance(blob_size, int)
-                        and blob_size > max_bytes
-                    ):
-                        oversized = oversized or (
-                            f"trace blob {blob.name} exceeds {max_bytes} bytes"
-                        )
-                        continue
-                    raw = blob.download_as_bytes()
-                    if len(raw) > max_bytes:
-                        oversized = oversized or (
-                            f"trace blob {blob.name} exceeds {max_bytes} bytes"
-                        )
-                        continue
+                prefix = entry["gcs_prefix"] + "/"
+                flat = {}
+                for blob in client.list_blobs(
+                    self.bucket,
+                    prefix=f"{prefix}eval_{clean_suite}_",
+                    delimiter="/",
+                ):
+                    name = blob.name.removeprefix(prefix)
+                    if "/" not in name and name.endswith(".json"):
+                        flat[name] = blob
+
+                def read_gcs(
+                    path: str, limit: int
+                ) -> Optional[trace_sources.TraceArtifact]:
                     try:
-                        data = _sanitize_nonfinite(
-                            json.loads(raw.decode("utf-8"))
-                        )
-                    except (UnicodeDecodeError, ValueError):
-                        continue
-                    if not isinstance(data, dict):
-                        continue
-                    fname = PurePosixPath(blob.name).name
-                    if _matches_eval_payload(
-                        data, fname, clean_suite, model
-                    ):
-                        payload = data
-                        break
+                        blob = flat.get(path)
+                        if blob is None:
+                            bucket = client.bucket(self.bucket)
+                            blob = bucket.get_blob(prefix + path)
+                        return trace_sources.read_blob(blob, limit, budget)
+                    except FileNotFoundError:
+                        return None
+                    except Exception as exc:
+                        # google.api_core.exceptions.NotFound carries code=404.
+                        if (
+                            getattr(exc, "code", None) == 404
+                            or getattr(exc, "status_code", None) == 404
+                        ):
+                            return None
+                        raise
+
+                payload = _trace_payload(
+                    clean_suite, model, sorted(flat), read_gcs, max_bytes
+                )
 
         if payload is None:
             if oversized is not None:
-                raise ValueError(oversized)
+                raise oversized
             raise FileNotFoundError(
                 f"no eval result for suite {clean_suite!r} in run {clean_id!r}"
             )
@@ -1261,7 +1411,9 @@ class GcsSyncManager:
         if not isinstance(traces, list):
             traces = []
         sliced = traces[max(0, offset) : max(0, offset) + max(1, limit)]
-        safe_traces = gbench_redaction.redact_secrets(sliced)
+        safe_traces = gbench_redaction.redact_secrets(
+            _sanitize_nonfinite(sliced)
+        )
         return {
             "run_id": clean_id,
             "suite": clean_suite,

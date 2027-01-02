@@ -93,6 +93,7 @@ from gbench.web.security import (
     validate_remote_endpoint,
     validate_run_id,
 )
+from gbench.web.trace_sources import AmbiguousTracesError
 
 _DEFAULT_STATIC_DIR = Path(__file__).resolve().parent / "static"
 _SSE_KEEPALIVE_SECONDS: float = 15.0
@@ -1294,6 +1295,8 @@ def create_app(
             raise HTTPException(status_code=400, detail=str(exc))
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
+        except AmbiguousTracesError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
         except ValueError as exc:
             raise HTTPException(status_code=413, detail=str(exc))
 

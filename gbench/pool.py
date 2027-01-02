@@ -1128,7 +1128,7 @@ def suite_result_files(directory: Path, suite: str) -> List[Path]:
 
 def _child_record(c: Child, root: Path, plan: Plan) -> Dict[str, Any]:
     files = suite_result_files(c.directory, c.suite)
-    rel = lambda p: os.path.relpath(p, root)                                # noqa: E731
+    rel = lambda p: os.path.relpath(p, root).replace("\\", "/")              # noqa: E731
     return {
         "exit_code": c.exit_code,
         "duration_s": c.duration_s,

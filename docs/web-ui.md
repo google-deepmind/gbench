@@ -87,6 +87,16 @@ The explorer merges local runs and private GCS runs into one table tagged `Local
 - **Sample counts and headlines**: Shows `Questions (Nxk)` from `eval_limit_plan` and `attempts`, ratio-reconciled `Correct` counts (`-` when `accuracy` is a non-ratio composite score), `Effective N`, and `headline_metrics`.
 - **Quality, Golden Set, SpecDec, and Performance**: Renders dedicated breakdowns for Agentic Quality (`pass_rate`, `pass_rate_withheld_reason`, and per-scenario status), Golden Set (`passed_cases`/`applicable_tasks` by track via `by_track`, per category, and `twin_diagnostics` attribution for paired chat-template cases, with `--golden-track` selection in `/submit`), and Speculative Decoding / MTP (paired speedup, mean `tau`, draft acceptance rate, per-position decay, sweep points, and `golden_verification` status). Serving and throughput tables (`serving`, `serving_multimodal`, `throughput`, `throughput_multimodal`) show latency, output `tok/s`, `repeatability_metric` CV% tiering (default `5%` or run `max_cv_percent`), stress certification (`CERTIFIED`, `CERTIFIED LOWER BOUND`, `UNCERTIFIED`, `CENSORED`, `REFUTED`, `CLIENT_BOUND`, `POOL FAILED`) with `itl_gated_ms` and `itl_slo_source`, lazy-loaded `sample_traces` (displaying `PASS` / `FAIL` badges from `is_correct`, `NOT SCORED` for samples excluded from accuracy such as endpoint failures or judge outages, and omitting pass/fail badges on corpus-scored / non-binary metric suites such as `covost2`, `fleurs_asr`, `librispeech_asr`, `mtob`, and `t_eval`), and artifact downloads.
 
+For [pooled evaluations](smoke.md), the trace inspector reads the suite's
+result paths from `pool.json` locally or in private GCS. It skips symlinks
+and respects sibling-run boundaries. The manifest is limited to 1 MiB and
+256 paths per suite, each trace file to 64 MiB, and each lookup to 128 MiB
+of artifact reads. The inspector returns HTTP 409 for multiple matching
+pooled results or when a likely matching oversized file prevents a unique
+selection. It returns HTTP 413 when the lookup exceeds its read budget or
+the only likely matching file is oversized. Legacy results with only a
+short model name can still match by that name.
+
 ### Compare View (`/compare`)
 
 Compare certifies at least two distinct runs only when every aligned condition and result has matching scaffold provenance across runs and there are no run-shape or commit divergences. Different pillars can have different scaffold IDs. A matching condition can supply a missing result ID when it identifies a single scaffold. Single or incomplete runs show a *Provenance Incomplete / Single Run* banner instead of confirming comparability. Eval rows key by `(eval_name, model_short, thinking)` so multi-model and thinking/no-thinking runs stay separate, alongside Serving, Throughput, Stress, and SpecDec comparisons when present.

@@ -204,6 +204,19 @@ def test_run_pool_keeps_families_apart_and_the_pool_size(tmp_path):
     assert env["GBENCH_POOL_ACTIVITY_FILE"].endswith("gsm8k/.activity")
 
 
+def test_child_record_uses_posix_paths_on_windows(tmp_path, monkeypatch):
+    directory = tmp_path / "gsm8k"
+    directory.mkdir()
+    (directory / "eval_gsm8k_m_hf.json").write_text("{}")
+    child = pool.Child("gsm8k", None, directory, directory / "log", 0.0, "", [])
+    plan = pool.build_plan(["gsm8k"], 1, {}, env={})
+    with monkeypatch.context() as patch:
+        patch.setattr(os.path, "relpath", lambda p, root: "gsm8k\\" + p.name)
+        record = pool._child_record(child, tmp_path, plan)
+    assert record["result_files"] == ["gsm8k/eval_gsm8k_m_hf.json"]
+    assert record["log"] == "gsm8k/log"
+
+
 def test_run_pool_passes_the_search_rate_and_extra_env(tmp_path):
     plan = pool.build_plan(["browsecomp", "deepsearch_qa"], 2, {}, env={})
     reg = _registry()
