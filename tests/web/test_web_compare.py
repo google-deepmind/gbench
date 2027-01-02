@@ -1197,3 +1197,114 @@ def test_blank_scaffolds_are_missing_even_with_matching_records(tmp_path):
     result = GcsSyncManager(tmp_path).compare_runs(["r1", "r2"])
     assert result["comparable"] is False
     assert result["divergences"] == ["missing_scaffold_id"]
+
+
+def test_failure_diff_backfills_missing_subject_and_type_from_group(tmp_path):
+    res_dir = tmp_path / "results"
+    mgr = GcsSyncManager(results_dir=res_dir)
+    m1 = "google/gemma-4-E4B-it"
+    m2 = "google/gemma-4-26B-A4B-it"
+
+    # Paired group: first run's coarse crash omits model_name, format, and
+    # benchmark_type while the second run's completed record carries them.
+    coarse_crash = {
+        "eval_name": "mmlu",
+        "status": "error",
+        "failed": True,
+        "error": "server crashed before recording model metadata",
+    }
+    full_ok = _eval_rec("mmlu", scaffold_id="sc_eval_1")
+    _write_run(res_dir, "r1", models=[], failures=[coarse_crash])
+    _write_run(res_dir, "r2", models=[full_ok])
+
+    for ids in (["r1", "r2"], ["r2", "r1"]):
+        res = mgr.compare_runs(ids)
+        assert res["comparable"] is False
+        (fd,) = res["failure_diffs"]
+        assert fd["benchmark_type"] == "eval"
+        assert fd["eval_name"] == "mmlu"
+        assert fd["model"] == m1
+        assert fd["format"] == "hf"
+
+    # Unpaired group: anonymous failure in r1 paired with a peer in r2 that
+    # differs in thinking/run_shape still recovers unambiguous model/format.
+    _write_run(
+        res_dir,
+        "r3",
+        models=[_eval_rec("mmlu", thinking=True, scaffold_id="sc_eval_1")],
+    )
+    res_unpaired = mgr.compare_runs(["r1", "r3"])
+    (fd_unpaired,) = res_unpaired["failure_diffs"]
+    assert fd_unpaired["benchmark_type"] == "eval"
+    assert fd_unpaired["model"] == m1
+    assert fd_unpaired["format"] == "hf"
+
+    # Cross-model isolation: missing format on m1 must not borrow m2's format.
+    fail_m1_no_fmt = _fail_rec("gpqa", model_name=m1, format=None)
+    ok_m2_gguf = {
+        **_eval_rec("gpqa", scaffold_id="sc_eval_1"),
+        "model_name": m2,
+        "format": "gguf",
+    }
+    _write_run(res_dir, "r4", failures=[fail_m1_no_fmt])
+    _write_run(res_dir, "r5", models=[ok_m2_gguf])
+    res_iso = mgr.compare_runs(["r4", "r5"])
+    (fd_iso,) = res_iso["failure_diffs"]
+    assert fd_iso["model"] == m1
+    assert fd_iso["format"] is None
+
+    # Ambiguous anonymous peers with conflicting models/formats stay None.
+    _write_run(
+        res_dir,
+        "r6",
+        failures=[{"eval_name": "gsm8k", "status": "error", "failed": True}],
+    )
+    _write_run(
+        res_dir,
+        "r7",
+        models=[{**_eval_rec("gsm8k"), "model_name": m1, "format": "hf"}],
+    )
+    _write_run(
+        res_dir,
+        "r8",
+        models=[{**_eval_rec("gsm8k"), "model_name": m2, "format": "gguf"}],
+    )
+    res_amb = mgr.compare_runs(["r6", "r7", "r8"])
+    (fd_amb,) = res_amb["failure_diffs"]
+    assert fd_amb["model"] is None
+    assert fd_amb["format"] is None
+
+    # 3-run _completed_in_run: when all mmlu records across the compared runs
+    # unambiguously identify m1/hf, an unpaired anonymous crash resolves m1/hf
+    # and distinguishes a run that completed m1 from one missing mmlu.
+    _write_run(
+        res_dir,
+        "r_m1_crash",
+        models=[full_ok],
+        failures=[coarse_crash],
+    )
+    _write_run(res_dir, "r_m1_ok", models=[full_ok])
+    _write_run(res_dir, "r_no_mmlu", models=[_eval_rec("gsm8k")])
+    res_3 = mgr.compare_runs(["r_m1_crash", "r_m1_ok", "r_no_mmlu"])
+    (fd_3,) = res_3["failure_diffs"]
+    assert fd_3["benchmark_type"] == "eval"
+    assert fd_3["model"] == m1
+    assert fd_3["format"] == "hf"
+    assert fd_3["statuses"] == {
+        "r_m1_crash": "failed",
+        "r_m1_ok": "completed",
+        "r_no_mmlu": "missing",
+    }
+
+    # When peer runs carry distinct models for the same suite, an anonymous
+    # crash must not guess one model over the other.
+    _write_run(
+        res_dir,
+        "r_other_m",
+        models=[{**_eval_rec("mmlu", scaffold_id="sc_eval_1"), "model_name": m2}],
+    )
+    res_amb_mmlu = mgr.compare_runs(["r1", "r2", "r_other_m"])
+    (fd_amb_mmlu,) = res_amb_mmlu["failure_diffs"]
+    assert fd_amb_mmlu["model"] is None
+
+
