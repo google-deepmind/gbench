@@ -360,10 +360,12 @@ SHARED_SYNC: Dict[str, Dict[str, str]] = {
     "search_tool": {"synced": "2026-10-12",
                     "method": ("the web_search tool backed by Gemini grounding; code fingerprint "
                                "baseline recorded 2026-09-28")},
-    "gemini_relay": {"synced": "2026-09-28",
+    "gemini_relay": {"synced": "2027-01-02",
                      "method": ("the host-side Gemini relay for containers that run "
                                 "model-controlled code; code fingerprint baseline recorded "
-                                "2026-09-28")},
+                                "2026-09-28; 2027-01-02: detect truncated Content-Length 2xx "
+                                "upstream replies (remaining bytes after EOF) and record "
+                                "gemini_stream_broken")},
     "fc_common": {"synced": "2026-10-09.2",
                   "method": ("structural parsing and matching for the function-calling suites; "
                              "code fingerprint baseline recorded 2026-09-28")},
@@ -531,11 +533,6 @@ VERDICT_PRESERVING: Dict[str, Dict[str, str]] = {
         "reason": ('Group scored comparisons by recorded input clipping, '
                    'including on shard merge. Prompts, sampling, verdicts, '
                    'exclusions and scores are unchanged.')},
-    'gemini_relay': {"code_fp": 'f257278aa0272248',
-        "reason": ('macOS transport only: where docker runs in a virtual machine, '
-                   'network_gateway returns host.docker.internal and the Gemini '
-                   'relay given it listens on 127.0.0.1; Linux and Windows '
-                   'addresses, requests, prompts and scoring are unchanged')},
     'ifeval': {"code_fp": '36baabf70a59be06',
         "reason": 'packaging path move only: moved to gbench/third_party/eval_suites with LICENSE; no request or score changes'},
     'librispeech_asr': {"code_fp": '09efcbbd1953739c',
@@ -1563,7 +1560,7 @@ CODE_FP: Dict[str, str] = {
     "gaia2": "c32533f510bb433c",
     "gdpval": "91076a92bac8693d",
     "gemini_budget": "19b005ca590fa821",
-    "gemini_relay": "f257278aa0272248",
+    "gemini_relay": "150b2bd73061272f",
     "gorilla_apibench": "4cd845055292665e",
     "gpqa": "7316e28a5b6b946a",
     "gpqa_diamond": "83bab113c3f268bc",
@@ -1742,7 +1739,7 @@ FP_ANCHORS: Dict[str, str] = {
     "gaia2": "368a19c4d7a86102",
     "gdpval": "e0232b4545445fb9",
     "gemini_budget": "6ba2582d8ad0ba69",
-    "gemini_relay": "8ea8ee6755e2694f",
+    "gemini_relay": "4235f9d4f04c20d5",
     "gorilla_apibench": "5c37682fdb357908",
     "gpqa": "490e464e87b75700",
     "gpqa_diamond": "c9f73fbc769fdcb1",

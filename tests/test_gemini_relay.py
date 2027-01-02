@@ -332,6 +332,122 @@ def test_a_streamed_reply_passes_through(relay, upstream):
     assert headers.get("Content-Type") == "text/event-stream"
 
 
+def _raw_tcp_upstream(raw_response: bytes):
+    """Run a single-request raw TCP server that drains the HTTP request, sends `raw_response`,
+    and closes with a clean TCP FIN (not RST)."""
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(4)
+    port = srv.getsockname()[1]
+
+    def serve():
+        try:
+            conn, _ = srv.accept()
+            with conn:
+                conn.settimeout(5)
+                buf = b""
+                while b"\r\n\r\n" not in buf:
+                    piece = conn.recv(4096)
+                    if not piece:
+                        break
+                    buf += piece
+                header_bytes, _, body = buf.partition(b"\r\n\r\n")
+                content_length = 0
+                for line in header_bytes.split(b"\r\n")[1:]:
+                    if line.lower().startswith(b"content-length:"):
+                        content_length = int(line.split(b":", 1)[1].strip())
+                        break
+                while len(body) < content_length:
+                    piece = conn.recv(4096)
+                    if not piece:
+                        break
+                    body += piece
+                conn.sendall(raw_response)
+                conn.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+        finally:
+            srv.close()
+
+    t = threading.Thread(target=serve, daemon=True)
+    t.start()
+    return port, t
+
+
+def test_truncated_content_length_reply_records_gemini_stream_broken(monkeypatch):
+    raw = (
+        b"HTTP/1.1 200 OK\r\n"
+        b"Content-Type: application/json\r\n"
+        b"Content-Length: 500\r\n"
+        b"\r\n"
+        b'{"partial":'
+    )
+    port, thread = _raw_tcp_upstream(raw)
+    monkeypatch.setenv("GEMINI_API_KEYS", KEY_A)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_OPENAI_BASE_URL", f"http://127.0.0.1:{port}/v1beta/openai")
+    for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy",
+                 "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    with GR.GeminiRelay("test_suite", "127.0.0.1") as r:
+        status, data, _ = call(r.openai_base_url + "/chat/completions",
+                               headers=bearer(r.placeholder))
+        assert status == 200
+        assert data == b'{"partial":'
+        rec = r.record()
+        assert rec["harness_errors"] == {"gemini_stream_broken": 1}
+        [ev] = rec["harness_error_events"]
+        assert ev["kind"] == "gemini_stream_broken" and ev["client"] == "127.0.0.1"
+    thread.join(timeout=5)
+
+
+def test_truncated_chunked_reply_records_gemini_stream_broken(monkeypatch):
+    raw = (
+        b"HTTP/1.1 200 OK\r\n"
+        b"Content-Type: application/json\r\n"
+        b"Transfer-Encoding: chunked\r\n"
+        b"\r\n"
+        b"20\r\n"
+        b'{"partial":'
+    )
+    port, thread = _raw_tcp_upstream(raw)
+    monkeypatch.setenv("GEMINI_API_KEYS", KEY_A)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_OPENAI_BASE_URL", f"http://127.0.0.1:{port}/v1beta/openai")
+    for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy",
+                 "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    with GR.GeminiRelay("test_suite", "127.0.0.1") as r:
+        status, _, _ = call(r.openai_base_url + "/chat/completions",
+                            headers=bearer(r.placeholder))
+        assert status == 200
+        assert r.record()["harness_errors"] == {"gemini_stream_broken": 1}
+    thread.join(timeout=5)
+
+
+def test_head_reply_with_content_length_is_not_stream_broken(monkeypatch):
+    raw = (
+        b"HTTP/1.1 200 OK\r\n"
+        b"Content-Type: application/json\r\n"
+        b"Content-Length: 500\r\n"
+        b"\r\n"
+    )
+    port, thread = _raw_tcp_upstream(raw)
+    monkeypatch.setenv("GEMINI_API_KEYS", KEY_A)
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_OPENAI_BASE_URL", f"http://127.0.0.1:{port}/v1beta/openai")
+    for name in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy",
+                 "ALL_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    with GR.GeminiRelay("test_suite", "127.0.0.1", openai_calls=[("HEAD", "/models")]) as r:
+        status, data, _ = call(r.openai_base_url + "/models", method="HEAD", body=None,
+                               headers=bearer(r.placeholder))
+        assert status == 200 and data == b""
+        assert r.record()["harness_errors"] == {}
+    thread.join(timeout=5)
+
+
 def test_the_record_and_the_logs_never_hold_a_key(relay, upstream, caplog):
     caplog.set_level(logging.DEBUG)
     r = relay()

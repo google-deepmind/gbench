@@ -662,6 +662,9 @@ class GeminiRelay:
                     break
                 h.wfile.write(chunk)
                 h.wfile.flush()
+            remaining = getattr(resp, "length", None)
+            if isinstance(remaining, int) and not isinstance(remaining, bool) and remaining > 0:
+                self._event("gemini_stream_broken", arrived, client)
             h.close_connection = True
         finally:
             try:
